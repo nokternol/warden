@@ -13,39 +13,50 @@ const TYPES: ProviderTypeDescriptor[] = [
     label: 'Plex',
     apiPath: '',
     apiKeyRequired: true,
-    hostPlaceholder: 'http://localhost:32400',
+    defaultPort: 32400,
   },
   {
     type: 'RADARR',
     label: 'Radarr',
     apiPath: '/api/v3',
     apiKeyRequired: true,
-    hostPlaceholder: 'http://localhost:7878',
+    defaultPort: 7878,
   },
   { type: 'TVMAZE', label: 'TVmaze', apiPath: '', defaultUrl: 'https://t' },
 ];
 
 const fill = async (user: ReturnType<typeof userEvent.setup>, key = 'secret') => {
   await user.type(screen.getByLabelText('Name'), 'Mine');
-  await user.type(screen.getByLabelText('Host URL'), 'http://localhost:7878');
+  await user.type(screen.getByLabelText('Machine'), 'localhost');
   if (key) await user.type(screen.getByLabelText(/^API key/), key);
 };
 
 describe('AddProviderForm per type', () => {
-  it('uses placeholders for the selected type', async () => {
+  it("fills the port with the selected type's default port and the name placeholder follows the type", async () => {
     const user = userEvent.setup();
     render(<AddProviderForm types={TYPES} onSubmit={vi.fn()} onCancel={vi.fn()} />);
     expect(screen.getByLabelText('Name')).toHaveAttribute('placeholder', 'My Plex');
-    expect(screen.getByLabelText('Host URL')).toHaveAttribute(
-      'placeholder',
-      'http://localhost:32400'
-    );
+    expect(screen.getByLabelText('Port')).toHaveValue('32400');
     await user.selectOptions(screen.getByLabelText('Type'), 'RADARR');
     expect(screen.getByLabelText('Name')).toHaveAttribute('placeholder', 'My Radarr');
-    expect(screen.getByLabelText('Host URL')).toHaveAttribute(
-      'placeholder',
-      'http://localhost:7878'
-    );
+    expect(screen.getByLabelText('Port')).toHaveValue('7878');
+  });
+
+  it('keeps a port the owner typed when the type changes', async () => {
+    const user = userEvent.setup();
+    render(<AddProviderForm types={TYPES} onSubmit={vi.fn()} onCancel={vi.fn()} />);
+    await user.clear(screen.getByLabelText('Port'));
+    await user.type(screen.getByLabelText('Port'), '9000');
+    await user.selectOptions(screen.getByLabelText('Type'), 'RADARR');
+    expect(screen.getByLabelText('Port')).toHaveValue('9000');
+  });
+
+  it('moves a port still at the old default to the new type’s default once the machine is typed', async () => {
+    const user = userEvent.setup();
+    render(<AddProviderForm types={TYPES} onSubmit={vi.fn()} onCancel={vi.fn()} />);
+    await user.type(screen.getByLabelText('Machine'), 'nas');
+    await user.selectOptions(screen.getByLabelText('Type'), 'RADARR');
+    expect(screen.getByLabelText('Port')).toHaveValue('7878');
   });
 
   it('requires an API key where the type needs one', async () => {
@@ -57,14 +68,14 @@ describe('AddProviderForm per type', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
   });
 
-  it('tests on demand, and keeps the host field name whatever the result', async () => {
+  it('tests on demand, and keeps the machine field whatever the result', async () => {
     server.use(mockProcedure(contract.providers.test, () => ({ ok: false, error: 'Refused' })));
     const user = userEvent.setup();
     render(<AddProviderForm types={TYPES} onSubmit={vi.fn()} onCancel={vi.fn()} />);
     await fill(user);
     await user.click(screen.getByRole('button', { name: 'Test connection' }));
     expect(await screen.findByRole('status')).toHaveTextContent(/connection failed.*refused/i);
-    expect(screen.getByLabelText('Host URL')).toBeInTheDocument();
+    expect(screen.getByLabelText('Machine')).toBeInTheDocument();
   });
 
   it('shows a failed save inline and keeps what was entered', async () => {

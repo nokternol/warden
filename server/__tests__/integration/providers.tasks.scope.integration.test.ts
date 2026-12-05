@@ -9,6 +9,7 @@ import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createProvidersProcedures } from '@server/modules/providers';
 import { createMockConfig } from '@tests/factories';
 import { createApiClient, expectSuccessResponse } from '@tests/helpers/api';
+import { serviceAt } from '@tests/helpers/providerAddress';
 import express from 'express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -58,7 +59,7 @@ describe('provider tasks under the scope declaration', () => {
       const created = await cradle.providerSettingsService.create({
         type,
         name: type,
-        url,
+        ...serviceAt(url),
         apiKey: 'k',
       });
       providerIds[type] = created.id;

@@ -20,6 +20,7 @@ import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryServic
 import { ProviderSettingsService } from '@server/modules/providers';
 import { providerSettingsCollaborators } from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
+import { serviceAt } from '@tests/helpers/providerAddress';
 import { and, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -50,7 +51,7 @@ async function seedFixtures() {
   const provider = await providerService.create({
     type: MetadataProviderType.RADARR,
     name: 'Test Radarr',
-    url: 'http://localhost:7878',
+    ...serviceAt('http://localhost:7878'),
     apiKey: 'test-key',
     settings: { enabledTasks: ['unmonitorMovie', 'triggerSearch', 'deleteMovieWithFiles'] },
   });
@@ -225,7 +226,7 @@ describe('AutomationRunService', () => {
       const provider = await providerService.create({
         type: MetadataProviderType.RADARR,
         name: 'Radarr',
-        url: 'http://localhost:7878',
+        ...serviceAt('http://localhost:7878'),
         apiKey: 'key',
         settings: { enabledTasks: ['unmonitorMovie', 'triggerSearch', 'deleteMovieWithFiles'] },
       });

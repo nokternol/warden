@@ -23,6 +23,7 @@ import { recordRefreshFailed, recordRefreshed } from '@server/modules/providers'
 import { createMockConfig, createRadarrMovie } from '@tests/factories';
 import { browsePath, createApiClient, expectSuccessResponse } from '@tests/helpers/api';
 import { seedFacts } from '@tests/helpers/library';
+import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
 import { http, HttpResponse } from 'msw';
@@ -62,7 +63,7 @@ describe('Media browse — filter readiness', () => {
       const created = await container.cradle.providerSettingsService.create({
         type,
         name: type === MetadataProviderType.TAUTULLI ? 'Tautulli' : 'Radarr',
-        url: 'http://localhost:7878/api/v3',
+        ...serviceAt('http://localhost:7878/api/v3'),
         apiKey: 'fake-key',
       });
       if (type === MetadataProviderType.TAUTULLI) tautulliId = created.id;

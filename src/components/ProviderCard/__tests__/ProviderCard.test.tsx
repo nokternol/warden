@@ -1,7 +1,10 @@
 import type { ProviderSummary } from '@app/hooks/useProviderSettings';
+import { contract } from '@contract/index';
 import type { ProviderTypeDescriptor } from '@contract/providers';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { mockProcedure } from '@tests/mocks/contract';
+import { server } from '@tests/mocks/server';
 import { describe, expect, it, vi } from 'vitest';
 import ProviderCard from '../index';
 
@@ -10,6 +13,7 @@ const mockProvider: ProviderSummary = {
   type: 'RADARR',
   name: 'Radarr Main',
   url: 'http://localhost:7878/api/v3',
+  address: { scheme: 'http', machine: 'localhost', port: 7878 },
   apiKey: '***',
   settings: null,
   isActive: true,
@@ -167,28 +171,114 @@ describe('ProviderCard', () => {
     expect(screen.getByLabelText('Destructive action')).toBeInTheDocument();
   });
 
-  it('edits the host without the served API path and saves the address as typed', async () => {
-    const user = userEvent.setup();
-    const onUpdate = vi.fn().mockResolvedValue(undefined);
-    render(
-      <ProviderCard
-        provider={{ ...mockProvider, url: 'http://localhost:7878/api/v4' }}
-        typeDescriptor={{ ...radarrType, apiPath: '/api/v4' }}
-        tasks={[]}
-        onUpdate={onUpdate}
-        onDelete={vi.fn()}
-      />
-    );
+  describe('the edit form', () => {
+    const edit = async (
+      provider: ProviderSummary,
+      typeDescriptor: ProviderTypeDescriptor | undefined,
+      onUpdate = vi.fn().mockResolvedValue(undefined)
+    ) => {
+      const user = userEvent.setup();
+      render(
+        <ProviderCard
+          provider={provider}
+          typeDescriptor={typeDescriptor}
+          tasks={[]}
+          onUpdate={onUpdate}
+          onDelete={vi.fn()}
+        />
+      );
+      await user.click(screen.getByRole('button', { name: /radarr main|tmdb/i }));
+      await user.click(screen.getByRole('button', { name: /^edit$/i }));
+      return { user, onUpdate };
+    };
 
-    await user.click(screen.getByRole('button', { name: /radarr main/i }));
-    await user.click(screen.getByRole('button', { name: /^edit$/i }));
-    const host = screen.getByLabelText(/host url/i) as HTMLInputElement;
-    expect(host.value).toBe('http://localhost:7878');
+    it("shows the saved provider's scheme, machine, port and URL base", async () => {
+      await edit(
+        {
+          ...mockProvider,
+          url: 'https://media.example.com/radarr/api/v3',
+          address: { scheme: 'https', machine: 'media.example.com', urlBase: '/radarr' },
+        },
+        radarrType
+      );
 
-    await user.type(host, '/');
-    await user.click(screen.getByRole('button', { name: /^save$/i }));
-    expect(onUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({ url: 'http://localhost:7878/' })
-    );
+      expect(screen.getByLabelText('Scheme')).toHaveValue('https');
+      expect(screen.getByLabelText('Machine')).toHaveValue('media.example.com');
+      expect(screen.getByLabelText('Port')).toHaveValue('');
+      expect(screen.getByLabelText(/^URL base/)).toHaveValue('/radarr');
+      expect(screen.queryByLabelText(/host url/i)).not.toBeInTheDocument();
+    });
+
+    it('sends the parts as they stand after the owner changes one', async () => {
+      const { user, onUpdate } = await edit(mockProvider, radarrType);
+
+      await user.clear(screen.getByLabelText('Port'));
+      await user.type(screen.getByLabelText('Port'), '7879');
+      await user.click(screen.getByRole('button', { name: /^save$/i }));
+
+      expect(onUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({ address: { scheme: 'http', machine: 'localhost', port: '7879' } })
+      );
+    });
+
+    it('shows a saved address that cannot be read as parts, above empty fields to enter it again', async () => {
+      const { user, onUpdate } = await edit(
+        { ...mockProvider, url: 'ftp://nas/api/v3', address: null },
+        radarrType
+      );
+
+      expect(screen.getByText(/enter it again to save/i)).toHaveTextContent('ftp://nas/api/v3');
+      expect(screen.getByLabelText('Machine')).toHaveValue('');
+      expect(screen.getByLabelText('Port')).toHaveValue('');
+
+      await user.type(screen.getByLabelText('Machine'), 'nas');
+      await user.click(screen.getByRole('button', { name: /^save$/i }));
+      expect(onUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({ address: { scheme: 'http', machine: 'nas' } })
+      );
+    });
+
+    it('shows no address fields for a hosted type, and sends no address', async () => {
+      const { user, onUpdate } = await edit(
+        {
+          ...mockProvider,
+          type: 'TMDB',
+          name: 'TMDB',
+          url: 'https://api.themoviedb.org/3',
+          address: null,
+        },
+        { type: 'TMDB', label: 'TMDB', apiPath: '', defaultUrl: 'https://api.themoviedb.org/3' }
+      );
+
+      expect(screen.queryByLabelText('Machine')).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: /^save$/i }));
+      expect(onUpdate.mock.calls[0][0]).not.toHaveProperty('address');
+    });
+
+    it('shows a refusal of an address part, in the words the server sent, and stays open', async () => {
+      const refusal = 'The port must be a number from 1 to 65535.';
+      const { user } = await edit(
+        mockProvider,
+        radarrType,
+        vi.fn().mockRejectedValue(new Error(refusal))
+      );
+
+      await user.type(screen.getByLabelText('Port'), '9');
+      await user.click(screen.getByRole('button', { name: /^save$/i }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(refusal);
+      expect(screen.getByLabelText('Port')).toBeInTheDocument();
+    });
+
+    it('shows the refusal of a connection test of the parts being edited', async () => {
+      const refusal = 'Enter the machine the service runs on, like nas or 192.168.1.10.';
+      server.use(mockProcedure(contract.providers.test, () => ({ ok: false, error: refusal })));
+      const { user } = await edit(mockProvider, radarrType);
+
+      await user.clear(screen.getByLabelText('Machine'));
+      await user.click(screen.getAllByRole('button', { name: 'Test connection' })[0]);
+
+      expect(await screen.findByRole('status')).toHaveTextContent(refusal);
+    });
   });
 });

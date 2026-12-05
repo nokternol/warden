@@ -11,6 +11,7 @@ import { createMockConfig } from '@tests/factories';
 import { createApiClient, expectErrorResponse, expectSuccessResponse } from '@tests/helpers/api';
 import { providerSettingsCollaborators } from '@tests/helpers/collaborators';
 import { refreshCatalog } from '@tests/helpers/library';
+import { serviceAt } from '@tests/helpers/providerAddress';
 import { proceduresOffered } from '@tests/helpers/scope';
 import { server } from '@tests/mocks/server';
 import express, { type Express } from 'express';
@@ -71,14 +72,13 @@ describe('Providers API Integration', () => {
       const radarr = await providerSettingsService.create({
         type: MetadataProviderType.RADARR,
         name: 'My Radarr',
-        url: 'http://localhost:7878',
+        ...serviceAt('http://localhost:7878'),
         apiKey: 'k',
         settings: { enabledTasks: ['deleteMovieWithFiles'] },
       });
       await providerSettingsService.create({
         type: MetadataProviderType.TMDB,
         name: 'My TMDB',
-        url: 'https://api.themoviedb.org/3',
         apiKey: 'k',
       });
 
@@ -109,7 +109,7 @@ describe('Providers API Integration', () => {
       const radarr = await providerSettingsService.create({
         type: MetadataProviderType.RADARR,
         name: 'My Radarr',
-        url: 'http://localhost:7878',
+        ...serviceAt('http://localhost:7878'),
         apiKey: 'k',
       });
       await refreshCatalog(cradle);
@@ -143,7 +143,7 @@ describe('Providers API Integration', () => {
       const radarr = await providerSettingsService.create({
         type: MetadataProviderType.RADARR,
         name: 'Tagged Radarr',
-        url: 'http://localhost:7878',
+        ...serviceAt('http://localhost:7878'),
         apiKey: 'k',
         isActive: true,
       });
@@ -167,7 +167,7 @@ describe('Providers API Integration', () => {
       const jellyfin = await providerSettingsService.create({
         type: MetadataProviderType.JELLYFIN,
         name: 'My Jellyfin',
-        url: 'http://localhost:8096',
+        ...serviceAt('http://localhost:8096'),
         apiKey: 'k',
       });
 

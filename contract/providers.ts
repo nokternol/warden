@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { base } from './base';
-import { IdSchema, ProviderSchema, ProviderTypeSchema } from './schemas';
+import { IdSchema, ProviderAddressSchema, ProviderSchema, ProviderTypeSchema } from './schemas';
 
 /** The routes a `select`-parameter task names as `optionsRoute`: one per list a task chooses from. */
 export const TaskOptionsRouteSchema = z.enum(['quality-profiles', 'tags', 'collections']);
@@ -49,8 +49,7 @@ export const ProviderTaskOptionsAvailabilitySchema = z.object({
 
 const ProviderSettingsInputSchema = z.object({
   name: z.string().min(1),
-  // Checked by the server's `providerInput`, which refuses it with a message that says what to fix.
-  url: z.string(),
+  address: ProviderAddressSchema.optional(),
   apiKey: z.string().optional(),
   settings: z.record(z.string(), z.unknown()).optional(),
   isActive: z.boolean().optional(),
@@ -66,14 +65,14 @@ export const ProviderPatchSchema = ProviderSettingsInputSchema.partial();
 export const ProviderTypeDescriptorSchema = z.object({
   type: ProviderTypeSchema,
   label: z.string(),
-  /** The path appended to the host the user enters to reach the provider's API. */
+  /** The path appended to the address the owner enters to reach the provider's API. */
   apiPath: z.string(),
-  /** The URL every instance uses, for a hosted service; absent means the user enters a host. */
+  /** The URL every instance uses, for a hosted service; absent means the owner enters an address. */
   defaultUrl: z.string().optional(),
   /** Whether a connection needs an API key; absent means it does not. */
   apiKeyRequired: z.boolean().optional(),
-  /** An example host on the type's default port, for a type whose host the user enters. */
-  hostPlaceholder: z.string().optional(),
+  /** The port the service answers on by default, for a type whose address the owner enters. */
+  defaultPort: z.number().optional(),
 });
 
 export const providers = {
@@ -117,7 +116,7 @@ export const providers = {
     .input(
       z.object({
         type: ProviderTypeSchema,
-        url: z.string(),
+        address: ProviderAddressSchema.optional(),
         apiKey: z.string().optional(),
         id: IdSchema.optional(),
       })
@@ -138,6 +137,7 @@ export const providers = {
 };
 
 export type { ProviderType } from './schemas';
+export type ProviderAddress = z.infer<typeof ProviderAddressSchema>;
 export type ProviderDraft = z.input<typeof ProviderDraftSchema>;
 export type ProviderPatch = z.input<typeof ProviderPatchSchema>;
 export type ProviderTypeDescriptor = z.infer<typeof ProviderTypeDescriptorSchema>;

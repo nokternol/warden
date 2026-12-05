@@ -29,6 +29,7 @@ import type { ReportedFacts } from '@server/modules/providers';
 import { createMockConfig } from '@tests/factories';
 import { browsePath, createApiClient, expectSuccessResponse } from '@tests/helpers/api';
 import { refreshCatalog, seedFacts } from '@tests/helpers/library';
+import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
 import { and, eq } from 'drizzle-orm';
 import express, { type Express } from 'express';
@@ -98,7 +99,7 @@ describe('Media browse — series registry predicates', () => {
     await cradle.providerSettingsService.create({
       type: MetadataProviderType.SONARR,
       name: 'Sonarr',
-      url: 'http://localhost:8989',
+      ...serviceAt('http://localhost:8989'),
       apiKey: 'fake-key',
     });
   });

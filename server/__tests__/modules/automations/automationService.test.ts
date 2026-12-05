@@ -8,6 +8,7 @@ import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryServic
 import { ProviderSettingsService } from '@server/modules/providers';
 import { providerSettingsCollaborators } from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
+import { serviceAt } from '@tests/helpers/providerAddress';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 const ISO_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
@@ -33,7 +34,7 @@ async function seedProvider(providerService: ProviderSettingsService) {
   return providerService.create({
     type: MetadataProviderType.RADARR,
     name: 'Test Radarr',
-    url: 'http://localhost:7878',
+    ...serviceAt('http://localhost:7878'),
     apiKey: 'test-key',
     settings: { enabledTasks: RADARR_TASKS },
   });
@@ -73,7 +74,7 @@ describe('AutomationService', () => {
       const provider = await providerSettingsService.create({
         type: MetadataProviderType.RADARR,
         name: 'Test Radarr',
-        url: 'http://localhost:7878',
+        ...serviceAt('http://localhost:7878'),
         apiKey: 'key',
         settings: { enabledTasks: RADARR_TASKS },
       });
@@ -98,7 +99,7 @@ describe('AutomationService', () => {
       const provider = await providerSettingsService.create({
         type: MetadataProviderType.RADARR,
         name: 'Test Radarr',
-        url: 'http://localhost:7878',
+        ...serviceAt('http://localhost:7878'),
         apiKey: 'key',
         settings: { enabledTasks: RADARR_TASKS },
       });
@@ -138,7 +139,7 @@ describe('AutomationService', () => {
       const provider = await providerSettingsService.create({
         type: MetadataProviderType.RADARR,
         name: 'No Tasks Enabled',
-        url: 'http://localhost:7878',
+        ...serviceAt('http://localhost:7878'),
         apiKey: 'key',
         settings: { enabledTasks: [] },
       });
@@ -187,7 +188,7 @@ describe('AutomationService', () => {
       const provider = await providerSettingsService.create({
         type: MetadataProviderType.SONARR,
         name: 'Test Sonarr',
-        url: 'http://localhost:8989',
+        ...serviceAt('http://localhost:8989'),
         apiKey: 'key',
         settings: { enabledTasks: SONARR_TASKS },
       });
@@ -212,7 +213,7 @@ describe('AutomationService', () => {
       const provider = await providerSettingsService.create({
         type: MetadataProviderType.RADARR,
         name: 'Test Radarr',
-        url: 'http://localhost:7878',
+        ...serviceAt('http://localhost:7878'),
         apiKey: 'key',
         settings: { enabledTasks: RADARR_TASKS },
       });
@@ -384,7 +385,7 @@ describe('AutomationService', () => {
       const provider = await providerSettingsService.create({
         type: MetadataProviderType.SONARR,
         name: 'Test Sonarr',
-        url: 'http://localhost:8989',
+        ...serviceAt('http://localhost:8989'),
         apiKey: 'key',
         settings: { enabledTasks: SONARR_TASKS },
       });

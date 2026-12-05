@@ -23,6 +23,7 @@ import {
   expectSuccessResponse,
 } from '@tests/helpers/api';
 import { refreshCatalog } from '@tests/helpers/library';
+import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
 import express, { type Express } from 'express';
 import type { NextFunction, Request, Response } from 'express';
@@ -93,13 +94,13 @@ describe('Paginated Media API', () => {
     await providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr',
-      url: 'http://localhost:7878',
+      ...serviceAt('http://localhost:7878'),
       apiKey: 'fake-key',
     });
     await providerSettingsService.create({
       type: MetadataProviderType.SONARR,
       name: 'Sonarr',
-      url: 'http://localhost:8989',
+      ...serviceAt('http://localhost:8989'),
       apiKey: 'fake-key',
     });
 

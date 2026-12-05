@@ -27,6 +27,7 @@ const PROVIDER = {
   type: 'RADARR' as const,
   name: 'Radarr Main',
   url: 'http://r/api/v3',
+  address: { scheme: 'http' as const, machine: 'r' },
   apiKey: '***' as const,
   settings: null,
   isActive: true,

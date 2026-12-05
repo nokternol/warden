@@ -9,6 +9,7 @@ import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createRulesProcedures } from '@server/modules/media';
 import { createMockConfig } from '@tests/factories';
 import { createApiClient, expectSuccessResponse } from '@tests/helpers/api';
+import { serviceAt } from '@tests/helpers/providerAddress';
 import express from 'express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -53,7 +54,7 @@ describe('GET /api/rules under the scope declaration', () => {
     await cradle.providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr',
-      url: 'http://localhost:7878',
+      ...serviceAt('http://localhost:7878'),
       apiKey: 'k',
     });
   });

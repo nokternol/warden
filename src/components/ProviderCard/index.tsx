@@ -2,12 +2,18 @@ import Badge from '@app/components/Badge';
 import Button from '@app/components/Button';
 import type { TestStatus } from '@app/components/ConnectionTestIcon';
 import { ConnectionTestResult } from '@app/components/ConnectionTestIcon/result';
+import ServiceAddressFields, {
+  type ServiceAddressFieldValues,
+  type ServiceAddressInput,
+  addressFieldsOf,
+  addressParts,
+  emptyAddressFields,
+} from '@app/components/ServiceAddressFields';
 import Toggle from '@app/components/Toggle';
 import type { ProviderSummary, UpdateProviderParams } from '@app/hooks/useProviderSettings';
 import type { ProviderTaskDescriptor } from '@app/hooks/useProviderTasks';
 import { api } from '@app/lib/api/client';
 import { cn } from '@app/lib/utils/cn';
-import { hostOf } from '@contract/providerUrl';
 import type { ProviderTypeDescriptor } from '@contract/providers';
 import {
   BarChart2,
@@ -73,7 +79,7 @@ function StatusIndicator({ isActive, test }: { isActive: boolean; test: TestStat
 
 interface EditFormState {
   name: string;
-  url: string;
+  address: ServiceAddressFieldValues;
   apiKey: string;
   userId: string;
 }
@@ -95,17 +101,20 @@ export default function ProviderCard({
   /** Rejects when the removal fails; the confirmation then stays and says why. */
   onDelete: () => unknown;
 }) {
-  const apiPath = typeDescriptor?.apiPath ?? '';
+  const hosted = typeDescriptor?.defaultUrl !== undefined;
+  /** A self-hosted provider whose saved address could not be read back as parts. */
+  const unreadable = !hosted && provider.address === null;
+  const editFormOf = (): EditFormState => ({
+    name: provider.name,
+    address: provider.address ? addressFieldsOf(provider.address) : emptyAddressFields(),
+    apiKey: '',
+    userId: typeof provider.settings?.userId === 'string' ? provider.settings.userId : '',
+  });
   const [expanded, setExpanded] = useState(false);
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
 
-  const [editForm, setEditForm] = useState<EditFormState>({
-    name: provider.name,
-    url: hostOf(provider.url, apiPath),
-    apiKey: '',
-    userId: typeof provider.settings?.userId === 'string' ? provider.settings.userId : '',
-  });
+  const [editForm, setEditForm] = useState<EditFormState>(editFormOf);
   // Starts from the last stored test of the saved settings, so a reload does not forget it.
   const [testStatus, setTestStatus] = useState<TestStatus>(
     provider.lastTest ? (provider.lastTest.ok ? 'pass' : 'fail') : 'idle'
@@ -129,8 +138,8 @@ export default function ProviderCard({
   const allTasks = tasks;
   const hasTasks = allTasks.length > 0;
 
-  const runTest = async (url: string, apiKey: string) => {
-    if (!url) return;
+  /** Tests the provider with the given address parts (none for a hosted type) and key. */
+  const runTest = async (address: ServiceAddressInput | undefined, apiKey: string) => {
     testAbortRef.current?.abort();
     const ac = new AbortController();
     testAbortRef.current = ac;
@@ -138,7 +147,12 @@ export default function ProviderCard({
     setTestError(undefined);
     try {
       const result = await api.providers.test(
-        { type: provider.type, url, apiKey: apiKey || undefined, id: provider.id },
+        {
+          type: provider.type,
+          address,
+          apiKey: apiKey || undefined,
+          id: provider.id,
+        },
         { signal: ac.signal }
       );
       if (result.ok) {
@@ -156,7 +170,8 @@ export default function ProviderCard({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    const patch: UpdateProviderParams = { name: editForm.name, url: editForm.url };
+    const patch: UpdateProviderParams = { name: editForm.name };
+    if (!hosted) patch.address = addressParts(editForm.address);
     if (editForm.apiKey) patch.apiKey = editForm.apiKey;
     if (provider.type === 'JELLYFIN') {
       patch.settings = { ...(provider.settings ?? {}), userId: editForm.userId };
@@ -189,12 +204,7 @@ export default function ProviderCard({
   };
 
   const handleCancelEdit = () => {
-    setEditForm({
-      name: provider.name,
-      url: hostOf(provider.url, apiPath),
-      apiKey: '',
-      userId: typeof provider.settings?.userId === 'string' ? provider.settings.userId : '',
-    });
+    setEditForm(editFormOf());
     setEditing(false);
     setTestStatus('idle');
     setTestError(undefined);
@@ -285,9 +295,9 @@ export default function ProviderCard({
                     type="button"
                     variant="secondary"
                     size="sm"
-                    disabled={testStatus === 'loading'}
+                    disabled={testStatus === 'loading' || unreadable}
                     onClick={() => {
-                      void runTest(hostOf(provider.url, apiPath), '');
+                      void runTest(provider.address ?? undefined, '');
                     }}
                   >
                     Test connection
@@ -325,25 +335,6 @@ export default function ProviderCard({
                   </div>
                   <div>
                     <label
-                      htmlFor={`edit-${provider.id}-url`}
-                      className="block text-sm font-medium text-text-secondary mb-1"
-                    >
-                      Host URL
-                    </label>
-                    <input
-                      id={`edit-${provider.id}-url`}
-                      type="url"
-                      value={editForm.url}
-                      onChange={(e) => {
-                        setEditForm((f) => ({ ...f, url: e.target.value }));
-                        setTestStatus('idle');
-                      }}
-                      className="field"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label
                       htmlFor={`edit-${provider.id}-apikey`}
                       className="block text-sm font-medium text-text-secondary mb-1"
                     >
@@ -361,6 +352,26 @@ export default function ProviderCard({
                       className="field"
                     />
                   </div>
+                  {!hosted && (
+                    <div className="space-y-3 sm:col-span-2">
+                      {unreadable && (
+                        <p className="text-sm text-text-secondary">
+                          Saved address, which can't be split into the fields below:{' '}
+                          <span className="break-all text-text-primary">{provider.url}</span>
+                          <br />
+                          Enter it again to save.
+                        </p>
+                      )}
+                      <ServiceAddressFields
+                        idPrefix={`edit-${provider.id}`}
+                        values={editForm.address}
+                        onChange={(address) => {
+                          setEditForm((f) => ({ ...f, address }));
+                          setTestStatus('idle');
+                        }}
+                      />
+                    </div>
+                  )}
                   {provider.type === 'JELLYFIN' && (
                     <div>
                       <label
@@ -394,7 +405,10 @@ export default function ProviderCard({
                     variant="secondary"
                     size="sm"
                     onClick={() => {
-                      void runTest(editForm.url, editForm.apiKey);
+                      void runTest(
+                        hosted ? undefined : addressParts(editForm.address),
+                        editForm.apiKey
+                      );
                     }}
                   >
                     Test connection

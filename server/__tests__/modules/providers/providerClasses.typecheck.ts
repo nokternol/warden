@@ -12,7 +12,7 @@ class MovieSourceWithoutMovies extends BaseProviderConnection {
   static readonly catalogueEntry = {
     label: 'Unreadable',
     apiKeyRequired: true,
-    hostPlaceholder: 'http://localhost:1',
+    defaultPort: 1,
     apiPath: '',
     capabilities: { source: 'movie' },
   } as const satisfies ProviderTypeEntry;
@@ -33,14 +33,14 @@ export const hostedWithoutAddress = {
   apiKeyRequired: false,
   apiPath: '',
   capabilities: {},
-  // @ts-expect-error an entry without a host placeholder must carry its `defaultUrl`
+  // @ts-expect-error an entry without a default port must carry its `defaultUrl`
 } as const satisfies ProviderTypeEntry;
 
 /** A reporter's address, presentation and fact reading, shared by the fixtures below. */
 const reporterEntry = {
   label: 'Reporter',
   apiKeyRequired: true,
-  hostPlaceholder: 'http://localhost:1',
+  defaultPort: 1,
   apiPath: '',
 } as const;
 

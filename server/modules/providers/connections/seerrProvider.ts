@@ -51,7 +51,7 @@ export class SeerrProvider extends BaseProviderConnection implements FactReporte
   static readonly catalogueEntry = {
     label: 'Seerr',
     apiKeyRequired: true,
-    hostPlaceholder: 'http://localhost:5055',
+    defaultPort: 5055,
     apiPath: '',
     capabilities: {
       providerKind: 'requestManager',

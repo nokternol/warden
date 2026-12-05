@@ -1,12 +1,23 @@
 import Button from '@app/components/Button';
 import type { TestStatus } from '@app/components/ConnectionTestIcon';
 import { ConnectionTestResult } from '@app/components/ConnectionTestIcon/result';
+import ServiceAddressFields, {
+  type ServiceAddressFieldValues,
+  type ServiceAddressInput,
+  addressParts,
+  emptyAddressFields,
+} from '@app/components/ServiceAddressFields';
 import type { CreateProviderParams } from '@app/hooks/useProviderSettings';
 import { descriptorFor } from '@app/hooks/useProviderTypes';
 import { api } from '@app/lib/api/client';
 import type { ProviderType, ProviderTypeDescriptor } from '@contract/providers';
 import { ProviderTypeSchema } from '@contract/schemas';
 import { useRef, useState } from 'react';
+
+/** The address parts to send for a type whose address the owner enters; none for a hosted type. */
+function addressOf(type: ProviderTypeDescriptor, fields: ServiceAddressFieldValues) {
+  return type.defaultUrl === undefined ? addressParts(fields) : undefined;
+}
 
 const LABEL = 'block text-sm font-medium text-text-secondary mb-1';
 
@@ -16,7 +27,8 @@ interface AddFormState {
   /** The type the user picked; absent until they pick one. */
   type?: ProviderType;
   name: string;
-  url: string;
+  /** What the owner has entered; absent until they touch an address field. */
+  address?: ServiceAddressFieldValues;
   apiKey: string;
   userId: string;
 }
@@ -37,7 +49,6 @@ export default function AddProviderForm({
   const types = servedTypes ?? [];
   const [form, setForm] = useState<AddFormState>({
     name: '',
-    url: '',
     apiKey: '',
     userId: '',
   });
@@ -47,8 +58,11 @@ export default function AddProviderForm({
   const [saveError, setSaveError] = useState<string | null>(null);
   const testAbortRef = useRef<AbortController | null>(null);
 
-  const runTest = async (url: string, apiKey: string, type: ProviderType) => {
-    if (!url) return;
+  const runTest = async (
+    type: ProviderType,
+    address: ServiceAddressInput | undefined,
+    apiKey: string
+  ) => {
     testAbortRef.current?.abort();
     const ac = new AbortController();
     testAbortRef.current = ac;
@@ -56,7 +70,7 @@ export default function AddProviderForm({
     setTestError(undefined);
     try {
       const result = await api.providers.test(
-        { type, url, apiKey: apiKey || undefined },
+        { type, address, apiKey: apiKey || undefined },
         { signal: ac.signal }
       );
       if (result.ok) {
@@ -73,6 +87,7 @@ export default function AddProviderForm({
   };
 
   const chosen = form.type ? descriptorFor(types, form.type) : types[0];
+  const addressFields = form.address ?? emptyAddressFields(chosen?.defaultPort);
   const missingKey = Boolean(chosen?.apiKeyRequired) && form.apiKey.length === 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -87,7 +102,7 @@ export default function AddProviderForm({
       await onSubmit({
         type: chosen.type,
         name: form.name,
-        url: form.url,
+        ...(chosen.defaultUrl === undefined && { address: addressParts(addressFields) }),
         apiKey: form.apiKey || undefined,
         settings,
       });
@@ -122,8 +137,21 @@ export default function AddProviderForm({
             value={chosen?.type}
             onChange={(e) => {
               const newType = ProviderTypeSchema.parse(e.target.value);
-              const defaultUrl = descriptorFor(types, newType)?.defaultUrl;
-              setForm((f) => ({ ...f, type: newType, url: defaultUrl ?? f.url }));
+              const { defaultPort } = descriptorFor(types, newType) ?? {};
+              const oldDefault = emptyAddressFields(chosen?.defaultPort).port;
+              setForm((f) => ({
+                ...f,
+                type: newType,
+                // A port still at the old type's default follows the new type; one the owner typed
+                // or cleared stays.
+                address: f.address && {
+                  ...f.address,
+                  port:
+                    f.address.port === oldDefault
+                      ? emptyAddressFields(defaultPort).port
+                      : f.address.port,
+                },
+              }));
               setTestStatus('idle');
               setTestError(undefined);
             }}
@@ -150,33 +178,18 @@ export default function AddProviderForm({
             required
           />
         </div>
-        <div className="sm:col-span-2">
-          <label htmlFor="add-url" className={LABEL}>
-            Host URL
-          </label>
-          {chosen?.defaultUrl !== undefined ? (
-            <input
-              id="add-url"
-              type="url"
-              value={form.url}
-              readOnly
-              className="field text-text-muted cursor-not-allowed"
-            />
-          ) : (
-            <input
-              id="add-url"
-              type="url"
-              value={form.url}
-              onChange={(e) => {
-                setForm((f) => ({ ...f, url: e.target.value }));
+        {chosen?.defaultUrl === undefined && (
+          <div className="sm:col-span-2">
+            <ServiceAddressFields
+              idPrefix="add"
+              values={addressFields}
+              onChange={(address) => {
+                setForm((f) => ({ ...f, address }));
                 setTestStatus('idle');
               }}
-              placeholder={chosen?.hostPlaceholder}
-              className="field"
-              required
             />
-          )}
-        </div>
+          </div>
+        )}
         <div>
           <label htmlFor="add-apikey" className={LABEL}>
             API key{chosen && !chosen.apiKeyRequired && ' (optional)'}
@@ -226,9 +239,9 @@ export default function AddProviderForm({
           type="button"
           variant="secondary"
           size="sm"
-          disabled={!chosen || !form.url || testStatus === 'loading'}
+          disabled={!chosen || testStatus === 'loading'}
           onClick={() => {
-            if (chosen) void runTest(form.url, form.apiKey, chosen.type);
+            if (chosen) void runTest(chosen.type, addressOf(chosen, addressFields), form.apiKey);
           }}
         >
           Test connection

@@ -16,6 +16,7 @@ import { createRadarrMovie } from '@tests/factories';
 import { executorCollaborators, providerSettingsCollaborators } from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
 import { libraryCacheHolding } from '@tests/helpers/library';
+import { serviceAt } from '@tests/helpers/providerAddress';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const testConfig: AppConfig = {
@@ -69,7 +70,7 @@ describe('exclude protection', () => {
     return providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name,
-      url: `http://localhost:${name === 'Radarr' ? 7878 : 7879}/api/v3`,
+      ...serviceAt(`http://localhost:${name === 'Radarr' ? 7878 : 7879}/api/v3`),
       apiKey: 'k',
     });
   }
@@ -100,7 +101,7 @@ describe('exclude protection', () => {
     const plex = await providerSettingsService.create({
       type: MetadataProviderType.PLEX,
       name: 'Plex',
-      url: 'http://localhost:32400',
+      ...serviceAt('http://localhost:32400'),
       apiKey: 'plex-token',
       settings: { enabledTasks: ['deleteFromLibrary'] },
     });
@@ -223,7 +224,7 @@ describe('exclude protection', () => {
     const a = await providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr A',
-      url: 'http://localhost:7878',
+      ...serviceAt('http://localhost:7878'),
       apiKey: 'k',
       settings: { enabledTasks: ['deleteMovieWithFiles'] },
     });
@@ -287,7 +288,7 @@ describe('exclude protection', () => {
     const a = await providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr A',
-      url: 'http://localhost:7878',
+      ...serviceAt('http://localhost:7878'),
       apiKey: 'k',
       settings: { enabledTasks: ['deleteMovieWithFiles'] },
     });

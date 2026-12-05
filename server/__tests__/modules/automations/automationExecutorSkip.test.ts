@@ -24,6 +24,7 @@ import { ProviderSettingsService } from '@server/modules/providers';
 import { executorCollaborators, providerSettingsCollaborators } from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
 import { libraryCacheHolding, libraryCacheOver } from '@tests/helpers/library';
+import { serviceAt } from '@tests/helpers/providerAddress';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRadarrMovie } from '../../../../tests/factories';
@@ -92,7 +93,7 @@ describe('AutomationExecutor — invalid automations', () => {
     return providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name,
-      url: `${RADARR_URL}`,
+      ...serviceAt(RADARR_URL),
       apiKey: 'test-key',
       isActive,
       settings: { enabledTasks: ['unmonitorMovie'] },
@@ -270,7 +271,7 @@ describe('AutomationExecutor — invalid automations', () => {
       await providerSettingsService.create({
         type: MetadataProviderType.TAUTULLI,
         name: 'Tautulli',
-        url: 'http://localhost:8181',
+        ...serviceAt('http://localhost:8181'),
         apiKey: 'k',
       });
       const automation = await seedAutomationOver(radarr.id, [
@@ -301,7 +302,7 @@ describe('AutomationExecutor — invalid automations', () => {
       await providerSettingsService.create({
         type: MetadataProviderType.TAUTULLI,
         name: 'Tautulli',
-        url: 'http://localhost:8181',
+        ...serviceAt('http://localhost:8181'),
         apiKey: 'k',
       });
       const include = await mediaQueryService.create({
@@ -358,7 +359,7 @@ describe('AutomationExecutor — invalid automations', () => {
       const radarr = await providerSettingsService.create({
         type: MetadataProviderType.RADARR,
         name: 'Radarr',
-        url: `${RADARR_URL}`,
+        ...serviceAt(RADARR_URL),
         apiKey: 'test-key',
         settings: { enabledTasks: ['deleteMovieWithFiles'] },
       });

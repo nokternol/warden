@@ -15,6 +15,7 @@ import { createMediaProcedures } from '@server/modules/media';
 import { createMockConfig } from '@tests/factories';
 import { browsePath, createApiClient, expectSuccessResponse } from '@tests/helpers/api';
 import { refreshCatalog } from '@tests/helpers/library';
+import { serviceAt } from '@tests/helpers/providerAddress';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { http, HttpResponse } from 'msw';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -66,7 +67,7 @@ describe('media caches after an automation run', () => {
     const provider = await cradle.providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr 4k',
-      url: RADARR_4K_HOST,
+      ...serviceAt(RADARR_4K_HOST),
       apiKey: 'fake-key',
       settings: { enabledTasks: ['deleteMovieKeepFiles'] },
     });
@@ -116,13 +117,13 @@ describe('media caches after an automation run', () => {
     await cradle.providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr sibling',
-      url: SIBLING_HOST,
+      ...serviceAt(SIBLING_HOST),
       apiKey: 'fake-key',
     });
     const own = await cradle.providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr own',
-      url: OWN_HOST,
+      ...serviceAt(OWN_HOST),
       apiKey: 'fake-key',
       settings: { enabledTasks: ['deleteMovieWithFiles'] },
     });

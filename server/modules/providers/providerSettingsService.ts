@@ -1,3 +1,4 @@
+import type { ProviderAddress } from '@contract/providers';
 import {
   type MetadataProvider,
   type MetadataProviderType,
@@ -11,14 +12,14 @@ import type { DomainEventBus } from '@server/kernel/eventBus';
 import { getChildLogger, keepOutOfLogs } from '@server/kernel/logger';
 import { and, eq, inArray } from 'drizzle-orm';
 import { isMediaSourceType } from './providerCatalogue';
-import { addressOf, checkKey } from './providerInput';
+import { addressOf, checkKey, partsOf } from './providerInput';
 
 const log = getChildLogger('ProviderSettingsService');
 
 export interface ProviderSettingsDraft {
   type: MetadataProviderType;
   name: string;
-  url: string;
+  address?: ProviderAddress;
   apiKey?: string;
   settings?: Record<string, unknown>;
   isActive?: boolean;
@@ -29,6 +30,8 @@ export interface ProviderSummary {
   type: MetadataProviderType;
   name: string;
   url: string;
+  /** The parts `url` was built from; null for a hosted type or an address that can't be read back. */
+  address: ProviderAddress | null;
   /** Always '***' when an apiKey was saved; null when no apiKey was provided. */
   apiKey: '***' | null;
   settings: Record<string, unknown> | null;
@@ -64,6 +67,7 @@ function summarize(raw: RawMetadataProvider): ProviderSummary {
   const provider = parseRaw(raw);
   return {
     ...provider,
+    address: partsOf(provider.type, provider.url),
     apiKey: provider.apiKey !== null ? '***' : null,
     lastTest:
       raw.lastTestOk === null || raw.lastTestAt === null
@@ -121,7 +125,7 @@ export class ProviderSettingsService {
   }
 
   async create(draft: ProviderSettingsDraft): Promise<ProviderSummary> {
-    const url = addressOf(draft.type, draft.url);
+    const url = addressOf(draft.type, draft.address);
     if (draft.apiKey !== undefined) checkKey(draft.name, draft.apiKey);
     if (draft.isActive ?? true) {
       await this.assertNoActiveConflict(draft.type);
@@ -145,7 +149,9 @@ export class ProviderSettingsService {
 
   async update(id: number, patch: Partial<ProviderSettingsDraft>): Promise<ProviderSummary> {
     const url =
-      patch.url === undefined ? undefined : addressOf((await this.findById(id)).type, patch.url);
+      patch.address === undefined
+        ? undefined
+        : addressOf((await this.findById(id)).type, patch.address);
     if (patch.apiKey !== undefined) {
       checkKey(patch.name ?? (await this.findById(id)).name, patch.apiKey);
     }
@@ -159,7 +165,7 @@ export class ProviderSettingsService {
     if (patch.name !== undefined) updateValues.name = patch.name;
     if (url !== undefined) updateValues.url = url;
     if (patch.apiKey !== undefined) updateValues.apiKey = patch.apiKey;
-    if (patch.url !== undefined || patch.apiKey !== undefined) {
+    if (patch.address !== undefined || patch.apiKey !== undefined) {
       updateValues.lastTestOk = null;
       updateValues.lastTestAt = null;
       updateValues.lastTestError = null;

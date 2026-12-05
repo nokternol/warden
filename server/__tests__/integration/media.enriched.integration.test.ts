@@ -27,6 +27,7 @@ import type { ReportedFacts } from '@server/modules/providers';
 import { createMockConfig } from '@tests/factories';
 import { browsePath, createApiClient, expectSuccessResponse } from '@tests/helpers/api';
 import { refreshCatalog, seedFacts } from '@tests/helpers/library';
+import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
 import { and, eq } from 'drizzle-orm';
 import express, { type Express } from 'express';
@@ -121,7 +122,7 @@ describe('Media browse — enriched predicates', () => {
     await container.cradle.providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr',
-      url: 'http://localhost:7878',
+      ...serviceAt('http://localhost:7878'),
       apiKey: 'fake-key',
     });
 

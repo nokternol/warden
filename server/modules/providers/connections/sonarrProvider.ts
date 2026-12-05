@@ -75,7 +75,7 @@ export class SonarrProvider extends BaseProviderConnection implements MediaActua
   static readonly catalogueEntry = {
     label: 'Sonarr',
     apiKeyRequired: true,
-    hostPlaceholder: 'http://localhost:8989',
+    defaultPort: 8989,
     apiPath: '/api/v3',
     capabilities: { source: 'series' },
   } as const satisfies ProviderTypeEntry;

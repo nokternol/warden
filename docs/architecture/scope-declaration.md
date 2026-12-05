@@ -96,11 +96,10 @@ order is the display order; the factory indexes the same map by every `MetadataP
 without a class fails to compile. `GET /api/providers/types` sends each entry's descriptor fields, never
 its capabilities. The connection probe reads `apiPath` from the catalogue.
 
-A stored provider URL is the host the user enters with the type's `apiPath` appended. The server
-makes that join, once, when it checks the host (`addressOf` in
-[`providerInput.ts`](ref:path:server/modules/providers/providerInput.ts)); the forms send the host as
-typed. [`contract/providerUrl.ts`](ref:path:contract/providerUrl.ts) holds the inverse, `hostOf`,
-which the provider card uses to show a saved provider's host again.
+A stored provider URL is the service address built from the parts the owner enters (scheme, machine,
+port, URL base) with the type's `apiPath` appended. The server builds it, once, in `addressOf` in
+[`providerInput.ts`](ref:path:server/modules/providers/providerInput.ts), and reads a saved URL back
+into parts with `partsOf`; the API carries parts both ways, so the forms never join or split an address.
 
 `GET /api/providers/types` projects the catalogue through the contract's `ProviderTypeDescriptorSchema`
 ([`contract/providers.ts`](ref:path:contract/providers.ts)), filtered to offered types. The client holds
@@ -108,11 +107,11 @@ no copy. [`useProviderTypes`](ref:path:src/hooks/useProviderTypes.ts) fetches th
 `descriptorFor` looks a type up in it:
 
 - [`AddProviderForm`](ref:path:src/components/AddProviderForm/index.tsx) offers exactly the served
-  types by label, starts on the first, appends the chosen type's `apiPath` on save, and fills in and
-  locks a `defaultUrl`. It asks for an API key where the type's `apiKeyRequired` says so, and shows the
-  type's `hostPlaceholder`. While the types load, or when none are served, it says so and disables Save.
+  types by label, starts on the first, and sends the address as parts; the port starts as the chosen
+  type's `defaultPort`, and a type with a `defaultUrl` shows no address fields. It asks for an API key
+  where the type's `apiKeyRequired` says so. While the types load, or when none are served, it says so and disables Save.
 - [`ProviderCard`](ref:path:src/components/ProviderCard/index.tsx) shows its type's label and
-  round-trips the host through `apiPath` when editing. It claims nothing about what a type makes
+  edits the address as parts, filled from the provider's `address`. It claims nothing about what a type makes
   filterable: the rules served say that. A row of a deferred type gets no descriptor: it shows its raw
   type.
 - The Providers page ([`src/pages/settings/index.page.tsx`](ref:path:src/pages/settings/index.page.tsx))

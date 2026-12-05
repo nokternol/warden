@@ -22,6 +22,7 @@ function makeProvider(overrides: Partial<ProviderSummary> = {}): ProviderSummary
     type: 'RADARR',
     name: 'Radarr Main',
     url: 'http://localhost:7878/api/v3',
+    address: { scheme: 'http', machine: 'localhost', port: 7878 },
     apiKey: '***',
     settings: null,
     isActive: true,

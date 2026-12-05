@@ -15,6 +15,7 @@ import { getChildLogger, keepOutOfLogs } from '@server/kernel/logger';
 import { ProviderSettingsService } from '@server/modules/providers/providerSettingsService';
 import { providerSettingsCollaborators } from '@tests/helpers/collaborators';
 import { linesWritten } from '@tests/helpers/logLines';
+import { serviceAt } from '@tests/helpers/providerAddress';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const testConfig: AppConfig = {
@@ -56,7 +57,7 @@ describe('ProviderSettingsService', () => {
     await service.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr 4K',
-      url: 'http://localhost:7878',
+      ...serviceAt('http://localhost:7878'),
       apiKey: 'secret-key',
     });
 
@@ -68,7 +69,6 @@ describe('ProviderSettingsService', () => {
     await service.create({
       type: MetadataProviderType.TVMAZE,
       name: 'TVMaze',
-      url: 'https://api.tvmaze.com',
     });
 
     const [row] = await service.list();
@@ -83,7 +83,7 @@ describe('ProviderSettingsService', () => {
     const result = await service.create({
       type: MetadataProviderType.SONARR,
       name: 'Sonarr Main',
-      url: 'http://localhost:8989',
+      ...serviceAt('http://localhost:8989'),
       apiKey: 'abc123',
     });
 
@@ -98,7 +98,7 @@ describe('ProviderSettingsService', () => {
     const result = await service.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr',
-      url: 'http://localhost:7878',
+      ...serviceAt('http://localhost:7878'),
     });
 
     expect(result.isActive).toBe(true);
@@ -112,14 +112,12 @@ describe('ProviderSettingsService', () => {
     await service.create({
       type: MetadataProviderType.TMDB,
       name: 'TMDB',
-      url: 'http://tmdb1',
     });
 
     await expect(
       service.create({
         type: MetadataProviderType.TMDB,
         name: 'TMDB 2',
-        url: 'http://tmdb2',
       })
     ).rejects.toThrow(ValidationError);
   });
@@ -128,14 +126,14 @@ describe('ProviderSettingsService', () => {
     await service.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr 1080p',
-      url: 'http://radarr1:7878',
+      ...serviceAt('http://radarr1:7878'),
     });
 
     await expect(
       service.create({
         type: MetadataProviderType.RADARR,
         name: 'Radarr 4K',
-        url: 'http://radarr2:7878',
+        ...serviceAt('http://radarr2:7878'),
       })
     ).resolves.toMatchObject({ isActive: true });
   });
@@ -144,14 +142,14 @@ describe('ProviderSettingsService', () => {
     await service.create({
       type: MetadataProviderType.SONARR,
       name: 'Sonarr',
-      url: 'http://sonarr1:8989',
+      ...serviceAt('http://sonarr1:8989'),
     });
 
     await expect(
       service.create({
         type: MetadataProviderType.SONARR,
         name: 'Sonarr 4K',
-        url: 'http://sonarr2:8989',
+        ...serviceAt('http://sonarr2:8989'),
       })
     ).resolves.toMatchObject({ isActive: true });
   });
@@ -164,12 +162,10 @@ describe('ProviderSettingsService', () => {
     await service.create({
       type: MetadataProviderType.TMDB,
       name: 'Active TMDB',
-      url: 'http://tmdb1',
     });
     const inactive = await service.create({
       type: MetadataProviderType.TMDB,
       name: 'Spare TMDB',
-      url: 'http://tmdb2',
       isActive: false,
     });
 
@@ -180,12 +176,12 @@ describe('ProviderSettingsService', () => {
     await service.create({
       type: MetadataProviderType.RADARR,
       name: 'Active Radarr',
-      url: 'http://radarr1:7878',
+      ...serviceAt('http://radarr1:7878'),
     });
     const inactive = await service.create({
       type: MetadataProviderType.RADARR,
       name: 'Spare Radarr',
-      url: 'http://radarr2:7878',
+      ...serviceAt('http://radarr2:7878'),
       isActive: false,
     });
 
@@ -198,7 +194,6 @@ describe('ProviderSettingsService', () => {
     const active = await service.create({
       type: MetadataProviderType.TMDB,
       name: 'Active TMDB',
-      url: 'http://tmdb1',
     });
 
     const result = await service.update(active.id, { isActive: true, name: 'Renamed' });
@@ -211,43 +206,18 @@ describe('ProviderSettingsService', () => {
     const created = await service.create({
       type: MetadataProviderType.RADARR,
       name: 'Old Name',
-      url: 'http://old:7878',
+      ...serviceAt('http://old:7878'),
       apiKey: 'key',
     });
 
     const updated = await service.update(created.id, {
       name: 'New Name',
-      url: 'http://new:7878',
+      ...serviceAt('http://new:7878'),
     });
 
     expect(updated.name).toBe('New Name');
     expect(updated.url).toBe('http://new:7878/api/v3');
     expect(updated.apiKey).toBe('***');
-  });
-
-  describe('the address as the owner typed it', () => {
-    const typed = '  http://h:7878/ ';
-    const stored = 'http://h:7878/api/v3';
-
-    it('stores a new provider’s address without the spaces and slashes around it, then the type’s API path', async () => {
-      const saved = await service.create({
-        type: MetadataProviderType.RADARR,
-        name: 'Radarr',
-        url: typed,
-      });
-      expect(saved.url).toBe(stored);
-      expect((await service.findById(saved.id)).url).toBe(stored);
-    });
-
-    it('stores a changed address the same way', async () => {
-      const saved = await service.create({
-        type: MetadataProviderType.RADARR,
-        name: 'Radarr',
-        url: 'http://old:7878',
-      });
-      const updated = await service.update(saved.id, { url: typed });
-      expect(updated.url).toBe(stored);
-    });
   });
 
   describe('an address or key a connection could not use', () => {
@@ -256,18 +226,18 @@ describe('ProviderSettingsService', () => {
     const draft = {
       type: MetadataProviderType.RADARR,
       name: 'Test',
-      url: 'http://h:7878',
+      ...serviceAt('http://h:7878'),
     };
 
     it.each([
-      { type: MetadataProviderType.RADARR, url: 'http://h:7878' },
-      { type: MetadataProviderType.PLEX, url: 'http://h:32400' },
+      { type: MetadataProviderType.RADARR, host: 'http://h:7878' },
+      { type: MetadataProviderType.PLEX, host: 'http://h:32400' },
     ])(
       'refuses to add a $type provider with a key a header cannot carry, saving nothing',
-      async ({ type, url }) => {
-        await expect(service.create({ ...draft, type, url, apiKey: CURLY })).rejects.toThrow(
-          KEY_MESSAGE
-        );
+      async ({ type, host }) => {
+        await expect(
+          service.create({ ...draft, type, ...serviceAt(host), apiKey: CURLY })
+        ).rejects.toThrow(KEY_MESSAGE);
         expect(await service.list()).toEqual([]);
       }
     );
@@ -285,35 +255,6 @@ describe('ProviderSettingsService', () => {
       );
     });
 
-    it.each([
-      {
-        why: 'cannot be parsed',
-        url: 'http://h:78a78',
-        message:
-          "This address can't be used. Check it is a full web address, like http://host:port.",
-      },
-      ...['localhost:7878', 'htp://h:7878', 'ftp://h:7878', 'http://'].map((url) => ({
-        why: `is not a web address (${url})`,
-        url,
-        message:
-          "This address can't be used. Check it is a full web address, like http://host:port.",
-      })),
-      {
-        why: 'holds a username and password',
-        url: 'http://owner:p4ss@h:7878',
-        message: 'This address contains a username and password. Remove them from the address.',
-      },
-    ])(
-      'refuses to add, or change a provider to, an address that $why',
-      async ({ url, message }) => {
-        await expect(service.create({ ...draft, url })).rejects.toThrow(message);
-        expect(await service.list()).toEqual([]);
-        const saved = await service.create(draft);
-        await expect(service.update(saved.id, { url })).rejects.toThrow(message);
-        expect((await service.findById(saved.id)).url).toBe('http://h:7878/api/v3');
-      }
-    );
-
     it('accepts a key with accented letters and a valid address', async () => {
       const saved = await service.create({ ...draft, apiKey: 'café' });
       expect((await service.findById(saved.id)).apiKey).toBe('café');
@@ -322,7 +263,12 @@ describe('ProviderSettingsService', () => {
     it('renames a provider whose saved key a header cannot carry, without checking the key', async () => {
       const [row] = await getDb()
         .insert(metadataProviders)
-        .values({ ...draft, apiKey: CURLY })
+        .values({
+          type: draft.type,
+          name: draft.name,
+          url: 'http://h:7878/api/v3',
+          apiKey: CURLY,
+        })
         .returning();
       const renamed = await service.update(row.id, { name: 'Renamed' });
       expect(renamed.name).toBe('Renamed');
@@ -341,7 +287,7 @@ describe('ProviderSettingsService', () => {
     const created = await service.create({
       type: MetadataProviderType.PLEX,
       name: 'Plex',
-      url: 'http://localhost:32400',
+      ...serviceAt('http://localhost:32400'),
     });
 
     await service.delete(created.id);
@@ -358,13 +304,13 @@ describe('ProviderSettingsService', () => {
     await service.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr',
-      url: 'http://localhost:7878',
+      ...serviceAt('http://localhost:7878'),
       apiKey: 'real-key',
     });
     await service.create({
       type: MetadataProviderType.SONARR,
       name: 'Sonarr',
-      url: 'http://localhost:8989',
+      ...serviceAt('http://localhost:8989'),
       apiKey: 'sonarr-key',
     });
 
@@ -379,7 +325,7 @@ describe('ProviderSettingsService', () => {
     await service.create({
       type: MetadataProviderType.RADARR,
       name: 'Disabled Radarr',
-      url: 'http://localhost:7878',
+      ...serviceAt('http://localhost:7878'),
       apiKey: 'key',
       isActive: false,
     });
@@ -392,13 +338,13 @@ describe('ProviderSettingsService', () => {
     await service.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr 1080p',
-      url: 'http://radarr1:7878',
+      ...serviceAt('http://radarr1:7878'),
       apiKey: 'key1',
     });
     await service.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr 4K',
-      url: 'http://radarr2:7878',
+      ...serviceAt('http://radarr2:7878'),
       apiKey: 'key2',
       isActive: false,
     });
@@ -418,7 +364,7 @@ describe('ProviderSettingsService', () => {
     const result = await service.create({
       type: MetadataProviderType.RADARR,
       name: 'Date Test',
-      url: 'http://localhost:7878',
+      ...serviceAt('http://localhost:7878'),
     });
     const afterMs = Date.now() + 1000; // +1 s to absorb clock skew
 
@@ -434,7 +380,7 @@ describe('ProviderSettingsService', () => {
     await service.create({
       type: MetadataProviderType.SONARR,
       name: 'Date List Test',
-      url: 'http://localhost:8989',
+      ...serviceAt('http://localhost:8989'),
     });
 
     const [row] = await service.list();
@@ -447,7 +393,7 @@ describe('ProviderSettingsService', () => {
     const created = await service.create({
       type: MetadataProviderType.PLEX,
       name: 'Plex Date Test',
-      url: 'http://localhost:32400',
+      ...serviceAt('http://localhost:32400'),
     });
 
     const found = await service.findById(created.id);
@@ -460,7 +406,6 @@ describe('ProviderSettingsService', () => {
     await service.create({
       type: MetadataProviderType.TMDB,
       name: 'TMDB Date Test',
-      url: 'https://api.themoviedb.org',
       apiKey: 'tmdb-key',
     });
 
@@ -474,7 +419,7 @@ describe('ProviderSettingsService', () => {
     const created = await service.create({
       type: MetadataProviderType.SONARR,
       name: 'Before Update',
-      url: 'http://localhost:8989',
+      ...serviceAt('http://localhost:8989'),
     });
 
     const updated = await service.update(created.id, { name: 'After Update' });
@@ -502,7 +447,7 @@ describe('ProviderSettingsService', () => {
     await withBus.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr',
-      url: 'http://localhost:7878',
+      ...serviceAt('http://localhost:7878'),
     });
 
     expect(listener).toHaveBeenCalledTimes(1);
@@ -518,7 +463,7 @@ describe('ProviderSettingsService', () => {
     const created = await withBus.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr',
-      url: 'http://localhost:7878',
+      ...serviceAt('http://localhost:7878'),
     });
     const listener = vi.fn();
     events.on('provider:changed', listener);
@@ -540,7 +485,7 @@ describe('ProviderSettingsService', () => {
       await service.create({
         type: MetadataProviderType.RADARR,
         name: 'Radarr',
-        url: 'http://localhost:7878',
+        ...serviceAt('http://localhost:7878'),
         apiKey: 'new-saved-key',
       });
 
@@ -552,7 +497,7 @@ describe('ProviderSettingsService', () => {
       const saved = await service.create({
         type: MetadataProviderType.RADARR,
         name: 'Radarr',
-        url: 'http://localhost:7878',
+        ...serviceAt('http://localhost:7878'),
         apiKey: 'first-key',
       });
       await service.update(saved.id, { apiKey: 'changed-key' });

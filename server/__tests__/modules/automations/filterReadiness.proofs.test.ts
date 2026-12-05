@@ -38,6 +38,7 @@ import { executorCollaborators, providerSettingsCollaborators } from '@tests/hel
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
 import { seedFacts } from '@tests/helpers/library';
 import { libraryCacheHolding, libraryCacheOver } from '@tests/helpers/library';
+import { serviceAt } from '@tests/helpers/providerAddress';
 import { desc, eq } from 'drizzle-orm';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -107,7 +108,7 @@ describe('filter readiness, as automations see it', () => {
     return providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr',
-      url: `${RADARR_URL}`,
+      ...serviceAt(RADARR_URL),
       apiKey: 'test-key',
       settings: { enabledTasks: ['unmonitorMovie'] },
     });
@@ -260,7 +261,7 @@ describe('filter readiness, as automations see it', () => {
       await providerSettingsService.create({
         type: MetadataProviderType.SONARR,
         name: 'Sonarr',
-        url: 'http://localhost:8989',
+        ...serviceAt('http://localhost:8989'),
         apiKey: 'k',
       });
       const query = await mediaQueryService.create({
@@ -306,13 +307,13 @@ describe('a non-source actuator whose query names a source instance', () => {
     const radarr = await providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr',
-      url: `${RADARR_URL}`,
+      ...serviceAt(RADARR_URL),
       apiKey: 'k',
     });
     const plex = await providerSettingsService.create({
       type: MetadataProviderType.PLEX,
       name: 'Plex',
-      url: 'http://localhost:32400',
+      ...serviceAt('http://localhost:32400'),
       apiKey: 'plex-token',
       settings: { enabledTasks: ['deleteFromLibrary'] },
     });
@@ -439,7 +440,7 @@ describe('a non-source actuator whose query names a source instance', () => {
     const sonarr = await providerSettingsService.create({
       type: MetadataProviderType.SONARR,
       name: 'Sonarr',
-      url: 'http://localhost:8989',
+      ...serviceAt('http://localhost:8989'),
       apiKey: 'k',
     });
     const include = await mediaQueryService.create({

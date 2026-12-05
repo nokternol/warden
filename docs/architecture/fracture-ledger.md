@@ -845,8 +845,9 @@ Earlier entries in this ledger use the names that were current when they healed 
   which answers with one kind (`KeyRefused`, `ErrorAnswer`, `NoAnswerInTime`, `Unreachable`,
   `AnswerCutOff`, `UnreadableAnswer`, `Unexpected`), each carrying only what it knows. Only the
   network's own error is `Unreachable` or `AnswerCutOff`; anything else is `Unexpected`. A saved
-  address or key a call could not use is refused when the owner enters it (an address must be a
-  web address, trimmed, and is joined to the API path by the server's `addressOf`), before it is
+  address or key a call could not use is refused when the owner enters it (the address is built
+  from the parts the owner enters, each checked, and joined to the API path by the server's
+  `addressOf`), before it is
   saved or tested ([`providerInput.ts`](ref:path:server/modules/providers/providerInput.ts)), so it never
   reaches a call. The connection records the
   kind's message and details in one log line

@@ -23,6 +23,7 @@ import {
 } from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
 import { libraryCacheHolding, libraryCacheOver } from '@tests/helpers/library';
+import { serviceAt } from '@tests/helpers/providerAddress';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createRadarrMovie } from '../../../../tests/factories';
@@ -90,7 +91,7 @@ describe('AutomationExecutor writes to automation_runs', () => {
     const provider = await providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Test Radarr',
-      url: `${RADARR_URL}`,
+      ...serviceAt(RADARR_URL),
       apiKey: 'test-key',
       settings: { enabledTasks: ['unmonitorMovie', 'triggerSearch', 'deleteMovieWithFiles'] },
     });
@@ -124,7 +125,7 @@ describe('AutomationExecutor writes to automation_runs', () => {
     const provider = await providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Test Radarr',
-      url: `${RADARR_URL}`,
+      ...serviceAt(RADARR_URL),
       apiKey: 'test-key',
       settings: { enabledTasks: ['unmonitorMovie', 'triggerSearch', 'deleteMovieWithFiles'] },
     });
@@ -154,7 +155,7 @@ describe('AutomationExecutor writes to automation_runs', () => {
       const provider = await providerSettingsService.create({
         type: MetadataProviderType.RADARR,
         name: 'Test Radarr',
-        url: `${RADARR_URL}`,
+        ...serviceAt(RADARR_URL),
         apiKey: 'test-key',
         settings: { enabledTasks: ['unmonitorMovie'] },
       });

@@ -17,6 +17,7 @@ import {
 } from '@tests/helpers/api';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
 import { refreshCatalog } from '@tests/helpers/library';
+import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
 import express, { type Express } from 'express';
 import { http, HttpResponse } from 'msw';
@@ -95,13 +96,13 @@ describe('Browse speaks the save encoding', () => {
     ({ id: radarrId } = await container.cradle.providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr',
-      url: `${RADARR_URL}`,
+      ...serviceAt(RADARR_URL),
       apiKey: 'test-api-key',
     }));
     await container.cradle.providerSettingsService.create({
       type: MetadataProviderType.SONARR,
       name: 'Sonarr',
-      url: `${SONARR_URL}`,
+      ...serviceAt(SONARR_URL),
       apiKey: 'test-api-key',
     });
 

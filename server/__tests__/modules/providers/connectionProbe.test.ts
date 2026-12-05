@@ -3,6 +3,7 @@ import { MetadataProviderType } from '@server/database/schema';
 import logger from '@server/kernel/logger';
 import { probeConnection } from '@server/modules/providers/connectionProbe';
 import { ProviderFactory } from '@server/modules/providers/providerFactory';
+import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -33,34 +34,46 @@ describe('probeConnection', () => {
 
     await probeConnection(factory, {
       type: MetadataProviderType.RADARR,
-      url: 'http://h:7878/radarr',
+      ...serviceAt('http://h:7878/radarr'),
       apiKey: 'k',
     });
     await probeConnection(factory, {
       type: MetadataProviderType.PLEX,
-      url: 'http://h:32400',
+      ...serviceAt('http://h:32400'),
       apiKey: 'tok',
     });
 
     expect(seen).toEqual(['k', 'tok']);
   });
 
-  it('tests at the address with the spaces and trailing slashes around it removed', async () => {
+  it('tests at the address saving the same parts would store: normalised, then the type’s API path', async () => {
     const seen: string[] = [];
     server.use(
-      http.get('http://h:32400/library/sections', ({ request }) => {
+      http.get('http://h:7878/radarr/api/v3/system/status', ({ request }) => {
         seen.push(request.url);
-        return HttpResponse.json({ MediaContainer: {} });
+        return HttpResponse.json({ version: '5' });
       })
     );
 
     await probeConnection(factory, {
-      type: MetadataProviderType.PLEX,
-      url: '  http://h:32400/ ',
-      apiKey: 'tok',
+      type: MetadataProviderType.RADARR,
+      address: { scheme: 'http', machine: ' h ', port: 7878, urlBase: ' radarr/ ' },
+      apiKey: 'k',
     });
 
-    expect(seen).toEqual(['http://h:32400/library/sections']);
+    expect(seen).toEqual(['http://h:7878/radarr/api/v3/system/status?apikey=k']);
+  });
+
+  it('refuses a part that cannot be used, contacting nothing', async () => {
+    await expect(
+      probeConnection(factory, {
+        type: MetadataProviderType.RADARR,
+        address: { scheme: 'http', machine: 'h:7878' },
+        apiKey: 'k',
+      })
+    ).rejects.toThrow(
+      "Enter only the machine's name or IP address, like nas or 192.168.1.10. Use the other fields for the rest."
+    );
   });
 
   it('resolves for TVMAZE without making any outbound HTTP call', async () => {
@@ -69,7 +82,7 @@ describe('probeConnection', () => {
     server.events.on('request:start', listener);
 
     await expect(
-      probeConnection(factory, { type: MetadataProviderType.TVMAZE, url: 'https://api.tvmaze.com' })
+      probeConnection(factory, { type: MetadataProviderType.TVMAZE })
     ).resolves.toBeUndefined();
 
     server.events.removeListener('request:start', listener);
@@ -81,7 +94,7 @@ describe('probeConnection', () => {
       await expect(
         probeConnection(factory, {
           type: MetadataProviderType.PLEX,
-          url: 'http://plex.local:32400',
+          ...serviceAt('http://plex.local:32400'),
         })
       ).rejects.toThrow(/Enter the API key/);
     });
@@ -96,7 +109,7 @@ describe('probeConnection', () => {
       await expect(
         probeConnection(factory, {
           type: MetadataProviderType.PLEX,
-          url: 'http://plex.local:32400',
+          ...serviceAt('http://plex.local:32400'),
           apiKey: 'bad',
         })
       ).rejects.toThrow('Plex refused this API key');
@@ -106,7 +119,7 @@ describe('probeConnection', () => {
       await expect(
         probeConnection(factory, {
           type: MetadataProviderType.PLEX,
-          url: 'http://127.0.0.1:2',
+          ...serviceAt('http://127.0.0.1:2'),
           apiKey: 'tok',
         })
       ).rejects.toThrow("Couldn't reach Plex at this address");
@@ -119,7 +132,7 @@ describe('probeConnection', () => {
       await expect(
         probeConnection(factory, {
           type: MetadataProviderType.SEERR,
-          url: 'http://seerr.local',
+          ...serviceAt('http://seerr.local'),
           apiKey: 'k',
         })
       ).rejects.toThrow('Seerr answered with an error (500)');
@@ -152,7 +165,7 @@ describe('probeConnection', () => {
       await expect(
         probeConnection(factory, {
           type: MetadataProviderType.PLEX,
-          url: 'http://plex.local:32400',
+          ...serviceAt('http://plex.local:32400'),
           apiKey: CURLY,
         })
       ).rejects.toThrow("Plex's API key has characters that can't be sent. Copy it again.");
@@ -163,49 +176,11 @@ describe('probeConnection', () => {
       await expect(
         probeConnection(
           factory,
-          { type: MetadataProviderType.PLEX, url: 'http://plex.local:32400' },
+          { type: MetadataProviderType.PLEX, ...serviceAt('http://plex.local:32400') },
           savedPlex
         )
       ).rejects.toThrow(
         "Living room Plex's API key has characters that can't be sent. Copy it again."
-      );
-      expect(reached).toEqual([]);
-    });
-
-    it('refuses an address that cannot be parsed', async () => {
-      await expect(
-        probeConnection(factory, {
-          type: MetadataProviderType.RADARR,
-          url: 'http://h:78a78',
-          apiKey: 'k',
-        })
-      ).rejects.toThrow(
-        "This address can't be used. Check it is a full web address, like http://host:port."
-      );
-      expect(reached).toEqual([]);
-    });
-
-    it.each(['localhost:7878', 'htp://h:7878', 'ftp://h:7878', 'http://', 'http:/h:7878'])(
-      'refuses %s, which is not a full web address',
-      async (url) => {
-        await expect(
-          probeConnection(factory, { type: MetadataProviderType.RADARR, url, apiKey: 'k' })
-        ).rejects.toThrow(
-          "This address can't be used. Check it is a full web address, like http://host:port."
-        );
-        expect(reached).toEqual([]);
-      }
-    );
-
-    it('refuses an address holding a username and password', async () => {
-      await expect(
-        probeConnection(factory, {
-          type: MetadataProviderType.RADARR,
-          url: 'http://owner:p4ss@h:7878',
-          apiKey: 'k',
-        })
-      ).rejects.toThrow(
-        'This address contains a username and password. Remove them from the address.'
       );
       expect(reached).toEqual([]);
     });
@@ -219,7 +194,7 @@ describe('probeConnection', () => {
       await expect(
         probeConnection(factory, {
           type: MetadataProviderType.PLEX,
-          url: 'http://plex.local:32400',
+          ...serviceAt('http://plex.local:32400'),
           apiKey: 'café',
         })
       ).resolves.toBeUndefined();
@@ -247,7 +222,7 @@ describe('probeConnection', () => {
     await expect(
       probeConnection(factory, {
         type: MetadataProviderType.RADARR,
-        url: 'http://radarr.local:7878',
+        ...serviceAt('http://radarr.local:7878'),
         apiKey: 'secret-key',
       })
     ).rejects.toThrow('Radarr refused this API key');

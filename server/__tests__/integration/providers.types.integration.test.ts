@@ -71,14 +71,14 @@ describe('GET /api/providers/types', () => {
       type: 'RADARR',
       label: 'Radarr',
       apiKeyRequired: true,
-      hostPlaceholder: 'http://localhost:7878',
+      defaultPort: 7878,
       apiPath: '/api/v3',
     });
     expect(byType('PLEX')).toEqual({
       type: 'PLEX',
       label: 'Plex',
       apiKeyRequired: true,
-      hostPlaceholder: 'http://localhost:32400',
+      defaultPort: 32400,
       apiPath: '',
     });
   });

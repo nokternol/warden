@@ -19,6 +19,7 @@ import { createRadarrMovie } from '@tests/factories';
 import { createApiClient, expectErrorResponse, expectSuccessResponse } from '@tests/helpers/api';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
 import { refreshCatalog } from '@tests/helpers/library';
+import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
 import { eq } from 'drizzle-orm';
 import express, { type Express } from 'express';
@@ -68,7 +69,7 @@ describe('GET /api/media-queries/:id/preview', () => {
     await container.cradle.providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr',
-      url: `${RADARR_URL}`,
+      ...serviceAt(RADARR_URL),
       apiKey: 'test-api-key',
     });
 
@@ -160,7 +161,7 @@ describe('GET /api/media-queries/:id/preview — a title held by two instances',
       const { id } = await cradle.providerSettingsService.create({
         type: MetadataProviderType.RADARR,
         name,
-        url: `${url}`,
+        ...serviceAt(url),
         apiKey: 'k',
       });
       radarrB = id;

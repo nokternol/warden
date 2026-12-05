@@ -6,6 +6,7 @@ import { EnrichmentJobFactory } from '@server/modules/media/enrichmentJobFactory
 import { ProviderSettingsService } from '@server/modules/providers';
 import { ProviderFactory } from '@server/modules/providers/providerFactory';
 import { providerSettingsCollaborators } from '@tests/helpers/collaborators';
+import { serviceAt } from '@tests/helpers/providerAddress';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { server } from '../../../../tests/mocks/server';
@@ -58,7 +59,7 @@ describe('EnrichmentJobFactory', () => {
     await providerSettingsService.create({
       type: MetadataProviderType.TAUTULLI,
       name: 'Test Tautulli',
-      url: TAUTULLI_URL,
+      ...serviceAt(TAUTULLI_URL),
       apiKey: 'tautulli-key',
     });
     const [identity] = await db
@@ -95,7 +96,7 @@ describe('EnrichmentJobFactory', () => {
     await providerSettingsService.create({
       type: MetadataProviderType.JELLYFIN,
       name: 'Test Jellyfin',
-      url: JELLYFIN_URL,
+      ...serviceAt(JELLYFIN_URL),
       apiKey: 'jellyfin-key',
       settings: { userId: 'test-user-id' },
     });

@@ -18,6 +18,7 @@ import { createApiClient, expectErrorResponse, expectSuccessResponse } from '@te
 import { providerSettingsCollaborators } from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
 import { refreshCatalog } from '@tests/helpers/library';
+import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
 import express, { type Express } from 'express';
 import { http, HttpResponse } from 'msw';
@@ -55,7 +56,7 @@ describe('POST /api/automations/preview', () => {
     }).create({
       type: MetadataProviderType.RADARR,
       name: 'Test Radarr',
-      url: RADARR_HOST,
+      ...serviceAt(RADARR_HOST),
       apiKey: 'test-key',
       settings: { enabledTasks: ['deleteMovieWithFiles'] },
     });

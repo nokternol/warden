@@ -22,6 +22,7 @@ import { createRadarrMovie } from '@tests/factories';
 import { executorCollaborators, providerSettingsCollaborators } from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
 import { libraryCacheHolding } from '@tests/helpers/library';
+import { serviceAt } from '@tests/helpers/providerAddress';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const testConfig = {
@@ -60,14 +61,14 @@ describe('runs act on the titles their conditions select', () => {
     const a = await providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr A',
-      url: 'http://localhost:7878',
+      ...serviceAt('http://localhost:7878'),
       apiKey: 'k',
       settings: { enabledTasks: ['deleteMovieWithFiles'] },
     });
     const b = await providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr B',
-      url: 'http://localhost:7879',
+      ...serviceAt('http://localhost:7879'),
       apiKey: 'k',
     });
     return { a: a.id, b: b.id };

@@ -11,6 +11,7 @@ import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createProvidersProcedures } from '@server/modules/providers';
 import { createMockConfig } from '@tests/factories';
+import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
 import express, { type Express } from 'express';
 import type { NextFunction, Request, Response } from 'express';
@@ -76,10 +77,43 @@ describe('GET /api/providers/test', () => {
 
     const res = await request(authedApp)
       .get('/api/providers/test')
-      .query({ type: MetadataProviderType.SEERR, url: SEERR_URL, apiKey: 'k' });
+      .query({ type: MetadataProviderType.SEERR, ...serviceAt(SEERR_URL), apiKey: 'k' });
 
     expect(res.status).toBe(200);
   });
+
+  it('tests a service with an empty port field as one with no port', async () => {
+    const host = 'http://seerr-noport.local';
+    server.use(http.get(`${host}/api/v1/auth/me`, () => HttpResponse.json({ status: 'ok' })));
+
+    const res = await request(authedApp)
+      .get('/api/providers/test')
+      .query({
+        type: MetadataProviderType.SEERR,
+        address: { scheme: 'http', machine: 'seerr-noport.local', port: '' },
+        apiKey: 'k',
+      });
+
+    expect(res.body.data).toEqual({ ok: true });
+  });
+
+  it.each(['0x1F90', '1e3', '8080.0', '80 80'])(
+    'refuses the port field %j, which is not written as a whole number',
+    async (port) => {
+      const res = await request(authedApp)
+        .get('/api/providers/test')
+        .query({
+          type: MetadataProviderType.SEERR,
+          address: { scheme: 'http', machine: 'nas', port },
+          apiKey: 'k',
+        });
+
+      expect(res.body.data).toEqual({
+        ok: false,
+        error: 'The port must be a number from 1 to 65535.',
+      });
+    }
+  );
 
   it("probes with a saved provider's stored key when given its id", async () => {
     const SEERR_URL = 'http://seerr-stored.local';
@@ -92,11 +126,20 @@ describe('GET /api/providers/test', () => {
     );
     const created = await request(authedApp)
       .post('/api/providers')
-      .send({ type: MetadataProviderType.SEERR, name: 'Seerr', url: SEERR_URL, apiKey: 'stored' });
+      .send({
+        type: MetadataProviderType.SEERR,
+        name: 'Seerr',
+        ...serviceAt(SEERR_URL),
+        apiKey: 'stored',
+      });
 
     const res = await request(authedApp)
       .get('/api/providers/test')
-      .query({ type: MetadataProviderType.SEERR, url: SEERR_URL, id: created.body.data.id });
+      .query({
+        type: MetadataProviderType.SEERR,
+        ...serviceAt(SEERR_URL),
+        id: created.body.data.id,
+      });
 
     expect(res.status).toBe(200);
     expect(seenKey).toBe('stored');
@@ -112,7 +155,11 @@ describe('GET /api/providers/test', () => {
     );
     const elsewhere = await request(authedApp)
       .get('/api/providers/test')
-      .query({ type: MetadataProviderType.SEERR, url: OTHER_URL, id: created.body.data.id });
+      .query({
+        type: MetadataProviderType.SEERR,
+        ...serviceAt(OTHER_URL),
+        id: created.body.data.id,
+      });
     expect(elsewhere.body.data.ok).toBe(false);
     expect(elsewhere.body.data.error).toMatch(/enter the api key/i);
     expect(contacted).toBe(false);
@@ -120,13 +167,15 @@ describe('GET /api/providers/test', () => {
 
   describe("a saved provider's last test", () => {
     async function saved(url: string) {
-      const created = await request(authedApp).post('/api/providers').send({
-        type: MetadataProviderType.SEERR,
-        name: 'Seerr',
-        url,
-        apiKey: 'stored',
-        isActive: false,
-      });
+      const created = await request(authedApp)
+        .post('/api/providers')
+        .send({
+          type: MetadataProviderType.SEERR,
+          name: 'Seerr',
+          ...serviceAt(url),
+          apiKey: 'stored',
+          isActive: false,
+        });
       return created.body.data.id as number;
     }
     async function lastTestOf(id: number) {
@@ -147,7 +196,7 @@ describe('GET /api/providers/test', () => {
 
       await request(authedApp)
         .get('/api/providers/test')
-        .query({ type: MetadataProviderType.SEERR, url, id });
+        .query({ type: MetadataProviderType.SEERR, ...serviceAt(url), id });
 
       const lastTest = await lastTestOf(id);
       expect(lastTest).toMatchObject({ ok: true, error: null });
@@ -164,37 +213,14 @@ describe('GET /api/providers/test', () => {
         .send({
           type: MetadataProviderType.RADARR,
           name: 'Radarr',
-          url: `${host}`,
+          ...serviceAt(host),
           apiKey: 'k',
         });
       const id = created.body.data.id as number;
 
       const res = await request(authedApp)
         .get('/api/providers/test')
-        .query({ type: MetadataProviderType.RADARR, url: host, id });
-
-      expect(res.body.data.ok).toBe(true);
-      expect(await lastTestOf(id)).toMatchObject({ ok: true });
-    });
-
-    it('is kept when the saved provider is tested by an address typed with spaces around it', async () => {
-      const host = 'http://radarr-padded.local:7878';
-      server.use(
-        http.get(`${host}/api/v3/system/status`, () => HttpResponse.json({ version: '5' }))
-      );
-      const created = await request(authedApp)
-        .post('/api/providers')
-        .send({
-          type: MetadataProviderType.RADARR,
-          name: 'Radarr',
-          url: `  ${host}/ `,
-          apiKey: 'k',
-        });
-      const id = created.body.data.id as number;
-
-      const res = await request(authedApp)
-        .get('/api/providers/test')
-        .query({ type: MetadataProviderType.RADARR, url: ` ${host} `, id });
+        .query({ type: MetadataProviderType.RADARR, ...serviceAt(host), id });
 
       expect(res.body.data.ok).toBe(true);
       expect(await lastTestOf(id)).toMatchObject({ ok: true });
@@ -207,7 +233,7 @@ describe('GET /api/providers/test', () => {
 
       await request(authedApp)
         .get('/api/providers/test')
-        .query({ type: MetadataProviderType.SEERR, url, id });
+        .query({ type: MetadataProviderType.SEERR, ...serviceAt(url), id });
 
       const lastTest = await lastTestOf(id);
       expect(lastTest.ok).toBe(false);
@@ -222,7 +248,7 @@ describe('GET /api/providers/test', () => {
 
       await request(authedApp)
         .get('/api/providers/test')
-        .query({ type: MetadataProviderType.SEERR, url: draft, apiKey: 'new', id });
+        .query({ type: MetadataProviderType.SEERR, ...serviceAt(draft), apiKey: 'new', id });
 
       expect(await lastTestOf(id)).toBeNull();
     });
@@ -237,7 +263,7 @@ describe('GET /api/providers/test', () => {
         .send({
           type: MetadataProviderType.RADARR,
           name: 'Radarr',
-          url: `${host}/radarr`,
+          ...serviceAt(`${host}/radarr`),
           apiKey: 'k',
           isActive: false,
         });
@@ -245,7 +271,7 @@ describe('GET /api/providers/test', () => {
 
       const res = await request(authedApp)
         .get('/api/providers/test')
-        .query({ type: MetadataProviderType.RADARR, url: `${host}/other`, id });
+        .query({ type: MetadataProviderType.RADARR, ...serviceAt(`${host}/other`), id });
 
       expect(res.body.data.ok).toBe(true);
       expect(await lastTestOf(id)).toBeNull();
@@ -257,11 +283,11 @@ describe('GET /api/providers/test', () => {
       const id = await saved(url);
       await request(authedApp)
         .get('/api/providers/test')
-        .query({ type: MetadataProviderType.SEERR, url, id });
+        .query({ type: MetadataProviderType.SEERR, ...serviceAt(url), id });
 
       await request(authedApp)
         .patch(`/api/providers/${id}`)
-        .send({ url: 'http://seerr-moved.local' });
+        .send({ ...serviceAt('http://seerr-moved.local') });
 
       expect(await lastTestOf(id)).toBeNull();
     });
@@ -275,7 +301,7 @@ describe('GET /api/providers/test', () => {
       .send({
         type: MetadataProviderType.JELLYFIN,
         name: 'Living room',
-        url,
+        ...serviceAt(url),
         apiKey: 'stored',
         settings: { userId: 'u-1' },
         isActive: false,
@@ -284,7 +310,7 @@ describe('GET /api/providers/test', () => {
 
     const res = await request(authedApp)
       .get('/api/providers/test')
-      .query({ type: MetadataProviderType.JELLYFIN, url, id: created.body.data.id });
+      .query({ type: MetadataProviderType.JELLYFIN, ...serviceAt(url), id: created.body.data.id });
 
     expect(res.body.data.ok).toBe(true);
     expect(create).toHaveBeenCalledWith(
@@ -304,18 +330,20 @@ describe('GET /api/providers/test', () => {
     const listener = ({ request: upstream }: { request: globalThis.Request }) => {
       if (upstream.url.startsWith(url)) contacted.push(upstream.url);
     };
-    const created = await request(authedApp).post('/api/providers').send({
-      type: MetadataProviderType.SEERR,
-      name: 'Seerr',
-      url,
-      apiKey: 'stored',
-      isActive: false,
-    });
+    const created = await request(authedApp)
+      .post('/api/providers')
+      .send({
+        type: MetadataProviderType.SEERR,
+        name: 'Seerr',
+        ...serviceAt(url),
+        apiKey: 'stored',
+        isActive: false,
+      });
     server.events.on('request:start', listener);
 
     const res = await request(authedApp)
       .get('/api/providers/test')
-      .query({ type: MetadataProviderType.RADARR, url, id: created.body.data.id });
+      .query({ type: MetadataProviderType.RADARR, ...serviceAt(url), id: created.body.data.id });
 
     server.events.removeListener('request:start', listener);
     expect(res.status).toBe(400);
@@ -338,7 +366,7 @@ describe('GET /api/providers/test', () => {
 
     const res = await request(authedApp)
       .get('/api/providers/test')
-      .query({ type: MetadataProviderType.OMDB, url: OMDB_URL, apiKey: 'k' });
+      .query({ type: MetadataProviderType.OMDB, ...serviceAt(OMDB_URL), apiKey: 'k' });
 
     expect(res.status).toBe(400);
     expect(contacted).toBe(false);

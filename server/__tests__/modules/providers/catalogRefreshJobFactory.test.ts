@@ -12,6 +12,7 @@ import { ProviderSettingsService } from '@server/modules/providers/providerSetti
 import type { CatalogRefreshJobLike } from '@server/modules/system/systemTaskRunner';
 import { createRadarrMovie, createSonarrSeries } from '@tests/factories';
 import { providerSettingsCollaborators } from '@tests/helpers/collaborators';
+import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
 import { eq } from 'drizzle-orm';
 import { http, HttpResponse } from 'msw';
@@ -73,7 +74,7 @@ describe('CatalogRefreshJobFactory', () => {
     await providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Test Radarr',
-      url: `${RADARR_URL}`,
+      ...serviceAt(RADARR_URL),
       apiKey: 'test-api-key',
     });
     server.use(
@@ -153,7 +154,7 @@ describe('CatalogRefreshJobFactory', () => {
     await providerSettingsService.create({
       type: MetadataProviderType.PLEX,
       name: 'Test Plex',
-      url: PLEX_URL,
+      ...serviceAt(PLEX_URL),
       apiKey: 'plex-token',
     });
     await db.insert(mediaIdentity).values({ contentType: 'movie', tmdbId: 603, resolvedAt: 0 });
@@ -185,7 +186,7 @@ describe('CatalogRefreshJobFactory', () => {
     await providerSettingsService.create({
       type: MetadataProviderType.JELLYFIN,
       name: 'Test Jellyfin',
-      url: jellyfinUrl,
+      ...serviceAt(jellyfinUrl),
       apiKey: 'jf-token',
       settings: { userId: 'test-user-id' },
     });
@@ -215,7 +216,7 @@ describe('CatalogRefreshJobFactory', () => {
     await providerSettingsService.create({
       type: MetadataProviderType.SONARR,
       name: 'Test Sonarr',
-      url: `${SONARR_URL}`,
+      ...serviceAt(SONARR_URL),
       apiKey: 'test-api-key',
     });
     server.use(
