@@ -1,4 +1,4 @@
-# Vocabulary — the product's Ubiquitous Language
+# Glossary — the product's Ubiquitous Language
 
 The canonical name for each crystallized product concept, what it
 means, and where it binds in code. **The TypeScript type is the binding source of truth**; this table is

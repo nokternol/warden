@@ -22,9 +22,9 @@ A "provider" is really a configured external *system* (just connection config), 
 
 ## Ubiquitous Language
 The canonical name for each crystallized concept lives in
-[`docs/architecture/VOCABULARY.md`](ref:path:docs/architecture/VOCABULARY.md) — one table of settled
+[`GLOSSARY.md`](ref:path:GLOSSARY.md) — one table of settled
 names, meanings, and code bindings, plus the deprecated names to stop writing. **The TypeScript type is
-the binding source of truth**; the vocabulary doc is the discoverable index into it.
+the binding source of truth**; the glossary is the discoverable index into it.
 
 **Canonical names, abridged.** A query is persisted as `MediaQueryRecord` — "saved" is a state of a database entity, not a name, so there is no `SavedMediaQuery` concept. The query engine's input is `Conditions` (the included and excluded queries' filters) and its answer `SelectedTitle[]`. The service is `MediaQueryService` (cradle key `mediaQueryService`), the tables `media_queries` / `media_query_filter_values`, the provider base `BaseProviderConnection` (an HTTP/config base, not a role contract). The `/api/saved-queries` alias is gone — deleted in North Star Phase 0, the client speaks only the canonical `/api/media-queries`.
 

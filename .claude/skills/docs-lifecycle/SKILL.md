@@ -89,4 +89,4 @@ its own header; Phase 4 shipped; nobody deleted it until an explicit spring-clea
   Check it mechanically: `grep -n 'docs/intent/\|docs/in_progress/' docs/architecture/*.md` — zero hits
   outside `fracture-ledger.md`'s Healed entries (which cite unlinked, as historical narrative of a pot
   the subject doc *used to* live in, never as a pointer to consult).
-- `VOCABULARY.md` trends code-only too; not enforced here.
+- `GLOSSARY.md` (repo root) trends code-only too; not enforced here.

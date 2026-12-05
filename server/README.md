@@ -46,7 +46,7 @@ server/
 - [../docs/architecture/server-architecture.md](../docs/architecture/server-architecture.md)
   — the target design this layout implements: module boundaries, the dependency direction graph, and the
   dependency-cruiser check that enforces both
-- `docs/architecture/` — the product model (`warden-core-model.md`), settled names (`VOCABULARY.md`),
+- `docs/architecture/` — the product model (`warden-core-model.md`), settled names (`GLOSSARY.md` at the repo root),
   and the fracture ledger; read these before feature work
 - [TESTING.md](../TESTING.md) — testing architecture
 

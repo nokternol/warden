@@ -15,7 +15,7 @@ The MVP is done when all three of these hold for the deployed container:
    compiled, typechecked and covered by its existing tests, ready to be un-deferred (decision 7).
 3. **The system is simplified.** Simplified means low cognitive load. Each concept has **one name**
    and **one mechanism** across UI, API, code and docs, and no two of those contradict each other.
-   `VOCABULARY.md`'s glossary is the single list of names, fed by this plan's [Glossary](#glossary)
+   `GLOSSARY.md`'s glossary is the single list of names, fed by this plan's [Glossary](#glossary)
    as slices ship. Names are not test-enforced: wording is checked in review, and renamed types are
    proved complete by typecheck.
 
@@ -66,8 +66,8 @@ verified in G1**, and everything else of those kinds is declared deferred.
 ## Glossary
 
 One name per concept, everywhere. Settled names live in
-[`VOCABULARY.md`](../../architecture/VOCABULARY.md#glossary--one-name-per-concept). Each slice moves
-its decided-but-unbuilt rows into `VOCABULARY.md` when it ships; every row has shipped, so none are
+[`GLOSSARY.md`](../../../GLOSSARY.md#glossary--one-name-per-concept). Each slice moves
+its decided-but-unbuilt rows into `GLOSSARY.md` when it ships; every row has shipped, so none are
 pending.
 
 ## Destination scenario
@@ -134,12 +134,12 @@ principles become these acceptance checks on every UI slice:
 
 | # | Fracture | Evidence |
 |---|---|---|
-| F1 | **Automation verb model, stated three ways.** `VOCABULARY.md` says *Run Now / Disable / Archive, never Play/Pause*. The code says status `'paused'` with Pause/Play icons. `system-vs-user-automations.md` says *Pause/Resume/Delete*. | `automationService.ts:50`, `AutomationRow/index.tsx:6,165`, `automations.schemas.ts:72`, `useAutomations.ts:51,82` |
+| F1 | **Automation verb model, stated three ways.** `GLOSSARY.md` says *Run Now / Disable / Archive, never Play/Pause*. The code says status `'paused'` with Pause/Play icons. `system-vs-user-automations.md` says *Pause/Resume/Delete*. | `automationService.ts:50`, `AutomationRow/index.tsx:6,165`, `automations.schemas.ts:72`, `useAutomations.ts:51,82` |
 | F2 | **Movie/series has three spellings.** `ContentType` vs `MediaKind` (16 sites), the value `'show'` vs `/api/media/series`, `seriesSort`, `SERIES_PARAM_TO_KEY`, and UI copy "No series match". | `providers/roles.ts:101`, `filterRegistry.ts:11`, `media.routes.ts:33` |
 | F3 | **Three HTTP homes for providers and settings.** Provider CRUD lives at `/api/settings/providers` in a "transport-only" module, tasks at `/api/providers`, and system settings in an `appSettings` module **missing from `.dependency-cruiser.cjs`, so its boundaries are unenforced**. | `server/modules/index.ts`, `.dependency-cruiser.cjs:14`. **Healed by B3:** provider create/read/update/delete and the connection test are served at `/api/providers` from the providers module, the `settings` module is gone, and `boundaries.test.ts` fails when a module directory has no dependency rule (`appSettings` now has one). |
 | F4 | **Docs contradict code.** Core model: *"one active provider per type"* vs multi-instance sources, *"roles declared by the interfaces it `implements`"* vs adapter-bound roles, and an `addedBy=list` rule that doesn't exist. `precedence.ts` says `primaryMediaServer` "isn't built yet" while an unused `applyPrimaryMediaServer` exists. The implementation map says AutomationBuilder has no single-select parameter UI, but it does. The ledger cites the wrong path for `mediaQueryAdapters.ts`. Two intent docs link to missing files. The Dockerfile says `warden.db` vs config `maintainarr.db`. The README says port 5056 vs 5057. `INVENTORY.md` describes deleted files. | as cited |
-| F5 | **Rule vs filter used interchangeably.** `MediaRule`/`MEDIA_RULES`/`useMediaRules` beside `filterRegistry.ts`, `/api/filter-fields`, `FilterValue`, `MediaFilterBar` and the UI's "Add filter". | `filterRegistry.ts`, `useMediaRules.ts`. **Healed by B6:** the registry is `ruleRegistry.ts` and is served at `/api/rules`; a filter is `Filter { ruleKey, value }` with an instance-scoped value of `{ providerId?, ids }` (migration 0029 folded the `providerId` column into it), and the retired names are in `VOCABULARY.md`'s deprecated table. |
-| F6 | **"Saved queries"** in the live UI, a name `VOCABULARY.md` retired. | `pages/automations/index.page.tsx` |
+| F5 | **Rule vs filter used interchangeably.** `MediaRule`/`MEDIA_RULES`/`useMediaRules` beside `filterRegistry.ts`, `/api/filter-fields`, `FilterValue`, `MediaFilterBar` and the UI's "Add filter". | `filterRegistry.ts`, `useMediaRules.ts`. **Healed by B6:** the registry is `ruleRegistry.ts` and is served at `/api/rules`; a filter is `Filter { ruleKey, value }` with an instance-scoped value of `{ providerId?, ids }` (migration 0029 folded the `providerId` column into it), and the retired names are in `GLOSSARY.md`'s deprecated table. |
+| F6 | **"Saved queries"** in the live UI, a name `GLOSSARY.md` retired. | `pages/automations/index.page.tsx` |
 | F7 | **"Source" means four things:** the `MediaSource` role, an automation's include/exclude `MediaQuerySource`, `MediaQuerySpec.sources`, and a rule's `sourceProviders`. | `mediaQueryEngine.ts:27`, `filterRegistry.ts`. **Healed by B6:** "source" keeps the `MediaSource` role only. An automation has included and excluded `queries` (`AutomationQuery`, table `automation_queries` via migration 0028), a query spec holds `clauses`, and a rule lists its `providers`. |
 | F8 | **System automations are called "Tasks"** on the System page, while "Task" means a provider action everywhere else. Stories add "New Task" and "Active Tasks" for automations, plus "Collections". | `pages/system`, `*.stories.tsx` |
 | F9 | **The client re-declares the provider catalogue.** `PROVIDER_REGISTRY` lists 8 of the 10 types with hand-written labels and `filterCapabilities` strings, while the server's enum, factory and roles are the real authority. | `src/lib/provider-registry.ts`. **Healed by C5:** the server's provider-type catalogue (`providerCatalogue.ts`) is projected at `/api/providers/types`, the client derives the add-provider list, card labels, API paths, filter data and order from it, and `provider-registry.ts` plus the form's and card's per-type maps are deleted. |
@@ -358,7 +358,7 @@ names, so nothing is renamed twice.
 - **Expected end state:** one shared schema consumed by `automations.schemas.ts`, `automationService.ts` and
   `useAutomations.ts`, plus the migration.
 - **Deletes:** the four literal unions and the `Pause`/`Play` imports.
-- **Docs:** `VOCABULARY.md`'s verb row becomes *Run Now / Disable / Enable / Delete* (Archive stays
+- **Docs:** `GLOSSARY.md`'s verb row becomes *Run Now / Disable / Enable / Delete* (Archive stays
   in `docs/intent/automation-archive.md`). Correct `system-vs-user-automations.md`.
 
 **B2 · One name for movie/series** *(decision 8e)*
@@ -403,7 +403,7 @@ names, so nothing is renamed twice.
 - **Behaviours:**
   - With no `DB_PATH` set, the database is `./config/db/warden.db`.
   - Logs are written as `warden-*.log`, and Plex lists the app as Warden.
-- **Expected end state:** move the [Glossary](#glossary)'s built rows into `VOCABULARY.md` as
+- **Expected end state:** move the [Glossary](#glossary)'s built rows into `GLOSSARY.md` as
   documentation (no automated check reads it); the rows whose renames belong to later slices stay
   in the plan until those slices ship. Rename UI copy and stories as plain edits, verified in Ladle and
   `yarn dev`: Query not "Saved query", System automations not "Tasks", the Runs page at `/runs` not
@@ -417,7 +417,7 @@ names, so nothing is renamed twice.
 - **Behaviours:**
   - The retired code names (`filterRegistry`, `filterFields`, `FilterValueEntry`,
     `MediaQuerySource`, `querySources`, `sourceProviders`) are gone, and typecheck passes. They are
-    listed in `VOCABULARY.md`'s deprecated table.
+    listed in `GLOSSARY.md`'s deprecated table.
   - An automation's included and excluded queries survive the table rename intact.
   - A filter is exactly a rule key and a value. An instance-scoped value (tags, quality and language
     profiles) names the configured instance its ids belong to inside the value itself.
@@ -449,7 +449,7 @@ names, so nothing is renamed twice.
   to a new one.
 - **Deletes:** the column names `filterKey` and `media_identity.kind` from the schema and code.
   Migrations already applied keep their original text.
-- **Docs:** the ledger entry moves to Healed; `VOCABULARY.md` and the EAV/identity architecture docs
+- **Docs:** the ledger entry moves to Healed; `GLOSSARY.md` and the EAV/identity architecture docs
   name the new columns.
 - **As built:** migration 0037 renames both columns in place. The local variables, the `SourceCopy`
   field and the Plex and Jellyfin lookup tables that carried a content type under the name `kind` take
@@ -778,7 +778,7 @@ names, so nothing is renamed twice.
 - **Note:** `ActuatorTask.run(ids)` is batch-shaped and returns `void`, so the mapping records
   *targeted* items, and the run's status/error covers the batch. Per-item outcomes are post-MVP.
 - **Docs:** re-read `provider-roles-and-identity.md` and the `media_item`/Identity resolution rows in
-  `VOCABULARY.md`.
+  `GLOSSARY.md`.
 
 **D3 · Seerr is the one request-manager provider** *(decision 9a; after B5, C5)*
 - **Model:** Sonnet 5.5 (type consolidation with a data migration, guarded by typecheck).
@@ -796,7 +796,7 @@ names, so nothing is renamed twice.
   `ProviderFactory`. `SEERR` is removed from `contract/scope.ts`'s deferred provider types, which C5
   declared while `OVERSEERR` was the offered request manager. The connection class is `SeerrProvider`. Rule keys become `seerrRequestStatus`
   and `seerrHasIssue`. The migration rewrites provider rows, `media_query_filter_values` keys and
-  enrichment rows. The `OVERSEERR` names join `VOCABULARY.md`'s retired names.
+  enrichment rows. The `OVERSEERR` names join `GLOSSARY.md`'s retired names.
 - **Deletes:** the `seerrProvider.ts` re-export alias. The single class now carries the one name.
 - **Docs:** fold the provider e2e `seerr.md`/`overseerr.md` specs' status into the implementation
   map. Phase 9 is absorbed here.
@@ -958,7 +958,7 @@ names, so nothing is renamed twice.
      automation uses is refused with the reason.
   7. After an automation run changes titles, and after a provider is added, the Media page shows the
      change on its next load without waiting for the cache to expire.
-- Docs: move every fracture-ledger entry this plan opened to Healed. Update `VOCABULARY.md` and the
+- Docs: move every fracture-ledger entry this plan opened to Healed. Update `GLOSSARY.md` and the
   core model. Re-sequence the provider e2e implementation map under Post-MVP. Then run
   `graphify update .` and `link_doc_to_code.py --apply` for touched architecture docs.
 
