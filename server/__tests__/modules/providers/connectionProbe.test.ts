@@ -46,6 +46,36 @@ describe('probeConnection', () => {
     expect(seen).toEqual(['k', 'tok']);
   });
 
+  it('tests at the address saving the same parts would store: normalised, then the type’s API path', async () => {
+    const seen: string[] = [];
+    server.use(
+      http.get('http://h:7878/radarr/api/v3/system/status', ({ request }) => {
+        seen.push(request.url);
+        return HttpResponse.json({ version: '5' });
+      })
+    );
+
+    await probeConnection(factory, {
+      type: MetadataProviderType.RADARR,
+      address: { scheme: 'http', machine: ' h ', port: 7878, urlBase: ' radarr/ ' },
+      apiKey: 'k',
+    });
+
+    expect(seen).toEqual(['http://h:7878/radarr/api/v3/system/status?apikey=k']);
+  });
+
+  it('refuses a part that cannot be used, contacting nothing', async () => {
+    await expect(
+      probeConnection(factory, {
+        type: MetadataProviderType.RADARR,
+        address: { scheme: 'http', machine: 'h:7878' },
+        apiKey: 'k',
+      })
+    ).rejects.toThrow(
+      "Enter only the machine's name or IP address, like nas or 192.168.1.10. Use the other fields for the rest."
+    );
+  });
+
   it('resolves for TVMAZE without making any outbound HTTP call', async () => {
     const requests: string[] = [];
     const listener = ({ request }: { request: Request }) => requests.push(request.url);
