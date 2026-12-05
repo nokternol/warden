@@ -76,9 +76,16 @@ kept only when it tests that stored address. `partsOf` reads a saved address bac
 text without the API path, as scheme, machine, port and URL base), which every provider the API
 returns carries as `address` beside its `url`; a hosted type, or a saved address `addressOf` could not
 have built, has `address: null` and keeps its `url`. The stored `url` column is unchanged. The
-add-provider form and the provider card do not yet enter the parts separately: they hold one host
-text and turn it into parts with `addressOfHost` (`contract/providerUrl.ts`), a departure from the
-parts-only design that goes when the forms are built. A key a request header can't carry
+add-provider form and the provider card enter the parts in four fields (scheme, machine, port, URL
+base: [`ServiceAddressFields`](ref:path:src/components/ServiceAddressFields/index.tsx)) and send them
+as `address`, leaving out an empty port and an empty URL base; they never join or split an address.
+The port starts as the type's `defaultPort` and can be cleared, and a port sent as empty text is no
+port. The card fills its edit fields from the provider's `address`; when that is `null` for a
+self-hosted type, it shows the saved `url` as read-only text above empty fields, and saving needs
+parts. A hosted type shows no address fields and sends no address. The card tests a saved provider by
+its `id` and its `address` parts. A refusal from `addressOf` shows in the form in the words the server
+sent.
+A key a request header can't carry
 (checked as the HTTP library builds a header, for every service whether it sends its key in a header
 or the address) is refused with a message that says what to fix, and nothing is saved or called.
 Addresses and keys saved before this check are not re-checked; testing one reports the refusal.
