@@ -4,6 +4,7 @@ import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { createApiRouter } from '@server/modules';
 import type { ProviderSettingsService } from '@server/modules/providers';
+import { serviceAt } from '@tests/helpers/providerAddress';
 import express from 'express';
 import supertest from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -53,7 +54,7 @@ describe('GET /api/rules', () => {
     await providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Test Radarr',
-      url: 'http://localhost:7878',
+      ...serviceAt('http://localhost:7878'),
       apiKey: 'test-api-key',
     });
 
@@ -71,7 +72,7 @@ describe('GET /api/rules', () => {
     await providerSettingsService.create({
       type: MetadataProviderType.SONARR,
       name: 'Inactive Sonarr',
-      url: 'http://localhost:8989',
+      ...serviceAt('http://localhost:8989'),
       apiKey: 'test-api-key',
       isActive: false,
     });
@@ -100,7 +101,7 @@ describe('GET /api/rules', () => {
       const created = await providerSettingsService.create({
         type,
         name: `Test ${type}`,
-        url: 'http://localhost:1234/api',
+        ...serviceAt('http://localhost:1234/api'),
         apiKey: 'test-api-key',
       });
       const res = await supertest(app).get('/api/rules');
@@ -123,13 +124,13 @@ describe('GET /api/rules', () => {
     await providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Test Radarr',
-      url: 'http://localhost:7878',
+      ...serviceAt('http://localhost:7878'),
       apiKey: 'test-api-key',
     });
     await providerSettingsService.create({
       type: MetadataProviderType.SONARR,
       name: 'Test Sonarr',
-      url: 'http://localhost:8989',
+      ...serviceAt('http://localhost:8989'),
       apiKey: 'test-api-key',
     });
 
@@ -151,13 +152,13 @@ describe('GET /api/rules', () => {
     await providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Test Radarr',
-      url: 'http://localhost:7878',
+      ...serviceAt('http://localhost:7878'),
       apiKey: 'test-api-key',
     });
     await providerSettingsService.create({
       type: MetadataProviderType.SONARR,
       name: 'Test Sonarr',
-      url: 'http://localhost:8989',
+      ...serviceAt('http://localhost:8989'),
       apiKey: 'test-api-key',
     });
 
@@ -178,7 +179,7 @@ describe('GET /api/rules', () => {
     await providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Test Radarr',
-      url: 'http://localhost:7878',
+      ...serviceAt('http://localhost:7878'),
       apiKey: 'test-api-key',
     });
 
@@ -207,7 +208,7 @@ describe('GET /api/rules', () => {
     await providerSettingsService.create({
       type: MetadataProviderType.SONARR,
       name: 'Test Sonarr',
-      url: 'http://localhost:8989',
+      ...serviceAt('http://localhost:8989'),
       apiKey: 'test-api-key',
     });
 
@@ -221,7 +222,7 @@ describe('GET /api/rules', () => {
         await providerSettingsService.create({
           type,
           name: `Test ${type}`,
-          url: 'http://localhost:1234/api',
+          ...serviceAt('http://localhost:1234/api'),
           apiKey: 'test-api-key',
         });
       }

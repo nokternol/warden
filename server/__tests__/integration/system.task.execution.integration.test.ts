@@ -16,6 +16,7 @@ import type { DrizzleDb } from '@server/kernel/db';
 import { EnrichmentQueries } from '@server/modules/media/enrichment/enrichment.queries';
 import { ensureSystemJobs } from '@server/modules/system/ensureSystemJobs';
 import { createMockConfig } from '@tests/factories';
+import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
 import { eq } from 'drizzle-orm';
 import { http, HttpResponse } from 'msw';
@@ -80,7 +81,7 @@ describe('system task execution via container — system:enrichment', () => {
     await container.cradle.providerSettingsService.create({
       type: MetadataProviderType.SEERR,
       name: 'Seerr',
-      url: 'http://overseerr.test',
+      ...serviceAt('http://overseerr.test'),
       apiKey: 'k',
     });
     const [identity] = await db

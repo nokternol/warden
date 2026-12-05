@@ -16,6 +16,7 @@ import { readRefreshRecords } from '@server/modules/providers';
 import { createMockConfig, createRadarrMovie } from '@tests/factories';
 import { browsePath, createApiClient, expectSuccessResponse } from '@tests/helpers/api';
 import { refreshCatalog, seedFacts } from '@tests/helpers/library';
+import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
 import express from 'express';
 import { http, HttpResponse, passthrough } from 'msw';
@@ -36,7 +37,7 @@ async function setUp() {
   const radarr = await container.cradle.providerSettingsService.create({
     type: MetadataProviderType.RADARR,
     name: 'Radarr',
-    url: `${RADARR_URL}`,
+    ...serviceAt(RADARR_URL),
     apiKey: 'k',
   });
   const app = express();
@@ -89,7 +90,7 @@ describe('the library copy', () => {
     const radarrB = await ctx.cradle.providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr B',
-      url: `${RADARR_B_URL}`,
+      ...serviceAt(RADARR_B_URL),
       apiKey: 'k',
     });
     server.use(
@@ -224,7 +225,7 @@ describe('the library copy', () => {
     const plex = await ctx.cradle.providerSettingsService.create({
       type: MetadataProviderType.PLEX,
       name: 'Plex',
-      url: PLEX_URL,
+      ...serviceAt(PLEX_URL),
       apiKey: 'token',
       settings: { enabledTasks: ['deleteFromLibrary'] },
     });

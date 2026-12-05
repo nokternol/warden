@@ -16,6 +16,7 @@ import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createProvidersProcedures } from '@server/modules/providers';
 import { createMockConfig } from '@tests/factories';
 import { createApiClient, expectSuccessResponse, expectValidationError } from '@tests/helpers/api';
+import { serviceAt } from '@tests/helpers/providerAddress';
 import express, { type Express } from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import { afterAll, beforeAll, describe, it } from 'vitest';
@@ -89,13 +90,13 @@ describe('POST /api/providers — single-active-provider-per-type (D8)', () => {
     await client.post('/api/providers', {
       type: MetadataProviderType.RADARR,
       name: 'Radarr 1080p',
-      url: 'http://radarr1:7878',
+      ...serviceAt('http://radarr1:7878'),
     });
 
     const response = await client.post('/api/providers', {
       type: MetadataProviderType.RADARR,
       name: 'Radarr 4K',
-      url: 'http://radarr2:7878',
+      ...serviceAt('http://radarr2:7878'),
     });
 
     expectSuccessResponse(response);

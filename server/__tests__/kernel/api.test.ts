@@ -12,6 +12,7 @@ import { ProviderSettingsService } from '@server/modules/providers';
 import { createMockConfig } from '@tests/factories';
 import { providerSettingsCollaborators } from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
+import { serviceAt } from '@tests/helpers/providerAddress';
 import express, { type Express } from 'express';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -57,7 +58,7 @@ describe('serveApi — the contract served over HTTP', () => {
     }).create({
       type: MetadataProviderType.RADARR,
       name: 'Test Radarr',
-      url: 'http://localhost:7878',
+      ...serviceAt('http://localhost:7878'),
       apiKey: 'test-key',
       settings: { enabledTasks: ['unmonitorMovie'] },
     });

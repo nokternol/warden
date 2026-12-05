@@ -34,6 +34,7 @@ import { executorCollaborators, providerSettingsCollaborators } from '@tests/hel
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
 import { seedFacts } from '@tests/helpers/library';
 import { libraryCacheHolding, libraryCacheOver } from '@tests/helpers/library';
+import { serviceAt } from '@tests/helpers/providerAddress';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRadarrMovie, createSonarrSeries } from '../../../../tests/factories';
@@ -124,7 +125,7 @@ async function markEnrichmentLoaded(
   await providerSettingsService.create({
     type: MetadataProviderType.TAUTULLI,
     name: 'Tautulli',
-    url: 'http://localhost:8181',
+    ...serviceAt('http://localhost:8181'),
     apiKey: 'k',
   });
   const [job] = await db
@@ -143,7 +144,7 @@ async function seedRadarrProvider(providerSettingsService: ProviderSettingsServi
   return providerSettingsService.create({
     type: MetadataProviderType.RADARR,
     name: 'Test Radarr',
-    url: `${RADARR_URL}`,
+    ...serviceAt(RADARR_URL),
     apiKey: 'test-api-key',
     settings: { enabledTasks: ['unmonitorMovie', 'triggerSearch', 'deleteMovieWithFiles'] },
   });
@@ -153,7 +154,7 @@ async function seedSonarrProvider(providerSettingsService: ProviderSettingsServi
   return providerSettingsService.create({
     type: MetadataProviderType.SONARR,
     name: 'Test Sonarr',
-    url: `${SONARR_URL}`,
+    ...serviceAt(SONARR_URL),
     apiKey: 'test-api-key',
     settings: { enabledTasks: ['unmonitorSeries', 'triggerSearch', 'deleteSeriesWithFiles'] },
   });
@@ -1826,7 +1827,7 @@ describe('non-source actuators — id translation through the identity graph', (
     return providerSettingsService.create({
       type: MetadataProviderType.PLEX,
       name: 'Test Plex',
-      url: 'http://localhost:32400',
+      ...serviceAt('http://localhost:32400'),
       apiKey: 'plex-token',
       settings: { enabledTasks: ['deleteFromLibrary'] },
     });
@@ -2005,7 +2006,7 @@ describe('non-source actuators — id translation through the identity graph', (
     const tautulliProv = await providerSettingsService.create({
       type: MetadataProviderType.TAUTULLI,
       name: 'Test Tautulli',
-      url: 'http://localhost:8181',
+      ...serviceAt('http://localhost:8181'),
       apiKey: 'tautulli-key',
       settings: { enabledTasks: ['deleteWatchHistory'] },
     });
@@ -2156,7 +2157,7 @@ describe('non-source actuators — id translation through the identity graph', (
     const tautulliProv = await providerSettingsService.create({
       type: MetadataProviderType.TAUTULLI,
       name: 'Test Tautulli',
-      url: 'http://localhost:8181',
+      ...serviceAt('http://localhost:8181'),
       apiKey: 'tautulli-key',
       settings: { enabledTasks: ['deleteWatchHistory'] },
     });
@@ -2213,7 +2214,7 @@ describe('task parameters — stored on the automation, threaded into run', () =
     return providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Test Radarr',
-      url: `${RADARR_URL}`,
+      ...serviceAt(RADARR_URL),
       apiKey: 'test-api-key',
       settings: { enabledTasks: ['changeQualityProfile'] },
     });

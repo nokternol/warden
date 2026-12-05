@@ -16,6 +16,7 @@ import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createProvidersProcedures } from '@server/modules/providers';
 import { createMockConfig } from '@tests/factories';
 import { createApiClient, expectErrorResponse, expectSuccessResponse } from '@tests/helpers/api';
+import { serviceAt } from '@tests/helpers/providerAddress';
 import express, { type Express } from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -94,7 +95,7 @@ describe('Provider CRUD API Integration', () => {
       const res = await unauthedClient.post('/api/providers', {
         type: 'RADARR',
         name: 'Radarr',
-        url: 'http://localhost:7878',
+        ...serviceAt('http://localhost:7878'),
       });
       expectErrorResponse(res, 401);
     });
@@ -127,7 +128,7 @@ describe('Provider CRUD API Integration', () => {
       const res = await authedClient.post('/api/providers', {
         type: MetadataProviderType.SONARR,
         name: 'Sonarr Main',
-        url: 'http://localhost:8989',
+        ...serviceAt('http://localhost:8989'),
         apiKey: 'my-secret-key',
       });
 
@@ -161,7 +162,7 @@ describe('Provider CRUD API Integration', () => {
         const res = await authedClient.post('/api/providers', {
           type: MetadataProviderType.RADARR,
           name: 'Radarr',
-          url,
+          ...serviceAt(url),
         });
         expect(res.status).toBe(400);
         expect(res.body.error.message).toBe(message);
@@ -172,7 +173,7 @@ describe('Provider CRUD API Integration', () => {
       const res = await authedClient.post('/api/providers', {
         type: MetadataProviderType.RADARR,
         name: 'My Radarr',
-        url: 'http://h:7878',
+        ...serviceAt('http://h:7878'),
         apiKey: 'ab’cd',
       });
       expect(res.status).toBe(400);
@@ -192,7 +193,7 @@ describe('Provider CRUD API Integration', () => {
       const res = await authedClient.post('/api/providers', {
         type,
         name: 'Not offered',
-        url: 'http://localhost:9999',
+        ...serviceAt('http://localhost:9999'),
         apiKey: 'k',
       });
 
@@ -206,13 +207,13 @@ describe('Provider CRUD API Integration', () => {
       const created = await authedClient.post('/api/providers', {
         type: MetadataProviderType.RADARR,
         name: 'Old Name',
-        url: 'http://localhost:7878',
+        ...serviceAt('http://localhost:7878'),
       });
       const createdData = expectSuccessResponse(created);
 
       const res = await authedClient.patch(`/api/providers/${createdData.id}`, {
         name: 'New Name',
-        url: 'http://radarr:7878',
+        ...serviceAt('http://radarr:7878'),
       });
       const data = expectSuccessResponse(res);
       expect(data.name).toBe('New Name');
@@ -232,7 +233,7 @@ describe('Provider CRUD API Integration', () => {
       const created = await authedClient.post('/api/providers', {
         type: MetadataProviderType.PLEX,
         name: 'Plex',
-        url: 'http://localhost:32400',
+        ...serviceAt('http://localhost:32400'),
       });
       const createdData = expectSuccessResponse(created);
 

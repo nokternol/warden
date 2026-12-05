@@ -3,6 +3,7 @@ import { MetadataProviderType } from '@server/database/schema';
 import logger from '@server/kernel/logger';
 import { probeConnection } from '@server/modules/providers/connectionProbe';
 import { ProviderFactory } from '@server/modules/providers/providerFactory';
+import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -33,12 +34,12 @@ describe('probeConnection', () => {
 
     await probeConnection(factory, {
       type: MetadataProviderType.RADARR,
-      url: 'http://h:7878/radarr',
+      ...serviceAt('http://h:7878/radarr'),
       apiKey: 'k',
     });
     await probeConnection(factory, {
       type: MetadataProviderType.PLEX,
-      url: 'http://h:32400',
+      ...serviceAt('http://h:32400'),
       apiKey: 'tok',
     });
 
@@ -81,7 +82,7 @@ describe('probeConnection', () => {
       await expect(
         probeConnection(factory, {
           type: MetadataProviderType.PLEX,
-          url: 'http://plex.local:32400',
+          ...serviceAt('http://plex.local:32400'),
         })
       ).rejects.toThrow(/Enter the API key/);
     });
@@ -96,7 +97,7 @@ describe('probeConnection', () => {
       await expect(
         probeConnection(factory, {
           type: MetadataProviderType.PLEX,
-          url: 'http://plex.local:32400',
+          ...serviceAt('http://plex.local:32400'),
           apiKey: 'bad',
         })
       ).rejects.toThrow('Plex refused this API key');
@@ -106,7 +107,7 @@ describe('probeConnection', () => {
       await expect(
         probeConnection(factory, {
           type: MetadataProviderType.PLEX,
-          url: 'http://127.0.0.1:2',
+          ...serviceAt('http://127.0.0.1:2'),
           apiKey: 'tok',
         })
       ).rejects.toThrow("Couldn't reach Plex at this address");
@@ -119,7 +120,7 @@ describe('probeConnection', () => {
       await expect(
         probeConnection(factory, {
           type: MetadataProviderType.SEERR,
-          url: 'http://seerr.local',
+          ...serviceAt('http://seerr.local'),
           apiKey: 'k',
         })
       ).rejects.toThrow('Seerr answered with an error (500)');
@@ -152,7 +153,7 @@ describe('probeConnection', () => {
       await expect(
         probeConnection(factory, {
           type: MetadataProviderType.PLEX,
-          url: 'http://plex.local:32400',
+          ...serviceAt('http://plex.local:32400'),
           apiKey: CURLY,
         })
       ).rejects.toThrow("Plex's API key has characters that can't be sent. Copy it again.");
@@ -219,7 +220,7 @@ describe('probeConnection', () => {
       await expect(
         probeConnection(factory, {
           type: MetadataProviderType.PLEX,
-          url: 'http://plex.local:32400',
+          ...serviceAt('http://plex.local:32400'),
           apiKey: 'café',
         })
       ).resolves.toBeUndefined();
@@ -247,7 +248,7 @@ describe('probeConnection', () => {
     await expect(
       probeConnection(factory, {
         type: MetadataProviderType.RADARR,
-        url: 'http://radarr.local:7878',
+        ...serviceAt('http://radarr.local:7878'),
         apiKey: 'secret-key',
       })
     ).rejects.toThrow('Radarr refused this API key');

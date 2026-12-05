@@ -20,6 +20,7 @@ import { createMediaProcedures } from '@server/modules/media';
 import { createMockConfig } from '@tests/factories';
 import { browsePath, createApiClient, expectSuccessResponse } from '@tests/helpers/api';
 import { refreshCatalog } from '@tests/helpers/library';
+import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
 import express, { type Express } from 'express';
 import type { NextFunction, Request, Response } from 'express';
@@ -64,14 +65,14 @@ describe('Browse display dedup — multiple active Radarr instances', () => {
     const radarr = await container.cradle.providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr',
-      url: `${RADARR_URL}`,
+      ...serviceAt(RADARR_URL),
       apiKey: 'key-1',
     });
     radarrId = radarr.id;
     const radarr4k = await container.cradle.providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr 4k',
-      url: `${RADARR_4K_URL}`,
+      ...serviceAt(RADARR_4K_URL),
       apiKey: 'key-2',
     });
     radarr4kId = radarr4k.id;

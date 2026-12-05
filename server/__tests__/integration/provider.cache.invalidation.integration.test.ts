@@ -20,6 +20,7 @@ import { createProvidersProcedures } from '@server/modules/providers';
 import { createMockConfig } from '@tests/factories';
 import { browsePath, createApiClient, expectSuccessResponse } from '@tests/helpers/api';
 import { refreshCatalog } from '@tests/helpers/library';
+import { serviceAt } from '@tests/helpers/providerAddress';
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
 import { http, HttpResponse } from 'msw';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -81,7 +82,7 @@ describe('Provider mutation cache invalidation', () => {
     const provider = await cradle.providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr',
-      url: 'http://localhost:7878',
+      ...serviceAt('http://localhost:7878'),
       apiKey: 'fake-key',
     });
     providerId = provider.id;
@@ -144,7 +145,7 @@ describe('Provider mutation cache invalidation', () => {
     const created = await client.post('/api/providers', {
       type: MetadataProviderType.RADARR,
       name: 'Radarr 4K',
-      url: 'http://localhost:7880',
+      ...serviceAt('http://localhost:7880'),
       apiKey: 'fake-key-3',
     });
     expect(created.status).toBe(200);

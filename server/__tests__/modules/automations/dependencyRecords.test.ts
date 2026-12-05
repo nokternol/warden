@@ -27,6 +27,7 @@ import { createRadarrMovie } from '@tests/factories';
 import { executorCollaborators, providerSettingsCollaborators } from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
 import { refreshCopies } from '@tests/helpers/library';
+import { serviceAt } from '@tests/helpers/providerAddress';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -59,14 +60,14 @@ describe('runs and the refresh records they depend on', () => {
     ({ id: radarrA } = await providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr A',
-      url: 'http://localhost:7878',
+      ...serviceAt('http://localhost:7878'),
       apiKey: 'k',
       settings: tasks,
     }));
     ({ id: radarrB } = await providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr B',
-      url: 'http://localhost:7879',
+      ...serviceAt('http://localhost:7879'),
       apiKey: 'k',
     }));
     await refreshCopies(db, [
@@ -248,7 +249,7 @@ describe('runs and the refresh records they depend on', () => {
     const { id: plexId } = await providerSettingsService.create({
       type: MetadataProviderType.PLEX,
       name: 'Plex',
-      url: 'http://localhost:32400',
+      ...serviceAt('http://localhost:32400'),
       apiKey: 'token',
       settings: { enabledTasks: ['deleteFromLibrary'] },
     });
@@ -276,7 +277,7 @@ describe('runs and the refresh records they depend on', () => {
     await providerSettingsService.create({
       type: MetadataProviderType.SEERR,
       name: 'Seerr',
-      url: 'http://localhost:5055',
+      ...serviceAt('http://localhost:5055'),
       apiKey: 'k',
     });
     const { connection, deleteMovies } = radarrConnection();
@@ -298,7 +299,7 @@ describe('runs and the refresh records they depend on', () => {
     const { id: tautulli } = await providerSettingsService.create({
       type: MetadataProviderType.TAUTULLI,
       name: 'Tautulli',
-      url: 'http://localhost:8181',
+      ...serviceAt('http://localhost:8181'),
       apiKey: 'k',
     });
     await recordRefreshFailed(getDb(), tautulli, 'facts', 'Tautulli timed out');
@@ -321,13 +322,13 @@ describe('runs and the refresh records they depend on', () => {
     const { id: plex } = await providerSettingsService.create({
       type: MetadataProviderType.PLEX,
       name: 'Plex',
-      url: 'http://localhost:32400',
+      ...serviceAt('http://localhost:32400'),
       apiKey: 'token',
     });
     const { id: jellyfin } = await providerSettingsService.create({
       type: MetadataProviderType.JELLYFIN,
       name: 'Jellyfin',
-      url: 'http://localhost:8096',
+      ...serviceAt('http://localhost:8096'),
       apiKey: 'k',
       settings: { userId: 'u' },
     });
@@ -443,7 +444,7 @@ describe('runs and the refresh records they depend on', () => {
     await providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr C',
-      url: 'http://localhost:7880',
+      ...serviceAt('http://localhost:7880'),
       apiKey: 'k',
     });
     const { connection, deleteMovies } = radarrConnection();

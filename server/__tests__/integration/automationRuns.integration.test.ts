@@ -22,6 +22,7 @@ import { createMockConfig } from '@tests/factories';
 import { createApiClient } from '@tests/helpers/api';
 import { providerSettingsCollaborators } from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
+import { serviceAt } from '@tests/helpers/providerAddress';
 import express, { type Express } from 'express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -59,7 +60,7 @@ describe('GET /api/automations/runs', () => {
     const provider = await providerService.create({
       type: MetadataProviderType.RADARR,
       name: 'Test Radarr',
-      url: 'http://localhost:7878',
+      ...serviceAt('http://localhost:7878'),
       apiKey: 'test-key',
       settings: { enabledTasks: ['unmonitorMovie', 'triggerSearch', 'deleteMovieWithFiles'] },
     });
