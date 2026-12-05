@@ -109,7 +109,7 @@ describe('probeConnection', () => {
     });
   });
 
-  it('logs nothing for a failed test: no entry carries its request URL, which can carry the key', async () => {
+  it('logs a failed test without the key', async () => {
     const written: string[] = [];
     const capture = new winston.transports.Stream({
       stream: new Writable({
@@ -136,6 +136,9 @@ describe('probeConnection', () => {
     ).rejects.toThrow('Radarr refused this API key');
 
     logger.remove(capture);
+    expect(written.filter((entry) => entry.includes('Radarr refused this API key'))).toHaveLength(
+      1
+    );
     expect(written.filter((entry) => entry.includes('secret-key'))).toEqual([]);
   });
 });
