@@ -53,7 +53,7 @@ export const settingsHandlers = [
       id: 2,
       type: body.type,
       name: body.name,
-      url: body.url,
+      url: body.address ? `${body.address.scheme}://${body.address.machine}` : '',
       apiKey: body.apiKey ? ('***' as const) : null,
       settings: null,
       isActive: body.isActive ?? true,

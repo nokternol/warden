@@ -1,3 +1,4 @@
+import type { ProviderAddress } from '@contract/providers';
 import {
   type MetadataProvider,
   type MetadataProviderType,
@@ -18,7 +19,7 @@ const log = getChildLogger('ProviderSettingsService');
 export interface ProviderSettingsDraft {
   type: MetadataProviderType;
   name: string;
-  url: string;
+  address?: ProviderAddress;
   apiKey?: string;
   settings?: Record<string, unknown>;
   isActive?: boolean;
@@ -121,7 +122,7 @@ export class ProviderSettingsService {
   }
 
   async create(draft: ProviderSettingsDraft): Promise<ProviderSummary> {
-    const url = addressOf(draft.type, draft.url);
+    const url = addressOf(draft.type, draft.address);
     if (draft.apiKey !== undefined) checkKey(draft.name, draft.apiKey);
     if (draft.isActive ?? true) {
       await this.assertNoActiveConflict(draft.type);
@@ -145,7 +146,9 @@ export class ProviderSettingsService {
 
   async update(id: number, patch: Partial<ProviderSettingsDraft>): Promise<ProviderSummary> {
     const url =
-      patch.url === undefined ? undefined : addressOf((await this.findById(id)).type, patch.url);
+      patch.address === undefined
+        ? undefined
+        : addressOf((await this.findById(id)).type, patch.address);
     if (patch.apiKey !== undefined) {
       checkKey(patch.name ?? (await this.findById(id)).name, patch.apiKey);
     }
@@ -159,7 +162,7 @@ export class ProviderSettingsService {
     if (patch.name !== undefined) updateValues.name = patch.name;
     if (url !== undefined) updateValues.url = url;
     if (patch.apiKey !== undefined) updateValues.apiKey = patch.apiKey;
-    if (patch.url !== undefined || patch.apiKey !== undefined) {
+    if (patch.address !== undefined || patch.apiKey !== undefined) {
       updateValues.lastTestOk = null;
       updateValues.lastTestAt = null;
       updateValues.lastTestError = null;

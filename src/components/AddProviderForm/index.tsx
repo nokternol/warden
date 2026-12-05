@@ -4,6 +4,7 @@ import { ConnectionTestResult } from '@app/components/ConnectionTestIcon/result'
 import type { CreateProviderParams } from '@app/hooks/useProviderSettings';
 import { descriptorFor } from '@app/hooks/useProviderTypes';
 import { api } from '@app/lib/api/client';
+import { addressOfHost } from '@contract/providerUrl';
 import type { ProviderType, ProviderTypeDescriptor } from '@contract/providers';
 import { ProviderTypeSchema } from '@contract/schemas';
 import { useRef, useState } from 'react';
@@ -56,7 +57,7 @@ export default function AddProviderForm({
     setTestError(undefined);
     try {
       const result = await api.providers.test(
-        { type, url, apiKey: apiKey || undefined },
+        { type, address: addressOfHost(url), apiKey: apiKey || undefined },
         { signal: ac.signal }
       );
       if (result.ok) {
@@ -87,7 +88,7 @@ export default function AddProviderForm({
       await onSubmit({
         type: chosen.type,
         name: form.name,
-        url: form.url,
+        address: addressOfHost(form.url),
         apiKey: form.apiKey || undefined,
         settings,
       });

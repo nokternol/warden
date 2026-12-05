@@ -79,7 +79,6 @@ describe('Providers API Integration', () => {
       await providerSettingsService.create({
         type: MetadataProviderType.TMDB,
         name: 'My TMDB',
-        url: 'https://api.themoviedb.org/3',
         apiKey: 'k',
       });
 

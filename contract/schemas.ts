@@ -174,6 +174,21 @@ export const ProviderTypeSchema = z.enum([
 
 export type ProviderType = z.infer<typeof ProviderTypeSchema>;
 
+/**
+ * Where the owner says a service runs, as the parts they enter. The server's `providerInput` checks
+ * each part, refusing one that can't be used with a message that says what to fix, and builds the
+ * address calls use from them. A hosted service has no address to enter.
+ */
+export const ProviderAddressSchema = z.object({
+  scheme: z.enum(['http', 'https']),
+  /** The machine's name or IP address, with nothing else. */
+  machine: z.string(),
+  /** Absent when the service answers on the scheme's own port; a query string carries it as text. */
+  port: z.union([z.number(), z.string().transform(Number)]).optional(),
+  /** The path a web proxy serves the service under, like `/radarr`; absent for none. */
+  urlBase: z.string().optional(),
+});
+
 export const ProviderSchema = z
   .object({
     id: z.number(),

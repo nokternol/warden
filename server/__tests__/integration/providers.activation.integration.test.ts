@@ -74,13 +74,11 @@ describe('POST /api/providers — single-active-provider-per-type (D8)', () => {
     await client.post('/api/providers', {
       type: MetadataProviderType.TMDB,
       name: 'TMDB',
-      url: 'http://tmdb1',
     });
 
     const response = await client.post('/api/providers', {
       type: MetadataProviderType.TMDB,
       name: 'TMDB 2',
-      url: 'http://tmdb2',
     });
 
     expectValidationError(response);

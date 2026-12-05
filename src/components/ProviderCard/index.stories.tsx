@@ -119,7 +119,7 @@ export const SendsTheEditedAddressAsTyped: Story = () => {
           typeDescriptor={radarrType}
           tasks={[]}
           onUpdate={(patch) => {
-            setSent(patch.url ?? null);
+            setSent(patch.address ? `${patch.address.scheme}://${patch.address.machine}` : null);
             return Promise.resolve(undefined);
           }}
           onDelete={() => {}}

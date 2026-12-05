@@ -87,7 +87,6 @@ describe('GET /api/rules', () => {
     await providerSettingsService.create({
       type: MetadataProviderType.TMDB,
       name: 'Legacy TMDB',
-      url: 'https://api.themoviedb.org/3',
       apiKey: 'test-api-key',
     });
 

@@ -167,7 +167,7 @@ describe('ProviderCard', () => {
     expect(screen.getByLabelText('Destructive action')).toBeInTheDocument();
   });
 
-  it('edits the host without the served API path and saves the address as typed', async () => {
+  it('edits the host without the served API path and saves it as address parts', async () => {
     const user = userEvent.setup();
     const onUpdate = vi.fn().mockResolvedValue(undefined);
     render(
@@ -188,7 +188,9 @@ describe('ProviderCard', () => {
     await user.type(host, '/');
     await user.click(screen.getByRole('button', { name: /^save$/i }));
     expect(onUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({ url: 'http://localhost:7878/' })
+      expect.objectContaining({
+        address: { scheme: 'http', machine: 'localhost', port: 7878 },
+      })
     );
   });
 });

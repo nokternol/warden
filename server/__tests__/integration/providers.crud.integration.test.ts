@@ -144,31 +144,6 @@ describe('Provider CRUD API Integration', () => {
       expectErrorResponse(res, 400);
     });
 
-    it.each([
-      {
-        why: 'cannot be parsed',
-        url: 'http://h:78a78',
-        message:
-          "This address can't be used. Check it is a full web address, like http://host:port.",
-      },
-      {
-        why: 'holds a username and password',
-        url: 'http://owner:p4ss@h:7878',
-        message: 'This address contains a username and password. Remove them from the address.',
-      },
-    ])(
-      'refuses an address that $why, with a message that says what to fix',
-      async ({ url, message }) => {
-        const res = await authedClient.post('/api/providers', {
-          type: MetadataProviderType.RADARR,
-          name: 'Radarr',
-          ...serviceAt(url),
-        });
-        expect(res.status).toBe(400);
-        expect(res.body.error.message).toBe(message);
-      }
-    );
-
     it("refuses a key a header can't carry, with the message that says to copy it again", async () => {
       const res = await authedClient.post('/api/providers', {
         type: MetadataProviderType.RADARR,

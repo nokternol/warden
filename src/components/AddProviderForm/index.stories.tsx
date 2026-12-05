@@ -74,7 +74,11 @@ export const SendsTheAddressAsTyped: Story = () => {
     <div className="max-w-3xl p-6 space-y-3">
       <AddProviderForm
         types={offeredTypes}
-        onSubmit={(provider) => setSent(provider.url)}
+        onSubmit={(provider) =>
+          setSent(
+            provider.address ? `${provider.address.scheme}://${provider.address.machine}` : null
+          )
+        }
         onCancel={() => {}}
       />
       <p data-testid="sent-address">Sent: {sent === null ? '(nothing yet)' : `"${sent}"`}</p>

@@ -1,3 +1,4 @@
+import type { ProviderAddress } from '@contract/providers';
 import type { MetadataProvider, MetadataProviderType } from '@server/database/schema';
 import { getChildLogger } from '@server/kernel/logger';
 import { PROVIDER_CATALOGUE } from './providerCatalogue';
@@ -17,12 +18,12 @@ const log = getChildLogger('ConnectionProbe');
  */
 export async function probeConnection(
   factory: IProviderFactory,
-  request: { type: MetadataProviderType; url: string; apiKey?: string },
+  request: { type: MetadataProviderType; address?: ProviderAddress; apiKey?: string },
   saved?: MetadataProvider
 ): Promise<void> {
   const type = saved?.type ?? request.type;
   const { label, apiKeyRequired } = PROVIDER_CATALOGUE[type];
-  const url = addressOf(type, request.url);
+  const url = addressOf(type, request.address);
   const apiKey = request.apiKey ?? (saved === undefined ? '' : (storedKeyFor(saved, url) ?? ''));
   if (apiKeyRequired && apiKey === '') {
     throw new Error('Enter the API key to test this connection');

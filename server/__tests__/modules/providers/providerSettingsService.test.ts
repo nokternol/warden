@@ -69,7 +69,6 @@ describe('ProviderSettingsService', () => {
     await service.create({
       type: MetadataProviderType.TVMAZE,
       name: 'TVMaze',
-      url: 'https://api.tvmaze.com',
     });
 
     const [row] = await service.list();
@@ -113,14 +112,12 @@ describe('ProviderSettingsService', () => {
     await service.create({
       type: MetadataProviderType.TMDB,
       name: 'TMDB',
-      url: 'http://tmdb1',
     });
 
     await expect(
       service.create({
         type: MetadataProviderType.TMDB,
         name: 'TMDB 2',
-        url: 'http://tmdb2',
       })
     ).rejects.toThrow(ValidationError);
   });
@@ -165,12 +162,10 @@ describe('ProviderSettingsService', () => {
     await service.create({
       type: MetadataProviderType.TMDB,
       name: 'Active TMDB',
-      url: 'http://tmdb1',
     });
     const inactive = await service.create({
       type: MetadataProviderType.TMDB,
       name: 'Spare TMDB',
-      url: 'http://tmdb2',
       isActive: false,
     });
 
@@ -199,7 +194,6 @@ describe('ProviderSettingsService', () => {
     const active = await service.create({
       type: MetadataProviderType.TMDB,
       name: 'Active TMDB',
-      url: 'http://tmdb1',
     });
 
     const result = await service.update(active.id, { isActive: true, name: 'Renamed' });
@@ -226,31 +220,6 @@ describe('ProviderSettingsService', () => {
     expect(updated.apiKey).toBe('***');
   });
 
-  describe('the address as the owner typed it', () => {
-    const typed = '  http://h:7878/ ';
-    const stored = 'http://h:7878/api/v3';
-
-    it('stores a new provider’s address without the spaces and slashes around it, then the type’s API path', async () => {
-      const saved = await service.create({
-        type: MetadataProviderType.RADARR,
-        name: 'Radarr',
-        ...serviceAt(typed),
-      });
-      expect(saved.url).toBe(stored);
-      expect((await service.findById(saved.id)).url).toBe(stored);
-    });
-
-    it('stores a changed address the same way', async () => {
-      const saved = await service.create({
-        type: MetadataProviderType.RADARR,
-        name: 'Radarr',
-        ...serviceAt('http://old:7878'),
-      });
-      const updated = await service.update(saved.id, { url: typed });
-      expect(updated.url).toBe(stored);
-    });
-  });
-
   describe('an address or key a connection could not use', () => {
     const CURLY = 'ab’cd';
     const KEY_MESSAGE = "Test's API key has characters that can't be sent. Copy it again.";
@@ -261,14 +230,14 @@ describe('ProviderSettingsService', () => {
     };
 
     it.each([
-      { type: MetadataProviderType.RADARR, url: 'http://h:7878' },
-      { type: MetadataProviderType.PLEX, url: 'http://h:32400' },
+      { type: MetadataProviderType.RADARR, host: 'http://h:7878' },
+      { type: MetadataProviderType.PLEX, host: 'http://h:32400' },
     ])(
       'refuses to add a $type provider with a key a header cannot carry, saving nothing',
-      async ({ type, url }) => {
-        await expect(service.create({ ...draft, type, url, apiKey: CURLY })).rejects.toThrow(
-          KEY_MESSAGE
-        );
+      async ({ type, host }) => {
+        await expect(
+          service.create({ ...draft, type, ...serviceAt(host), apiKey: CURLY })
+        ).rejects.toThrow(KEY_MESSAGE);
         expect(await service.list()).toEqual([]);
       }
     );
@@ -286,35 +255,6 @@ describe('ProviderSettingsService', () => {
       );
     });
 
-    it.each([
-      {
-        why: 'cannot be parsed',
-        url: 'http://h:78a78',
-        message:
-          "This address can't be used. Check it is a full web address, like http://host:port.",
-      },
-      ...['localhost:7878', 'htp://h:7878', 'ftp://h:7878', 'http://'].map((url) => ({
-        why: `is not a web address (${url})`,
-        ...serviceAt(url),
-        message:
-          "This address can't be used. Check it is a full web address, like http://host:port.",
-      })),
-      {
-        why: 'holds a username and password',
-        url: 'http://owner:p4ss@h:7878',
-        message: 'This address contains a username and password. Remove them from the address.',
-      },
-    ])(
-      'refuses to add, or change a provider to, an address that $why',
-      async ({ url, message }) => {
-        await expect(service.create({ ...draft, url })).rejects.toThrow(message);
-        expect(await service.list()).toEqual([]);
-        const saved = await service.create(draft);
-        await expect(service.update(saved.id, { url })).rejects.toThrow(message);
-        expect((await service.findById(saved.id)).url).toBe('http://h:7878/api/v3');
-      }
-    );
-
     it('accepts a key with accented letters and a valid address', async () => {
       const saved = await service.create({ ...draft, apiKey: 'café' });
       expect((await service.findById(saved.id)).apiKey).toBe('café');
@@ -323,7 +263,12 @@ describe('ProviderSettingsService', () => {
     it('renames a provider whose saved key a header cannot carry, without checking the key', async () => {
       const [row] = await getDb()
         .insert(metadataProviders)
-        .values({ ...draft, apiKey: CURLY })
+        .values({
+          type: draft.type,
+          name: draft.name,
+          url: 'http://h:7878/api/v3',
+          apiKey: CURLY,
+        })
         .returning();
       const renamed = await service.update(row.id, { name: 'Renamed' });
       expect(renamed.name).toBe('Renamed');
@@ -461,7 +406,6 @@ describe('ProviderSettingsService', () => {
     await service.create({
       type: MetadataProviderType.TMDB,
       name: 'TMDB Date Test',
-      url: 'https://api.themoviedb.org',
       apiKey: 'tmdb-key',
     });
 

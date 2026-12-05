@@ -7,7 +7,7 @@ import type { ProviderSummary, UpdateProviderParams } from '@app/hooks/useProvid
 import type { ProviderTaskDescriptor } from '@app/hooks/useProviderTasks';
 import { api } from '@app/lib/api/client';
 import { cn } from '@app/lib/utils/cn';
-import { hostOf } from '@contract/providerUrl';
+import { addressOfHost, hostOf } from '@contract/providerUrl';
 import type { ProviderTypeDescriptor } from '@contract/providers';
 import {
   BarChart2,
@@ -138,7 +138,12 @@ export default function ProviderCard({
     setTestError(undefined);
     try {
       const result = await api.providers.test(
-        { type: provider.type, url, apiKey: apiKey || undefined, id: provider.id },
+        {
+          type: provider.type,
+          address: addressOfHost(url),
+          apiKey: apiKey || undefined,
+          id: provider.id,
+        },
         { signal: ac.signal }
       );
       if (result.ok) {
@@ -156,7 +161,10 @@ export default function ProviderCard({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    const patch: UpdateProviderParams = { name: editForm.name, url: editForm.url };
+    const patch: UpdateProviderParams = {
+      name: editForm.name,
+      address: addressOfHost(editForm.url),
+    };
     if (editForm.apiKey) patch.apiKey = editForm.apiKey;
     if (provider.type === 'JELLYFIN') {
       patch.settings = { ...(provider.settings ?? {}), userId: editForm.userId };

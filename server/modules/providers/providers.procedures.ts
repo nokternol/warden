@@ -133,10 +133,10 @@ export function createProvidersProcedures(
       let testedAddress: string | undefined;
       let result: { ok: true } | { ok: false; error: string };
       try {
-        testedAddress = addressOf(type, input.url);
+        testedAddress = addressOf(type, input.address);
         await probeConnection(
           providerFactory,
-          { type, url: input.url, apiKey: input.apiKey },
+          { type, address: input.address, apiKey: input.apiKey },
           stored
         );
         result = { ok: true };

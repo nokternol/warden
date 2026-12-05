@@ -46,31 +46,13 @@ describe('probeConnection', () => {
     expect(seen).toEqual(['k', 'tok']);
   });
 
-  it('tests at the address with the spaces and trailing slashes around it removed', async () => {
-    const seen: string[] = [];
-    server.use(
-      http.get('http://h:32400/library/sections', ({ request }) => {
-        seen.push(request.url);
-        return HttpResponse.json({ MediaContainer: {} });
-      })
-    );
-
-    await probeConnection(factory, {
-      type: MetadataProviderType.PLEX,
-      url: '  http://h:32400/ ',
-      apiKey: 'tok',
-    });
-
-    expect(seen).toEqual(['http://h:32400/library/sections']);
-  });
-
   it('resolves for TVMAZE without making any outbound HTTP call', async () => {
     const requests: string[] = [];
     const listener = ({ request }: { request: Request }) => requests.push(request.url);
     server.events.on('request:start', listener);
 
     await expect(
-      probeConnection(factory, { type: MetadataProviderType.TVMAZE, url: 'https://api.tvmaze.com' })
+      probeConnection(factory, { type: MetadataProviderType.TVMAZE })
     ).resolves.toBeUndefined();
 
     server.events.removeListener('request:start', listener);
@@ -164,49 +146,11 @@ describe('probeConnection', () => {
       await expect(
         probeConnection(
           factory,
-          { type: MetadataProviderType.PLEX, url: 'http://plex.local:32400' },
+          { type: MetadataProviderType.PLEX, ...serviceAt('http://plex.local:32400') },
           savedPlex
         )
       ).rejects.toThrow(
         "Living room Plex's API key has characters that can't be sent. Copy it again."
-      );
-      expect(reached).toEqual([]);
-    });
-
-    it('refuses an address that cannot be parsed', async () => {
-      await expect(
-        probeConnection(factory, {
-          type: MetadataProviderType.RADARR,
-          url: 'http://h:78a78',
-          apiKey: 'k',
-        })
-      ).rejects.toThrow(
-        "This address can't be used. Check it is a full web address, like http://host:port."
-      );
-      expect(reached).toEqual([]);
-    });
-
-    it.each(['localhost:7878', 'htp://h:7878', 'ftp://h:7878', 'http://', 'http:/h:7878'])(
-      'refuses %s, which is not a full web address',
-      async (url) => {
-        await expect(
-          probeConnection(factory, { type: MetadataProviderType.RADARR, url, apiKey: 'k' })
-        ).rejects.toThrow(
-          "This address can't be used. Check it is a full web address, like http://host:port."
-        );
-        expect(reached).toEqual([]);
-      }
-    );
-
-    it('refuses an address holding a username and password', async () => {
-      await expect(
-        probeConnection(factory, {
-          type: MetadataProviderType.RADARR,
-          url: 'http://owner:p4ss@h:7878',
-          apiKey: 'k',
-        })
-      ).rejects.toThrow(
-        'This address contains a username and password. Remove them from the address.'
       );
       expect(reached).toEqual([]);
     });

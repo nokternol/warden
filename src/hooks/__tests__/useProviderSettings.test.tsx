@@ -34,7 +34,7 @@ describe('useProviderSettings', () => {
       created = await result.current.create({
         type: 'SONARR',
         name: 'Sonarr Main',
-        url: 'http://localhost:8989/api/v3',
+        address: { scheme: 'http', machine: 'localhost', port: 8989 },
         apiKey: 'test-key',
       });
     });
