@@ -47,6 +47,9 @@ async function startServer() {
       db,
     });
 
+    // Saved API keys are kept out of every log line before anything can call a provider
+    await container.cradle.providerSettingsService.keepSavedKeysOutOfLogs();
+
     // Seed the cron scheduler with active automations from DB
     const { automationService, automationScheduler, automationRunService } = container.cradle;
     await automationRunService.closeInterruptedRuns();

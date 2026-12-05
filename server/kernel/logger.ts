@@ -29,13 +29,44 @@ const printfFmt = winston.format.printf((info) =>
   formatLogLine(info as Parameters<typeof formatLogLine>[0])
 );
 
+/** The finished line a transport writes, as winston's formats leave it. */
+const LINE = Symbol.for('message');
+
+/** Values no log line may hold, such as the owner's saved API keys. */
+let keptOut: string[] = [];
+
+/**
+ * Sets the values every log line writes as `***`, replacing those set before. The provider settings
+ * own the saved API keys and set them here; they are the only caller.
+ */
+export function keepOutOfLogs(values: Iterable<string>): void {
+  keptOut = [...values].filter((value) => value !== '');
+}
+
+/**
+ * The last step of every transport's format: it works on the finished line, so a kept-out value is
+ * removed wherever the call site put it (message, meta, an error's message or stack) and no
+ * caller's object is touched.
+ */
+const withoutKeptOutValues = winston.format((info) => {
+  const line = (info as Record<symbol, unknown>)[LINE];
+  if (typeof line === 'string') {
+    (info as Record<symbol, unknown>)[LINE] = keptOut.reduce(
+      (written, value) => written.split(value).join('***'),
+      line
+    );
+  }
+  return info;
+});
+
 // Human-readable format for console and text log files
 const humanFormat = winston.format.combine(
   winston.format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
   winston.format.errors({ stack: true }),
   winston.format.splat(),
   winston.format.colorize(),
-  printfFmt
+  printfFmt,
+  withoutKeptOutValues()
 );
 
 // Uncolorized human format for text log files
@@ -43,7 +74,8 @@ const fileFormat = winston.format.combine(
   winston.format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
   winston.format.errors({ stack: true }),
   winston.format.splat(),
-  printfFmt
+  printfFmt,
+  withoutKeptOutValues()
 );
 
 // Machine-readable JSON format for parsing and monitoring tools
@@ -51,7 +83,8 @@ const jsonFormat = winston.format.combine(
   winston.format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
   winston.format.errors({ stack: true }),
   winston.format.splat(),
-  winston.format.json()
+  winston.format.json(),
+  withoutKeptOutValues()
 );
 
 const logger = winston.createLogger({

@@ -15,6 +15,36 @@ never printed here. There is no OAuth flow anywhere in `providers/connections/`;
 what that string represents for the given system (API key, access token) and, for TVMaze, that there is
 none.
 
+## Failed calls and the owner's keys
+
+A connection makes every call through one client, built in
+[`baseProviderConnection.ts`](ref:path:server/modules/providers/connections/baseProviderConnection.ts).
+Any way a call fails (an error answer, a timeout, nothing reachable, an answer that can't be read)
+comes out as a `ProviderCallFailure`
+([`providerCallFailure.ts`](ref:path:server/modules/providers/connections/providerCallFailure.ts)),
+described by what happened, in the owner's words, under the provider's own name:
+
+| What happened | Message |
+|---|---|
+| 401 or 403 | `<name> refused this API key` |
+| any other error answer | `<name> answered with an error (<status>)` |
+| no answer within `CALL_TIMEOUT_MS` | `<name> took too long to answer` |
+| nothing reachable | `Couldn't reach <name> at this address` |
+| an answer that isn't JSON | `<name> answered with something that isn't its API` |
+
+The failure holds nothing from the request (no address, settings or response), because Radarr, Sonarr,
+Tautulli, TMDB and OMDB take their key in the address. It keeps the provider's `status` when there was
+one, which is how a delete answered 404 counts as done. The client wraps the HTTP library's calls from
+outside, so its retries are unchanged, and logs each failed call once, after retries: the provider, the
+method, the path without its query, and the message. Refresh records, run errors, search errors and
+the connection test all show this one message.
+
+As a second guard, the logger writes every saved API key as `***` in every line, whatever the call site
+logged ([`logger.ts`](ref:path:server/kernel/logger.ts), `keepOutOfLogs`). The provider settings tell
+it the saved keys at server start and whenever a key is saved
+([`providerSettingsService.ts`](ref:path:server/modules/providers/providerSettingsService.ts),
+`keepSavedKeysOutOfLogs`).
+
 ## Radarr
 
 **What it is:** movie library manager/downloader — the movie catalog owner.
