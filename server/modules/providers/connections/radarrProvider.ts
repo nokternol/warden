@@ -97,7 +97,7 @@ export class RadarrProvider extends BaseProviderConnection implements MediaActua
   static readonly catalogueEntry = {
     label: 'Radarr',
     apiKeyRequired: true,
-    hostPlaceholder: 'http://localhost:7878',
+    defaultPort: 7878,
     apiPath: '/api/v3',
     capabilities: { source: 'movie' },
   } as const satisfies ProviderTypeEntry;

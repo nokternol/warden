@@ -21,13 +21,9 @@ describe('the provider catalogue', () => {
     expect(PROVIDER_CATALOGUE[MetadataProviderType.TVMAZE].apiKeyRequired).toBe(false);
   });
 
-  it('gives each self-hosted type a host placeholder on its own default port', () => {
-    expect(PROVIDER_CATALOGUE[MetadataProviderType.PLEX].hostPlaceholder).toBe(
-      'http://localhost:32400'
-    );
-    expect(PROVIDER_CATALOGUE[MetadataProviderType.SONARR].hostPlaceholder).toBe(
-      'http://localhost:8989'
-    );
+  it('gives each self-hosted type its own default port', () => {
+    expect(PROVIDER_CATALOGUE[MetadataProviderType.PLEX].defaultPort).toBe(32400);
+    expect(PROVIDER_CATALOGUE[MetadataProviderType.SONARR].defaultPort).toBe(8989);
   });
 
   it("reads each content type's source owner from the declared sources", () => {

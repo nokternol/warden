@@ -65,7 +65,7 @@ export class TautulliProvider
   static readonly catalogueEntry = {
     label: 'Tautulli',
     apiKeyRequired: true,
-    hostPlaceholder: 'http://localhost:8181',
+    defaultPort: 8181,
     apiPath: '',
     capabilities: {
       addressedBy: 'plexRatingKey',

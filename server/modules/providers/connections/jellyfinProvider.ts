@@ -126,7 +126,7 @@ export class JellyfinProvider
   static readonly catalogueEntry = {
     label: 'Jellyfin',
     apiKeyRequired: true,
-    hostPlaceholder: 'http://localhost:8096',
+    defaultPort: 8096,
     apiPath: '',
     capabilities: {
       mediaServer: 'jellyfinItemId',

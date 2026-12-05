@@ -171,7 +171,11 @@ export default function AddProviderForm({
                 setForm((f) => ({ ...f, url: e.target.value }));
                 setTestStatus('idle');
               }}
-              placeholder={chosen?.hostPlaceholder}
+              placeholder={
+                chosen?.defaultPort === undefined
+                  ? undefined
+                  : `http://localhost:${chosen.defaultPort}`
+              }
               className="field"
               required
             />

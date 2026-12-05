@@ -73,7 +73,7 @@ export class PlexProvider extends BaseProviderConnection implements MediaActuato
   static readonly catalogueEntry = {
     label: 'Plex',
     apiKeyRequired: true,
-    hostPlaceholder: 'http://localhost:32400',
+    defaultPort: 32400,
     apiPath: '',
     capabilities: {
       mediaServer: 'plexRatingKey',

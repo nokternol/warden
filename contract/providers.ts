@@ -72,8 +72,8 @@ export const ProviderTypeDescriptorSchema = z.object({
   defaultUrl: z.string().optional(),
   /** Whether a connection needs an API key; absent means it does not. */
   apiKeyRequired: z.boolean().optional(),
-  /** An example host on the type's default port, for a type whose host the user enters. */
-  hostPlaceholder: z.string().optional(),
+  /** The port the service answers on by default, for a type whose address the owner enters. */
+  defaultPort: z.number().optional(),
 });
 
 export const providers = {

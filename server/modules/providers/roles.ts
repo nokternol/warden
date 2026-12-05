@@ -41,19 +41,20 @@ export interface ProviderCapabilities {
  * the class map's key supplies) and what it can do.
  */
 export type ProviderTypeEntry = Readonly<
-  Omit<ProviderTypeDescriptor, 'type' | 'hostPlaceholder' | 'defaultUrl'>
+  Omit<ProviderTypeDescriptor, 'type' | 'defaultPort' | 'defaultUrl'>
 > &
   ProviderAddress & {
     readonly capabilities: ProviderCapabilities;
   };
 
 /**
- * Where a provider type is reached: a self-hosted type gives an example host for the owner to
- * enter; a hosted type, with no host to enter, carries the one URL every instance uses.
+ * Where a provider type is reached: a self-hosted type gives the port it answers on by default,
+ * for the owner's machine; a hosted type, with no machine to enter, carries the one URL every
+ * instance uses.
  */
 type ProviderAddress =
-  | { readonly hostPlaceholder: string; readonly defaultUrl?: undefined }
-  | { readonly defaultUrl: string; readonly hostPlaceholder?: undefined };
+  | { readonly defaultPort: number; readonly defaultUrl?: undefined }
+  | { readonly defaultUrl: string; readonly defaultPort?: undefined };
 
 /**
  * The source role: a connection that owns a content type's catalog. These are the setup lists the

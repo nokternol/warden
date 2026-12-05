@@ -13,14 +13,14 @@ const TYPES: ProviderTypeDescriptor[] = [
     label: 'Plex',
     apiPath: '',
     apiKeyRequired: true,
-    hostPlaceholder: 'http://localhost:32400',
+    defaultPort: 32400,
   },
   {
     type: 'RADARR',
     label: 'Radarr',
     apiPath: '/api/v3',
     apiKeyRequired: true,
-    hostPlaceholder: 'http://localhost:7878',
+    defaultPort: 7878,
   },
   { type: 'TVMAZE', label: 'TVmaze', apiPath: '', defaultUrl: 'https://t' },
 ];
