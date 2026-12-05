@@ -55,10 +55,40 @@ describe('the service address of a provider', () => {
     );
   });
 
+  it.each(['radarr', '/radarr/', ' /radarr '])(
+    'saves a URL base typed as %j as /radarr, before the API path',
+    async (urlBase) => {
+      expect(await radarrAt({ scheme: 'http', machine: 'nas', port: 7878, urlBase })).toBe(
+        'http://nas:7878/radarr/api/v3'
+      );
+    }
+  );
+
+  it.each(['', '  ', '/'])('saves no URL base when it is typed as %j', async (urlBase) => {
+    expect(await radarrAt({ scheme: 'http', machine: 'nas', port: 7878, urlBase })).toBe(
+      'http://nas:7878/api/v3'
+    );
+  });
+
   it('saves an address with no port when the port is empty', async () => {
     expect(await radarrAt({ scheme: 'https', machine: 'media.example.com' })).toBe(
       'https://media.example.com/api/v3'
     );
+  });
+
+  it('removes the spaces around the machine', async () => {
+    expect(await radarrAt({ scheme: 'http', machine: '  nas  ', port: 7878 })).toBe(
+      'http://nas:7878/api/v3'
+    );
+  });
+
+  it.each([
+    ['an IPv4 address', '192.168.1.10', 'http://192.168.1.10:7878/api/v3'],
+    ['a name with a domain', 'nas.local', 'http://nas.local:7878/api/v3'],
+    ['an IPv6 address', 'fe80::1', 'http://[fe80::1]:7878/api/v3'],
+    ['an IPv6 address already in brackets', '[fe80::1]', 'http://[fe80::1]:7878/api/v3'],
+  ])('accepts %s as the machine', async (_what, machine, saved) => {
+    expect(await radarrAt({ scheme: 'http', machine, port: 7878 })).toBe(saved);
   });
 
   it.each([
