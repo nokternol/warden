@@ -4,24 +4,45 @@ import type { MetadataProviderType } from '@server/database/schema';
 import { ValidationError } from '@server/kernel/errors';
 import { PROVIDER_CATALOGUE } from './providerCatalogue';
 
+const NO_MACHINE = 'Enter the machine the service runs on, like nas or 192.168.1.10.';
+const MACHINE_ONLY =
+  "Enter only the machine's name or IP address, like nas or 192.168.1.10. Use the other fields for the rest.";
+const BAD_PORT = 'The port must be a number from 1 to 65535.';
+
 /**
  * The address a provider is saved, tested and called at, from the parts the owner entered: the
  * scheme, the machine (with an IPv6 address in brackets), the port if any, the URL base if any
  * (with one leading slash, none trailing), then the type's API path. A hosted type has no parts to
- * enter and is at the one address every instance uses.
+ * enter and is at the one address every instance uses. Refuses a part that can't be used, with a
+ * message that says what to fix. The address returned is the one that was checked, so what is
+ * saved, tested and called is what was checked.
  */
 export function addressOf(type: MetadataProviderType, parts: ProviderAddress | undefined): string {
   const { defaultUrl, apiPath } = PROVIDER_CATALOGUE[type];
   if (defaultUrl !== undefined) return defaultUrl;
   const { scheme, machine, port, urlBase } = parts ?? { scheme: 'http', machine: '' };
-  const portPart = port === undefined ? '' : `:${port}`;
-  return `${scheme}://${machineOf(machine)}${portPart}${urlBaseOf(urlBase)}${apiPath}`;
+  return `${scheme}://${machineOf(machine)}${portOf(port)}${urlBaseOf(urlBase)}${apiPath}`;
 }
 
-/** The machine without the spaces around it, an IPv6 address in the brackets a URL needs. */
+/**
+ * The machine without the spaces around it, an IPv6 address in the brackets a URL needs. Refuses
+ * an empty machine, and one holding a scheme, port, path or login, which belong in the other parts.
+ */
 function machineOf(typed: string): string {
   const machine = typed.trim();
-  return isIPv6(machine) ? `[${machine}]` : machine;
+  if (machine === '') throw new ValidationError(NO_MACHINE);
+  if (isIPv6(machine)) return `[${machine}]`;
+  const bracketed = /^\[(.+)\]$/.exec(machine);
+  if (bracketed !== null && isIPv6(bracketed[1])) return machine;
+  if (/[\s:/\\@?#[\]]/.test(machine)) throw new ValidationError(MACHINE_ONLY);
+  return machine;
+}
+
+/** `:port` for a port that is a whole number from 1 to 65535, nothing for none. */
+function portOf(port: number | undefined): string {
+  if (port === undefined) return '';
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new ValidationError(BAD_PORT);
+  return `:${port}`;
 }
 
 /** The URL base as one leading slash then the path, or nothing when there is none. */

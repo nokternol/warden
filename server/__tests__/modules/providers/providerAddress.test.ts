@@ -6,6 +6,7 @@
 import { MetadataProviderType } from '@server/database/schema';
 import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
+import { ValidationError } from '@server/kernel/errors';
 import { ProviderSettingsService } from '@server/modules/providers/providerSettingsService';
 import { providerSettingsCollaborators } from '@tests/helpers/collaborators';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -89,6 +90,56 @@ describe('the service address of a provider', () => {
     ['an IPv6 address already in brackets', '[fe80::1]', 'http://[fe80::1]:7878/api/v3'],
   ])('accepts %s as the machine', async (_what, machine, saved) => {
     expect(await radarrAt({ scheme: 'http', machine, port: 7878 })).toBe(saved);
+  });
+
+  describe('an address part that cannot be used', () => {
+    const NO_MACHINE = 'Enter the machine the service runs on, like nas or 192.168.1.10.';
+    const MACHINE_ONLY =
+      "Enter only the machine's name or IP address, like nas or 192.168.1.10. Use the other fields for the rest.";
+    const BAD_PORT = 'The port must be a number from 1 to 65535.';
+
+    const refused = async (address: Parameters<typeof radarrAt>[0], message: string) => {
+      await expect(radarrAt(address)).rejects.toThrow(new ValidationError(message));
+      expect(await service.list()).toEqual([]);
+    };
+
+    it.each(['', '   '])('refuses an empty machine (%j), saving nothing', async (machine) => {
+      await refused({ scheme: 'http', machine, port: 7878 }, NO_MACHINE);
+    });
+
+    it('refuses an address with no parts for a type whose machine the owner enters', async () => {
+      await expect(
+        service.create({ type: MetadataProviderType.RADARR, name: 'Radarr' })
+      ).rejects.toThrow(new ValidationError(NO_MACHINE));
+    });
+
+    it.each([
+      'http://nas',
+      'nas:7878',
+      'nas/radarr',
+      'user:pw@nas',
+      'nas?x=1',
+      'nas#top',
+      'my nas',
+    ])('refuses the machine %j, which holds more than a name or IP address', async (machine) => {
+      await refused({ scheme: 'http', machine, port: 7878 }, MACHINE_ONLY);
+    });
+
+    it.each([0, 65536, -1, 1.5, Number.NaN])('refuses the port %j', async (port) => {
+      await refused({ scheme: 'http', machine: 'nas', port }, BAD_PORT);
+    });
+
+    it('refuses a changed address that cannot be used, keeping the saved one', async () => {
+      const saved = await service.create({
+        type: MetadataProviderType.RADARR,
+        name: 'Radarr',
+        address: { scheme: 'http', machine: 'nas', port: 7878 },
+      });
+      await expect(
+        service.update(saved.id, { address: { scheme: 'http', machine: 'nas:1', port: 7878 } })
+      ).rejects.toThrow(new ValidationError(MACHINE_ONLY));
+      expect((await service.findById(saved.id)).url).toBe('http://nas:7878/api/v3');
+    });
   });
 
   it.each([

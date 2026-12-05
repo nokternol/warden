@@ -144,6 +144,18 @@ describe('Provider CRUD API Integration', () => {
       expectErrorResponse(res, 400);
     });
 
+    it('refuses a machine that holds more than a name or IP address, with a message that says what to fix', async () => {
+      const res = await authedClient.post('/api/providers', {
+        type: MetadataProviderType.RADARR,
+        name: 'Radarr',
+        address: { scheme: 'http', machine: 'nas:7878' },
+      });
+      expect(res.status).toBe(400);
+      expect(res.body.error.message).toBe(
+        "Enter only the machine's name or IP address, like nas or 192.168.1.10. Use the other fields for the rest."
+      );
+    });
+
     it("refuses a key a header can't carry, with the message that says to copy it again", async () => {
       const res = await authedClient.post('/api/providers', {
         type: MetadataProviderType.RADARR,
