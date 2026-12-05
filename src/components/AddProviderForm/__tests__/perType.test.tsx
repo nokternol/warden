@@ -42,6 +42,23 @@ describe('AddProviderForm per type', () => {
     expect(screen.getByLabelText('Port')).toHaveValue('7878');
   });
 
+  it('keeps a port the owner typed when the type changes', async () => {
+    const user = userEvent.setup();
+    render(<AddProviderForm types={TYPES} onSubmit={vi.fn()} onCancel={vi.fn()} />);
+    await user.clear(screen.getByLabelText('Port'));
+    await user.type(screen.getByLabelText('Port'), '9000');
+    await user.selectOptions(screen.getByLabelText('Type'), 'RADARR');
+    expect(screen.getByLabelText('Port')).toHaveValue('9000');
+  });
+
+  it('moves a port still at the old default to the new type’s default once the machine is typed', async () => {
+    const user = userEvent.setup();
+    render(<AddProviderForm types={TYPES} onSubmit={vi.fn()} onCancel={vi.fn()} />);
+    await user.type(screen.getByLabelText('Machine'), 'nas');
+    await user.selectOptions(screen.getByLabelText('Type'), 'RADARR');
+    expect(screen.getByLabelText('Port')).toHaveValue('7878');
+  });
+
   it('requires an API key where the type needs one', async () => {
     const user = userEvent.setup();
     render(<AddProviderForm types={TYPES} onSubmit={vi.fn()} onCancel={vi.fn()} />);

@@ -1,5 +1,10 @@
 import { contract } from '@contract/index';
-import type { ProviderDraft, ProviderPatch, ProviderTypeDescriptor } from '@contract/providers';
+import type {
+  ProviderAddress,
+  ProviderDraft,
+  ProviderPatch,
+  ProviderTypeDescriptor,
+} from '@contract/providers';
 import type { ProviderSummary } from '@contract/schemas';
 import { mockProcedure } from '../contract';
 
@@ -50,12 +55,21 @@ export const settingsHandlers = [
 
   mockProcedure(contract.providers.create, async ({ request }) => {
     const body = (await request.json()) as ProviderDraft;
+    const sent = body.address;
+    const parts: ProviderAddress | undefined = sent && {
+      scheme: sent.scheme,
+      machine: sent.machine,
+      ...(sent.port === undefined ? {} : { port: Number(sent.port) }),
+      ...(sent.urlBase === undefined ? {} : { urlBase: sent.urlBase }),
+    };
     return {
       id: 2,
       type: body.type,
       name: body.name,
-      url: body.address ? `${body.address.scheme}://${body.address.machine}` : '',
-      address: body.address ? { ...body.address, port: Number(body.address.port) } : null,
+      url: parts
+        ? `${parts.scheme}://${parts.machine}${parts.port === undefined ? '' : `:${parts.port}`}${parts.urlBase ?? ''}`
+        : '',
+      address: parts ?? null,
       apiKey: body.apiKey ? ('***' as const) : null,
       settings: null,
       isActive: body.isActive ?? true,

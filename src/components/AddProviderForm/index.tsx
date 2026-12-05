@@ -138,12 +138,18 @@ export default function AddProviderForm({
             onChange={(e) => {
               const newType = ProviderTypeSchema.parse(e.target.value);
               const { defaultPort } = descriptorFor(types, newType) ?? {};
+              const oldDefault = emptyAddressFields(chosen?.defaultPort).port;
               setForm((f) => ({
                 ...f,
                 type: newType,
+                // A port still at the old type's default follows the new type; one the owner typed
+                // or cleared stays.
                 address: f.address && {
                   ...f.address,
-                  port: emptyAddressFields(defaultPort).port,
+                  port:
+                    f.address.port === oldDefault
+                      ? emptyAddressFields(defaultPort).port
+                      : f.address.port,
                 },
               }));
               setTestStatus('idle');
