@@ -63,11 +63,22 @@ counts as done (a run plans against the library copy). Three jobs stay apart:
 A provider's address and API key are checked when the owner enters them
 ([`providerInput.ts`](ref:path:server/modules/providers/providerInput.ts)): `ProviderSettingsService`
 on create and update, `probeConnection` on test (a saved provider's stored key and address included).
-The owner types the host and the forms send it as typed. `addressOf` trims the spaces around it and
-the trailing slashes, refuses what is not a web address (`http` or `https`, with a host) or holds a
-username and password, and returns the address Warden stores and calls: the host plus the type's API
-path. The same text is checked, saved, tested and called, and a saved provider's test is kept only
-when it tests that stored address. A key a request header can't carry
+The owner enters the parts of a service address, not the address: the scheme (`http` or `https`), the
+machine, a port and a URL base. `addressOf` checks each part and returns the address Warden stores
+and calls: `scheme://machine[:port][/urlBase]` plus the type's API path. It trims the machine and the
+URL base, writes the URL base with one leading slash and none trailing (`radarr`, `/radarr/` and
+` /radarr ` are all `/radarr`; empty is none), and puts an IPv6 machine in brackets. It refuses, with
+a message that says what to fix, an empty machine, a machine that holds a scheme, port, path or login
+(a bare IPv6 address is still a machine), and a port that is not a whole number from 1 to 65535. A
+hosted type (a catalogue entry with `defaultUrl`: TMDB, OMDB, TVmaze) takes no parts and is at its
+fixed address. The same text is checked, saved, tested and called, and a saved provider's test is
+kept only when it tests that stored address. `partsOf` reads a saved address back into parts (the
+text without the API path, as scheme, machine, port and URL base), which every provider the API
+returns carries as `address` beside its `url`; a hosted type, or a saved address `addressOf` could not
+have built, has `address: null` and keeps its `url`. The stored `url` column is unchanged. The
+add-provider form and the provider card do not yet enter the parts separately: they hold one host
+text and turn it into parts with `addressOfHost` (`contract/providerUrl.ts`), a departure from the
+parts-only design that goes when the forms are built. A key a request header can't carry
 (checked as the HTTP library builds a header, for every service whether it sends its key in a header
 or the address) is refused with a message that says what to fix, and nothing is saved or called.
 Addresses and keys saved before this check are not re-checked; testing one reports the refusal.

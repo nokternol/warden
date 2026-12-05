@@ -632,8 +632,8 @@ names, so nothing is renamed twice.
   The client reads the projection via `useProviderTypes`/`descriptorFor`: the add-provider form
   (served types by label, starting on the first, with API path and fixed URL, and a loading or
   no-types message with Save disabled), the provider card (label, filter data, API path), the
-  Providers page order and the media page's owner name. `contract/providerUrl.ts` (`hostOf`) recovers
-  the host from a stored URL; the server's `addressOf` is the one join of host and API path.
+  Providers page order and the media page's owner name. The server's `addressOf` is the one
+  join of the entered address parts and API path, and `partsOf` the one read-back.
 - **Deletes:** `src/lib/provider-registry.ts` (and its test) as a client-side catalogue,
   `PROVIDER_TYPES`/`API_SUFFIXES`/`PROVIDER_DEFAULT_URLS` in `AddProviderForm`,
   `API_SUFFIXES`/`PROVIDER_FILTER_DATA` in `ProviderCard`, and the suffix map in `connectionProbe.ts`.
@@ -935,7 +935,7 @@ names, so nothing is renamed twice.
 - **Expected end state, as decided by the owner after the critique:** a phone is the primary device, so
   every in-scope surface is fully operable at 400px (recorded in `PRODUCT.md`), and everything is driven
   through the theme, whose token changes `DESIGN.md` records. Small additions this needed: the provider
-  catalogue's `apiKeyRequired` and `hostPlaceholder`, an optional `id` on `providers.test` so a stored key
+  catalogue's `apiKeyRequired` and `defaultPort`, an optional `id` on `providers.test` so a stored key
   can be probed, and display names for system automations.
 
 ### Track G — Acceptance

@@ -72,7 +72,7 @@ Everything else is read from those declarations, never re-declared:
   `facts` and `providerKind`, `reportersOf(fact)`, `reportsFacts(type)`, `titleIdColumnOf(type)` (the
   address column first, then `matchedBy`) and `providerKindOf(type)` (`mediaServer` wins over a
   declared kind, so a redundant declaration is unused, never a second truth). An entry
-  carries either a `hostPlaceholder` (a self-hosted type) or a `defaultUrl` (a hosted type), never
+  carries either a `defaultPort` (a self-hosted type) or a `defaultUrl` (a hosted type), never
   neither.
 - The factory ([`providerFactory.ts`](ref:path:server/modules/providers/providerFactory.ts)) constructs
   from the map, and answers one query per role (`movieSourcesOf`, `seriesSourcesOf`, `plexServerOf`,

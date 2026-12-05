@@ -96,11 +96,13 @@ order is the display order; the factory indexes the same map by every `MetadataP
 without a class fails to compile. `GET /api/providers/types` sends each entry's descriptor fields, never
 its capabilities. The connection probe reads `apiPath` from the catalogue.
 
-A stored provider URL is the host the user enters with the type's `apiPath` appended. The server
-makes that join, once, when it checks the host (`addressOf` in
-[`providerInput.ts`](ref:path:server/modules/providers/providerInput.ts)); the forms send the host as
-typed. [`contract/providerUrl.ts`](ref:path:contract/providerUrl.ts) holds the inverse, `hostOf`,
-which the provider card uses to show a saved provider's host again.
+A stored provider URL is the service address built from the parts the owner enters (scheme, machine,
+port, URL base) with the type's `apiPath` appended. The server builds it, once, in `addressOf` in
+[`providerInput.ts`](ref:path:server/modules/providers/providerInput.ts), and reads a saved URL back
+into parts with `partsOf`; the API carries parts both ways. The forms still hold one host text until
+they enter the parts separately, and turn it into parts with `addressOfHost` in
+[`contract/providerUrl.ts`](ref:path:contract/providerUrl.ts); `hostOf` there shows a saved provider's
+host again. Both go when the forms take the parts.
 
 `GET /api/providers/types` projects the catalogue through the contract's `ProviderTypeDescriptorSchema`
 ([`contract/providers.ts`](ref:path:contract/providers.ts)), filtered to offered types. The client holds
@@ -110,7 +112,7 @@ no copy. [`useProviderTypes`](ref:path:src/hooks/useProviderTypes.ts) fetches th
 - [`AddProviderForm`](ref:path:src/components/AddProviderForm/index.tsx) offers exactly the served
   types by label, starts on the first, appends the chosen type's `apiPath` on save, and fills in and
   locks a `defaultUrl`. It asks for an API key where the type's `apiKeyRequired` says so, and shows the
-  type's `hostPlaceholder`. While the types load, or when none are served, it says so and disables Save.
+  type's `defaultPort` in its example host. While the types load, or when none are served, it says so and disables Save.
 - [`ProviderCard`](ref:path:src/components/ProviderCard/index.tsx) shows its type's label and
   round-trips the host through `apiPath` when editing. It claims nothing about what a type makes
   filterable: the rules served say that. A row of a deferred type gets no descriptor: it shows its raw
