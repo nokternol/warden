@@ -5,7 +5,7 @@ Method: parallel subagents per provider group, consolidated into this document.
 > **Dated snapshot, not current fact.** This records what each provider's API offers and what Warden
 > fetched as of the date above. File paths, type names and "currently fetched/filterable" columns may
 > no longer match the code; `docs/architecture/` describes what is built, and
-> `docs/architecture/VOCABULARY.md` lists retired names. The request manager is one provider type,
+> `GLOSSARY.md` lists retired names. The request manager is one provider type,
 > Seerr (`SEERR`, `SeerrProvider`), and reported facts are named for what they mean (`requestStatus`,
 > `hasIssue`, `productionStatus`), not for the product; this document's "Overseerr" names the server
 > product.

@@ -2,7 +2,7 @@
 
 A living ledger, not a plan. Extended as each fracture heals or a new
 one is found; entries move from Open to Healed, never deleted. Companion to
-[`docs/architecture/VOCABULARY.md`](ref:path:docs/architecture/VOCABULARY.md)
+[`GLOSSARY.md`](ref:path:GLOSSARY.md)
 (the settled *names* for concepts once healed), and to whatever `docs/in_progress/` plan is currently
 healing an Open entry, when one exists. This doc answers a narrower question than either: **for a named
 fracture, what surfaces actually exist in code right now** — verified directly against source, not
