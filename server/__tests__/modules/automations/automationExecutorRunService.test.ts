@@ -90,7 +90,7 @@ describe('AutomationExecutor writes to automation_runs', () => {
     const provider = await providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Test Radarr',
-      url: `${RADARR_URL}/api/v3`,
+      url: `${RADARR_URL}`,
       apiKey: 'test-key',
       settings: { enabledTasks: ['unmonitorMovie', 'triggerSearch', 'deleteMovieWithFiles'] },
     });
@@ -124,7 +124,7 @@ describe('AutomationExecutor writes to automation_runs', () => {
     const provider = await providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Test Radarr',
-      url: `${RADARR_URL}/api/v3`,
+      url: `${RADARR_URL}`,
       apiKey: 'test-key',
       settings: { enabledTasks: ['unmonitorMovie', 'triggerSearch', 'deleteMovieWithFiles'] },
     });
@@ -154,7 +154,7 @@ describe('AutomationExecutor writes to automation_runs', () => {
       const provider = await providerSettingsService.create({
         type: MetadataProviderType.RADARR,
         name: 'Test Radarr',
-        url: `${RADARR_URL}/api/v3`,
+        url: `${RADARR_URL}`,
         apiKey: 'test-key',
         settings: { enabledTasks: ['unmonitorMovie'] },
       });

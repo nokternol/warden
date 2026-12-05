@@ -49,7 +49,8 @@ export const ProviderTaskOptionsAvailabilitySchema = z.object({
 
 const ProviderSettingsInputSchema = z.object({
   name: z.string().min(1),
-  url: z.string().url(),
+  // Checked by the server's `providerInput`, which refuses it with a message that says what to fix.
+  url: z.string(),
   apiKey: z.string().optional(),
   settings: z.record(z.string(), z.unknown()).optional(),
   isActive: z.boolean().optional(),
@@ -116,7 +117,7 @@ export const providers = {
     .input(
       z.object({
         type: ProviderTypeSchema,
-        url: z.string().url(),
+        url: z.string(),
         apiKey: z.string().optional(),
         id: IdSchema.optional(),
       })

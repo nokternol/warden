@@ -36,7 +36,7 @@ async function setUp() {
   const radarr = await container.cradle.providerSettingsService.create({
     type: MetadataProviderType.RADARR,
     name: 'Radarr',
-    url: `${RADARR_URL}/api/v3`,
+    url: `${RADARR_URL}`,
     apiKey: 'k',
   });
   const app = express();
@@ -89,7 +89,7 @@ describe('the library copy', () => {
     const radarrB = await ctx.cradle.providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr B',
-      url: `${RADARR_B_URL}/api/v3`,
+      url: `${RADARR_B_URL}`,
       apiKey: 'k',
     });
     server.use(

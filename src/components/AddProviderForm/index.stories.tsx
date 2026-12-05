@@ -1,5 +1,6 @@
 import type { ProviderTypeDescriptor } from '@contract/providers';
 import type { Story } from '@ladle/react';
+import { useState } from 'react';
 import AddProviderForm from './index';
 
 /** The offered types as /api/providers/types serves them. */
@@ -65,3 +66,18 @@ export const NoTypesOffered: Story = () => (
     <AddProviderForm types={[]} onSubmit={() => {}} onCancel={() => {}} />
   </div>
 );
+
+/** Type an address with a trailing slash and save: the address shown below is what was sent, as typed. */
+export const SendsTheAddressAsTyped: Story = () => {
+  const [sent, setSent] = useState<string | null>(null);
+  return (
+    <div className="max-w-3xl p-6 space-y-3">
+      <AddProviderForm
+        types={offeredTypes}
+        onSubmit={(provider) => setSent(provider.url)}
+        onCancel={() => {}}
+      />
+      <p data-testid="sent-address">Sent: {sent === null ? '(nothing yet)' : `"${sent}"`}</p>
+    </div>
+  );
+};

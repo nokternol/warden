@@ -38,7 +38,8 @@ describe('media caches after an automation run', () => {
   });
 
   it('a run acts on the copy as last refreshed, reading no library from Radarr', async () => {
-    const RADARR_4K = 'http://localhost:7879/api/v3';
+    const RADARR_4K_HOST = 'http://localhost:7879';
+    const RADARR_4K = `${RADARR_4K_HOST}/api/v3`;
     const movie = (id: number, title: string) => ({
       id,
       title,
@@ -65,7 +66,7 @@ describe('media caches after an automation run', () => {
     const provider = await cradle.providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr 4k',
-      url: RADARR_4K,
+      url: RADARR_4K_HOST,
       apiKey: 'fake-key',
       settings: { enabledTasks: ['deleteMovieKeepFiles'] },
     });
@@ -92,8 +93,10 @@ describe('media caches after an automation run', () => {
   }, 15_000);
 
   it("a Radarr automation's targets and reach count cover only its own instance", async () => {
-    const OWN = 'http://localhost:7881/api/v3';
-    const SIBLING = 'http://localhost:7882/api/v3';
+    const OWN_HOST = 'http://localhost:7881';
+    const OWN = `${OWN_HOST}/api/v3`;
+    const SIBLING_HOST = 'http://localhost:7882';
+    const SIBLING = `${SIBLING_HOST}/api/v3`;
     const movies = (from: number, count: number) =>
       Array.from({ length: count }, (_, i) => ({
         id: from + i,
@@ -113,13 +116,13 @@ describe('media caches after an automation run', () => {
     await cradle.providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr sibling',
-      url: SIBLING,
+      url: SIBLING_HOST,
       apiKey: 'fake-key',
     });
     const own = await cradle.providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr own',
-      url: OWN,
+      url: OWN_HOST,
       apiKey: 'fake-key',
       settings: { enabledTasks: ['deleteMovieWithFiles'] },
     });

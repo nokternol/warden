@@ -81,7 +81,7 @@ describe('Provider mutation cache invalidation', () => {
     const provider = await cradle.providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr',
-      url: 'http://localhost:7878/api/v3',
+      url: 'http://localhost:7878',
       apiKey: 'fake-key',
     });
     providerId = provider.id;
@@ -144,7 +144,7 @@ describe('Provider mutation cache invalidation', () => {
     const created = await client.post('/api/providers', {
       type: MetadataProviderType.RADARR,
       name: 'Radarr 4K',
-      url: 'http://localhost:7880/api/v3',
+      url: 'http://localhost:7880',
       apiKey: 'fake-key-3',
     });
     expect(created.status).toBe(200);

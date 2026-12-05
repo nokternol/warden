@@ -164,7 +164,7 @@ describe('GET /api/providers/test', () => {
         .send({
           type: MetadataProviderType.RADARR,
           name: 'Radarr',
-          url: `${host}/api/v3`,
+          url: `${host}`,
           apiKey: 'k',
         });
       const id = created.body.data.id as number;
@@ -172,6 +172,29 @@ describe('GET /api/providers/test', () => {
       const res = await request(authedApp)
         .get('/api/providers/test')
         .query({ type: MetadataProviderType.RADARR, url: host, id });
+
+      expect(res.body.data.ok).toBe(true);
+      expect(await lastTestOf(id)).toMatchObject({ ok: true });
+    });
+
+    it('is kept when the saved provider is tested by an address typed with spaces around it', async () => {
+      const host = 'http://radarr-padded.local:7878';
+      server.use(
+        http.get(`${host}/api/v3/system/status`, () => HttpResponse.json({ version: '5' }))
+      );
+      const created = await request(authedApp)
+        .post('/api/providers')
+        .send({
+          type: MetadataProviderType.RADARR,
+          name: 'Radarr',
+          url: `  ${host}/ `,
+          apiKey: 'k',
+        });
+      const id = created.body.data.id as number;
+
+      const res = await request(authedApp)
+        .get('/api/providers/test')
+        .query({ type: MetadataProviderType.RADARR, url: ` ${host} `, id });
 
       expect(res.body.data.ok).toBe(true);
       expect(await lastTestOf(id)).toMatchObject({ ok: true });
@@ -214,7 +237,7 @@ describe('GET /api/providers/test', () => {
         .send({
           type: MetadataProviderType.RADARR,
           name: 'Radarr',
-          url: `${host}/radarr/api/v3`,
+          url: `${host}/radarr`,
           apiKey: 'k',
           isActive: false,
         });

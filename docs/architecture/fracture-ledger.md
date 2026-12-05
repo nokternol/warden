@@ -828,6 +828,34 @@ Earlier entries in this ledger use the names that were current when they healed 
   Warden's built-in public key in the address, and logs the whole error. The key is public, not the
   owner's.
 
+### A failed provider call — one function making, recognising and recording it (recorded and healed 2026-12-05, #260)
+
+- **Departure:** north-star belief 8 says "Each idea in Warden has one name and one way of working … in
+  how Warden is built." One wrapper around the connection's HTTP client made the call, recognised what
+  happened and recorded it, and `ProviderCallFailure` was a message with an optional status rather than
+  one shape per kind. Anything it didn't recognise read as "couldn't reach", so the log told a network
+  outage, a bad saved address and an unknown error apart in no way. It worked out the logged path
+  before the call, so a badly formed saved address failed outside the handling with the library's own
+  error, which repeats the address and any username and password in it. It re-wrapped five ways of
+  reading an answer where connections read only JSON.
+- **Healed by:** the client
+  ([`providerClient.ts`](ref:path:server/modules/providers/connections/providerClient.ts)) makes the
+  call and hands any failure, with the step it happened at, to one `recognise`
+  ([`providerCallFailure.ts`](ref:path:server/modules/providers/connections/providerCallFailure.ts)),
+  which answers with one kind (`KeyRefused`, `ErrorAnswer`, `NoAnswerInTime`, `Unreachable`,
+  `AnswerCutOff`, `UnreadableAnswer`, `Unexpected`), each carrying only what it knows. Only the
+  network's own error is `Unreachable` or `AnswerCutOff`; anything else is `Unexpected`. A saved
+  address or key a call could not use is refused when the owner enters it (an address must be a
+  web address, trimmed, and is joined to the API path by the server's `addressOf`), before it is
+  saved or tested ([`providerInput.ts`](ref:path:server/modules/providers/providerInput.ts)), so it never
+  reaches a call. The connection records the
+  kind's message and details in one log line
+  ([`baseProviderConnection.ts`](ref:path:server/modules/providers/connections/baseProviderConnection.ts)).
+  The five earlier messages are unchanged; two new ones (owner, 2026-12-05) say when an answer broke
+  off and when something unexpected went wrong. A 404 that a
+  caller takes as its answer (`notFoundIsAnswer`) is not a failure, so a delete of something already
+  gone logs nothing.
+
 ## Open
 
 ### The scope declaration — reached three ways (recorded 2026-11-21, MVP slice C8)

@@ -53,13 +53,13 @@ describe('GET /api/media/sources — ownership projection', () => {
     await container.cradle.providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr',
-      url: 'http://localhost:7878/api/v3',
+      url: 'http://localhost:7878',
       apiKey: 'fake-key',
     });
     await container.cradle.providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr 4k',
-      url: 'http://localhost:7879/api/v3',
+      url: 'http://localhost:7879',
       apiKey: 'fake-key-2',
     });
 

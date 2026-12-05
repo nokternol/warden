@@ -17,27 +17,65 @@ none.
 
 ## Failed calls and the owner's keys
 
-A connection makes every call through one client, built in
-[`baseProviderConnection.ts`](ref:path:server/modules/providers/connections/baseProviderConnection.ts).
-Any way a call fails (an error answer, a timeout, nothing reachable, an answer that can't be read)
-comes out as a `ProviderCallFailure`
-([`providerCallFailure.ts`](ref:path:server/modules/providers/connections/providerCallFailure.ts)),
-described by what happened, in the owner's words, under the provider's own name:
+A connection makes every call through one client,
+[`ProviderClient`](ref:path:server/modules/providers/connections/providerClient.ts), which the base
+[`baseProviderConnection.ts`](ref:path:server/modules/providers/connections/baseProviderConnection.ts)
+builds at the stored address. A call is awaited, or read with `.json<T>()`; connections read nothing
+else. Either way the client reads the answer once, so an answer that isn't the provider's API fails
+the same way whether the caller reads it or not. A caller can pass `notFoundIsAnswer`: a 404 is then
+the provider saying the thing isn't there, the call succeeds, `json` reads it as null, and nothing is
+recorded. The deletes in Plex, Jellyfin, Radarr and Sonarr use it, so deleting something already gone
+counts as done (a run plans against the library copy). Three jobs stay apart:
 
-| What happened | Message |
-|---|---|
-| 401 or 403 | `<name> refused this API key` |
-| any other error answer | `<name> answered with an error (<status>)` |
-| no answer within `CALL_TIMEOUT_MS` | `<name> took too long to answer` |
-| nothing reachable | `Couldn't reach <name> at this address` |
-| an answer that isn't JSON | `<name> answered with something that isn't its API` |
+1. **Making the call.** The client builds the request, sends it and reads the answer through the HTTP
+   library, whose timeout (`CALL_TIMEOUT_MS`) and retries apply as they are. The library's timeout
+   ends when the answer starts, so reading the answer has its own `CALL_TIMEOUT_MS`, restarted with
+   every piece of the answer that arrives: a long answer that keeps arriving is never a failure.
+   The one reader of an answer's pieces (`piecesOf`) owns that limit; on silence it aborts the request.
+   A call that ends in an error answer, including each failed attempt the library retries and a 404
+   taken as the answer, cancels that answer's body without reading it (nothing of it is kept or
+   logged), which closes its connection. The library's error hook does this; recognition doesn't use
+   it, because it misses timeouts.
+2. **Recognising what happened.** A failure at any step goes to `recognise`
+   ([`providerCallFailure.ts`](ref:path:server/modules/providers/connections/providerCallFailure.ts))
+   with the step it happened at: sending (building the request and waiting for the answer to start)
+   or reading. Only the network's own error is `unreachable` (sending) or `answerCutOff` (reading): the
+   HTTP library's `TypeError` with its fixed message for that step (`fetch failed`, `terminated`),
+   whose cause carries a network code. An error with a Node code of its own (`ERR_*`, such as
+   `ERR_INVALID_URL`), or any other error, at any step, is `unexpected`. A saved address or key a call could not use never reaches here: it is refused when
+   entered ([`providerInput.ts`](ref:path:server/modules/providers/providerInput.ts)), so a request
+   that can't be built can only be a Warden fault.
+3. **Recording it.** Recognition answers with one kind of `ProviderCallFailure`. The kind owns the
+   owner's message, under the provider's own name, and its logged details. The connection writes one
+   log line per failed call, after retries: the provider, the method, the path without its query
+   (left out when the address can't be parsed), the message and the kind's details.
 
-The failure holds nothing from the request (no address, settings or response), because Radarr, Sonarr,
-Tautulli, TMDB and OMDB take their key in the address. It keeps the provider's `status` when there was
-one, which is how a delete answered 404 counts as done. The client wraps the HTTP library's calls from
-outside, so its retries are unchanged, and logs each failed call once, after retries: the provider, the
-method, the path without its query, and the message. Refresh records, run errors, search errors and
-the connection test all show this one message.
+| Kind (`kind` in the log) | What happened | Message | Logged details |
+|---|---|---|---|
+| `keyRefused` | 401 or 403 | `<name> refused this API key` | `status` |
+| `errorAnswer` | any other error answer | `<name> answered with an error (<status>)` | `status` |
+| `noAnswerInTime` | the provider sends nothing for `CALL_TIMEOUT_MS`, before its answer starts or between pieces of it | `<name> took too long to answer` | none |
+| `unreachable` | nothing answered at the address (the network's error, with its code) | `Couldn't reach <name> at this address` | `cause`: the network's code, such as `ECONNREFUSED` |
+| `answerCutOff` | the answer started, then the connection dropped | `<name> stopped answering partway through. Try again.` | `cause`: the network's code |
+| `unreadableAnswer` | an answer that isn't JSON (empty is fine) | `<name> answered with something that isn't its API` | `contentType` that came back |
+| `unexpected` | anything not above, such as a request Warden could not build | `Something unexpected went wrong calling <name>.` | `errorName`: the error's class name |
+
+A provider's address and API key are checked when the owner enters them
+([`providerInput.ts`](ref:path:server/modules/providers/providerInput.ts)): `ProviderSettingsService`
+on create and update, `probeConnection` on test (a saved provider's stored key and address included).
+The owner types the host and the forms send it as typed. `addressOf` trims the spaces around it and
+the trailing slashes, refuses what is not a web address (`http` or `https`, with a host) or holds a
+username and password, and returns the address Warden stores and calls: the host plus the type's API
+path. The same text is checked, saved, tested and called, and a saved provider's test is kept only
+when it tests that stored address. A key a request header can't carry
+(checked as the HTTP library builds a header, for every service whether it sends its key in a header
+or the address) is refused with a message that says what to fix, and nothing is saved or called.
+Addresses and keys saved before this check are not re-checked; testing one reports the refusal.
+
+No kind holds anything from the request (no address, settings or response), because Radarr, Sonarr,
+Tautulli, TMDB and OMDB take their key in the address, and the library's own building errors repeat
+the address, any password in it, or the key. Refresh records, run errors, search errors and the
+connection test all show the failure's message.
 
 As a second guard, the logger writes every saved API key as `***` in every line, whatever the call site
 logged ([`logger.ts`](ref:path:server/kernel/logger.ts), `keepOutOfLogs`). The provider settings tell

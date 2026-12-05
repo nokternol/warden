@@ -95,13 +95,13 @@ describe('Browse speaks the save encoding', () => {
     ({ id: radarrId } = await container.cradle.providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr',
-      url: `${RADARR_URL}/api/v3`,
+      url: `${RADARR_URL}`,
       apiKey: 'test-api-key',
     }));
     await container.cradle.providerSettingsService.create({
       type: MetadataProviderType.SONARR,
       name: 'Sonarr',
-      url: `${SONARR_URL}/api/v3`,
+      url: `${SONARR_URL}`,
       apiKey: 'test-api-key',
     });
 

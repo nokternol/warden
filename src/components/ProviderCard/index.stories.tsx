@@ -2,7 +2,7 @@ import type { ProviderSummary } from '@app/hooks/useProviderSettings';
 import type { ProviderTaskDescriptor } from '@app/hooks/useProviderTasks';
 import type { ProviderTypeDescriptor } from '@contract/providers';
 import type { Story } from '@ladle/react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import ProviderCard from './index';
 
 const provider: ProviderSummary = {
@@ -107,3 +107,25 @@ export const ExpandedNoTasks: Story = () => (
     </Expanded>
   </div>
 );
+
+/** Edit the host to end in a slash and save: the address shown below is what was sent, as typed. */
+export const SendsTheEditedAddressAsTyped: Story = () => {
+  const [sent, setSent] = useState<string | null>(null);
+  return (
+    <div className="max-w-3xl p-6 space-y-3">
+      <Expanded>
+        <ProviderCard
+          provider={provider}
+          typeDescriptor={radarrType}
+          tasks={[]}
+          onUpdate={(patch) => {
+            setSent(patch.url ?? null);
+            return Promise.resolve(undefined);
+          }}
+          onDelete={() => {}}
+        />
+      </Expanded>
+      <p data-testid="sent-address">Sent: {sent === null ? '(nothing yet)' : `"${sent}"`}</p>
+    </div>
+  );
+};

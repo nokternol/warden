@@ -101,7 +101,7 @@ describe('Media browse — registry-delegated predicates', () => {
     await cradle.providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr',
-      url: 'http://localhost:7878/api/v3',
+      url: 'http://localhost:7878',
       apiKey: 'fake-key',
     });
   });

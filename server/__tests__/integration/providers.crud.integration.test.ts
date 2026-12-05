@@ -127,7 +127,7 @@ describe('Provider CRUD API Integration', () => {
       const res = await authedClient.post('/api/providers', {
         type: MetadataProviderType.SONARR,
         name: 'Sonarr Main',
-        url: 'http://localhost:8989/api/v3',
+        url: 'http://localhost:8989',
         apiKey: 'my-secret-key',
       });
 
@@ -141,6 +141,44 @@ describe('Provider CRUD API Integration', () => {
     it('returns 400 for missing required fields', async () => {
       const res = await authedClient.post('/api/providers', { name: 'No type' });
       expectErrorResponse(res, 400);
+    });
+
+    it.each([
+      {
+        why: 'cannot be parsed',
+        url: 'http://h:78a78',
+        message:
+          "This address can't be used. Check it is a full web address, like http://host:port.",
+      },
+      {
+        why: 'holds a username and password',
+        url: 'http://owner:p4ss@h:7878',
+        message: 'This address contains a username and password. Remove them from the address.',
+      },
+    ])(
+      'refuses an address that $why, with a message that says what to fix',
+      async ({ url, message }) => {
+        const res = await authedClient.post('/api/providers', {
+          type: MetadataProviderType.RADARR,
+          name: 'Radarr',
+          url,
+        });
+        expect(res.status).toBe(400);
+        expect(res.body.error.message).toBe(message);
+      }
+    );
+
+    it("refuses a key a header can't carry, with the message that says to copy it again", async () => {
+      const res = await authedClient.post('/api/providers', {
+        type: MetadataProviderType.RADARR,
+        name: 'My Radarr',
+        url: 'http://h:7878',
+        apiKey: 'ab’cd',
+      });
+      expect(res.status).toBe(400);
+      expect(res.body.error.message).toBe(
+        "My Radarr's API key has characters that can't be sent. Copy it again."
+      );
     });
 
     it.each([
@@ -168,13 +206,13 @@ describe('Provider CRUD API Integration', () => {
       const created = await authedClient.post('/api/providers', {
         type: MetadataProviderType.RADARR,
         name: 'Old Name',
-        url: 'http://localhost:7878/api/v3',
+        url: 'http://localhost:7878',
       });
       const createdData = expectSuccessResponse(created);
 
       const res = await authedClient.patch(`/api/providers/${createdData.id}`, {
         name: 'New Name',
-        url: 'http://radarr:7878/api/v3',
+        url: 'http://radarr:7878',
       });
       const data = expectSuccessResponse(res);
       expect(data.name).toBe('New Name');

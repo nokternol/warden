@@ -7,7 +7,7 @@ import type { ProviderSummary, UpdateProviderParams } from '@app/hooks/useProvid
 import type { ProviderTaskDescriptor } from '@app/hooks/useProviderTasks';
 import { api } from '@app/lib/api/client';
 import { cn } from '@app/lib/utils/cn';
-import { apiUrlOf, hostOf } from '@contract/providerUrl';
+import { hostOf } from '@contract/providerUrl';
 import type { ProviderTypeDescriptor } from '@contract/providers';
 import {
   BarChart2,
@@ -156,9 +156,7 @@ export default function ProviderCard({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    const fullUrl = apiUrlOf(editForm.url, apiPath);
-
-    const patch: UpdateProviderParams = { name: editForm.name, url: fullUrl };
+    const patch: UpdateProviderParams = { name: editForm.name, url: editForm.url };
     if (editForm.apiKey) patch.apiKey = editForm.apiKey;
     if (provider.type === 'JELLYFIN') {
       patch.settings = { ...(provider.settings ?? {}), userId: editForm.userId };

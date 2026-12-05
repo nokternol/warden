@@ -92,7 +92,7 @@ describe('AutomationExecutor — invalid automations', () => {
     return providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name,
-      url: `${RADARR_URL}/api/v3`,
+      url: `${RADARR_URL}`,
       apiKey: 'test-key',
       isActive,
       settings: { enabledTasks: ['unmonitorMovie'] },
@@ -358,7 +358,7 @@ describe('AutomationExecutor — invalid automations', () => {
       const radarr = await providerSettingsService.create({
         type: MetadataProviderType.RADARR,
         name: 'Radarr',
-        url: `${RADARR_URL}/api/v3`,
+        url: `${RADARR_URL}`,
         apiKey: 'test-key',
         settings: { enabledTasks: ['deleteMovieWithFiles'] },
       });

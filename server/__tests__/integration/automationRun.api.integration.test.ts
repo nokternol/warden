@@ -132,7 +132,7 @@ describe('POST /api/automations/:id/run — Phase 3', () => {
     const provider = await providers.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr',
-      url: 'http://localhost:7878/api/v3',
+      url: 'http://localhost:7878',
       apiKey: 'k',
       settings: { enabledTasks: ['unmonitorMovie'] },
     });

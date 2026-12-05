@@ -68,7 +68,7 @@ describe('GET /api/media-queries/:id/preview', () => {
     await container.cradle.providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr',
-      url: `${RADARR_URL}/api/v3`,
+      url: `${RADARR_URL}`,
       apiKey: 'test-api-key',
     });
 
@@ -160,7 +160,7 @@ describe('GET /api/media-queries/:id/preview — a title held by two instances',
       const { id } = await cradle.providerSettingsService.create({
         type: MetadataProviderType.RADARR,
         name,
-        url: `${url}/api/v3`,
+        url: `${url}`,
         apiKey: 'k',
       });
       radarrB = id;

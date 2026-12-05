@@ -1,13 +1,8 @@
 /**
- * A provider's stored URL is the host the user enters with the type's API
- * path appended. These two functions are that join and its inverse, shared
- * by the client's forms and the server's connection probe.
+ * A provider's stored URL is the host the owner typed with the type's API path appended, which the
+ * server does when it saves or tests the address (`addressOf` in `providerInput`). This is the
+ * inverse, for showing the host again when the owner edits a saved provider.
  */
-
-/** The URL to reach a provider's API: `host` without trailing slashes, then `apiPath`. */
-export function apiUrlOf(host: string, apiPath: string): string {
-  return `${host.replace(/\/+$/, '')}${apiPath}`;
-}
 
 /** The host the user entered, recovered from a stored URL by removing `apiPath`. */
 export function hostOf(url: string, apiPath: string): string {

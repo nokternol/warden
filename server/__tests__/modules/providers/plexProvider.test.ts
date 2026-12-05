@@ -147,6 +147,7 @@ describe('PlexProvider — actuator tasks', () => {
 
 describe('PlexProvider — deleting an item already gone', () => {
   const provider = new PlexProvider(mockConfig, logger);
+  afterEach(() => vi.restoreAllMocks());
 
   it('counts a delete answered 404 as done', async () => {
     server.use(
@@ -157,6 +158,30 @@ describe('PlexProvider — deleting an item already gone', () => {
     );
 
     await expect(provider.deleteFromLibrary(['101'])).resolves.toBeUndefined();
+  });
+
+  it('logs no failure for a delete answered 404', async () => {
+    server.use(
+      http.delete(
+        `${PLEX_URL}/library/metadata/:key`,
+        () => new HttpResponse(null, { status: 404 })
+      )
+    );
+    const failures = vi.spyOn(logger, 'error');
+
+    await provider.deleteFromLibrary(['101']);
+
+    expect(failures).not.toHaveBeenCalled();
+  });
+});
+
+describe('PlexProvider — an action answered with something that is not its API', () => {
+  it('fails as "<provider> answered with something that isn\'t its API"', async () => {
+    server.use(http.get(/\/:\/scrobble/, () => HttpResponse.html('<!DOCTYPE html><p>Sign in</p>')));
+
+    await expect(new PlexProvider(mockConfig, logger).markPlayed(['101'])).rejects.toThrow(
+      /answered with something that isn't its API$/
+    );
   });
 });
 

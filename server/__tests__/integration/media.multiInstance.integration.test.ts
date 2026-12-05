@@ -53,21 +53,21 @@ describe('Multi-instance Radarr — identity resolution + preview fan-out', () =
     const radarr = await container.cradle.providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr',
-      url: `${RADARR_URL}/api/v3`,
+      url: `${RADARR_URL}`,
       apiKey: 'key-1',
     });
     radarrId = radarr.id;
     const radarr4k = await container.cradle.providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr 4k',
-      url: `${RADARR_4K_URL}/api/v3`,
+      url: `${RADARR_4K_URL}`,
       apiKey: 'key-2',
     });
     radarr4kId = radarr4k.id;
     await container.cradle.providerSettingsService.create({
       type: MetadataProviderType.SONARR,
       name: 'Sonarr',
-      url: `${SONARR_URL}/api/v3`,
+      url: `${SONARR_URL}`,
       apiKey: 'key-3',
     });
 

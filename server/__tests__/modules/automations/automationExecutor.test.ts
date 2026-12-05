@@ -143,7 +143,7 @@ async function seedRadarrProvider(providerSettingsService: ProviderSettingsServi
   return providerSettingsService.create({
     type: MetadataProviderType.RADARR,
     name: 'Test Radarr',
-    url: `${RADARR_URL}/api/v3`,
+    url: `${RADARR_URL}`,
     apiKey: 'test-api-key',
     settings: { enabledTasks: ['unmonitorMovie', 'triggerSearch', 'deleteMovieWithFiles'] },
   });
@@ -153,7 +153,7 @@ async function seedSonarrProvider(providerSettingsService: ProviderSettingsServi
   return providerSettingsService.create({
     type: MetadataProviderType.SONARR,
     name: 'Test Sonarr',
-    url: `${SONARR_URL}/api/v3`,
+    url: `${SONARR_URL}`,
     apiKey: 'test-api-key',
     settings: { enabledTasks: ['unmonitorSeries', 'triggerSearch', 'deleteSeriesWithFiles'] },
   });
@@ -2213,7 +2213,7 @@ describe('task parameters — stored on the automation, threaded into run', () =
     return providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Test Radarr',
-      url: `${RADARR_URL}/api/v3`,
+      url: `${RADARR_URL}`,
       apiKey: 'test-api-key',
       settings: { enabledTasks: ['changeQualityProfile'] },
     });
