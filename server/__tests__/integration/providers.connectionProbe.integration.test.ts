@@ -82,6 +82,21 @@ describe('GET /api/providers/test', () => {
     expect(res.status).toBe(200);
   });
 
+  it('tests a service with an empty port field as one with no port', async () => {
+    const host = 'http://seerr-noport.local';
+    server.use(http.get(`${host}/api/v1/auth/me`, () => HttpResponse.json({ status: 'ok' })));
+
+    const res = await request(authedApp)
+      .get('/api/providers/test')
+      .query({
+        type: MetadataProviderType.SEERR,
+        address: { scheme: 'http', machine: 'seerr-noport.local', port: '' },
+        apiKey: 'k',
+      });
+
+    expect(res.body.data).toEqual({ ok: true });
+  });
+
   it("probes with a saved provider's stored key when given its id", async () => {
     const SEERR_URL = 'http://seerr-stored.local';
     let seenKey: string | null = null;
