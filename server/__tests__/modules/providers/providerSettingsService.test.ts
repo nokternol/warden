@@ -1,4 +1,4 @@
-import { MetadataProviderType } from '@server/database/schema';
+import { MetadataProviderType, metadataProviders } from '@server/database/schema';
 /**
  * ProviderSettingsService tests — behaviour-only, real in-memory SQLite.
  *
@@ -11,8 +11,10 @@ import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { ValidationError } from '@server/kernel/errors';
 import { DomainEventBus } from '@server/kernel/eventBus';
+import { getChildLogger, keepOutOfLogs } from '@server/kernel/logger';
 import { ProviderSettingsService } from '@server/modules/providers/providerSettingsService';
 import { providerSettingsCollaborators } from '@tests/helpers/collaborators';
+import { linesWritten } from '@tests/helpers/logLines';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const testConfig: AppConfig = {
@@ -420,5 +422,52 @@ describe('ProviderSettingsService', () => {
     await withBus.update(created.id, { name: 'Renamed' });
 
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  describe('saved keys and the logs', () => {
+    afterEach(() => {
+      keepOutOfLogs([]);
+      vi.restoreAllMocks();
+    });
+
+    const log = getChildLogger('Test');
+
+    it('keeps the key of a newly saved provider out of every log line', async () => {
+      await service.create({
+        type: MetadataProviderType.RADARR,
+        name: 'Radarr',
+        url: 'http://localhost:7878/api/v3',
+        apiKey: 'new-saved-key',
+      });
+
+      const lines = await linesWritten(() => log.error('GET /movie?apikey=new-saved-key'));
+      expect(lines.join('\n')).not.toContain('new-saved-key');
+    });
+
+    it('keeps a changed key out of every log line', async () => {
+      const saved = await service.create({
+        type: MetadataProviderType.RADARR,
+        name: 'Radarr',
+        url: 'http://localhost:7878/api/v3',
+        apiKey: 'first-key',
+      });
+      await service.update(saved.id, { apiKey: 'changed-key' });
+
+      const lines = await linesWritten(() => log.error('GET /movie?apikey=changed-key'));
+      expect(lines.join('\n')).not.toContain('changed-key');
+    });
+
+    it('keeps keys saved before the server started out of every log line, once told at start', async () => {
+      await getDb().insert(metadataProviders).values({
+        type: MetadataProviderType.TAUTULLI,
+        name: 'Tautulli',
+        url: 'http://localhost:8181',
+        apiKey: 'key-from-last-run',
+      });
+      await service.keepSavedKeysOutOfLogs();
+
+      const lines = await linesWritten(() => log.error('GET /api/v2?apikey=key-from-last-run'));
+      expect(lines.join('\n')).not.toContain('key-from-last-run');
+    });
   });
 });

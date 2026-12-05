@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import logger, { formatLogLine, getChildLogger } from '../../kernel/logger';
+import { linesWritten } from '@tests/helpers/logLines';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import logger, { formatLogLine, getChildLogger, keepOutOfLogs } from '../../kernel/logger';
 
 describe('formatLogLine', () => {
   it('formats a basic message with timestamp and level', () => {
@@ -112,5 +113,29 @@ describe('log files', () => {
       'warden-%DATE%.log',
       'warden-%DATE%.json.log',
     ]);
+  });
+});
+
+describe('values kept out of logs', () => {
+  afterEach(() => {
+    keepOutOfLogs([]);
+    vi.restoreAllMocks();
+  });
+
+  it('every transport writes a value kept out of logs as ***, wherever the line holds it', async () => {
+    keepOutOfLogs(['s3cret-key']);
+    const lines = await linesWritten(() => {
+      const log = getChildLogger('Test');
+      log.error('GET http://h/movie?apikey=s3cret-key failed', {
+        provider: { name: 'Radarr', apiKey: 's3cret-key' },
+      });
+      log.error(new Error('Request failed: GET http://h/movie?apikey=s3cret-key'));
+    });
+
+    expect(lines).toHaveLength(logger.transports.length * 2);
+    for (const line of lines) {
+      expect(line).not.toContain('s3cret-key');
+      expect(line).toContain('***');
+    }
   });
 });

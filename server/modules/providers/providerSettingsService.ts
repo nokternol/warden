@@ -8,7 +8,7 @@ import {
 import type { DrizzleDb } from '@server/kernel/db';
 import { NotFoundError, ValidationError } from '@server/kernel/errors';
 import type { DomainEventBus } from '@server/kernel/eventBus';
-import { getChildLogger } from '@server/kernel/logger';
+import { getChildLogger, keepOutOfLogs } from '@server/kernel/logger';
 import { and, eq, inArray } from 'drizzle-orm';
 import { isMediaSourceType } from './providerCatalogue';
 
@@ -85,6 +85,16 @@ export class ProviderSettingsService {
     this.eventBus = eventBus;
   }
 
+  /**
+   * Tells the logger every saved API key, so no log line holds one. Called at server start and
+   * after every change that saves a key. A deleted provider's key stays kept out until the next
+   * call, which does no harm.
+   */
+  async keepSavedKeysOutOfLogs(): Promise<void> {
+    const rows = await this.db.select({ apiKey: metadataProviders.apiKey }).from(metadataProviders);
+    keepOutOfLogs(rows.flatMap(({ apiKey }) => (apiKey === null ? [] : [apiKey])));
+  }
+
   async list(): Promise<ProviderSummary[]> {
     const rows = await this.db.select().from(metadataProviders);
     return rows.map((r) => summarize(r));
@@ -123,6 +133,7 @@ export class ProviderSettingsService {
     };
 
     const [raw] = await this.db.insert(metadataProviders).values(insert).returning();
+    await this.keepSavedKeysOutOfLogs();
     this.eventBus.emit('provider:changed', {});
     log.debug('Provider created', { id: raw.id, type: raw.type });
     return summarize(raw);
@@ -158,6 +169,7 @@ export class ProviderSettingsService {
       throw new NotFoundError(`Provider with id ${id} not found`);
     }
 
+    if (patch.apiKey !== undefined) await this.keepSavedKeysOutOfLogs();
     this.eventBus.emit('provider:changed', {});
     log.debug('Provider updated', { id });
     return summarize(raw);

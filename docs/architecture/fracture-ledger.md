@@ -802,6 +802,32 @@ Earlier entries in this ledger use the names that were current when they healed 
   it lands the stored `primaryMediaServer` setting is not applied. Recorded as Open below ("Capabilities
   still keyed by provider type").
 
+### Failed provider calls — described two ways, carrying the owner's key (recorded and healed 2026-12-05, MVP slice C18, #260)
+
+- **Departure:** north-star belief 8 says "Two ways of answering one question is a defect, however well
+  each works." Why a call to a provider failed was answered two ways. The connection test described it
+  by what happened ("Radarr refused this API key"). Refresh records, run errors, count errors and
+  search errors stored the HTTP library's own message, which describes the request: the full address,
+  and with it the API key of every provider that takes its key in the address (Radarr, Sonarr,
+  Tautulli, TMDB, OMDB). The library's error also kept the request settings, so every log line that
+  wrote the whole error wrote the key, and the connection's own failure log wrote the address. The
+  connection test hid that log behind a silent logger.
+- **How it misled:** the first plan masked the key in the library's error hook, which the library skips
+  for timeouts, and which leaves the request settings on the error.
+- **Healed by:** every call a connection makes goes through one client
+  ([`baseProviderConnection.ts`](ref:path:server/modules/providers/connections/baseProviderConnection.ts)),
+  and any way a call fails comes out as one `ProviderCallFailure`
+  ([`providerCallFailure.ts`](ref:path:server/modules/providers/connections/providerCallFailure.ts)),
+  described by what happened and holding nothing from the request, logged once with the provider,
+  method and path. The connection test passes that failure on and logs like any other caller. The
+  logger writes every saved API key as `***` in every line of every transport
+  ([`logger.ts`](ref:path:server/kernel/logger.ts)); the provider settings tell it the saved keys at
+  server start and whenever a key is saved
+  ([`providerSettingsService.ts`](ref:path:server/modules/providers/providerSettingsService.ts)).
+- **Left on purpose:** `tmdbService.ts` reaches TMDB a second way, beside the TMDB connection, with
+  Warden's built-in public key in the address, and logs the whole error. The key is public, not the
+  owner's.
+
 ## Open
 
 ### The scope declaration — reached three ways (recorded 2026-11-21, MVP slice C8)
