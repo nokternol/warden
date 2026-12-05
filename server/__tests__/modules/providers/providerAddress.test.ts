@@ -199,4 +199,15 @@ describe('the service address of a provider', () => {
       });
     });
   });
+
+  it('leaves the saved address as it was when only the name is edited', async () => {
+    const saved = await service.create({
+      type: MetadataProviderType.RADARR,
+      name: 'Radarr',
+      address: { scheme: 'https', machine: 'media.example.com', urlBase: '/radarr' },
+    });
+    const renamed = await service.update(saved.id, { name: 'Radarr 4K' });
+    expect(renamed.url).toBe('https://media.example.com/radarr/api/v3');
+    expect(renamed.address).toEqual(saved.address);
+  });
 });
