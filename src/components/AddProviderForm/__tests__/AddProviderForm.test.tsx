@@ -141,6 +141,40 @@ describe('AddProviderForm', () => {
     expect(onSubmit.mock.calls[0][0]).not.toHaveProperty('address');
   });
 
+  it('shows the refusal of an address part in the words the server sent, and keeps what was entered', async () => {
+    const refusal = 'The port must be a number from 1 to 65535.';
+    const user = userEvent.setup();
+    const onSubmit = vi.fn().mockRejectedValue(new Error(refusal));
+    const served: ProviderTypeDescriptor[] = [
+      { type: 'RADARR', label: 'Radarr', apiPath: '/api/v3', defaultPort: 7878 },
+    ];
+
+    render(<AddProviderForm types={served} onSubmit={onSubmit} onCancel={vi.fn()} />);
+    await user.type(screen.getByLabelText('Name'), 'My Radarr');
+    await user.type(screen.getByLabelText('Machine'), 'nas');
+    await user.clear(screen.getByLabelText('Port'));
+    await user.type(screen.getByLabelText('Port'), '70000');
+    await user.click(screen.getByRole('button', { name: /save/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(refusal);
+    expect(screen.getByLabelText('Port')).toHaveValue('70000');
+  });
+
+  it('leaves an empty machine to the server to refuse, on save and on test', async () => {
+    const refusal = 'Enter the machine the service runs on, like nas or 192.168.1.10.';
+    server.use(mockProcedure(contract.providers.test, () => ({ ok: false, error: refusal })));
+    const user = userEvent.setup();
+    const onSubmit = vi.fn().mockRejectedValue(new Error(refusal));
+    render(<AddProviderForm types={types} onSubmit={onSubmit} onCancel={vi.fn()} />);
+    await user.type(screen.getByLabelText('Name'), 'My Radarr');
+
+    await user.click(screen.getByRole('button', { name: 'Test connection' }));
+    expect(await screen.findByRole('status')).toHaveTextContent(refusal);
+
+    await user.click(screen.getByRole('button', { name: /save/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(refusal);
+  });
+
   it('starts on the first served type', async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();

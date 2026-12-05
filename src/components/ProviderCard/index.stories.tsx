@@ -109,24 +109,97 @@ export const ExpandedNoTasks: Story = () => (
   </div>
 );
 
-/** Edit the host to end in a slash and save: the address shown below is what was sent, as typed. */
-export const SendsTheEditedAddressAsTyped: Story = () => {
+/** Opens the card on mount and starts editing it. */
+function Editing({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.querySelector('button')?.click();
+    queueMicrotask(() => {
+      const buttons = Array.from(ref.current?.querySelectorAll('button') ?? []);
+      buttons.find((button) => button.textContent === 'Edit')?.click();
+    });
+  }, []);
+  return <div ref={ref}>{children}</div>;
+}
+
+/** The edit form, filled from the saved address: https, no port, a URL base. */
+export const EditingTheAddress: Story = () => (
+  <div className="max-w-3xl p-6">
+    <Editing>
+      <ProviderCard
+        provider={{
+          ...provider,
+          url: 'https://media.example.com/radarr/api/v3',
+          address: { scheme: 'https', machine: 'media.example.com', urlBase: '/radarr' },
+        }}
+        typeDescriptor={radarrType}
+        tasks={[]}
+        onUpdate={noop}
+        onDelete={() => {}}
+      />
+    </Editing>
+  </div>
+);
+
+/** A saved address that can't be read back as parts: it shows above empty fields to enter it again. */
+export const EditingAnAddressThatCannotBeRead: Story = () => (
+  <div className="max-w-3xl p-6">
+    <Editing>
+      <ProviderCard
+        provider={{ ...provider, url: 'ftp://nas/api/v3', address: null }}
+        typeDescriptor={radarrType}
+        tasks={[]}
+        onUpdate={noop}
+        onDelete={() => {}}
+      />
+    </Editing>
+  </div>
+);
+
+/** A hosted type has no address to edit. */
+export const EditingAHostedType: Story = () => (
+  <div className="max-w-3xl p-6">
+    <Editing>
+      <ProviderCard
+        provider={{
+          ...provider,
+          type: 'TMDB',
+          name: 'TMDB',
+          url: 'https://api.themoviedb.org/3',
+          address: null,
+        }}
+        typeDescriptor={{
+          type: 'TMDB',
+          label: 'TMDB',
+          apiPath: '',
+          defaultUrl: 'https://api.themoviedb.org/3',
+        }}
+        tasks={[]}
+        onUpdate={noop}
+        onDelete={() => {}}
+      />
+    </Editing>
+  </div>
+);
+
+/** Change a part and save: the address parts shown below are what was sent. */
+export const SendsTheEditedAddressAsParts: Story = () => {
   const [sent, setSent] = useState<string | null>(null);
   return (
     <div className="max-w-3xl p-6 space-y-3">
-      <Expanded>
+      <Editing>
         <ProviderCard
           provider={provider}
           typeDescriptor={radarrType}
           tasks={[]}
           onUpdate={(patch) => {
-            setSent(patch.address ? `${patch.address.scheme}://${patch.address.machine}` : null);
+            setSent(JSON.stringify(patch.address));
             return Promise.resolve(undefined);
           }}
           onDelete={() => {}}
         />
-      </Expanded>
-      <p data-testid="sent-address">Sent: {sent === null ? '(nothing yet)' : `"${sent}"`}</p>
+      </Editing>
+      <p data-testid="sent-address">Sent: {sent ?? '(nothing yet)'}</p>
     </div>
   );
 };

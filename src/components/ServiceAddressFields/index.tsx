@@ -1,5 +1,8 @@
 import type { ProviderAddress } from '@contract/providers';
 
+/** Address parts as sent: the port is the text the owner entered, which the server reads. */
+export type ServiceAddressInput = Omit<ProviderAddress, 'port'> & { port?: string | number };
+
 /** The address fields as the owner has them on screen: every part is text. */
 export interface ServiceAddressFieldValues {
   scheme: ProviderAddress['scheme'];
@@ -34,12 +37,7 @@ export function addressFieldsOf(address: ProviderAddress): ServiceAddressFieldVa
  * The address parts to send for the fields, leaving an empty port and an empty URL base out. The
  * server checks each part and builds the address.
  */
-export function addressParts(fields: ServiceAddressFieldValues): {
-  scheme: ProviderAddress['scheme'];
-  machine: string;
-  port?: string;
-  urlBase?: string;
-} {
+export function addressParts(fields: ServiceAddressFieldValues): ServiceAddressInput {
   const port = fields.port.trim();
   const urlBase = fields.urlBase.trim();
   return {

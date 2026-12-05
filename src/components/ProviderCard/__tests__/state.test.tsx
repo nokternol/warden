@@ -66,6 +66,35 @@ describe('ProviderCard state', () => {
     expect(requested).toContain('id=4');
   });
 
+  it('tests a saved provider by its id and the parts it was saved with', async () => {
+    let query = new URLSearchParams();
+    server.use(
+      mockProcedure(contract.providers.test, ({ request }) => {
+        query = new URL(request.url).searchParams;
+        return { ok: true };
+      })
+    );
+    const user = userEvent.setup();
+    renderCard({ typeDescriptor: { type: 'RADARR', label: 'Radarr', apiPath: '/api/v4' } });
+    await user.click(screen.getByRole('button', { name: /radarr main/i }));
+    await user.click(screen.getByRole('button', { name: 'Test connection' }));
+    await screen.findByText('Connected');
+
+    expect(Object.fromEntries(query)).toMatchObject({
+      id: '4',
+      'address[scheme]': 'http',
+      'address[machine]': 'radarr.local',
+      'address[port]': '7878',
+    });
+  });
+
+  it('cannot test a saved address that is not readable as parts, until it is entered again', async () => {
+    const user = userEvent.setup();
+    renderCard({ provider: { ...provider, url: 'ftp://nas/api/v3', address: null } });
+    await user.click(screen.getByRole('button', { name: /radarr main/i }));
+    expect(screen.getByRole('button', { name: 'Test connection' })).toBeDisabled();
+  });
+
   it('a failed removal is shown inline and the confirmation stays', async () => {
     const user = userEvent.setup();
     renderCard({ onDelete: vi.fn().mockRejectedValue(new Error('In use')) });

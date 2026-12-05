@@ -3,6 +3,7 @@ import type { TestStatus } from '@app/components/ConnectionTestIcon';
 import { ConnectionTestResult } from '@app/components/ConnectionTestIcon/result';
 import ServiceAddressFields, {
   type ServiceAddressFieldValues,
+  type ServiceAddressInput,
   addressParts,
   emptyAddressFields,
 } from '@app/components/ServiceAddressFields';
@@ -17,8 +18,6 @@ import { useRef, useState } from 'react';
 function addressOf(type: ProviderTypeDescriptor, fields: ServiceAddressFieldValues) {
   return type.defaultUrl === undefined ? addressParts(fields) : undefined;
 }
-
-type ProviderAddressInput = ReturnType<typeof addressParts> | undefined;
 
 const LABEL = 'block text-sm font-medium text-text-secondary mb-1';
 
@@ -59,7 +58,11 @@ export default function AddProviderForm({
   const [saveError, setSaveError] = useState<string | null>(null);
   const testAbortRef = useRef<AbortController | null>(null);
 
-  const runTest = async (type: ProviderType, address: ProviderAddressInput, apiKey: string) => {
+  const runTest = async (
+    type: ProviderType,
+    address: ServiceAddressInput | undefined,
+    apiKey: string
+  ) => {
     testAbortRef.current?.abort();
     const ac = new AbortController();
     testAbortRef.current = ac;
