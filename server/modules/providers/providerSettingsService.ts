@@ -11,6 +11,7 @@ import type { DomainEventBus } from '@server/kernel/eventBus';
 import { getChildLogger, keepOutOfLogs } from '@server/kernel/logger';
 import { and, eq, inArray } from 'drizzle-orm';
 import { isMediaSourceType } from './providerCatalogue';
+import { addressOf, checkKey } from './providerInput';
 
 const log = getChildLogger('ProviderSettingsService');
 
@@ -72,7 +73,8 @@ function summarize(raw: RawMetadataProvider): ProviderSummary {
 }
 
 /**
- * Stored provider configuration. Every mutation that can change which providers are
+ * Stored provider configuration. An address or key entered to be saved is checked first
+ * (`providerInput`); one that is refused saves nothing. Every mutation that can change which providers are
  * active or what they serve sends `provider:changed`, which clears the caches built from
  * provider data; a new such mutation sends it too.
  */
@@ -119,6 +121,8 @@ export class ProviderSettingsService {
   }
 
   async create(draft: ProviderSettingsDraft): Promise<ProviderSummary> {
+    const url = addressOf(draft.type, draft.url);
+    if (draft.apiKey !== undefined) checkKey(draft.name, draft.apiKey);
     if (draft.isActive ?? true) {
       await this.assertNoActiveConflict(draft.type);
     }
@@ -126,7 +130,7 @@ export class ProviderSettingsService {
     const insert: NewMetadataProvider = {
       type: draft.type,
       name: draft.name,
-      url: draft.url,
+      url,
       apiKey: draft.apiKey ?? null,
       settings: draft.settings ? JSON.stringify(draft.settings) : null,
       isActive: draft.isActive ?? true,
@@ -140,6 +144,11 @@ export class ProviderSettingsService {
   }
 
   async update(id: number, patch: Partial<ProviderSettingsDraft>): Promise<ProviderSummary> {
+    const url =
+      patch.url === undefined ? undefined : addressOf((await this.findById(id)).type, patch.url);
+    if (patch.apiKey !== undefined) {
+      checkKey(patch.name ?? (await this.findById(id)).name, patch.apiKey);
+    }
     if (patch.isActive === true) {
       const current = await this.findById(id);
       await this.assertNoActiveConflict(current.type, id);
@@ -148,7 +157,7 @@ export class ProviderSettingsService {
     const updateValues: Partial<NewMetadataProvider> = {};
 
     if (patch.name !== undefined) updateValues.name = patch.name;
-    if (patch.url !== undefined) updateValues.url = patch.url;
+    if (url !== undefined) updateValues.url = url;
     if (patch.apiKey !== undefined) updateValues.apiKey = patch.apiKey;
     if (patch.url !== undefined || patch.apiKey !== undefined) {
       updateValues.lastTestOk = null;

@@ -50,7 +50,7 @@ describe('API shape contracts — real server responses', () => {
     const provider = await providerService.create({
       type: MetadataProviderType.RADARR,
       name: 'Test Radarr',
-      url: 'http://localhost:7878/api/v3',
+      url: 'http://localhost:7878',
       apiKey: 'test-key',
       settings: { enabledTasks: ['unmonitorMovie', 'triggerSearch', 'deleteMovieWithFiles'] },
     });
@@ -164,7 +164,7 @@ describe('API shape contracts — real server responses', () => {
     const res = await client.post('/api/providers', {
       type: 'SONARR',
       name: 'Contract test Sonarr',
-      url: 'http://localhost:8989/api/v3',
+      url: 'http://localhost:8989',
       apiKey: 'test-key',
     });
     expect(res.status).toBe(200);

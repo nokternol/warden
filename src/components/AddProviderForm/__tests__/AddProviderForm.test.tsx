@@ -59,7 +59,7 @@ describe('AddProviderForm', () => {
     );
   });
 
-  it("appends the chosen type's served API path to the host", async () => {
+  it('sends the address as it was typed, leaving the checking, trimming and API path to the server', async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();
     server.use(mockProcedure(contract.providers.test, () => ({ ok: true })));
@@ -73,7 +73,7 @@ describe('AddProviderForm', () => {
     await user.click(screen.getByRole('button', { name: /save/i }));
 
     expect(onSubmit).toHaveBeenCalledWith(
-      expect.objectContaining({ url: 'http://localhost:7878/api/v4' })
+      expect.objectContaining({ url: 'http://localhost:7878/' })
     );
   });
 

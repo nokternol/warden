@@ -167,7 +167,7 @@ describe('ProviderCard', () => {
     expect(screen.getByLabelText('Destructive action')).toBeInTheDocument();
   });
 
-  it('edits the host without the served API path and saves it with the path re-appended', async () => {
+  it('edits the host without the served API path and saves the address as typed', async () => {
     const user = userEvent.setup();
     const onUpdate = vi.fn().mockResolvedValue(undefined);
     render(
@@ -185,9 +185,10 @@ describe('ProviderCard', () => {
     const host = screen.getByLabelText(/host url/i) as HTMLInputElement;
     expect(host.value).toBe('http://localhost:7878');
 
+    await user.type(host, '/');
     await user.click(screen.getByRole('button', { name: /^save$/i }));
     expect(onUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({ url: 'http://localhost:7878/api/v4' })
+      expect.objectContaining({ url: 'http://localhost:7878/' })
     );
   });
 });

@@ -223,7 +223,7 @@ describe('exclude protection', () => {
     const a = await providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr A',
-      url: 'http://localhost:7878/api/v3',
+      url: 'http://localhost:7878',
       apiKey: 'k',
       settings: { enabledTasks: ['deleteMovieWithFiles'] },
     });
@@ -287,7 +287,7 @@ describe('exclude protection', () => {
     const a = await providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr A',
-      url: 'http://localhost:7878/api/v3',
+      url: 'http://localhost:7878',
       apiKey: 'k',
       settings: { enabledTasks: ['deleteMovieWithFiles'] },
     });

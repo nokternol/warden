@@ -272,13 +272,12 @@ export class RadarrProvider extends BaseProviderConnection implements MediaActua
   public async deleteMovies(movieIds: number[]): Promise<void> {
     await Promise.all(
       movieIds.map((id) =>
-        this.deleteAlreadyGoneIsDone(() =>
-          this.client
-            .delete(`movie/${id}`, {
-              searchParams: { ...this.apiParams, deleteFiles: 'true', addImportExclusion: 'false' },
-            })
-            .json()
-        )
+        this.client
+          .delete(`movie/${id}`, {
+            notFoundIsAnswer: true,
+            searchParams: { ...this.apiParams, deleteFiles: 'true', addImportExclusion: 'false' },
+          })
+          .json()
       )
     );
   }
@@ -286,17 +285,16 @@ export class RadarrProvider extends BaseProviderConnection implements MediaActua
   public async deleteMoviesKeepFiles(movieIds: number[]): Promise<void> {
     await Promise.all(
       movieIds.map((id) =>
-        this.deleteAlreadyGoneIsDone(() =>
-          this.client
-            .delete(`movie/${id}`, {
-              searchParams: {
-                ...this.apiParams,
-                deleteFiles: 'false',
-                addImportExclusion: 'false',
-              },
-            })
-            .json()
-        )
+        this.client
+          .delete(`movie/${id}`, {
+            notFoundIsAnswer: true,
+            searchParams: {
+              ...this.apiParams,
+              deleteFiles: 'false',
+              addImportExclusion: 'false',
+            },
+          })
+          .json()
       )
     );
   }

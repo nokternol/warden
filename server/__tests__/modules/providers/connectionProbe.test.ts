@@ -5,7 +5,7 @@ import { probeConnection } from '@server/modules/providers/connectionProbe';
 import { ProviderFactory } from '@server/modules/providers/providerFactory';
 import { server } from '@tests/mocks/server';
 import { http, HttpResponse } from 'msw';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import winston from 'winston';
 
 const factory = new ProviderFactory();
@@ -43,6 +43,24 @@ describe('probeConnection', () => {
     });
 
     expect(seen).toEqual(['k', 'tok']);
+  });
+
+  it('tests at the address with the spaces and trailing slashes around it removed', async () => {
+    const seen: string[] = [];
+    server.use(
+      http.get('http://h:32400/library/sections', ({ request }) => {
+        seen.push(request.url);
+        return HttpResponse.json({ MediaContainer: {} });
+      })
+    );
+
+    await probeConnection(factory, {
+      type: MetadataProviderType.PLEX,
+      url: '  http://h:32400/ ',
+      apiKey: 'tok',
+    });
+
+    expect(seen).toEqual(['http://h:32400/library/sections']);
   });
 
   it('resolves for TVMAZE without making any outbound HTTP call', async () => {
@@ -85,11 +103,10 @@ describe('probeConnection', () => {
     });
 
     it('says the address could not be reached when nothing answered', async () => {
-      server.use(http.get('http://plex.local:32400/library/sections', () => HttpResponse.error()));
       await expect(
         probeConnection(factory, {
           type: MetadataProviderType.PLEX,
-          url: 'http://plex.local:32400',
+          url: 'http://127.0.0.1:2',
           apiKey: 'tok',
         })
       ).rejects.toThrow("Couldn't reach Plex at this address");
@@ -106,6 +123,106 @@ describe('probeConnection', () => {
           apiKey: 'k',
         })
       ).rejects.toThrow('Seerr answered with an error (500)');
+    });
+  });
+
+  describe('an address or key the connection could not use is refused, contacting nothing', () => {
+    const CURLY = 'ab’cd';
+    let reached: string[];
+    const listener = ({ request }: { request: Request }) => reached.push(request.url);
+    beforeEach(() => {
+      reached = [];
+      server.events.on('request:start', listener);
+    });
+    afterEach(() => server.events.removeListener('request:start', listener));
+
+    const savedPlex = {
+      id: 1,
+      type: MetadataProviderType.PLEX,
+      name: 'Living room Plex',
+      url: 'http://plex.local:32400',
+      apiKey: CURLY,
+      settings: null,
+      isActive: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    it("refuses a typed key a header can't carry, naming the service by its type", async () => {
+      await expect(
+        probeConnection(factory, {
+          type: MetadataProviderType.PLEX,
+          url: 'http://plex.local:32400',
+          apiKey: CURLY,
+        })
+      ).rejects.toThrow("Plex's API key has characters that can't be sent. Copy it again.");
+      expect(reached).toEqual([]);
+    });
+
+    it("refuses a saved provider's stored key a header can't carry, naming it by its saved name", async () => {
+      await expect(
+        probeConnection(
+          factory,
+          { type: MetadataProviderType.PLEX, url: 'http://plex.local:32400' },
+          savedPlex
+        )
+      ).rejects.toThrow(
+        "Living room Plex's API key has characters that can't be sent. Copy it again."
+      );
+      expect(reached).toEqual([]);
+    });
+
+    it('refuses an address that cannot be parsed', async () => {
+      await expect(
+        probeConnection(factory, {
+          type: MetadataProviderType.RADARR,
+          url: 'http://h:78a78',
+          apiKey: 'k',
+        })
+      ).rejects.toThrow(
+        "This address can't be used. Check it is a full web address, like http://host:port."
+      );
+      expect(reached).toEqual([]);
+    });
+
+    it.each(['localhost:7878', 'htp://h:7878', 'ftp://h:7878', 'http://', 'http:/h:7878'])(
+      'refuses %s, which is not a full web address',
+      async (url) => {
+        await expect(
+          probeConnection(factory, { type: MetadataProviderType.RADARR, url, apiKey: 'k' })
+        ).rejects.toThrow(
+          "This address can't be used. Check it is a full web address, like http://host:port."
+        );
+        expect(reached).toEqual([]);
+      }
+    );
+
+    it('refuses an address holding a username and password', async () => {
+      await expect(
+        probeConnection(factory, {
+          type: MetadataProviderType.RADARR,
+          url: 'http://owner:p4ss@h:7878',
+          apiKey: 'k',
+        })
+      ).rejects.toThrow(
+        'This address contains a username and password. Remove them from the address.'
+      );
+      expect(reached).toEqual([]);
+    });
+
+    it('accepts a key with accented letters', async () => {
+      server.use(
+        http.get('http://plex.local:32400/library/sections', () =>
+          HttpResponse.json({ MediaContainer: {} })
+        )
+      );
+      await expect(
+        probeConnection(factory, {
+          type: MetadataProviderType.PLEX,
+          url: 'http://plex.local:32400',
+          apiKey: 'café',
+        })
+      ).resolves.toBeUndefined();
     });
   });
 

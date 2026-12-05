@@ -55,7 +55,7 @@ describe('Media lookup routes — Sonarr language profiles', () => {
     await providerSettingsService.create({
       type: MetadataProviderType.SONARR,
       name: 'Sonarr',
-      url: 'http://localhost:8989/api/v3',
+      url: 'http://localhost:8989',
       apiKey: 'fake-key',
     });
 

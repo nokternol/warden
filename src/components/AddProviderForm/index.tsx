@@ -4,7 +4,6 @@ import { ConnectionTestResult } from '@app/components/ConnectionTestIcon/result'
 import type { CreateProviderParams } from '@app/hooks/useProviderSettings';
 import { descriptorFor } from '@app/hooks/useProviderTypes';
 import { api } from '@app/lib/api/client';
-import { apiUrlOf } from '@contract/providerUrl';
 import type { ProviderType, ProviderTypeDescriptor } from '@contract/providers';
 import { ProviderTypeSchema } from '@contract/schemas';
 import { useRef, useState } from 'react';
@@ -79,7 +78,6 @@ export default function AddProviderForm({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!chosen || missingKey) return;
-    const fullUrl = apiUrlOf(form.url, chosen.apiPath);
     const settings =
       chosen.type === 'JELLYFIN' && form.userId ? { userId: form.userId } : undefined;
 
@@ -89,7 +87,7 @@ export default function AddProviderForm({
       await onSubmit({
         type: chosen.type,
         name: form.name,
-        url: fullUrl,
+        url: form.url,
         apiKey: form.apiKey || undefined,
         settings,
       });

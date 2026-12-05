@@ -59,14 +59,14 @@ describe('runs and the refresh records they depend on', () => {
     ({ id: radarrA } = await providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr A',
-      url: 'http://localhost:7878/api/v3',
+      url: 'http://localhost:7878',
       apiKey: 'k',
       settings: tasks,
     }));
     ({ id: radarrB } = await providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr B',
-      url: 'http://localhost:7879/api/v3',
+      url: 'http://localhost:7879',
       apiKey: 'k',
     }));
     await refreshCopies(db, [
@@ -443,7 +443,7 @@ describe('runs and the refresh records they depend on', () => {
     await providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr C',
-      url: 'http://localhost:7880/api/v3',
+      url: 'http://localhost:7880',
       apiKey: 'k',
     });
     const { connection, deleteMovies } = radarrConnection();

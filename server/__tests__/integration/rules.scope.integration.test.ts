@@ -53,7 +53,7 @@ describe('GET /api/rules under the scope declaration', () => {
     await cradle.providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr',
-      url: 'http://localhost:7878/api/v3',
+      url: 'http://localhost:7878',
       apiKey: 'k',
     });
   });

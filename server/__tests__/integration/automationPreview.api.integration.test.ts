@@ -23,7 +23,8 @@ import express, { type Express } from 'express';
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
-const RADARR_URL = 'http://localhost:7878/api/v3';
+const RADARR_HOST = 'http://localhost:7878';
+const RADARR_URL = `${RADARR_HOST}/api/v3`;
 
 describe('POST /api/automations/preview', () => {
   let client: ReturnType<typeof createApiClient>;
@@ -54,7 +55,7 @@ describe('POST /api/automations/preview', () => {
     }).create({
       type: MetadataProviderType.RADARR,
       name: 'Test Radarr',
-      url: RADARR_URL,
+      url: RADARR_HOST,
       apiKey: 'test-key',
       settings: { enabledTasks: ['deleteMovieWithFiles'] },
     });

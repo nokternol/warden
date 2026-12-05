@@ -96,9 +96,11 @@ order is the display order; the factory indexes the same map by every `MetadataP
 without a class fails to compile. `GET /api/providers/types` sends each entry's descriptor fields, never
 its capabilities. The connection probe reads `apiPath` from the catalogue.
 
-A stored provider URL is the host the user enters with the type's `apiPath` appended.
-[`contract/providerUrl.ts`](ref:path:contract/providerUrl.ts) holds that join, `apiUrlOf`, and its
-inverse, `hostOf`. The connection probe, the add-provider form and the provider card all use them.
+A stored provider URL is the host the user enters with the type's `apiPath` appended. The server
+makes that join, once, when it checks the host (`addressOf` in
+[`providerInput.ts`](ref:path:server/modules/providers/providerInput.ts)); the forms send the host as
+typed. [`contract/providerUrl.ts`](ref:path:contract/providerUrl.ts) holds the inverse, `hostOf`,
+which the provider card uses to show a saved provider's host again.
 
 `GET /api/providers/types` projects the catalogue through the contract's `ProviderTypeDescriptorSchema`
 ([`contract/providers.ts`](ref:path:contract/providers.ts)), filtered to offered types. The client holds

@@ -73,7 +73,7 @@ describe('CatalogRefreshJobFactory', () => {
     await providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Test Radarr',
-      url: `${RADARR_URL}/api/v3`,
+      url: `${RADARR_URL}`,
       apiKey: 'test-api-key',
     });
     server.use(
@@ -215,7 +215,7 @@ describe('CatalogRefreshJobFactory', () => {
     await providerSettingsService.create({
       type: MetadataProviderType.SONARR,
       name: 'Test Sonarr',
-      url: `${SONARR_URL}/api/v3`,
+      url: `${SONARR_URL}`,
       apiKey: 'test-api-key',
     });
     server.use(

@@ -50,7 +50,7 @@ async function seedFixtures() {
   const provider = await providerService.create({
     type: MetadataProviderType.RADARR,
     name: 'Test Radarr',
-    url: 'http://localhost:7878/api/v3',
+    url: 'http://localhost:7878',
     apiKey: 'test-key',
     settings: { enabledTasks: ['unmonitorMovie', 'triggerSearch', 'deleteMovieWithFiles'] },
   });
@@ -225,7 +225,7 @@ describe('AutomationRunService', () => {
       const provider = await providerService.create({
         type: MetadataProviderType.RADARR,
         name: 'Radarr',
-        url: 'http://localhost:7878/api/v3',
+        url: 'http://localhost:7878',
         apiKey: 'key',
         settings: { enabledTasks: ['unmonitorMovie', 'triggerSearch', 'deleteMovieWithFiles'] },
       });

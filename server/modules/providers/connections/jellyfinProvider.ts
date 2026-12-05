@@ -267,9 +267,7 @@ export class JellyfinProvider
   public async deleteItems(itemIds: string[]): Promise<void> {
     await Promise.all(
       itemIds.map((id) =>
-        this.deleteAlreadyGoneIsDone(() =>
-          this.client.delete(`Items/${id}`, { headers: this.authHeader })
-        )
+        this.client.delete(`Items/${id}`, { notFoundIsAnswer: true, headers: this.authHeader })
       )
     );
   }

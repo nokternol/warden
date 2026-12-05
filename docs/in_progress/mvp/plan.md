@@ -632,8 +632,8 @@ names, so nothing is renamed twice.
   The client reads the projection via `useProviderTypes`/`descriptorFor`: the add-provider form
   (served types by label, starting on the first, with API path and fixed URL, and a loading or
   no-types message with Save disabled), the provider card (label, filter data, API path), the
-  Providers page order and the media page's owner name. `contract/providerUrl.ts` (`apiUrlOf`,
-  `hostOf`) is the one join of host and API path, shared by the forms and the connection probe.
+  Providers page order and the media page's owner name. `contract/providerUrl.ts` (`hostOf`) recovers
+  the host from a stored URL; the server's `addressOf` is the one join of host and API path.
 - **Deletes:** `src/lib/provider-registry.ts` (and its test) as a client-side catalogue,
   `PROVIDER_TYPES`/`API_SUFFIXES`/`PROVIDER_DEFAULT_URLS` in `AddProviderForm`,
   `API_SUFFIXES`/`PROVIDER_FILTER_DATA` in `ProviderCard`, and the suffix map in `connectionProbe.ts`.

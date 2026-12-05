@@ -1,8 +1,8 @@
-import { apiUrlOf } from '@contract/providerUrl';
 import type { MetadataProvider, MetadataProviderType } from '@server/database/schema';
 import { getChildLogger } from '@server/kernel/logger';
 import { PROVIDER_CATALOGUE } from './providerCatalogue';
 import type { IProviderFactory } from './providerFactory';
+import { addressOf, checkKey } from './providerInput';
 
 const log = getChildLogger('ConnectionProbe');
 
@@ -10,7 +10,8 @@ const log = getChildLogger('ConnectionProbe');
  * Tests the address and key the owner entered, through the connection runs use: the factory builds
  * it at the host plus the type's API path, and the connection's own `testConnection` makes the call
  * with its own authentication and timeout. Testing a saved provider builds the connection from the
- * saved provider's type, name and settings, with its stored key unless a key was typed. Resolves
+ * saved provider's type, name and settings, with its stored key unless a key was typed. Refuses an
+ * address or key a call could not use (`providerInput`) before building anything. Resolves
  * when the provider accepts them, rejects otherwise with the connection's own failure, which says
  * what happened in the owner's words.
  */
@@ -20,17 +21,19 @@ export async function probeConnection(
   saved?: MetadataProvider
 ): Promise<void> {
   const type = saved?.type ?? request.type;
-  const { label, apiPath, apiKeyRequired } = PROVIDER_CATALOGUE[type];
-  const apiKey =
-    request.apiKey ?? (saved === undefined ? '' : (storedKeyFor(saved, request.url) ?? ''));
+  const { label, apiKeyRequired } = PROVIDER_CATALOGUE[type];
+  const url = addressOf(type, request.url);
+  const apiKey = request.apiKey ?? (saved === undefined ? '' : (storedKeyFor(saved, url) ?? ''));
   if (apiKeyRequired && apiKey === '') {
     throw new Error('Enter the API key to test this connection');
   }
+  const name = saved?.name ?? label;
+  checkKey(name, apiKey);
   const connection = factory.create(
     {
       type,
-      name: saved?.name ?? label,
-      url: apiUrlOf(request.url, apiPath),
+      name,
+      url,
       apiKey,
       settings: saved?.settings ?? null,
     },

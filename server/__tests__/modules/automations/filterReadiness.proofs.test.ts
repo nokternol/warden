@@ -107,7 +107,7 @@ describe('filter readiness, as automations see it', () => {
     return providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr',
-      url: `${RADARR_URL}/api/v3`,
+      url: `${RADARR_URL}`,
       apiKey: 'test-key',
       settings: { enabledTasks: ['unmonitorMovie'] },
     });
@@ -260,7 +260,7 @@ describe('filter readiness, as automations see it', () => {
       await providerSettingsService.create({
         type: MetadataProviderType.SONARR,
         name: 'Sonarr',
-        url: 'http://localhost:8989/api/v3',
+        url: 'http://localhost:8989',
         apiKey: 'k',
       });
       const query = await mediaQueryService.create({
@@ -306,7 +306,7 @@ describe('a non-source actuator whose query names a source instance', () => {
     const radarr = await providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr',
-      url: `${RADARR_URL}/api/v3`,
+      url: `${RADARR_URL}`,
       apiKey: 'k',
     });
     const plex = await providerSettingsService.create({
@@ -439,7 +439,7 @@ describe('a non-source actuator whose query names a source instance', () => {
     const sonarr = await providerSettingsService.create({
       type: MetadataProviderType.SONARR,
       name: 'Sonarr',
-      url: 'http://localhost:8989/api/v3',
+      url: 'http://localhost:8989',
       apiKey: 'k',
     });
     const include = await mediaQueryService.create({

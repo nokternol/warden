@@ -89,13 +89,13 @@ describe('POST /api/providers — single-active-provider-per-type (D8)', () => {
     await client.post('/api/providers', {
       type: MetadataProviderType.RADARR,
       name: 'Radarr 1080p',
-      url: 'http://radarr1:7878/api/v3',
+      url: 'http://radarr1:7878',
     });
 
     const response = await client.post('/api/providers', {
       type: MetadataProviderType.RADARR,
       name: 'Radarr 4K',
-      url: 'http://radarr2:7878/api/v3',
+      url: 'http://radarr2:7878',
     });
 
     expectSuccessResponse(response);

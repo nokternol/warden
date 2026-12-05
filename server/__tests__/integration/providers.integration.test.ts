@@ -71,7 +71,7 @@ describe('Providers API Integration', () => {
       const radarr = await providerSettingsService.create({
         type: MetadataProviderType.RADARR,
         name: 'My Radarr',
-        url: 'http://localhost:7878/api/v3',
+        url: 'http://localhost:7878',
         apiKey: 'k',
         settings: { enabledTasks: ['deleteMovieWithFiles'] },
       });
@@ -109,7 +109,7 @@ describe('Providers API Integration', () => {
       const radarr = await providerSettingsService.create({
         type: MetadataProviderType.RADARR,
         name: 'My Radarr',
-        url: 'http://localhost:7878/api/v3',
+        url: 'http://localhost:7878',
         apiKey: 'k',
       });
       await refreshCatalog(cradle);
@@ -143,7 +143,7 @@ describe('Providers API Integration', () => {
       const radarr = await providerSettingsService.create({
         type: MetadataProviderType.RADARR,
         name: 'Tagged Radarr',
-        url: 'http://localhost:7878/api/v3',
+        url: 'http://localhost:7878',
         apiKey: 'k',
         isActive: true,
       });

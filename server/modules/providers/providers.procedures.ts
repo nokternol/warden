@@ -1,4 +1,3 @@
-import { apiUrlOf } from '@contract/providerUrl';
 import type { ProviderType, TaskOptionsRoute } from '@contract/providers';
 import { isOfferedProviderType, isOfferedTask } from '@contract/scope';
 import type { MetadataProviderType } from '@server/database/schema';
@@ -8,6 +7,7 @@ import { ValidationError } from '@server/kernel/errors';
 import { getChildLogger } from '@server/kernel/logger';
 import { probeConnection } from './connectionProbe';
 import { PROVIDER_CATALOGUE, describeProviderTypes, providerTypeLabel } from './providerCatalogue';
+import { addressOf } from './providerInput';
 import type { ProviderListsReader } from './providerListsReader';
 import type { ProvidersCradle } from './providers.registrations';
 import { type MediaActuator, isMediaActuator } from './roles';
@@ -129,15 +129,11 @@ export function createProvidersProcedures(
         throw new ValidationError(`Provider ${stored.id} is ${saved}, not ${asked}`);
       }
       // Only a test of what is saved describes the provider; a test of an address or key being
-      // edited says nothing about the saved one, so it is not kept. Callers send the host as the
-      // owner entered it, and a saved URL carries its type's API path, so the host is compared
-      // once the API path is added.
-      const testsSaved =
-        stored !== undefined &&
-        input.apiKey === undefined &&
-        apiUrlOf(input.url, PROVIDER_CATALOGUE[stored.type].apiPath) === stored.url;
+      // edited says nothing about the saved one, so it is not kept.
+      let testedAddress: string | undefined;
       let result: { ok: true } | { ok: false; error: string };
       try {
+        testedAddress = addressOf(type, input.url);
         await probeConnection(
           providerFactory,
           { type, url: input.url, apiKey: input.apiKey },
@@ -147,6 +143,8 @@ export function createProvidersProcedures(
       } catch (err) {
         result = { ok: false, error: err instanceof Error ? err.message : String(err) };
       }
+      const testsSaved =
+        stored !== undefined && input.apiKey === undefined && testedAddress === stored.url;
       if (testsSaved) await providerSettingsService.recordTest(stored.id, result);
       return result;
     }),
