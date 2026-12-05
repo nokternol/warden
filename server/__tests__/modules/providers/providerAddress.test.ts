@@ -125,6 +125,13 @@ describe('the service address of a provider', () => {
       await refused({ scheme: 'http', machine, port: 7878 }, MACHINE_ONLY);
     });
 
+    it.each(['192.168.1.300', 'nas|1', 'nas%zz', 'fe80::1%eth0'])(
+      'refuses the machine %j, which no address can be made from',
+      async (machine) => {
+        await refused({ scheme: 'http', machine, port: 7878 }, MACHINE_ONLY);
+      }
+    );
+
     it.each([0, 65536, -1, 1.5, Number.NaN])('refuses the port %j', async (port) => {
       await refused({ scheme: 'http', machine: 'nas', port }, BAD_PORT);
     });
@@ -183,6 +190,16 @@ describe('the service address of a provider', () => {
       const odd = await savedAt(MetadataProviderType.RADARR, 'ftp://nas:7878/api/v3');
       expect(odd.address).toBeNull();
       expect(odd.url).toBe('ftp://nas:7878/api/v3');
+    });
+
+    it.each([
+      'http://nas:7878',
+      'http://nas:7878/api/v3/',
+      'http://nas:07878/api/v3',
+      'http://nas:0/api/v3',
+      'http://nas:99999/api/v3',
+    ])('returns %s, which the parts could not have built, with none', async (url) => {
+      expect((await savedAt(MetadataProviderType.RADARR, url)).address).toBeNull();
     });
 
     it('returns the parts of an address just saved', async () => {

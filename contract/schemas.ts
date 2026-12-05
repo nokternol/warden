@@ -179,20 +179,23 @@ export type ProviderType = z.infer<typeof ProviderTypeSchema>;
  * each part, refusing one that can't be used with a message that says what to fix, and builds the
  * address calls use from them. A hosted service has no address to enter.
  */
+/** A port typed as text: empty is none, digits are that number, anything else is no number. */
+function portFromText(text: string): number | undefined {
+  const typed = text.trim();
+  if (typed === '') return undefined;
+  return /^\d+$/.test(typed) ? Number(typed) : Number.NaN;
+}
+
 export const ProviderAddressSchema = z.object({
   scheme: z.enum(['http', 'https']),
   /** The machine's name or IP address, with nothing else. */
   machine: z.string(),
   /**
    * Absent when the service answers on the scheme's own port; a query string carries it as text,
-   * and an empty field as empty text, which is no port.
+   * and an empty field as empty text, which is no port. Text that is not digits reads as no number,
+   * which the server refuses with its port message.
    */
-  port: z
-    .union([
-      z.number(),
-      z.string().transform((text) => (text.trim() === '' ? undefined : Number(text))),
-    ])
-    .optional(),
+  port: z.union([z.number(), z.string().transform(portFromText)]).optional(),
   /** The path a web proxy serves the service under, like `/radarr`; absent for none. */
   urlBase: z.string().optional(),
 });

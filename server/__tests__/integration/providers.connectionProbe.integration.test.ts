@@ -97,6 +97,24 @@ describe('GET /api/providers/test', () => {
     expect(res.body.data).toEqual({ ok: true });
   });
 
+  it.each(['0x1F90', '1e3', '8080.0', '80 80'])(
+    'refuses the port field %j, which is not written as a whole number',
+    async (port) => {
+      const res = await request(authedApp)
+        .get('/api/providers/test')
+        .query({
+          type: MetadataProviderType.SEERR,
+          address: { scheme: 'http', machine: 'nas', port },
+          apiKey: 'k',
+        });
+
+      expect(res.body.data).toEqual({
+        ok: false,
+        error: 'The port must be a number from 1 to 65535.',
+      });
+    }
+  );
+
   it("probes with a saved provider's stored key when given its id", async () => {
     const SEERR_URL = 'http://seerr-stored.local';
     let seenKey: string | null = null;

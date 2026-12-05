@@ -31,11 +31,28 @@ export function addressOf(type: MetadataProviderType, parts: ProviderAddress | u
 function machineOf(typed: string): string {
   const machine = typed.trim();
   if (machine === '') throw new ValidationError(NO_MACHINE);
+  const host = hostOf(machine);
+  if (!canBeAddressed(host)) throw new ValidationError(MACHINE_ONLY);
+  return host;
+}
+
+/** The machine as an address writes it: an IPv6 address in brackets, anything else as it is. */
+function hostOf(machine: string): string {
   if (isIPv6(machine)) return `[${machine}]`;
   const bracketed = /^\[(.+)\]$/.exec(machine);
   if (bracketed !== null && isIPv6(bracketed[1])) return machine;
   if (/[\s:/\\@?#[\]]/.test(machine)) throw new ValidationError(MACHINE_ONLY);
   return machine;
+}
+
+/** Whether a URL can be read with `host` as its host, as every call will need to. */
+function canBeAddressed(host: string): boolean {
+  try {
+    new URL(`http://${host}`);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** `:port` for a port that is a whole number from 1 to 65535, nothing for none. */
@@ -65,12 +82,26 @@ export function partsOf(type: MetadataProviderType, address: string): ProviderAd
   const read = /^(https?):\/\/(\[[^\]]+\]|[^/:?#@\s]+)(?::(\d+))?(\/[^?#\s]*)?$/.exec(base);
   if (read === null) return null;
   const [, scheme, machine, port, urlBase] = read;
-  return {
+  const parts: ProviderAddress = {
     scheme: scheme as ProviderAddress['scheme'],
     machine: machine.replace(/^\[|\]$/g, ''),
     ...(port === undefined ? {} : { port: Number(port) }),
     ...(urlBase === undefined ? {} : { urlBase }),
   };
+  return buildsExactly(type, parts, address) ? parts : null;
+}
+
+/** Whether `addressOf` builds exactly `address` from `parts`, so editing them changes nothing. */
+function buildsExactly(
+  type: MetadataProviderType,
+  parts: ProviderAddress,
+  address: string
+): boolean {
+  try {
+    return addressOf(type, parts) === address;
+  } catch {
+    return false;
+  }
 }
 
 /**
