@@ -9,6 +9,7 @@ const mockProviders: ProviderSummary[] = [
     type: 'RADARR',
     name: 'Radarr Main',
     url: 'http://localhost:7878/api/v3',
+    address: { scheme: 'http', machine: 'localhost', port: 7878 },
     apiKey: '***',
     settings: null,
     isActive: true,
@@ -54,6 +55,7 @@ export const settingsHandlers = [
       type: body.type,
       name: body.name,
       url: body.address ? `${body.address.scheme}://${body.address.machine}` : '',
+      address: body.address ? { ...body.address, port: Number(body.address.port) } : null,
       apiKey: body.apiKey ? ('***' as const) : null,
       settings: null,
       isActive: body.isActive ?? true,
@@ -68,6 +70,7 @@ export const settingsHandlers = [
     return {
       ...mockProviders[0],
       ...body,
+      address: mockProviders[0].address,
       id: Number(params.id),
       settings: body.settings ?? mockProviders[0].settings,
       apiKey: '***' as const,

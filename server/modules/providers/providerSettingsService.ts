@@ -12,7 +12,7 @@ import type { DomainEventBus } from '@server/kernel/eventBus';
 import { getChildLogger, keepOutOfLogs } from '@server/kernel/logger';
 import { and, eq, inArray } from 'drizzle-orm';
 import { isMediaSourceType } from './providerCatalogue';
-import { addressOf, checkKey } from './providerInput';
+import { addressOf, checkKey, partsOf } from './providerInput';
 
 const log = getChildLogger('ProviderSettingsService');
 
@@ -30,6 +30,8 @@ export interface ProviderSummary {
   type: MetadataProviderType;
   name: string;
   url: string;
+  /** The parts `url` was built from; null for a hosted type or an address that can't be read back. */
+  address: ProviderAddress | null;
   /** Always '***' when an apiKey was saved; null when no apiKey was provided. */
   apiKey: '***' | null;
   settings: Record<string, unknown> | null;
@@ -65,6 +67,7 @@ function summarize(raw: RawMetadataProvider): ProviderSummary {
   const provider = parseRaw(raw);
   return {
     ...provider,
+    address: partsOf(provider.type, provider.url),
     apiKey: provider.apiKey !== null ? '***' : null,
     lastTest:
       raw.lastTestOk === null || raw.lastTestAt === null

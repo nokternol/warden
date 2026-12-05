@@ -52,6 +52,28 @@ function urlBaseOf(typed: string | undefined): string {
 }
 
 /**
+ * The parts a saved address was built from, for showing them again when the owner edits it: the
+ * address without the type's API path, read as scheme, machine, port and URL base. A hosted type,
+ * and an address that is not one `addressOf` could have built (a saved address from outside, say),
+ * have no parts: the saved text stays what calls use.
+ */
+export function partsOf(type: MetadataProviderType, address: string): ProviderAddress | null {
+  const { defaultUrl, apiPath } = PROVIDER_CATALOGUE[type];
+  if (defaultUrl !== undefined) return null;
+  const base =
+    apiPath !== '' && address.endsWith(apiPath) ? address.slice(0, -apiPath.length) : address;
+  const read = /^(https?):\/\/(\[[^\]]+\]|[^/:?#@\s]+)(?::(\d+))?(\/[^?#\s]*)?$/.exec(base);
+  if (read === null) return null;
+  const [, scheme, machine, port, urlBase] = read;
+  return {
+    scheme: scheme as ProviderAddress['scheme'],
+    machine: machine.replace(/^\[|\]$/g, ''),
+    ...(port === undefined ? {} : { port: Number(port) }),
+    ...(urlBase === undefined ? {} : { urlBase }),
+  };
+}
+
+/**
  * Refuses an API key a request header can't carry (a pasted curly quote or line break), whichever
  * way the service takes its key: the key is checked as the HTTP library would build it into a
  * header. `service` is the name the owner sees the provider by.

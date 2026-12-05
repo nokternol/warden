@@ -12,6 +12,7 @@ const provider: ProviderSummary = {
   type: 'RADARR',
   name: 'Radarr Main',
   url: 'http://radarr.local:7878/api/v3',
+  address: { scheme: 'http', machine: 'radarr.local', port: 7878 },
   apiKey: '***',
   settings: null,
   isActive: true,

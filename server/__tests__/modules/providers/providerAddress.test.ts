@@ -1,9 +1,9 @@
 /**
  * The service address: the address a provider is saved and called at, built from the parts the
- * owner enters (scheme, machine, port, URL base) and the type's API path.
- * Seen through the provider settings service.
+ * owner enters (scheme, machine, port, URL base) and the type's API path, and read back into parts.
+ * Seen through the provider settings service, whose saved provider carries both.
  */
-import { MetadataProviderType } from '@server/database/schema';
+import { MetadataProviderType, metadataProviders } from '@server/database/schema';
 import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { ValidationError } from '@server/kernel/errors';
@@ -149,5 +149,54 @@ describe('the service address of a provider', () => {
   ])('saves a %s provider at its fixed address with no parts entered', async (type, fixed) => {
     const saved = await service.create({ type, name: 'Hosted' });
     expect(saved.url).toBe(fixed);
+  });
+
+  describe('a saved provider read back as parts', () => {
+    const savedAt = async (type: MetadataProviderType, url: string) => {
+      await getDb().insert(metadataProviders).values({ type, name: 'Saved', url });
+      return (await service.list())[0];
+    };
+
+    it.each([
+      ['http://nas:7878/api/v3', { scheme: 'http', machine: 'nas', port: 7878 }],
+      [
+        'https://media.example.com/radarr/api/v3',
+        { scheme: 'https', machine: 'media.example.com', urlBase: '/radarr' },
+      ],
+      ['http://[fe80::1]:7878/api/v3', { scheme: 'http', machine: 'fe80::1', port: 7878 }],
+      ['https://nas:443/api/v3', { scheme: 'https', machine: 'nas', port: 443 }],
+    ])('reads %s as its scheme, machine, port and URL base', async (url, parts) => {
+      expect((await savedAt(MetadataProviderType.RADARR, url)).address).toEqual(parts);
+    });
+
+    it('reads a saved address the same way whatever the type’s API path is', async () => {
+      const plex = await savedAt(MetadataProviderType.PLEX, 'http://nas:32400');
+      expect(plex.address).toEqual({ scheme: 'http', machine: 'nas', port: 32400 });
+    });
+
+    it('returns a hosted provider with no parts, which it has none of', async () => {
+      const tmdb = await savedAt(MetadataProviderType.TMDB, 'https://api.themoviedb.org/3');
+      expect(tmdb.address).toBeNull();
+    });
+
+    it('returns a saved address that cannot be read back as parts with none, keeping its text', async () => {
+      const odd = await savedAt(MetadataProviderType.RADARR, 'ftp://nas:7878/api/v3');
+      expect(odd.address).toBeNull();
+      expect(odd.url).toBe('ftp://nas:7878/api/v3');
+    });
+
+    it('returns the parts of an address just saved', async () => {
+      const saved = await service.create({
+        type: MetadataProviderType.RADARR,
+        name: 'Radarr',
+        address: { scheme: 'https', machine: ' nas ', port: 7878, urlBase: 'radarr/' },
+      });
+      expect(saved.address).toEqual({
+        scheme: 'https',
+        machine: 'nas',
+        port: 7878,
+        urlBase: '/radarr',
+      });
+    });
   });
 });

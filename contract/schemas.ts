@@ -195,6 +195,8 @@ export const ProviderSchema = z
     type: ProviderTypeSchema,
     name: z.string(),
     url: z.string(),
+    /** The parts `url` was built from; null for a hosted service or an address that can't be read back as parts. */
+    address: ProviderAddressSchema.nullable(),
     apiKey: z.union([z.literal('***'), z.null()]),
     settings: z.record(z.string(), z.unknown()).nullable(),
     isActive: z.boolean(),
