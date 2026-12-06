@@ -40,7 +40,7 @@ the code is wrong, whichever changed last.
 3. `git rm` the source (or trim, per checkpoint). Never delete before step 2 exists.
 4. Fracture-ledger entry for this, now healed? Flip to Healed, strip *every* linker edge — code or doc,
    `ref:path:` and `ref:label:` alike. Healed is historical narrative, not current-fact graph content.
-5. `graphify update .` → `link_doc_to_code.py --apply` on touched docs. Zero dangling `ref:path:` links.
+5. Commit. The post-commit hook runs `graph_refresh.sh`, which rebuilds the graph and relinks every doc; its log (`~/.cache/graphify-rebuild.log`) shows zero unresolved `ref:` links.
    Skip the LLM semantic-extraction pass.
 
 ## Checkpoint — ask the user, never resolve solo
