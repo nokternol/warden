@@ -711,8 +711,8 @@ Earlier entries in this ledger use the names that were current when they healed 
 ### Provider capabilities — a table per capability, kept by each caller (recorded and healed 2026-11-16, MVP slice C9)
 
 - **Fracture:** north-star belief 9 says adding a service "changes nothing else" and needs no "special
-  cases elsewhere"; belief 2 that where an action can be taken "depends only on whether the services can
-  address the same title, never on which services they are"; design §4 that what a provider can do is
+  cases"; belief 2 that a fact can drive an action "limited only by whether both can address the same
+  title, never by which services they are"; design §4 that what a provider can do is
   declared by that provider and callers ask for a capability, never a provider type. A connection could
   declare only its tasks. Every other capability was a table keyed by provider type, kept by whichever
   caller first needed it: catalog ownership (`SOURCE_OWNER` in `roles.ts`), addressing
@@ -738,8 +738,8 @@ Earlier entries in this ledger use the names that were current when they healed 
 
 ### Collaborators reached several ways (recorded and healed 2026-11-21, MVP slice C8)
 
-- **Fracture:** north-star belief 8 says "each idea in Warden has one name and one way of working … in
-  how Warden is built. Two ways of answering one question is a defect, however well each works." How a
+- **Fracture:** north-star belief 8 says "Each idea has one name and one way of working … how Warden
+  is built. Two ways of answering one question is a defect, however well each works." How a
   piece received what it depended on had four answers. Some collaborators were required from the
   container. The automation executor made its provider factory, query engine, system task runner and
   event bus optional and built a factory and an engine of its own when one was missing. The provider
@@ -835,8 +835,8 @@ Earlier entries in this ledger use the names that were current when they healed 
 
 ### A failed provider call — one function making, recognising and recording it (recorded and healed 2026-12-05, #260)
 
-- **Departure:** north-star belief 8 says "Each idea in Warden has one name and one way of working … in
-  how Warden is built." One wrapper around the connection's HTTP client made the call, recognised what
+- **Departure:** north-star belief 8 says "Each idea has one name and one way of working … how Warden
+  is built." One wrapper around the connection's HTTP client made the call, recognised what
   happened and recorded it, and `ProviderCallFailure` was a message with an optional status rather than
   one shape per kind. Anything it didn't recognise read as "couldn't reach", so the log told a network
   outage, a bad saved address and an unknown error apart in no way. It worked out the logged path
@@ -913,8 +913,8 @@ Earlier entries in this ledger use the names that were current when they healed 
 
 ### Gates in front of a run — sign-off, a count to confirm and two verdicts (recorded and healed 2026-12-06, MVP slice C13, #248)
 
-- **Departure:** north-star belief 6 says Warden "does not hold back actions, add manual steps or demand
-  fresh data to work around staleness", belief 7 that reviewing "is never required", and belief 8 that one
+- **Departure:** north-star belief 6 says Warden "never holds back actions, adds manual steps or demands
+  fresh data to work around staleness", belief 7 that reviewing it "is never required", and belief 8 that one
   question gets one answer. Saving a destructive automation required ticking a confirmation of a counted
   preview. Run Now re-read the library copy and counted before it could be confirmed, and could not be
   confirmed until that read answered. A finding could be signed off per automation, and the check gave
@@ -930,9 +930,9 @@ Earlier entries in this ledger use the names that were current when they healed 
 
 ### A destructive run skipped for its size (recorded and healed 2026-12-06, MVP slice C13, #248)
 
-- **Departure:** north-star belief 7 says Warden "never decides for them whether an action may run because
-  of how much it would affect", and that it "warns well before the schedule reaches it when a destructive
-  action would affect a large share of the library, so the owner can review it." A destructive run that
+- **Departure:** north-star belief 7 says Warden "never decides whether an action may run because
+  of how much it would affect", and that it "warns well before the schedule reaches it when one would
+  affect a large share of the library." A destructive run that
   would act on at least 20 titles and more than half of what it could act on was skipped, with the reason
   recorded.
 - **Healed by:** the same threshold flags the run for review and never skips it. The automation's check
@@ -946,8 +946,8 @@ Earlier entries in this ledger use the names that were current when they healed 
 
 ### A large-share warning only on the Automations page (recorded 2026-12-06, MVP slice C13)
 
-- **Departure:** north-star belief 7 says Warden "warns well before the schedule reaches it when a
-  destructive action would affect a large share of the library, so the owner can review it." Warden has
+- **Departure:** north-star belief 7 says Warden "warns well before the schedule reaches it when one
+  would affect a large share of the library." Warden has
   no push channel, so the only warning is the flag on the automation's row
   ([`src/components/AutomationRow/LargeShareFlag.tsx`](ref:path:src/components/AutomationRow/LargeShareFlag.tsx)).
   A scheduled run acts unseen unless the owner opens the Automations page before it.
@@ -955,8 +955,8 @@ Earlier entries in this ledger use the names that were current when they healed 
 
 ### The scope declaration — reached three ways (recorded 2026-11-21, MVP slice C8)
 
-- **Departure:** north-star belief 8 says "Each idea in Warden has one name and one way of working … in
-  how Warden is built. Two ways of answering one question is a defect, however well each works." The
+- **Departure:** north-star belief 8 says "Each idea has one name and one way of working … how Warden
+  is built. Two ways of answering one question is a defect, however well each works." The
   scope declaration (what Warden offers) reaches its server readers two ways: injected from the
   container (`providers.procedures.ts`, `media.rules.procedures.ts`, `automationService.ts`,
   `automationExecutor.ts`), and a direct import of the constant
@@ -968,7 +968,7 @@ Earlier entries in this ledger use the names that were current when they healed 
 
 ### Media-server links — one id per title (recorded 2026-11-16, MVP slice C12)
 
-- **Departure:** north-star belief 3 says "an action acts on every copy of it the acting service holds".
+- **Departure:** north-star belief 3 says "an action acts on every copy the acting service holds".
   The catalog refresh links each title to one Plex and one Jellyfin id
   ([`server/modules/providers/catalogRefreshJob.ts`](ref:path:server/modules/providers/catalogRefreshJob.ts),
   `stampIdentity`: one `plexRatingKey`/`jellyfinItemId` column per title, overwritten by the latest
@@ -978,8 +978,8 @@ Earlier entries in this ledger use the names that were current when they healed 
 
 ### Media-server run history joins a source copy's state (recorded 2026-11-16, MVP slice C12)
 
-- **Departure:** north-star belief 7 says "Afterwards, Warden can always say what it did, to which titles
-  and when". A media-server run records each title it acted on by the title's first source copy, and the
+- **Departure:** north-star belief 7 says "Afterwards, Warden can always say what it did, in which service, to which
+  titles and when". A media-server run records each title it acted on by the title's first source copy, and the
   run's history reads that copy's removed flag
   ([`server/modules/automations/automationRunService.ts`](ref:path:server/modules/automations/automationRunService.ts),
   `listRunItems`), so a Plex run's item reads "removed" when that Radarr copy leaves Radarr, though Plex
@@ -988,8 +988,8 @@ Earlier entries in this ledger use the names that were current when they healed 
 
 ### Refresh schedules — fixed in code, not set by the owner (recorded 2026-11-16)
 
-- **Departure:** north-star belief 6 says refreshing is scheduled work "done by the same automation
-  mechanism that gives Warden its value, so how fresh Warden is can be seen and set by the owner". The
+- **Departure:** north-star belief 6 says refreshing is scheduled work "on the same automation
+  mechanism, so the owner can see and set how fresh Warden is". The
   catalog refresh and the enrichment job start on default schedules declared in code
   ([`server/modules/system/systemJobs.ts`](ref:path:server/modules/system/systemJobs.ts): hourly and
   every six hours), and system jobs cannot be edited, so the owner can see how fresh Warden is (the "As
@@ -1000,8 +1000,8 @@ Earlier entries in this ledger use the names that were current when they healed 
 
 ### A provider's connection form — built once for adding and again for editing (recorded 2026-12-06, fracture audit at the end of MVP slice C13)
 
-- **Departure:** north-star belief 8 says "Each idea in Warden has one name and one way of working, the
-  same in what the owner sees, in how services are reached, and in how Warden is built." Entering and
+- **Departure:** north-star belief 8 says "Each idea has one name and one way of working, in what the
+  owner sees, how services are reached and how Warden is built." Entering and
   testing a provider's connection is built twice. The add form
   ([`AddProviderForm`](ref:path:src/components/AddProviderForm/index.tsx)) and the provider card's edit
   form ([`ProviderCard`](ref:path:src/components/ProviderCard/index.tsx)) each hold their own form state
@@ -1024,8 +1024,8 @@ Earlier entries in this ledger use the names that were current when they healed 
 
 ### A new media server needs more than its connection (recorded 2026-11-16, MVP slice C9)
 
-- **Departure:** north-star belief 9 says adding a service "changes nothing else … It does not need …
-  special cases elsewhere." A new source, an actuator addressed by an existing column or a fact supplier
+- **Departure:** north-star belief 9 says adding a service "changes nothing else. It needs no new kinds of
+  condition or automation and no special cases." A new source, an actuator addressed by an existing column or a fact supplier
   is its type identity, its connection class and its class-map entry. A new *media server* also needs a
   role query on the factory (one per `mediaServer` value: `plexServerOf`, `jellyfinServerOf`), a link
   interface (`PlexLinks`, `JellyfinLinks`, each its server's own payload shape), a link slot and code
@@ -1065,7 +1065,7 @@ Earlier entries in this ledger use the names that were current when they healed 
 
 ### TMDB ids matched without content type (recorded 2026-11-22, MVP slice C11)
 
-- **Departure:** north-star belief 3: "Everything that needs to know 'is this the same title' gets the
+- **Departure:** north-star belief 3: "Everything that asks 'is this the same title' gets the
   same answer." A title is identified per content type (a TMDB movie id and a TMDB tv id with the same
   number are different titles), but a reporter matched by TMDB id answers by the bare number: Enrichment
   gives a TMDB-matched reporter's answer for an id to every title that id names, movie and series alike

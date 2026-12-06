@@ -111,7 +111,7 @@ page, the client mutation pattern, per-row fetching, and the refresh's write per
 | #248 Automation running | Section 5. | #247 |
 | #249 Media page | Section 7, and the page's structure. | #247 |
 | #243 Small fixes | One container convention, one time helper, the scope declaration read one way, stale docs and narrating comments, unused code. | this design |
-| #272 Owner-settable refresh schedules (C21) | Belief 6's "set by the owner" for the refresh schedules, split out of #248: a schedule-edit verb. | #248 |
+| #272 Owner-settable refresh schedules (C21) | Belief 6's "the owner can see and set how fresh Warden is" for the refresh schedules, split out of #248: a schedule-edit verb. | #248 |
 | #250 Remaining duplication | Whatever duplicates are left after the slices above. | all above |
 
 The shared 60-second read was a second copy of the library under belief 4. The fracture ledger

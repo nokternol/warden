@@ -79,7 +79,7 @@ condition:
 - Any other actuator (Plex, Jellyfin, Tautulli) acts on every id the selected titles are linked to in
   its media server, drops titles not linked, and records one target per title (its first copy). The
   link model holds one media-server id per title, which departs from belief 3 ("an action acts on
-  every copy of it the acting service holds") when a media server holds several editions of a title;
+  every copy the acting service holds") when a media server holds several editions of a title;
   the fracture ledger records it.
 
 ## Registration

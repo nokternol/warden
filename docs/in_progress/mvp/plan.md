@@ -721,8 +721,8 @@ names, so nothing is renamed twice.
 
 **C21 · Owner-settable refresh schedules** (after C13; split out of C13)
 - **Model:** Opus 5.5 (a new verb on automations, and the system-job invariant it touches).
-- **Why:** north-star belief 6: refreshing "is itself scheduled work, done by the same automation
-  mechanism that gives Warden its value, so how fresh Warden is can be seen and set by the owner."
+- **Why:** north-star belief 6: "Refreshing is scheduled work on the same automation
+  mechanism, so the owner can see and set how fresh Warden is."
   The owner can see how fresh Warden is (the "As of" line, the System page's schedules) but cannot
   set it: the Catalog refresh and Enrichment run on the default schedules declared in code
   (`server/modules/system/systemJobs.ts`), and a system automation cannot be modified. The fracture

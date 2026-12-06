@@ -70,8 +70,8 @@ tables (`server/database/schema.ts:153,204`).
   confirm step).
 - **System → Tasks** — system automations. They run on their schedule; Run Now is the one operator
   action permitted on a system task (schedule, last run, next run, run history, plus on-demand
-  execution). Their schedule is fixed in code today, which departs from north-star belief 6 (how
-  fresh Warden is "can be seen and set by the owner"); the fracture ledger's Open entry "Refresh
+  execution). Their schedule is fixed in code today, which departs from north-star belief 6 ("the
+  owner can see and set how fresh Warden is"); the fracture ledger's Open entry "Refresh
   schedules — fixed in code" tracks it.
   Makes system health observable and operable without console access.
 
