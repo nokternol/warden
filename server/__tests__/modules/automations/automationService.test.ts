@@ -661,5 +661,13 @@ describe('AutomationService', () => {
 
       expect(schedule.onSchedule.get(automation.id)).toBe('0 3 * * *');
     });
+
+    it('deleting an automation takes it off the schedule', async () => {
+      const automation = await saveAutomation();
+
+      await scheduled.delete(automation.id);
+
+      expect(schedule.onSchedule.has(automation.id)).toBe(false);
+    });
   });
 });

@@ -357,6 +357,7 @@ export class AutomationService {
   async delete(id: number): Promise<void> {
     await this.assertMutable(id);
     await this.db.delete(automations).where(eq(automations.id, id));
+    this.automationScheduler.unschedule(id);
   }
 
   async listActive(): Promise<{ id: number; name: string; schedule: string }[]> {
