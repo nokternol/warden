@@ -144,14 +144,15 @@ it is kept for refreshing what a run just changed (#256).
 separate: internal jobs run via `SystemTaskRunner`, not actuator tasks, and absent from the discovery
 surface.
 
-**Previewing a run.** `AutomationExecutor.preview` answers "how many items would this unsaved automation
-act on now" by running the same private `planRun` a real run uses (task lookup, enablement, include-minus-
-exclude query evaluation, actuator id translation) and counting the actuator ids it hands back. It never
-calls `task.run` and records no run, so the count and the run cannot drift: a Plex or Tautulli preview
-counts only matches with a Plex id, exactly as a run would target them. It is served as
-`POST /api/automations/preview`
-([`automations.procedures.ts`](ref:path:server/modules/automations/automations.procedures.ts)). A task not
-enabled on the instance is a `ValidationError` (400), the same refusal a run records.
+**What an automation would act on now.** `AutomationExecutor.matches`
+([`automationExecutor.ts`](ref:path:server/modules/automations/automationExecutor.ts)) answers, by a saved
+automation's id, the titles its run would target now. It runs the same private `planRun` a real run uses (task
+lookup, enablement, include-minus-exclude query evaluation, actuator id translation) on the library copy as it
+stands, and never calls `task.run` or records a run, so the matches and the run cannot drift: a Plex or Tautulli
+automation's matches are only the titles with a Plex id, exactly as a run would target them. Each title is named
+by its identity's title and year, the name a run item records. The check (`readiness`) loads the automation the
+same way and counts the same plan. An unsaved automation has no matches; viewing them is never required
+(north-star belief 7).
 
 The descriptor's `destructive` flag is what asks for the count: the automation builder
 ([`src/components/AutomationBuilder/index.tsx`](ref:path:src/components/AutomationBuilder/index.tsx))

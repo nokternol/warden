@@ -1519,6 +1519,59 @@ describe('AutomationExecutor', () => {
     });
   });
 
+  // ─── Matches: what an automation would act on now ────────────────────────
+
+  describe('matches — what an automation would act on now', () => {
+    async function matchingAutomation(movies: RadarrMovie[]) {
+      const radarr = radarrSource(movies, { unmonitorMovies: async () => undefined });
+      const automationRunService = new AutomationRunService({ db: getDb() });
+      const matchingExecutor = new AutomationExecutor({
+        ...executorCollaborators(),
+        automationService,
+        automationRunService,
+        providerSettingsService,
+        libraryCache: libraryCacheOver(providerSettingsService, { create: () => radarr }),
+        mediaQueryService,
+        filterReadiness: filterReadinessOver(getDb()),
+        providerFactory: { create: () => radarr },
+      });
+      const provider = await seedRadarrProvider(providerSettingsService);
+      const query = await seedMediaQuery(mediaQueryService);
+      const automation = await seedAutomation(automationService, {
+        queryId: query.id,
+        providerId: provider.id,
+        taskId: 'unmonitorMovie',
+      });
+      return { executor: matchingExecutor, automationRunService, automation };
+    }
+
+    it('are the titles its run records, by title and year', async () => {
+      // Radarr renamed this film after Warden first recorded its title.
+      await getDb()
+        .insert(mediaIdentity)
+        .values({ contentType: 'movie', tmdbId: 348, title: 'Alien', year: 1979 });
+      const { executor, automationRunService, automation } = await matchingAutomation([
+        createRadarrMovie({ id: 1, tmdbId: 348, title: "Alien (Director's Cut)", year: 1979 }),
+        createRadarrMovie({ id: 2, tmdbId: 562, title: 'Die Hard', year: 1988 }),
+      ]);
+
+      const matches = await executor.matches(automation.id, {});
+      await executor.execute(automation.id);
+
+      const [run] = await automationRunService.listRuns({ automationId: automation.id });
+      const recorded = await automationRunService.listRunItems(run.id);
+      const named = ({ title, year }: { title: string | null; year: number | null }) => ({
+        title,
+        year,
+      });
+      expect(matches.data.map(named)).toEqual([
+        { title: 'Alien', year: 1979 },
+        { title: 'Die Hard', year: 1988 },
+      ]);
+      expect(matches.data.map(named)).toEqual(recorded.data.map(named));
+    });
+  });
+
   // ─── Provider creation hoist ─────────────────────────────────────────────
 
   describe('provider creation hoist', () => {

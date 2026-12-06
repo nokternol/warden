@@ -1,4 +1,8 @@
-import type { AutomationReadiness } from '@contract/automations';
+import type {
+  AutomationMatch,
+  AutomationMatches,
+  AutomationReadiness,
+} from '@contract/automations';
 import { type RefreshRecord, freshnessOf } from '@contract/media';
 import { type ReadinessFinding, instanceName } from '@contract/readiness';
 import {
@@ -79,6 +83,8 @@ type LoadedQuery = TargetingQuery & { record: MediaQueryRecord };
 interface RunPlan {
   task: ActuatorTask;
   targets: RunTargets;
+  /** Each target's title, named as its run item will record it. */
+  titles: AutomationMatch[];
   actuatorIds: Parameters<ActuatorTask['run']>[0];
   /**
    * What the actuator could act on, and what it acts on: its own copies for a catalog-owning
@@ -419,14 +425,9 @@ export class AutomationExecutor {
    * cache holds it, the same copy a run acts on.
    */
   async readiness(automationId: number): Promise<AutomationReadiness> {
-    const automation = await this.automationService.getById(automationId);
-    if (!automation.provider) {
-      throw new Error(`Automation ${automationId} has no provider`);
-    }
-    const providerSettings = await this.providerSettingsService.findById(automation.provider.id);
-    const queries = await this.loadQueries(automation.queries ?? []);
+    const { providerSettings, queries, plan } = await this.loadSaved(automationId);
     const { needsFix, problems } = await this.judge(providerSettings, queries);
-    const counted = await this.planRun(automation.taskId, providerSettings, queries).then(
+    const counted = await plan().then(
       (plan) => {
         // A run skipped after planning says why here too, so the check gives every reason.
         problems.push(...plan.unrefreshed);
@@ -443,6 +444,37 @@ export class AutomationExecutor {
       problems,
       contentType: contentTypeOf(queries),
       ...counted,
+    };
+  }
+
+  /**
+   * What a saved automation would act on now: the titles its run would target, planned by
+   * `planRun` from the library copy as the cache holds it, without running the task. A plan that
+   * cannot be made throws, as the check's count fails.
+   */
+  async matches(
+    automationId: number,
+    _page: { limit?: number; offset?: number }
+  ): Promise<AutomationMatches> {
+    const plan = await (await this.loadSaved(automationId)).plan();
+    return { data: plan.titles, total: plan.matchedCount };
+  }
+
+  /**
+   * A saved automation's provider and queries, loaded once, and its plan on the copy as it stands,
+   * made when asked: the check answers its findings even when planning fails.
+   */
+  private async loadSaved(automationId: number) {
+    const automation = await this.automationService.getById(automationId);
+    if (!automation.provider) {
+      throw new Error(`Automation ${automationId} has no provider`);
+    }
+    const providerSettings = await this.providerSettingsService.findById(automation.provider.id);
+    const queries = await this.loadQueries(automation.queries ?? []);
+    return {
+      providerSettings,
+      queries,
+      plan: () => this.planRun(automation.taskId, providerSettings, queries),
     };
   }
 
@@ -485,6 +517,7 @@ export class AutomationExecutor {
     ): RunPlan => ({
       task,
       targets: { contentType, mediaItemIds: targets.map((c) => c.mediaItemId), freshness },
+      titles: targets.map((c) => ({ mediaItemId: c.mediaItemId, ...c.identity })),
       actuatorIds,
       poolSize,
       matchedCount,

@@ -71,6 +71,22 @@ const AutomationReadinessSchema = z.object({
 
 export type AutomationReadiness = z.infer<typeof AutomationReadinessSchema>;
 
+/** One title an automation's run would target now, named as its run item will record it. */
+const AutomationMatchSchema = z.object({
+  mediaItemId: z.number(),
+  title: z.string().nullable(),
+  year: z.number().nullable(),
+});
+
+/** What an automation would act on now: a page of its matches and how many there are in all. */
+const AutomationMatchesSchema = z.object({
+  data: z.array(AutomationMatchSchema),
+  total: z.number(),
+});
+
+export type AutomationMatch = z.infer<typeof AutomationMatchSchema>;
+export type AutomationMatches = z.infer<typeof AutomationMatchesSchema>;
+
 export const automations = {
   list: base
     .route({ method: 'GET', path: '/api/automations' })

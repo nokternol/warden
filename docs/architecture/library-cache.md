@@ -39,8 +39,9 @@ A load reads, for active providers only:
 
 - **Copies.** Every copy with a payload and not marked removed, each as a
   [`LibraryCopy`](ref:path:server/modules/media/libraryCache.ts): its `media_item` id, title group,
-  instance, the provider's record, the title's media-server links, and the normalised item the query
-  engine reads. The item carries its title group (`_sourceIds.identity`), its Plex/Jellyfin ids and
+  instance, the provider's record, the title's media-server links, the normalised item the query
+  engine reads, and the title and year its title group holds (the name a run item records, which
+  the provider's record may have changed since). The item carries its title group (`_sourceIds.identity`), its Plex/Jellyfin ids and
   its facts, so evaluation reads nothing else.
 - **Facts, one value each.** Facts are stored per provider. The load resolves them with
   [`resolveFacts`](ref:path:server/modules/media/enrichmentMerge.ts): where more than one active
@@ -63,7 +64,7 @@ Everything that shows or uses library data:
   read stored lists through the type-only
   [`ProviderListsReader`](ref:path:server/modules/providers/providerListsReader.ts), which the cache
   implements and the container injects, so `providers` never imports `media`.
-- **Runs, previews and Run Now checks**
+- **Runs, matches and the automation's check**
   ([`automationExecutor.ts`](ref:path:server/modules/automations/automationExecutor.ts)) plan on the
   copy as it stands, from one `select` over every active instance's copies, and address titles by their
   linked ids. A run records the `media_item` ids it
