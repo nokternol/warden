@@ -348,6 +348,7 @@ export class AutomationService {
       .update(automations)
       .set({ status, updatedAt: new Date() })
       .where(eq(automations.id, id));
+    if (status === 'disabled') this.automationScheduler.unschedule(id);
     return this.getById(id);
   }
 

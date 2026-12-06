@@ -644,5 +644,13 @@ describe('AutomationService', () => {
 
       expect(schedule.onSchedule.size).toBe(0);
     });
+
+    it('disabling an automation takes it off the schedule', async () => {
+      const automation = await saveAutomation();
+
+      await scheduled.updateStatus(automation.id, 'disabled');
+
+      expect(schedule.onSchedule.has(automation.id)).toBe(false);
+    });
   });
 });
