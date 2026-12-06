@@ -143,3 +143,15 @@ export const AutomationRowLargeShare: Story = () => (
 );
 AutomationRowLargeShare.storyName = 'A large share flagged for review';
 AutomationRowLargeShare.meta = { mocks: 'largeShare' };
+
+/**
+ * An automation whose run would act on nothing now: the row says so, with nothing to open. The
+ * answers are the `nothingMatches` set in `tests/mocks/stories.ts`.
+ */
+export const AutomationRowNothingMatches: Story = () => (
+  <Frame>
+    <AutomationRow automation={automation} onToggle={noop} onDelete={noop} onRun={resolves} />
+  </Frame>
+);
+AutomationRowNothingMatches.storyName = 'Would act on nothing now';
+AutomationRowNothingMatches.meta = { mocks: 'nothingMatches' };

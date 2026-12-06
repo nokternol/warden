@@ -40,6 +40,8 @@ const storyMocks: Record<string, RequestHandler[]> = {
       largeShare: { of: 40 },
     })),
   ],
+  /** The automation's run would act on no titles now. */
+  nothingMatches: [mockProcedure(contract.automations.readiness, () => readiness(0))],
   /** One Radarr instance offering a non-destructive task and a destructive one. */
   builderDestructiveTask: [
     mockProcedure(contract.providers.list, () => [

@@ -6,7 +6,7 @@ import { useState } from 'react';
 /**
  * How many titles an automation's run would act on now, from the row's check, opening in one step
  * to the titles themselves and how current the copy they come from is. A large share the check flags is stated in the same sentence, so the
- * count is said once.
+ * count is said once. A run that would act on nothing has nothing to open.
  */
 export default function WouldActOn({
   automationId,
@@ -19,6 +19,7 @@ export default function WouldActOn({
   of?: number;
 }) {
   const [open, setOpen] = useState(false);
+  if (count === 0) return <p className="mt-3 text-sm text-text-primary">Would act on no titles</p>;
   return (
     <div className="mt-3 space-y-2">
       <button

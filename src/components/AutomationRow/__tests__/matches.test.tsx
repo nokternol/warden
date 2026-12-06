@@ -112,4 +112,12 @@ describe('What an automation would act on now, on its row', () => {
       "Radarr's library failed to refresh"
     );
   });
+
+  it('says when it would act on nothing, with nothing to open', async () => {
+    server.use(mockProcedure(contract.automations.readiness, () => readiness({ count: 0 })));
+    row(705);
+
+    expect(await screen.findByText('Would act on no titles')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Would act on/ })).not.toBeInTheDocument();
+  });
 });
