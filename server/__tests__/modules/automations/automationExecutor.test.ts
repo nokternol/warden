@@ -1,4 +1,5 @@
 import type { ContentType } from '@contract/schemas';
+import { type Scope, scope } from '@contract/scope';
 import {
   MetadataProviderType,
   automationRuns,
@@ -513,6 +514,49 @@ describe('AutomationExecutor', () => {
       expect(dto.lastRun!.status).toBe('error');
       expect(dto.lastRun!.error).toMatch(/not enabled/i);
       expect(movieEndpointHit).toBe(false);
+    });
+
+    it('records an error run for a task Warden no longer offers, without calling the provider', async () => {
+      let editorHit = false;
+      server.use(
+        http.put(`${RADARR_URL}/api/v3/movie/editor`, () => {
+          editorHit = true;
+          return HttpResponse.json([]);
+        })
+      );
+      const provider = await seedRadarrProvider(providerSettingsService);
+      const query = await seedMediaQuery(mediaQueryService, []);
+      const automation = await seedAutomation(automationService, {
+        queryId: query.id,
+        providerId: provider.id,
+        taskId: 'unmonitorMovie',
+      });
+
+      // The task was offered at save time; the scope declaration later defers it.
+      const deferringUnmonitor: Scope = {
+        deferred: {
+          ...scope.deferred,
+          tasks: [{ providerType: 'RADARR', taskId: 'unmonitorMovie' }],
+        },
+      };
+      const deferringExecutor = new AutomationExecutor({
+        ...executorCollaborators(),
+        scope: deferringUnmonitor,
+        automationService,
+        automationRunService: new AutomationRunService({ db: getDb() }),
+        providerSettingsService,
+        libraryCache: libraryCacheOver(providerSettingsService),
+        mediaQueryService,
+        automationBlockService: new AutomationBlockService({ db: getDb() }),
+        filterReadiness: filterReadinessOver(getDb()),
+      });
+
+      await deferringExecutor.execute(automation.id);
+
+      const [dto] = await automationService.list();
+      expect(dto.lastRun!.status).toBe('error');
+      expect(dto.lastRun!.error).toMatch(/not offered/i);
+      expect(editorHit).toBe(false);
     });
   });
 

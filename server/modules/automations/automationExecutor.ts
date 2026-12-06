@@ -6,6 +6,7 @@ import {
   type ContentType,
   isInstanceScopedValue,
 } from '@contract/schemas';
+import { type Scope, isOfferedTask } from '@contract/scope';
 import type { MetadataProvider, MetadataProviderType } from '../../database/schema';
 import { ValidationError } from '../../kernel/errors';
 import type { DomainEventBus } from '../../kernel/eventBus';
@@ -62,6 +63,8 @@ interface ExecutorDeps {
   libraryCache: Pick<LibraryCache, 'contentOf'>;
   systemTaskRunner: SystemTaskRunnerLike;
   eventBus: DomainEventBus;
+  /** The scope declaration a run's task is checked against. */
+  scope: Scope;
 }
 
 /**
@@ -206,6 +209,7 @@ export class AutomationExecutor {
   private readonly libraryCache: Pick<LibraryCache, 'contentOf'>;
   private readonly systemTaskRunner: SystemTaskRunnerLike;
   private readonly eventBus: DomainEventBus;
+  private readonly scope: Scope;
   private readonly inFlight = new Set<number>();
   private readonly providerTurns = new Map<number, Promise<void>>();
 
@@ -221,6 +225,7 @@ export class AutomationExecutor {
     this.libraryCache = deps.libraryCache;
     this.systemTaskRunner = deps.systemTaskRunner;
     this.eventBus = deps.eventBus;
+    this.scope = deps.scope;
   }
 
   async execute(
@@ -528,6 +533,9 @@ export class AutomationExecutor {
     const task = provider.tasks().find((t) => t.id === taskId);
     if (!task) throw new Error(`Task "${taskId}" is not yet implemented`);
 
+    if (!isOfferedTask(this.scope, providerSettings.type, taskId)) {
+      throw new ValidationError(`Task "${taskId}" is not offered for ${providerSettings.type}`);
+    }
     if (!readEnabledTaskIds(providerSettings.settings).includes(taskId)) {
       throw new ValidationError(
         `Task "${taskId}" is not enabled on provider instance ${providerSettings.id}`
