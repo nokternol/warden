@@ -49,15 +49,13 @@ const CreateAutomationInputSchema = z
 
 export type CreateAutomationInput = z.input<typeof CreateAutomationInputSchema>;
 
+/**
+ * Why a run of the automation will not act, ahead of it, and what it would act on. A run on
+ * either trigger is skipped while `needsFix` or `problems` holds anything.
+ */
 const AutomationReadinessSchema = z.object({
-  schedule: z.enum(['runs', 'blocked']),
-  /** `asks` while a finding awaits sign-off: Run Now proceeds only past findings it names. */
-  runNow: z.enum(['runs', 'asks', 'stops']),
-  blocks: z.object({
-    needsFix: z.array(ReadinessFindingSchema),
-    awaitingSignOff: z.array(ReadinessFindingSchema),
-    signedOff: z.array(ReadinessFindingSchema),
-  }),
+  /** Filter findings that stop the automation until fixed, each saying what clears it. */
+  needsFix: z.array(ReadinessFindingSchema),
   /** Reasons that belong to the automation rather than its filters, such as its provider. */
   problems: z.array(z.string()),
   /** How many items a run would hand the task now; null when the count failed. */
@@ -91,33 +89,17 @@ export const automations = {
     .input(z.object({ id: IdSchema }))
     .output(z.null()),
 
-  /**
-   * Starts a Run Now in the background; answers 202 once the automation is known to exist.
-   * `consentedFindings` names the findings awaiting sign-off the user chose to proceed past for
-   * this run only; one not named stops the run.
-   */
+  /** Starts a Run Now in the background; answers 202 once the automation is known to exist. */
   run: base
     .route({ method: 'POST', path: '/api/automations/{id}/run', successStatus: 202 })
-    .input(z.object({ id: IdSchema, consentedFindings: z.array(z.string()).optional() }))
+    .input(z.object({ id: IdSchema }))
     .output(z.null()),
 
-  /**
-   * What a Run Now of the automation would do and why: its filter findings split into those
-   * needing a fix, awaiting sign-off and signed off, plus how many items it would act on.
-   */
+  /** The automation's check: why a run will not act, if it won't, and how many items it would act on. */
   readiness: base
     .route({ method: 'GET', path: '/api/automations/{id}/readiness' })
     .input(z.object({ id: IdSchema }))
     .output(AutomationReadinessSchema),
-
-  /**
-   * Accepts a finding awaiting sign-off as known risk for this automation, so its schedule can
-   * run. Answers 409 when the latest check no longer found it, or it is already signed off.
-   */
-  signOff: base
-    .route({ method: 'POST', path: '/api/automations/{id}/sign-offs' })
-    .input(z.object({ id: IdSchema, findingId: z.string().min(1) }))
-    .output(z.null()),
 
   /** Run history, newest first; `limit` is capped at 100. */
   runs: base

@@ -15,23 +15,15 @@ const finding = (description: FindingDescription): ReadinessFinding => ({
   ...describeFinding(description),
 });
 
-const noData = finding({
-  kind: 'no-data',
-  ruleLabel: 'Request status',
-  contentType: 'movie',
-});
 const unsupplied = finding({
   kind: 'no-provider',
   ruleLabel: 'Watched',
   supplierLabels: ['Tautulli', 'Plex', 'Jellyfin'],
   offered: true,
 });
-const signedOff = finding({ kind: 'no-data', ruleLabel: 'Has issue', contentType: 'movie' });
 
 const readiness = (over: Partial<AutomationReadiness>): AutomationReadiness => ({
-  schedule: 'runs',
-  runNow: 'runs',
-  blocks: { needsFix: [], awaitingSignOff: [], signedOff: [] },
+  needsFix: [],
   problems: [],
   count: 214,
   contentType: 'movie',
@@ -44,13 +36,12 @@ const Frame = ({ children }: { children: React.ReactNode }) => (
 );
 const noop = () => {};
 
-export const BlocksMixed: Story = () => (
+export const BlocksNeedsFix: Story = () => (
   <Frame>
     <ReadinessBlocks
       readiness={readiness({
-        blocks: { needsFix: [unsupplied], awaitingSignOff: [noData], signedOff: [signedOff] },
+        needsFix: [unsupplied],
       })}
-      onSignOff={noop}
     />
   </Frame>
 );
@@ -61,22 +52,6 @@ export const BlocksAutomationProblem: Story = () => (
       readiness={readiness({
         problems: ["Radarr instance 1, this automation's provider, is not an active provider"],
       })}
-      onSignOff={noop}
-    />
-  </Frame>
-);
-
-export const RunConfirmationAsks: Story = () => (
-  <Frame>
-    <RunConfirmation
-      readiness={readiness({
-        schedule: 'blocked',
-        runNow: 'asks',
-        blocks: { needsFix: [], awaitingSignOff: [noData], signedOff: [] },
-      })}
-      taskLabel="Delete movie + files"
-      onConfirm={noop}
-      onCancel={noop}
     />
   </Frame>
 );
@@ -90,7 +65,7 @@ export const RunConfirmationSkipped: Story = () => (
     <RunConfirmation
       readiness={readiness({
         problems: ["Radarr instance 1, this automation's provider, is not an active provider"],
-        blocks: { needsFix: [unsupplied], awaitingSignOff: [], signedOff: [] },
+        needsFix: [unsupplied],
         records: [
           {
             providerId: 2,

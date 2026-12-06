@@ -8,7 +8,6 @@ import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { DomainEventBus, type DomainEvents } from '@server/kernel/eventBus';
 import logger from '@server/kernel/logger';
-import { AutomationBlockService } from '@server/modules/automations/automationBlockService';
 import { AutomationExecutor, excessiveReach } from '@server/modules/automations/automationExecutor';
 import { AutomationRunService } from '@server/modules/automations/automationRunService';
 import { AutomationService } from '@server/modules/automations/automationService';
@@ -73,7 +72,6 @@ describe('AutomationExecutor — invalid automations', () => {
       providerSettingsService,
       libraryCache: libraryCacheOver(providerSettingsService),
       mediaQueryService,
-      automationBlockService: new AutomationBlockService({ db: getDb() }),
       filterReadiness: filterReadinessOver(getDb()),
     });
     unmonitorCalls = 0;
@@ -227,7 +225,6 @@ describe('AutomationExecutor — invalid automations', () => {
       providerSettingsService,
       libraryCache: libraryCacheOver(providerSettingsService),
       mediaQueryService,
-      automationBlockService: new AutomationBlockService({ db: getDb() }),
       filterReadiness: filterReadinessOver(getDb()),
       eventBus: bus,
     });
@@ -406,7 +403,6 @@ describe('AutomationExecutor — invalid automations', () => {
 
       const readiness = await executor.readiness(automation.id);
 
-      expect(readiness.runNow).toBe('stops');
       expect(readiness.problems).toEqual([expect.stringMatching(/40 of 40 titles/)]);
     });
 

@@ -8,9 +8,9 @@ import { MetadataProviderType } from '@server/database/schema';
 import {
   type FilterList,
   type ReadinessInputs,
-  automationAnswer,
   filterAnswer,
   findingsFor,
+  needsFix,
 } from '@server/modules/media/filterReadiness';
 import {
   type RefreshKind,
@@ -196,11 +196,7 @@ describe('findingsFor', () => {
       const findings = findingsFor(f, watched);
       expect(findings.map((x) => x.kind)).toEqual(['data-incomplete']);
       expect(filterAnswer(findings)).toEqual({ queryList: 'clear', mediaPage: 'clear' });
-      expect(automationAnswer(findings, new Set())).toMatchObject({
-        schedule: 'runs',
-        runNow: 'runs',
-        blocks: { needsFix: [], awaitingSignOff: [], signedOff: [] },
-      });
+      expect(needsFix(findings)).toEqual([]);
     });
   });
 
@@ -263,54 +259,13 @@ describe('filterAnswer', () => {
   });
 });
 
-describe('automationAnswer', () => {
-  const none = new Set<string>();
-
-  it('runs on schedule and on Run Now when there is no finding', () => {
-    expect(automationAnswer([], none)).toEqual({
-      schedule: 'runs',
-      runNow: 'runs',
-      blocks: { needsFix: [], awaitingSignOff: [], signedOff: [] },
-    });
+describe('needsFix', () => {
+  it('stops nothing when there is no finding', () => {
+    expect(needsFix([])).toEqual([]);
   });
 
-  it('stops both triggers on a finding no one can sign off, listing it as needing a fix', () => {
+  it('lists every finding that is not informational as needing a fix', () => {
     const broken = findingOf('no-provider');
-    expect(automationAnswer([broken], none)).toEqual({
-      schedule: 'blocked',
-      runNow: 'stops',
-      blocks: { needsFix: [broken], awaitingSignOff: [], signedOff: [] },
-    });
-  });
-
-  it('blocks the schedule and asks on Run Now while a finding awaits sign-off', () => {
-    const suspect = findingOf('no-data');
-    expect(automationAnswer([suspect], none)).toEqual({
-      schedule: 'blocked',
-      runNow: 'asks',
-      blocks: { needsFix: [], awaitingSignOff: [suspect], signedOff: [] },
-    });
-  });
-
-  it('runs on both triggers once every finding awaiting sign-off has been signed off', () => {
-    const suspect = findingOf('no-data');
-    expect(automationAnswer([suspect], new Set([suspect.id]))).toEqual({
-      schedule: 'runs',
-      runNow: 'runs',
-      blocks: { needsFix: [], awaitingSignOff: [], signedOff: [suspect] },
-    });
-  });
-
-  it('runs on Run Now past the findings the user chose to proceed past, but not on schedule', () => {
-    const suspect = findingOf('no-data');
-    const answer = automationAnswer([suspect], none, new Set([suspect.id]));
-    expect(answer).toMatchObject({ schedule: 'blocked', runNow: 'runs' });
-  });
-
-  it('asks again when a finding appeared after the user chose to proceed', () => {
-    const consented = findingOf('no-data', 'a');
-    const appeared = findingOf('no-data', 'b');
-    const answer = automationAnswer([consented, appeared], none, new Set(['a']));
-    expect(answer.runNow).toBe('asks');
+    expect(needsFix([broken, findingOf('data-incomplete')])).toEqual([broken]);
   });
 });

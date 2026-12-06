@@ -3,7 +3,6 @@ import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { DomainEventBus } from '@server/kernel/eventBus';
 import { getChildLogger } from '@server/kernel/logger';
-import { AutomationBlockService } from '@server/modules/automations/automationBlockService';
 import { AutomationExecutor } from '@server/modules/automations/automationExecutor';
 import { AutomationRunService } from '@server/modules/automations/automationRunService';
 import { AutomationService } from '@server/modules/automations/automationService';
@@ -101,7 +100,6 @@ describe('runs and the refresh records they depend on', () => {
       automationRunService: new AutomationRunService({ db }),
       providerSettingsService,
       mediaQueryService,
-      automationBlockService: new AutomationBlockService({ db }),
       filterReadiness: filterReadinessOver(db),
       providerFactory: { create: () => opts.connection },
       libraryCache: new LibraryCache({ db, eventBus: new DomainEventBus() }),

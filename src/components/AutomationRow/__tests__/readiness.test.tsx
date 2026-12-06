@@ -2,7 +2,7 @@ import type { AutomationDto } from '@app/hooks/useAutomations';
 import type { AutomationReadiness } from '@contract/automations';
 import { contract } from '@contract/index';
 import type { ReadinessFinding } from '@contract/readiness';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { mockProcedure } from '@tests/mocks/contract';
 import { server } from '@tests/mocks/server';
@@ -25,9 +25,7 @@ const finding = (
 });
 
 const readiness = (over: Partial<AutomationReadiness>): AutomationReadiness => ({
-  schedule: 'runs',
-  runNow: 'runs',
-  blocks: { needsFix: [], awaitingSignOff: [], signedOff: [] },
+  needsFix: [],
   problems: [],
   count: 214,
   contentType: 'movie',
@@ -36,50 +34,19 @@ const readiness = (over: Partial<AutomationReadiness>): AutomationReadiness => (
 });
 
 describe('ReadinessBlocks', () => {
-  it('lists each finding awaiting sign-off with an Accept that signs that finding off', async () => {
-    const onSignOff = vi.fn();
-    render(
-      <ReadinessBlocks
-        readiness={readiness({
-          blocks: {
-            needsFix: [],
-            awaitingSignOff: [finding('no-data', 'f1', 'Request status filter has no data')],
-            signedOff: [],
-          },
-        })}
-        onSignOff={onSignOff}
-      />
-    );
-
-    const item = screen.getByText(/Request status filter has no data/).closest('li');
-    await userEvent
-      .setup()
-      .click(within(item as HTMLElement).getByRole('button', { name: 'Accept' }));
-    expect(onSignOff).toHaveBeenCalledWith('f1');
-  });
-
-  it('says what clears a finding that needs a fix, and keeps signed-off findings visible', () => {
+  it("lists the automation's problems and what clears each finding that needs a fix", () => {
     render(
       <ReadinessBlocks
         readiness={readiness({
           problems: ["Radarr instance 1, this automation's provider, is not an active provider"],
-          blocks: {
-            needsFix: [
-              finding('data-incomplete', 'f2', "Watched filter's data has not finished loading"),
-            ],
-            awaitingSignOff: [],
-            signedOff: [finding('no-data', 'f3', 'Has issue filter has no data')],
-          },
+          needsFix: [finding('no-provider', 'f2', 'Watched filter needs a Tautulli provider')],
         })}
       />
     );
 
     const needsFix = screen.getByRole('region', { name: 'Needs fix' });
     expect(needsFix).toHaveTextContent("this automation's provider, is not an active provider");
-    expect(needsFix).toHaveTextContent("Clears: Watched filter's data has not finished loading");
-    expect(screen.getByRole('region', { name: 'Signed off' })).toHaveTextContent(
-      'Has issue filter has no data'
-    );
+    expect(needsFix).toHaveTextContent('Clears: Watched filter needs a Tautulli provider');
   });
 });
 
@@ -89,30 +56,6 @@ describe('RunConfirmation', () => {
     onCancel: () => {},
   };
 
-  it('asks before running past a finding awaiting sign-off, and proceeds with consent to it', async () => {
-    const onConfirm = vi.fn();
-    render(
-      <RunConfirmation
-        {...props}
-        onConfirm={onConfirm}
-        readiness={readiness({
-          schedule: 'blocked',
-          runNow: 'asks',
-          blocks: {
-            needsFix: [],
-            awaitingSignOff: [finding('no-data', 'f1', 'Request status filter has no data')],
-            signedOff: [],
-          },
-        })}
-      />
-    );
-
-    expect(screen.getByText(/There appears to be no data/)).toBeInTheDocument();
-    expect(screen.getByText(/Request status filter has no data/)).toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Proceed' }));
-    expect(onConfirm).toHaveBeenCalledWith(['f1']);
-  });
-
   it('lists the reasons the held check gives that the run will be skipped, and how current that check is', () => {
     render(
       <RunConfirmation
@@ -120,11 +63,7 @@ describe('RunConfirmation', () => {
         onConfirm={() => {}}
         readiness={readiness({
           problems: ["Radarr instance 1, this automation's provider, is not an active provider"],
-          blocks: {
-            needsFix: [finding('no-provider', 'f2', 'Watched filter needs a Tautulli provider')],
-            awaitingSignOff: [],
-            signedOff: [],
-          },
+          needsFix: [finding('no-provider', 'f2', 'Watched filter needs a Tautulli provider')],
           records: [
             {
               providerId: 2,

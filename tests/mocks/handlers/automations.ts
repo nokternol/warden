@@ -66,15 +66,12 @@ export const automationsHandlers = [
 
   mockProcedure(contract.automations.run, () => null),
   mockProcedure(contract.automations.readiness, () => ({
-    schedule: 'runs' as const,
-    runNow: 'runs' as const,
-    blocks: { needsFix: [], awaitingSignOff: [], signedOff: [] },
+    needsFix: [],
     problems: [],
     count: 3,
     contentType: 'movie' as const,
     records: [],
   })),
-  mockProcedure(contract.automations.signOff, () => null),
 ];
 
 const MOCK_HEALTH = {

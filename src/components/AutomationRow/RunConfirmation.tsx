@@ -17,13 +17,11 @@ export default function RunConfirmation({
   /** The check the row already holds; absent until it answers. */
   readiness?: AutomationReadiness;
   taskLabel: string;
-  onConfirm: (consentedFindings: string[]) => void;
+  onConfirm: () => void;
   onCancel: () => void;
 }) {
-  const awaiting = readiness?.blocks.awaitingSignOff ?? [];
-  const asks = readiness?.runNow === 'asks';
   const reasons = readiness
-    ? [...readiness.problems, ...readiness.blocks.needsFix.map((f) => f.message)]
+    ? [...readiness.problems, ...readiness.needsFix.map((f) => f.message)]
     : [];
 
   return (
@@ -41,33 +39,13 @@ export default function RunConfirmation({
           </ul>
         </div>
       )}
-      {asks && (
-        <div className="text-sm text-text-primary">
-          <p>There appears to be no data for:</p>
-          <ul className="list-disc pl-5">
-            {awaiting.map((f) => (
-              <li key={f.id} className="break-words">
-                {f.message}
-              </li>
-            ))}
-          </ul>
-          <p className="text-xs text-text-secondary">
-            Proceed applies to this run only; its schedule still waits for sign-off.
-          </p>
-        </div>
-      )}
       {readiness && <AsOfLine records={readiness.records} />}
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="secondary" size="sm" onClick={onCancel}>
           Cancel
         </Button>
-        <Button
-          type="button"
-          variant="danger"
-          size="sm"
-          onClick={() => onConfirm(asks ? awaiting.map((f) => f.id) : [])}
-        >
-          {asks ? 'Proceed' : 'Run now'}
+        <Button type="button" variant="danger" size="sm" onClick={onConfirm}>
+          Run now
         </Button>
       </div>
     </div>

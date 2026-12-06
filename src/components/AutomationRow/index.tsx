@@ -85,15 +85,12 @@ function Root({
   onToggle,
   onDelete,
   onRun,
-  onSignOff,
 }: {
   automation: AutomationDto;
   onToggle?: () => unknown;
   onDelete?: () => unknown;
-  /** Starts a Run Now, proceeding past the findings awaiting sign-off it names. */
-  onRun?: (consentedFindings?: string[]) => Promise<void>;
-  /** Accepts a finding awaiting sign-off as known risk for this automation. */
-  onSignOff?: (findingId: string) => Promise<void>;
+  /** Starts a Run Now. */
+  onRun?: () => Promise<void>;
 }) {
   const [confirming, setConfirming] = useState<'delete' | 'run' | null>(null);
   const [runStatus, setRunStatus] = useState<RunStatus>('idle');
@@ -116,13 +113,13 @@ function Root({
   );
   const extraQueries = automation.queries.length - 1;
 
-  const run = async (consentedFindings?: string[]) => {
+  const run = async () => {
     if (!onRun || runStatus === 'loading') return;
     setConfirming(null);
     setRunStatus('loading');
     setActionError(null);
     try {
-      await onRun(consentedFindings);
+      await onRun();
       setRunStatus('pass');
       setTimeout(() => setRunStatus('idle'), RUN_FEEDBACK_DISMISS_MS);
     } catch (err) {
@@ -261,27 +258,14 @@ function Root({
       {(confirming || actionError || readiness.data) && (
         <tr className={table.detailRow}>
           <td colSpan={AUTOMATION_COLUMNS.length} className={table.detailCell}>
-            {readiness.data && (
-              <ReadinessBlocks
-                readiness={readiness.data}
-                onSignOff={
-                  onSignOff &&
-                  ((findingId) => {
-                    void act(async () => {
-                      await onSignOff(findingId);
-                      await readiness.mutate();
-                    }, "Couldn't sign it off.");
-                  })
-                }
-              />
-            )}
+            {readiness.data && <ReadinessBlocks readiness={readiness.data} />}
 
             {confirming === 'run' && (
               <RunConfirmation
                 readiness={readiness.data}
                 taskLabel={taskLabel}
-                onConfirm={(consentedFindings) => {
-                  void run(consentedFindings).then(() => readiness.mutate());
+                onConfirm={() => {
+                  void run().then(() => readiness.mutate());
                 }}
                 onCancel={() => setConfirming(null)}
               />

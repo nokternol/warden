@@ -13,10 +13,10 @@ import { getChildLogger } from '../../kernel/logger';
 import {
   type MediaQueryEngine,
   actuatorIdOf,
-  automationAnswer,
   findingsFor,
   getRule,
   isAddressedActuator,
+  needsFix,
   reporterReliability,
 } from '../media';
 import type {
@@ -38,7 +38,6 @@ import {
   providerTypeLabel,
   runnableTask,
 } from '../providers';
-import type { AutomationBlockService } from './automationBlockService';
 import type { AutomationRunService, RunTargets } from './automationRunService';
 import type { AutomationQueryDto, AutomationService } from './automationService';
 
@@ -54,7 +53,6 @@ interface ExecutorDeps {
   providerSettingsService: ProviderSettingsService;
   mediaQueryService: MediaQueryService;
   filterReadiness: Pick<FilterReadiness, 'readInputs'>;
-  automationBlockService: Pick<AutomationBlockService, 'reconcile'>;
   providerFactory: IProviderFactory;
   mediaQueryEngine: MediaQueryEngine;
   /** The library copy every plan reads. */
@@ -66,12 +64,10 @@ interface ExecutorDeps {
 }
 
 /**
- * What started a run. A scheduled tick runs only once every finding is fixed or signed off. A Run
- * Now also runs past the findings awaiting sign-off that the user chose to proceed past.
+ * What started a run. Both triggers decide the same way whether a run acts; a Run Now always
+ * records its skip, where a scheduled one records it once while its reason is unchanged.
  */
-export type RunTrigger =
-  | { trigger: 'schedule' }
-  | { trigger: 'runNow'; consentedFindings?: readonly string[] };
+export type RunTrigger = { trigger: 'schedule' } | { trigger: 'runNow' };
 
 /** One query an automation targets with, by id and role. */
 type TargetingQuery = Pick<AutomationQueryDto, 'queryId' | 'role'>;
@@ -203,7 +199,6 @@ export class AutomationExecutor {
   private readonly providerFactory: IProviderFactory;
   private readonly mediaQueryEngine: MediaQueryEngine;
   private readonly filterReadiness: Pick<FilterReadiness, 'readInputs'>;
-  private readonly automationBlockService: Pick<AutomationBlockService, 'reconcile'>;
   private readonly libraryCache: Pick<LibraryCache, 'contentOf'>;
   private readonly systemTaskRunner: SystemTaskRunnerLike;
   private readonly eventBus: DomainEventBus;
@@ -219,7 +214,6 @@ export class AutomationExecutor {
     this.providerFactory = deps.providerFactory;
     this.mediaQueryEngine = deps.mediaQueryEngine;
     this.filterReadiness = deps.filterReadiness;
-    this.automationBlockService = deps.automationBlockService;
     this.libraryCache = deps.libraryCache;
     this.systemTaskRunner = deps.systemTaskRunner;
     this.eventBus = deps.eventBus;
@@ -287,12 +281,7 @@ export class AutomationExecutor {
           automation.provider!.id
         );
         const queries = await this.loadQueries(current.queries ?? []);
-        const problems = await this.blockingProblems(
-          automationId,
-          providerSettings,
-          queries,
-          started
-        );
+        const problems = await this.blockingProblems(providerSettings, queries);
         if (problems.length > 0) {
           const reason = problems.join('; ');
           // A blocked schedule keeps ticking to re-check; one skip says why until that changes.
@@ -402,37 +391,20 @@ export class AutomationExecutor {
     );
   }
 
-  /**
-   * Why a user automation cannot run on this trigger, one line per problem; empty when it can.
-   */
+  /** Why a user automation's run will not act, one line per problem; empty when it can. */
   private async blockingProblems(
-    automationId: number,
-    automationProvider: MetadataProvider,
-    automationQueries: LoadedQuery[],
-    started: RunTrigger
-  ): Promise<string[]> {
-    const { findings, signedOff, problems } = await this.judge(
-      automationId,
-      automationProvider,
-      automationQueries
-    );
-    const consented = new Set(started.trigger === 'runNow' ? started.consentedFindings : []);
-    const answer = automationAnswer(findings, signedOff, consented);
-    const verdict = started.trigger === 'schedule' ? answer.schedule : answer.runNow;
-    if (problems.length === 0 && verdict === 'runs') return [];
-    const awaiting = answer.blocks.awaitingSignOff.filter((f) => !consented.has(f.id));
-    return [...problems, ...[...answer.blocks.needsFix, ...awaiting].map((f) => f.message)];
-  }
-
-  /**
-   * The automation's own problems, its filter findings and which are signed off. Keeps its stored
-   * blocks in step with the findings on the way.
-   */
-  private async judge(
-    automationId: number,
     automationProvider: MetadataProvider,
     automationQueries: LoadedQuery[]
-  ): Promise<{ findings: ReadinessFinding[]; signedOff: Set<string>; problems: string[] }> {
+  ): Promise<string[]> {
+    const { needsFix, problems } = await this.judge(automationProvider, automationQueries);
+    return [...problems, ...needsFix.map((f) => f.message)];
+  }
+
+  /** The automation's own problems and the filter findings that need a fix. */
+  private async judge(
+    automationProvider: MetadataProvider,
+    automationQueries: LoadedQuery[]
+  ): Promise<{ needsFix: ReadinessFinding[]; problems: string[] }> {
     const problems: string[] = [];
     if (!automationProvider.isActive) {
       problems.push(
@@ -443,15 +415,12 @@ export class AutomationExecutor {
     const findings = automationQueries.flatMap(({ queryId, record }) =>
       findingsFor(inputs, { queryId, contentType: record.contentType, filters: record.filters })
     );
-    // Before any sign-off is known, every finding a user could accept awaits sign-off.
-    const signOffable = automationAnswer(findings, new Set()).blocks.awaitingSignOff;
-    const signedOff = await this.automationBlockService.reconcile(automationId, signOffable);
-    return { findings, signedOff, problems };
+    return { needsFix: needsFix(findings), problems };
   }
 
   /**
-   * What a Run Now of this automation would do, and why, before anything runs. The findings are
-   * answered even when counting the targets fails. The count comes from the library copy as the
+   * The automation's check: why a run will not act, if it won't, and how many items it would act
+   * on, before anything runs. The findings are answered even when counting the targets fails. The count comes from the library copy as the
    * cache holds it, the same copy a run acts on.
    */
   async readiness(automationId: number): Promise<AutomationReadiness> {
@@ -461,15 +430,10 @@ export class AutomationExecutor {
     }
     const providerSettings = await this.providerSettingsService.findById(automation.provider.id);
     const queries = await this.loadQueries(automation.queries ?? []);
-    const { findings, signedOff, problems } = await this.judge(
-      automationId,
-      providerSettings,
-      queries
-    );
-    const answer = automationAnswer(findings, signedOff);
+    const { needsFix, problems } = await this.judge(providerSettings, queries);
     const counted = await this.planRun(automation.taskId, providerSettings, queries).then(
       (plan) => {
-        // A run skipped after planning says so here, so Run Now does not confirm a run that won't act.
+        // A run skipped after planning says why here too, so the check gives every reason.
         problems.push(...whyPlanWontRun(plan));
         return { count: plan.matchedCount, records: plan.records };
       },
@@ -480,9 +444,7 @@ export class AutomationExecutor {
       })
     );
     return {
-      schedule: problems.length > 0 ? 'blocked' : answer.schedule,
-      runNow: problems.length > 0 ? 'stops' : answer.runNow,
-      blocks: answer.blocks,
+      needsFix,
       problems,
       contentType: contentTypeOf(queries),
       ...counted,

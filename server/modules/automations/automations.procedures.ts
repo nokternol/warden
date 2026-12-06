@@ -8,11 +8,10 @@ const log = getChildLogger('AutomationProcedures');
 export function createAutomationProcedures(
   cradle: Pick<
     AutomationsCradle,
-    'automationService' | 'automationRunService' | 'automationExecutor' | 'automationBlockService'
+    'automationService' | 'automationRunService' | 'automationExecutor'
   >
 ) {
-  const { automationService, automationRunService, automationExecutor, automationBlockService } =
-    cradle;
+  const { automationService, automationRunService, automationExecutor } = cradle;
 
   return api.automations.router({
     list: api.automations.list.handler(async ({ input }) =>
@@ -35,8 +34,7 @@ export function createAutomationProcedures(
       if (automationExecutor.isRunning(input.id)) {
         throw new ConflictError('This automation is already running.');
       }
-      const started = { trigger: 'runNow' as const, consentedFindings: input.consentedFindings };
-      void automationExecutor.execute(input.id, started).catch((err) => {
+      void automationExecutor.execute(input.id, { trigger: 'runNow' }).catch((err) => {
         log.error('Background automation run failed', { automationId: input.id, err });
       });
       return null;
@@ -45,11 +43,6 @@ export function createAutomationProcedures(
     readiness: api.automations.readiness.handler(async ({ input }) =>
       automationExecutor.readiness(input.id)
     ),
-
-    signOff: api.automations.signOff.handler(async ({ input }) => {
-      await automationBlockService.signOff(input.id, input.findingId);
-      return null;
-    }),
 
     runs: api.automations.runs.handler(async ({ input }) => {
       const [data, total] = await Promise.all([

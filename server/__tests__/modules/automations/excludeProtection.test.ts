@@ -2,7 +2,6 @@ import { MetadataProviderType, mediaIdentity, mediaItems } from '@server/databas
 import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { getChildLogger } from '@server/kernel/logger';
-import { AutomationBlockService } from '@server/modules/automations/automationBlockService';
 import { AutomationExecutor } from '@server/modules/automations/automationExecutor';
 import { AutomationRunService } from '@server/modules/automations/automationRunService';
 import { AutomationService } from '@server/modules/automations/automationService';
@@ -122,7 +121,6 @@ describe('exclude protection', () => {
       automationRunService,
       providerSettingsService,
       mediaQueryService,
-      automationBlockService: new AutomationBlockService({ db }),
       filterReadiness: filterReadinessOver(db),
       providerFactory: { create: () => plexInstance },
       libraryCache: libraryCacheHolding(
@@ -244,7 +242,6 @@ describe('exclude protection', () => {
       automationRunService,
       providerSettingsService,
       mediaQueryService,
-      automationBlockService: new AutomationBlockService({ db }),
       filterReadiness: filterReadinessOver(db),
       providerFactory: { create: () => radarrA },
       libraryCache: libraryCacheHolding([
@@ -308,7 +305,6 @@ describe('exclude protection', () => {
       automationRunService,
       providerSettingsService,
       mediaQueryService,
-      automationBlockService: new AutomationBlockService({ db }),
       filterReadiness: filterReadinessOver(db),
       providerFactory: { create: () => radarrA },
       libraryCache: libraryCacheHolding([

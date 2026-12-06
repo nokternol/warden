@@ -36,9 +36,7 @@ const storyMocks: Record<string, RequestHandler[]> = {
 
 function readiness(count: number): AutomationReadiness {
   return {
-    schedule: 'runs',
-    runNow: 'runs',
-    blocks: { needsFix: [], awaitingSignOff: [], signedOff: [] },
+    needsFix: [],
     problems: [],
     count,
     contentType: 'movie',

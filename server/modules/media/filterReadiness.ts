@@ -231,41 +231,10 @@ export function filterAnswer(all: readonly ReadinessFinding[]): FilterAnswer {
   };
 }
 
-/** An automation's findings, as its row shows them. */
-export interface AutomationBlocks {
-  /** Cannot work until fixed; no one can accept them. */
-  needsFix: ReadinessFinding[];
-  /** Stop the schedule until a user accepts them as known risk. */
-  awaitingSignOff: ReadinessFinding[];
-  /** Accepted as known risk, listed so the accepted risk stays visible. */
-  signedOff: ReadinessFinding[];
-}
-
-/** What each part of the system that runs an automation does with its findings. */
-export interface AutomationAnswer {
-  schedule: 'runs' | 'blocked';
-  /** `asks` while a finding awaits sign-off that the user has not chosen to proceed past. */
-  runNow: 'runs' | 'asks' | 'stops';
-  blocks: AutomationBlocks;
-}
-
-export function automationAnswer(
-  all: readonly ReadinessFinding[],
-  signedOffIds: ReadonlySet<string>,
-  consentedIds: ReadonlySet<string> = new Set()
-): AutomationAnswer {
-  const findings = all.filter((f) => !isInformational(f));
-  const suspect = findings.filter(canBeSignedOff);
-  const blocks: AutomationBlocks = {
-    needsFix: findings.filter((f) => !canBeSignedOff(f)),
-    awaitingSignOff: suspect.filter((f) => !signedOffIds.has(f.id)),
-    signedOff: suspect.filter((f) => signedOffIds.has(f.id)),
-  };
-  if (blocks.needsFix.length > 0) return { schedule: 'blocked', runNow: 'stops', blocks };
-  if (blocks.awaitingSignOff.length > 0) {
-    // Consent covers the findings the user saw; one that appeared since asks again.
-    const consented = blocks.awaitingSignOff.every((f) => consentedIds.has(f.id));
-    return { schedule: 'blocked', runNow: consented ? 'runs' : 'asks', blocks };
-  }
-  return { schedule: 'runs', runNow: 'runs', blocks };
+/**
+ * The findings that stop an automation: every finding that is not informational. Each names
+ * something that cannot work until it is fixed, so a run on either trigger does not act.
+ */
+export function needsFix(all: readonly ReadinessFinding[]): ReadinessFinding[] {
+  return all.filter((f) => !isInformational(f));
 }

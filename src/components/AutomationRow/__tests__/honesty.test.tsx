@@ -1,7 +1,7 @@
 import type { AutomationDto } from '@app/hooks/useAutomations';
 import type { AutomationReadiness } from '@contract/automations';
 import { contract } from '@contract/index';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { mockProcedure } from '@tests/mocks/contract';
 import { server } from '@tests/mocks/server';
@@ -32,9 +32,7 @@ const task = (destructive: boolean) => ({
 });
 
 const readiness = (over: Partial<AutomationReadiness>): AutomationReadiness => ({
-  schedule: 'runs',
-  runNow: 'runs',
-  blocks: { needsFix: [], awaitingSignOff: [], signedOff: [] },
+  needsFix: [],
   problems: [],
   count: 214,
   contentType: 'movie',
@@ -149,8 +147,6 @@ describe('Run Now on a destructive task', () => {
     server.use(
       mockProcedure(contract.automations.readiness, () =>
         readiness({
-          schedule: 'blocked',
-          runNow: 'stops',
           problems: ["Radarr instance 1, this automation's provider, is not an active provider"],
         })
       )
@@ -162,36 +158,6 @@ describe('Run Now on a destructive task', () => {
     await screen.findByRole('region', { name: 'Needs fix' });
     await user.click(await runButton());
     expect(onRun).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('a filter with no data', () => {
-  const awaiting = {
-    id: 'no-data:1:requestStatus:4',
-    kind: 'no-data' as const,
-    providerIds: [4],
-    message: 'Request status filter has no data: no movie holds a value for it',
-    clears: 'Clears when a title gets a value.',
-  };
-  beforeEach(() => {
-    server.use(
-      mockProcedure(contract.automations.readiness, () =>
-        readiness({
-          schedule: 'blocked',
-          runNow: 'asks',
-          blocks: { needsFix: [], awaitingSignOff: [awaiting], signedOff: [] },
-        })
-      )
-    );
-  });
-
-  it('lists the finding under the row, and Accept signs it off', async () => {
-    const user = userEvent.setup();
-    const onSignOff = vi.fn().mockResolvedValue(undefined);
-    renderRow({ onSignOff });
-    const region = await screen.findByRole('region', { name: 'Awaiting sign-off' });
-    await user.click(within(region).getByRole('button', { name: 'Accept' }));
-    expect(onSignOff).toHaveBeenCalledWith(awaiting.id);
   });
 });
 

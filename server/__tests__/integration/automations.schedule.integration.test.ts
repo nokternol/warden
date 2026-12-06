@@ -60,7 +60,6 @@ describe('automation routes and the schedule', () => {
           automationService,
           automationRunService: cradle.automationRunService,
           automationExecutor: cradle.automationExecutor,
-          automationBlockService: cradle.automationBlockService,
         }),
       })
     );
