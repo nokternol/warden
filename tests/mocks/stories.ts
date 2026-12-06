@@ -4,6 +4,22 @@ import type { RequestHandler } from 'msw';
 import { worker } from './browser';
 import { mockProcedure } from './contract';
 
+/** Radarr instance 1 offers one destructive task. */
+const destructiveRadarrTask = mockProcedure(contract.providers.tasks, () => [
+  {
+    providerId: 1,
+    type: 'RADARR',
+    tasks: [
+      {
+        id: 'deleteMovieWithFiles',
+        label: 'Delete movie + files',
+        destructive: true,
+        enabled: true,
+      },
+    ],
+  },
+]);
+
 /**
  * API answers a Ladle story needs beyond the shared handlers, by name. A story asks for a set by
  * setting `meta = { mocks: '<name>' }`; Ladle's global provider (`.ladle/components.tsx`) applies it
@@ -13,21 +29,16 @@ import { mockProcedure } from './contract';
 const storyMocks: Record<string, RequestHandler[]> = {
   /** A destructive Radarr task is offered, so Run Now asks for confirmation. */
   runNowDestructive: [
-    mockProcedure(contract.providers.tasks, () => [
-      {
-        providerId: 1,
-        type: 'RADARR',
-        tasks: [
-          {
-            id: 'deleteMovieWithFiles',
-            label: 'Delete movie + files',
-            destructive: true,
-            enabled: true,
-          },
-        ],
-      },
-    ]),
+    destructiveRadarrTask,
     mockProcedure(contract.automations.readiness, () => readiness(214)),
+  ],
+  /** A destructive Radarr task whose run would act on 30 of the 40 titles its instance holds. */
+  largeShare: [
+    destructiveRadarrTask,
+    mockProcedure(contract.automations.readiness, () => ({
+      ...readiness(30),
+      largeShare: { of: 40 },
+    })),
   ],
   /** One Radarr instance offering a non-destructive task and a destructive one. */
   builderDestructiveTask: [

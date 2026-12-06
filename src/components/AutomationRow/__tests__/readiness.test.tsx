@@ -33,6 +33,21 @@ const readiness = (over: Partial<AutomationReadiness>): AutomationReadiness => (
   ...over,
 });
 
+/** A destructive Radarr automation, named for its id so each test's row reads its own check. */
+const automation = (id: number): AutomationDto => ({
+  id,
+  name: `Delete stale ${id}`,
+  kind: 'user',
+  query: { id: 1, name: 'Stale Movies', contentType: 'movie' },
+  queries: [{ queryId: 1, role: 'include', sortOrder: 0 }],
+  provider: { id: 1, name: 'Radarr', type: 'RADARR' },
+  taskId: 'deleteMovieWithFiles',
+  schedule: '0 2 * * *',
+  status: 'active',
+  createdAt: '2024-01-01T00:00:00Z',
+  updatedAt: '2024-01-01T00:00:00Z',
+});
+
 describe('ReadinessBlocks', () => {
   it("lists the automation's problems and what clears each finding that needs a fix", () => {
     render(
@@ -90,20 +105,6 @@ describe('RunConfirmation', () => {
 });
 
 describe('Run Now on an automation row', () => {
-  const automation = (id: number): AutomationDto => ({
-    id,
-    name: `Delete stale ${id}`,
-    kind: 'user',
-    query: { id: 1, name: 'Stale Movies', contentType: 'movie' },
-    queries: [{ queryId: 1, role: 'include', sortOrder: 0 }],
-    provider: { id: 1, name: 'Radarr', type: 'RADARR' },
-    taskId: 'deleteMovieWithFiles',
-    schedule: '0 2 * * *',
-    status: 'active',
-    createdAt: '2024-01-01T00:00:00Z',
-    updatedAt: '2024-01-01T00:00:00Z',
-  });
-
   it('confirms a destructive Run Now at once, naming the task, without reading the check again', async () => {
     let checksMade = 0;
     server.use(
@@ -135,5 +136,20 @@ describe('Run Now on an automation row', () => {
     expect(checksMade).toBe(1);
     await user.click(screen.getByRole('button', { name: 'Run now' }));
     expect(onRun).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('A large share on an automation row', () => {
+  it('shows a large share as a warning flagged for review, not as something that needs a fix', async () => {
+    server.use(
+      mockProcedure(contract.automations.readiness, () =>
+        readiness({ count: 30, largeShare: { of: 40 } })
+      )
+    );
+    render(<AutomationRow automation={automation(205)} />);
+
+    const flag = await screen.findByRole('region', { name: 'Flagged for review' });
+    expect(flag).toHaveTextContent('Would act on 30 of 40 titles, more than half the library');
+    expect(screen.queryByRole('region', { name: 'Needs fix' })).not.toBeInTheDocument();
   });
 });

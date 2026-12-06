@@ -12,6 +12,7 @@ import { cn } from '@app/lib/utils/cn';
 import { relativeTime, safeHumanSchedule } from '@app/lib/utils/time';
 import { Power, PowerOff, Trash2, Zap } from 'lucide-react';
 import { useState } from 'react';
+import LargeShareFlag from './LargeShareFlag';
 import ReadinessBlocks from './ReadinessBlocks';
 import RunConfirmation from './RunConfirmation';
 
@@ -77,8 +78,9 @@ function LastRun({ automation }: { automation: AutomationDto }) {
 }
 
 /**
- * One automation: what it does, when, how its last run went and what can be done to it. System
- * automations can only be run on demand, so they omit `onToggle` and `onDelete`.
+ * One automation: what it does, when, how its last run went and what can be done to it. Under it,
+ * from its check, is what stops it and a large share flagged for review. System automations can
+ * only be run on demand, so they omit `onToggle` and `onDelete`.
  */
 function Root({
   automation,
@@ -259,6 +261,9 @@ function Root({
         <tr className={table.detailRow}>
           <td colSpan={AUTOMATION_COLUMNS.length} className={table.detailCell}>
             {readiness.data && <ReadinessBlocks readiness={readiness.data} />}
+            {readiness.data?.largeShare && readiness.data.count !== null && (
+              <LargeShareFlag count={readiness.data.count} of={readiness.data.largeShare.of} />
+            )}
 
             {confirming === 'run' && (
               <RunConfirmation

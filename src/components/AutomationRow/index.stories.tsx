@@ -130,3 +130,16 @@ export const AutomationRowRunNowDestructive: Story = () => (
 );
 AutomationRowRunNowDestructive.storyName = 'Run Now confirms a destructive task at once (open it)';
 AutomationRowRunNowDestructive.meta = { mocks: 'runNowDestructive' };
+
+/**
+ * A destructive automation whose run would act on 30 of the 40 titles its provider holds: the row
+ * flags it for review under its row, and nothing needs a fix. The answers are the `largeShare`
+ * set in `tests/mocks/stories.ts`.
+ */
+export const AutomationRowLargeShare: Story = () => (
+  <Frame>
+    <AutomationRow automation={automation} onToggle={noop} onDelete={noop} onRun={resolves} />
+  </Frame>
+);
+AutomationRowLargeShare.storyName = 'A large share flagged for review';
+AutomationRowLargeShare.meta = { mocks: 'largeShare' };

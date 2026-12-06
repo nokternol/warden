@@ -5,6 +5,7 @@ import {
   describeFinding,
 } from '@contract/readiness';
 import type { Story } from '@ladle/react';
+import LargeShareFlag from './LargeShareFlag';
 import ReadinessBlocks from './ReadinessBlocks';
 import RunConfirmation from './RunConfirmation';
 
@@ -53,6 +54,13 @@ export const BlocksAutomationProblem: Story = () => (
         problems: ["Radarr instance 1, this automation's provider, is not an active provider"],
       })}
     />
+  </Frame>
+);
+
+/** A destructive run would act on most of what its provider can act on: flagged, never stopped. */
+export const LargeShareFlagged: Story = () => (
+  <Frame>
+    <LargeShareFlag count={30} of={40} />
   </Frame>
 );
 
