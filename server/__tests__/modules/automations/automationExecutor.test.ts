@@ -1431,10 +1431,10 @@ describe('AutomationExecutor', () => {
     });
   });
 
-  // ─── Preview: an unsaved automation's count ──────────────────────────────
+  // ─── The check: what a saved automation's run would act on ───────────────
 
-  describe('preview — what an unsaved automation would act on', () => {
-    function previewExecutor(movies: RadarrMovie[]) {
+  describe("readiness — the count of what an automation's run would act on", () => {
+    function countingExecutor(movies: RadarrMovie[]) {
       return new AutomationExecutor({
         ...executorCollaborators(),
         automationService,
@@ -1465,17 +1465,20 @@ describe('AutomationExecutor', () => {
       const profile20 = await seedMediaQuery(mediaQueryService, [
         { ruleKey: 'qualityProfileIds', value: { ids: [20] } },
       ]);
-
-      const preview = await previewExecutor(movies).preview({
-        providerId: provider.id,
-        taskId: 'deleteMovieWithFiles',
+      const automation = await automationService.create({
+        name: 'Difference',
         queries: [
           { queryId: onDisk.id, role: 'include' },
           { queryId: profile20.id, role: 'exclude' },
         ],
+        providerId: provider.id,
+        taskId: 'deleteMovieWithFiles',
+        schedule: '0 * * * *',
       });
 
-      expect(preview).toMatchObject({ count: 1, contentType: 'movie' });
+      const readiness = await countingExecutor(movies).readiness(automation.id);
+
+      expect(readiness).toMatchObject({ count: 1, contentType: 'movie' });
     });
 
     it('counts the union of two included queries, as a run does', async () => {
@@ -1489,17 +1492,20 @@ describe('AutomationExecutor', () => {
       const missing = await seedMediaQuery(mediaQueryService, [
         { ruleKey: 'hasFile', value: false },
       ]);
-
-      const preview = await previewExecutor(movies).preview({
-        providerId: provider.id,
-        taskId: 'deleteMovieWithFiles',
+      const automation = await automationService.create({
+        name: 'Union',
         queries: [
           { queryId: onDisk.id, role: 'include' },
           { queryId: missing.id, role: 'include' },
         ],
+        providerId: provider.id,
+        taskId: 'deleteMovieWithFiles',
+        schedule: '0 * * * *',
       });
 
-      expect(preview.count).toBe(3);
+      const readiness = await countingExecutor(movies).readiness(automation.id);
+
+      expect(readiness.count).toBe(3);
     });
 
     it('never runs the task and records no run', async () => {
@@ -1508,7 +1514,12 @@ describe('AutomationExecutor', () => {
       const deleteMovies = vi.spyOn(radarr, 'deleteMovies').mockResolvedValue(undefined);
       const provider = await seedRadarrProvider(providerSettingsService);
       const query = await seedMediaQuery(mediaQueryService);
-      const dryRunExecutor = new AutomationExecutor({
+      const automation = await seedAutomation(automationService, {
+        queryId: query.id,
+        providerId: provider.id,
+        taskId: 'deleteMovieWithFiles',
+      });
+      const checkingExecutor = new AutomationExecutor({
         ...executorCollaborators(),
         automationService,
         providerSettingsService,
@@ -1520,11 +1531,7 @@ describe('AutomationExecutor', () => {
         automationRunService: new AutomationRunService({ db }),
       });
 
-      await dryRunExecutor.preview({
-        providerId: provider.id,
-        taskId: 'deleteMovieWithFiles',
-        queries: [{ queryId: query.id, role: 'include' }],
-      });
+      await checkingExecutor.readiness(automation.id);
 
       expect(deleteMovies).not.toHaveBeenCalled();
       expect(await db.select().from(automationRuns)).toHaveLength(0);
@@ -2015,7 +2022,7 @@ describe('non-source actuators — id translation through the identity graph', (
     expect(run.itemCount).toBe(1);
   });
 
-  it('previews only the matches that translate to a Plex id', async () => {
+  it('counts in its check only the matches that translate to a Plex id', async () => {
     const db = getDb();
     const radarrProv = await seedRadarrProvider(providerSettingsService);
     const plexProv = await seedPlexProvider();
@@ -2036,14 +2043,15 @@ describe('non-source actuators — id translation through the identity graph', (
       libraryCache: fakeMovieSources(radarrProv.id),
     });
     const query = await seedMediaQuery(mediaQueryService);
-
-    const preview = await executor.preview({
+    const automation = await seedAutomation(automationService, {
+      queryId: query.id,
       providerId: plexProv.id,
       taskId: 'deleteFromLibrary',
-      queries: [{ queryId: query.id, role: 'include' }],
     });
 
-    expect(preview).toMatchObject({ count: 2, contentType: 'movie' }); // movie 3 has no Plex key
+    const readiness = await executor.readiness(automation.id);
+
+    expect(readiness).toMatchObject({ count: 2, contentType: 'movie' }); // movie 3 has no Plex key
   });
 
   it('Tautulli rides the Plex addressing space end to end', async () => {
@@ -2090,7 +2098,7 @@ describe('non-source actuators — id translation through the identity graph', (
     expect(deleteWatchHistory).toHaveBeenCalledTimes(1);
     expect(deleteWatchHistory.mock.calls[0][0].sort()).toEqual(['rk-1', 'rk-2']);
   });
-  it('previews one Plex title once even when two source instances hold it', async () => {
+  it('counts one Plex title once in its check even when two source instances hold it', async () => {
     const db = getDb();
     const radarrProv = await seedRadarrProvider(providerSettingsService);
     const radarr4kProv = await seedRadarrProvider(providerSettingsService);
@@ -2125,17 +2133,18 @@ describe('non-source actuators — id translation through the identity graph', (
       ),
     });
     const query = await seedMediaQuery(mediaQueryService);
-
-    const preview = await executor.preview({
+    const automation = await seedAutomation(automationService, {
+      queryId: query.id,
       providerId: plexProv.id,
       taskId: 'deleteFromLibrary',
-      queries: [{ queryId: query.id, role: 'include' }],
     });
 
-    expect(preview.count).toBe(1); // the one library entry Plex will delete
+    const readiness = await executor.readiness(automation.id);
+
+    expect(readiness.count).toBe(1); // the one library entry Plex will delete
   });
 
-  it('previews the titles its run acts on and records, even when two titles share a Plex id', async () => {
+  it('counts in its check the titles its run acts on and records, even when two titles share a Plex id', async () => {
     const db = getDb();
     const radarrProv = await seedRadarrProvider(providerSettingsService);
     const plexProv = await seedPlexProvider();
@@ -2183,21 +2192,17 @@ describe('non-source actuators — id translation through the identity graph', (
       taskId: 'deleteFromLibrary',
     });
 
-    const preview = await executor.preview({
-      providerId: plexProv.id,
-      taskId: 'deleteFromLibrary',
-      queries: [{ queryId: query.id, role: 'include' }],
-    });
+    const readiness = await executor.readiness(automation.id);
     await executor.execute(automation.id);
 
     const [run] = await automationRunService.listRuns({ automationId: automation.id });
     const items = await automationRunService.listRunItems(run.id);
     expect(items.data).toHaveLength(2);
     expect(run.itemCount).toBe(2);
-    expect(preview.count).toBe(2);
+    expect(readiness.count).toBe(2);
   });
 
-  it('previews a Tautulli task in the Plex addressing space', async () => {
+  it("counts a Tautulli task's check in the Plex addressing space", async () => {
     const db = getDb();
     const radarrProv = await seedRadarrProvider(providerSettingsService);
     const tautulliProv = await providerSettingsService.create({
@@ -2224,14 +2229,15 @@ describe('non-source actuators — id translation through the identity graph', (
       libraryCache: fakeMovieSources(radarrProv.id),
     });
     const query = await seedMediaQuery(mediaQueryService);
-
-    const preview = await executor.preview({
+    const automation = await seedAutomation(automationService, {
+      queryId: query.id,
       providerId: tautulliProv.id,
       taskId: 'deleteWatchHistory',
-      queries: [{ queryId: query.id, role: 'include' }],
     });
 
-    expect(preview.count).toBe(2);
+    const readiness = await executor.readiness(automation.id);
+
+    expect(readiness.count).toBe(2);
   });
 });
 
