@@ -572,5 +572,37 @@ describe('AutomationService', () => {
 
       expect(lastRun).toEqual({ at: run.ranAt.toISOString(), itemCount: 120, status: 'success' });
     });
+
+    it('is shown, when automations are listed, for each automation from its own runs', async () => {
+      const nightly = await seedAutomation('Nightly');
+      const weekly = await seedAutomation('Weekly');
+      const never = await seedAutomation('Never run');
+      const nightlyRun = await runService.createRun({
+        automationId: nightly.id,
+        status: 'success',
+        itemCount: 3,
+      });
+      const weeklyRun = await runService.createRun({
+        automationId: weekly.id,
+        status: 'error',
+        itemCount: 0,
+        error: 'Radarr timed out',
+      });
+
+      const listed = new Map((await automationService.list()).map((a) => [a.id, a.lastRun]));
+
+      expect(listed.get(nightly.id)).toEqual({
+        at: nightlyRun.ranAt.toISOString(),
+        itemCount: 3,
+        status: 'success',
+      });
+      expect(listed.get(weekly.id)).toEqual({
+        at: weeklyRun.ranAt.toISOString(),
+        itemCount: 0,
+        status: 'error',
+        error: 'Radarr timed out',
+      });
+      expect(listed.get(never.id)).toBeUndefined();
+    });
   });
 });
