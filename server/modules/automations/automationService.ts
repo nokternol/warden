@@ -353,20 +353,4 @@ export class AutomationService {
       .from(automations)
       .where(eq(automations.status, 'active'));
   }
-
-  async recordRun(
-    id: number,
-    result: { itemCount: number; status: 'success' | 'error'; error?: string }
-  ): Promise<void> {
-    await this.db
-      .update(automations)
-      .set({
-        lastRunAt: new Date().toISOString(),
-        lastRunItemCount: result.itemCount,
-        lastRunStatus: result.status,
-        lastRunError: result.error ?? null,
-        updatedAt: new Date(),
-      })
-      .where(eq(automations.id, id));
-  }
 }

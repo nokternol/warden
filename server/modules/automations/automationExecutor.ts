@@ -686,23 +686,17 @@ export class AutomationExecutor {
     },
     runId?: number
   ): Promise<void> {
-    // A skip describes the automation's validity, not an execution, so the
-    // last-run summary keeps describing the last run that did execute.
-    const [, run] = await Promise.all([
-      result.status === 'skipped'
-        ? undefined
-        : this.automationService.recordRun(automationId, { ...result, status: result.status }),
+    const run =
       runId !== undefined
-        ? this.automationRunService.finishRun(runId, result)
-        : this.automationRunService.createRun({
+        ? await this.automationRunService.finishRun(runId, result)
+        : await this.automationRunService.createRun({
             automationId,
             status: result.status,
             itemCount: result.itemCount,
             error: result.error,
             kind: result.kind,
             targets: result.targets,
-          }),
-    ]);
+          });
 
     this.eventBus.emit('run:completed', {
       automationId,

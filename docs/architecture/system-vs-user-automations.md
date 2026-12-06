@@ -83,8 +83,13 @@ Feedback is split into two independent pieces, neither of which involves the dom
   and says when the run will be skipped and why. The row also lists what blocks the automation, with
   Accept on each finding awaiting sign-off.
 - **Last outcome.** The row shows the last run's outcome and reason, and links to
-  `/runs?automationId=N`. A skip leaves the `lastRun` summary alone, so the row reads the newest run
-  from the run history to show a skipped-as-invalid attempt.
+  `/runs?automationId=N`. An automation's `lastRun` is read from its run record, never stored:
+  [`AutomationRunService.lastRunsOf`](ref:path:server/modules/automations/automationRunService.ts)
+  answers, in one query for any number of automations, each one's latest run that executed (succeeded
+  or failed), timed when that run started, the time the Runs page shows. A skipped run, or one still
+  running, is not a last run, so the row reads the newest run from the run history to show a
+  skipped-as-invalid attempt. A run cut off by a restart becomes the last run once startup closes it
+  as failed. Nothing prunes runs; if pruning arrives, an automation's last run goes with its record.
 - **Eventual list revalidation.** [`useAutomations.run()`](ref:path:src/hooks/useAutomations.ts) fires
   four staggered SWR revalidations (1.5s/4s/9s/18s) after a successful trigger, so `lastRun` catches
   up once the async job actually completes without the user reloading. This is a fixed polling

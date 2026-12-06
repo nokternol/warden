@@ -177,10 +177,6 @@ export const automations = sqliteTable(
     taskParameter: text('taskParameter'),
     schedule: text('schedule').notNull(), // cron expression
     status: text('status').$type<AutomationStatus>().notNull().default('active'),
-    lastRunAt: text('lastRunAt'),
-    lastRunItemCount: integer('lastRunItemCount'),
-    lastRunStatus: text('lastRunStatus'), // 'success' | 'error'
-    lastRunError: text('lastRunError'),
     kind: text('kind').notNull().default('user'), // 'user' | 'system'
     createdAt: createdAt('createdAt'),
     updatedAt: updatedAt('updatedAt'),

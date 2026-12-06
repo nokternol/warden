@@ -36,7 +36,7 @@ const message = (err: unknown, fallback: string) => (err instanceof Error ? err.
 /** The last attempt's outcome, its reason in full, and the way to that automation's runs. */
 function LastRun({ automation }: { automation: AutomationDto }) {
   const latest = useLatestRun(automation.id);
-  // A skip leaves the last-run summary alone, so the newest recorded run is what can show one.
+  // A skip is never an automation's last run, so the newest recorded run is what can show one.
   const skipped = latest?.status === 'skipped' ? latest : undefined;
   const outcome = skipped?.status ?? automation.lastRun?.status;
   const at = skipped?.ranAt ?? automation.lastRun?.at;

@@ -900,7 +900,7 @@ describe('AutomationExecutor', () => {
         unmonitorMovies: async (_: number[]) => {},
       });
 
-      const recordRun = vi.fn();
+      const createRun = vi.fn(async () => ({ id: 1, ranAt: new Date().toISOString() }));
       const mockAutomationService = {
         getById: async () => ({
           id: 99,
@@ -915,7 +915,6 @@ describe('AutomationExecutor', () => {
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
         }),
-        recordRun,
       };
 
       const mockMediaQueryService = {
@@ -958,15 +957,15 @@ describe('AutomationExecutor', () => {
         automationRunService: {
           beginRun: async () => ({ id: 1 }),
           finishRun: async () => ({ id: 1, ranAt: new Date().toISOString() }),
-          createRun: vi.fn(async () => ({ id: 1, ranAt: new Date().toISOString() })),
+          createRun,
         } as unknown as AutomationRunService,
       });
 
       await legacyExecutor.execute(99);
 
-      expect(recordRun).toHaveBeenCalledWith(
-        99,
+      expect(createRun).toHaveBeenCalledWith(
         expect.objectContaining({
+          automationId: 99,
           status: 'error',
           error: expect.stringMatching(/no queries/i),
         })
@@ -1006,7 +1005,6 @@ describe('AutomationExecutor', () => {
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
         }),
-        recordRun: vi.fn(),
       };
 
       const mockMediaQueryService = {
