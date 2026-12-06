@@ -1,5 +1,11 @@
-import type { AutomationRunStatus, ContentType, Freshness, RunItemDto } from '@contract/schemas';
-import { asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import type {
+  AutomationLastRun,
+  AutomationRunStatus,
+  ContentType,
+  Freshness,
+  RunItemDto,
+} from '@contract/schemas';
+import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import {
   automationRunItems,
   automationRuns,
@@ -202,6 +208,42 @@ export class AutomationRunService {
       .update(automationRuns)
       .set({ status: 'error', error: INTERRUPTED_RUN_ERROR })
       .where(eq(automationRuns.status, 'running'));
+  }
+
+  /** Each automation's last run: its latest run that executed. */
+  async lastRunsOf(automationIds: number[]): Promise<Map<number, AutomationLastRun>> {
+    if (automationIds.length === 0) return new Map();
+    const ranked = this.db
+      .select({
+        automationId: automationRuns.automationId,
+        ranAt: automationRuns.ranAt,
+        status: automationRuns.status,
+        itemCount: automationRuns.itemCount,
+        error: automationRuns.error,
+        rank: sql<number>`row_number() over (partition by ${automationRuns.automationId} order by ${automationRuns.ranAt} desc, ${automationRuns.id} desc)`.as(
+          'rank'
+        ),
+      })
+      .from(automationRuns)
+      .where(
+        and(
+          inArray(automationRuns.automationId, automationIds),
+          ne(automationRuns.status, 'skipped')
+        )
+      )
+      .as('ranked');
+    const rows = await this.db.select().from(ranked).where(eq(ranked.rank, 1));
+    return new Map(
+      rows.map((row) => [
+        row.automationId,
+        {
+          at: row.ranAt.toISOString(),
+          itemCount: row.itemCount ?? 0,
+          status: row.status as AutomationLastRun['status'],
+          error: row.error ?? undefined,
+        },
+      ])
+    );
   }
 
   async countRuns(opts: Pick<ListRunsOptions, 'automationId'> = {}): Promise<number> {

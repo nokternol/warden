@@ -1,4 +1,4 @@
-import type { AutomationStatus } from '@contract/schemas';
+import type { AutomationLastRun, AutomationStatus } from '@contract/schemas';
 import type { ContentType } from '@contract/schemas';
 import type { Scope } from '@contract/scope';
 import { Cron } from 'croner';
@@ -22,6 +22,7 @@ import {
   contentTypeOfSourceType,
   runnableTask,
 } from '../providers';
+import type { AutomationRunService } from './automationRunService';
 
 const log = getChildLogger('AutomationService');
 
@@ -59,12 +60,7 @@ export interface AutomationDto {
   taskParameter?: string;
   schedule: string;
   status: AutomationStatus;
-  lastRun?: {
-    at: string;
-    itemCount: number;
-    status: 'success' | 'error';
-    error?: string;
-  };
+  lastRun?: AutomationLastRun;
   nextRun?: string;
   createdAt: string;
   updatedAt: string;
@@ -96,7 +92,8 @@ function rowToDto(
   row: AutomationRow,
   query: { id: number; name: string; contentType: string } | null,
   provider: { id: number; name: string; type: string } | null,
-  queries: AutomationQueryDto[] = []
+  queries: AutomationQueryDto[] = [],
+  lastRun?: AutomationLastRun
 ): AutomationDto {
   const dto: AutomationDto = {
     id: row.id,
@@ -115,14 +112,7 @@ function rowToDto(
     updatedAt: row.updatedAt.toISOString(),
   };
 
-  if (row.lastRunAt) {
-    dto.lastRun = {
-      at: row.lastRunAt,
-      itemCount: row.lastRunItemCount ?? 0,
-      status: (row.lastRunStatus as 'success' | 'error') ?? 'success',
-      error: row.lastRunError ?? undefined,
-    };
-  }
+  if (lastRun) dto.lastRun = lastRun;
 
   if (row.status === 'active') {
     dto.nextRun = computeNextRun(row.schedule);
@@ -136,6 +126,7 @@ export class AutomationService {
   private readonly providerSettingsService: ProviderSettingsService;
   private readonly providerFactory: IProviderFactory;
   private readonly scope: Scope;
+  private readonly automationRunService: AutomationRunService;
 
   /** `scope` is the scope declaration a saved task is checked against. */
   constructor(deps: {
@@ -143,11 +134,13 @@ export class AutomationService {
     providerSettingsService: ProviderSettingsService;
     providerFactory: IProviderFactory;
     scope: Scope;
+    automationRunService: AutomationRunService;
   }) {
     this.db = deps.db;
     this.providerSettingsService = deps.providerSettingsService;
     this.providerFactory = deps.providerFactory;
     this.scope = deps.scope;
+    this.automationRunService = deps.automationRunService;
   }
 
   async getById(id: number): Promise<AutomationDto> {
@@ -198,7 +191,8 @@ export class AutomationService {
           }
         : null;
 
-    return rowToDto(r.automation, query, provider, queries);
+    const lastRuns = await this.automationRunService.lastRunsOf([id]);
+    return rowToDto(r.automation, query, provider, queries, lastRuns.get(id));
   }
 
   async list(options?: { kind?: 'user' | 'system' }): Promise<AutomationDto[]> {
@@ -239,6 +233,8 @@ export class AutomationService {
       queriesByAutomationId.set(s.automationId, existing);
     }
 
+    const lastRuns = await this.automationRunService.lastRunsOf(automationIds);
+
     return rows.map((r) => {
       const automationQueryRows = queriesByAutomationId.get(r.automation.id) ?? [];
       const queries: AutomationQueryDto[] = automationQueryRows.map((s) => ({
@@ -259,7 +255,7 @@ export class AutomationService {
         r.providerId != null && r.providerName != null && r.providerType != null
           ? { id: r.providerId, name: r.providerName, type: r.providerType }
           : null;
-      return rowToDto(r.automation, query, provider, queries);
+      return rowToDto(r.automation, query, provider, queries, lastRuns.get(r.automation.id));
     });
   }
 

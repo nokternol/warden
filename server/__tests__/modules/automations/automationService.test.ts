@@ -3,6 +3,7 @@ import { MetadataProviderType, automations } from '@server/database/schema';
 import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { ForbiddenError, NotFoundError, ValidationError } from '@server/kernel/errors';
+import { AutomationRunService } from '@server/modules/automations/automationRunService';
 import { AutomationService } from '@server/modules/automations/automationService';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
 import { ProviderSettingsService } from '@server/modules/providers';
@@ -462,6 +463,46 @@ describe('AutomationService', () => {
       const updated = await automationService.updateStatus(created.id, 'disabled');
       expect(updated.createdAt).toMatch(ISO_REGEX);
       expect(updated.updatedAt).toMatch(ISO_REGEX);
+    });
+  });
+
+  describe('last run', () => {
+    let runService: AutomationRunService;
+
+    beforeEach(() => {
+      runService = new AutomationRunService({ db: getDb() });
+    });
+
+    async function seedAutomation(name = 'Nightly') {
+      const provider = await seedProvider(providerSettingsService);
+      const query = await seedQuery(mediaQueryService);
+      return automationService.create({
+        name,
+        queries: [{ queryId: query.id, role: 'include' }],
+        providerId: provider.id,
+        taskId: 'unmonitorMovie',
+        schedule: '0 * * * *',
+      });
+    }
+
+    it("is the automation's latest executed run, at the time that run started", async () => {
+      const automation = await seedAutomation();
+      await runService.createRun({ automationId: automation.id, status: 'success', itemCount: 4 });
+      const latest = await runService.createRun({
+        automationId: automation.id,
+        status: 'error',
+        itemCount: 2,
+        error: 'Radarr timed out',
+      });
+
+      const { lastRun } = await automationService.getById(automation.id);
+
+      expect(lastRun).toEqual({
+        at: latest.ranAt.toISOString(),
+        itemCount: 2,
+        status: 'error',
+        error: 'Radarr timed out',
+      });
     });
   });
 });

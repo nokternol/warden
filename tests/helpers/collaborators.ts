@@ -2,6 +2,7 @@ import { scope } from '@contract/scope';
 import type { MetadataProviderType } from '@server/database/schema';
 import type { DrizzleDb } from '@server/kernel/db';
 import { DomainEventBus } from '@server/kernel/eventBus';
+import { AutomationRunService } from '@server/modules/automations/automationRunService';
 import { MediaQueryEngine } from '@server/modules/media/mediaQueryEngine';
 import { ProviderFactory } from '@server/modules/providers/providerFactory';
 import { ProviderSettingsService } from '@server/modules/providers/providerSettingsService';
@@ -36,6 +37,7 @@ export function automationServiceCollaborators(db: DrizzleDb) {
     }),
     providerFactory: new ProviderFactory(),
     scope,
+    automationRunService: new AutomationRunService({ db }),
   };
 }
 

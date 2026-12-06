@@ -293,6 +293,7 @@ export const RunItemSchema = z
 
 export type AutomationStatus = z.infer<typeof AutomationStatusSchema>;
 export type AutomationRunStatus = z.infer<typeof AutomationRunStatusSchema>;
+export type AutomationLastRun = z.infer<typeof AutomationLastRunSchema>;
 export type AutomationDto = z.infer<typeof AutomationSchema>;
 export type AutomationRunDto = z.infer<typeof AutomationRunSchema>;
 export type RunItemDto = z.infer<typeof RunItemSchema>;
