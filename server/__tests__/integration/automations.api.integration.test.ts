@@ -152,4 +152,24 @@ describe('POST /api/automations — Session C', () => {
     const data = (res.body as { data: { queries: unknown[] } }).data;
     expect(data.queries).toEqual([{ queryId: movieQueryId, role: 'include', sortOrder: 0 }]);
   });
+
+  it('refuses to save an automation without an included query, saying why', async () => {
+    const draft = {
+      name: 'No included query',
+      providerId: movieProviderId,
+      taskId: 'unmonitorMovie',
+      schedule: '0 2 * * *',
+    };
+
+    const withNoQueries = await client.post('/api/automations', draft);
+    const withOnlyAnExclude = await client.post('/api/automations', {
+      ...draft,
+      queries: [{ queryId: movieQueryId, role: 'exclude', sortOrder: 0 }],
+    });
+
+    for (const res of [withNoQueries, withOnlyAnExclude]) {
+      expect(res.status).toBe(400);
+      expect(JSON.stringify(res.body)).toContain('needs an included query');
+    }
+  });
 });

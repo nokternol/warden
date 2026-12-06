@@ -24,7 +24,8 @@ export type AutomationQueryInput = z.input<typeof AutomationQueryInputSchema>;
 
 /**
  * A new automation's draft. `queryId` is the single-query shorthand: it becomes
- * one included query when `queries` is absent.
+ * one included query when `queries` is absent. A draft without an included query
+ * is refused: nothing would pick the titles a run acts on.
  */
 const CreateAutomationInputSchema = z
   .object({
@@ -45,7 +46,11 @@ const CreateAutomationInputSchema = z
     queries:
       val.queries ??
       (val.queryId ? [{ queryId: val.queryId, role: 'include' as const, sortOrder: 0 }] : []),
-  }));
+  }))
+  .refine((draft) => draft.queries.some((q) => q.role === 'include'), {
+    message: 'An automation needs an included query to pick the titles it acts on.',
+    path: ['queries'],
+  });
 
 export type CreateAutomationInput = z.input<typeof CreateAutomationInputSchema>;
 
