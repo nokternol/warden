@@ -269,7 +269,7 @@ function Root({
             {confirming === 'run' && (
               <RunConfirmation
                 readiness={readiness.data}
-                taskLabel={taskLabel}
+                taskLabel={task?.label}
                 onConfirm={() => {
                   void run().then(() => readiness.mutate());
                 }}

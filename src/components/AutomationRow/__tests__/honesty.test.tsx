@@ -140,7 +140,10 @@ describe('Run Now on a destructive task', () => {
     await screen.findByText('Task no longer offered');
     await user.click(await runButton());
     expect(onRun).not.toHaveBeenCalled();
-    expect(await screen.findByRole('button', { name: /cancel/i })).toBeInTheDocument();
+    expect(
+      await screen.findByText('This task is no longer offered and may be destructive.')
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /cancel/i })).toBeInTheDocument();
   });
 
   it('runs a non-destructive task in one click, even when its check says it will be skipped', async () => {

@@ -101,3 +101,10 @@ export const RunConfirmationUnanswered: Story = () => (
     <RunConfirmation taskLabel="Delete movie + files" onConfirm={noop} onCancel={noop} />
   </Frame>
 );
+
+/** Run Now of a task the provider no longer offers: it says the task may be destructive. */
+export const RunConfirmationTaskNotOffered: Story = () => (
+  <Frame>
+    <RunConfirmation onConfirm={noop} onCancel={noop} />
+  </Frame>
+);

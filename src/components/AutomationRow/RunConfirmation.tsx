@@ -3,9 +3,9 @@ import Button from '@app/components/Button';
 import type { AutomationReadiness } from '@contract/automations';
 
 /**
- * The confirmation a Run Now of a destructive task asks for. It names the task as destructive and
- * lists the reasons the row's check already holds that the run will be skipped, with how current
- * that check is. It reads nothing itself and can be confirmed at once, whether or not the row's
+ * The confirmation a Run Now of a destructive task asks for. It names the task as destructive, or
+ * says a task the provider no longer offers may be destructive, and lists the reasons the row's
+ * check already holds that the run will be skipped, with how current that check is. It reads nothing itself and can be confirmed at once, whether or not the row's
  * check has answered: the run decides on the copy as it stands and records any skip.
  */
 export default function RunConfirmation({
@@ -16,7 +16,8 @@ export default function RunConfirmation({
 }: {
   /** The check the row already holds; absent until it answers. */
   readiness?: AutomationReadiness;
-  taskLabel: string;
+  /** The offered task's label; absent when the provider no longer offers the task. */
+  taskLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -26,7 +27,11 @@ export default function RunConfirmation({
 
   return (
     <div className="mt-3 lg:col-span-full space-y-2 rounded border border-warning/40 bg-warning/10 px-3 py-2.5">
-      <p className="text-sm text-text-primary">{taskLabel} is destructive.</p>
+      <p className="text-sm text-text-primary">
+        {taskLabel
+          ? `${taskLabel} is destructive.`
+          : 'This task is no longer offered and may be destructive.'}
+      </p>
       {reasons.length > 0 && (
         <div className="text-sm text-text-primary">
           <p>This run will be skipped:</p>
