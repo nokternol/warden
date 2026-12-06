@@ -96,8 +96,8 @@ interface RunPlan {
 const REACH_CHECK_MIN_ITEMS = 20;
 
 /**
- * Why a destructive run should not proceed: a query matching most of a library is almost always a
- * fault, such as data that failed to load, and nobody is watching a scheduled run to stop it.
+ * Whether a destructive run would act on a large share of what its actuator can act on, as a
+ * sentence for the check. It never stops a run: how much a run affects is the owner's decision.
  */
 export function excessiveReach({
   task,
@@ -303,9 +303,8 @@ export class AutomationExecutor {
         const plan = await this.planRun(current.taskId, providerSettings, queries);
         targets = plan.targets;
         itemCount = targets.mediaItemIds.length;
-        const notRun = whyPlanWontRun(plan);
-        if (notRun.length > 0) {
-          await this.recordSkip(automationId, taskId, notRun.join('; '), {
+        if (plan.unrefreshed.length > 0) {
+          await this.recordSkip(automationId, taskId, plan.unrefreshed.join('; '), {
             ...targets,
             mediaItemIds: [],
           });

@@ -378,7 +378,7 @@ describe('AutomationExecutor — invalid automations', () => {
       });
     }
 
-    it('will not run a destructive task over most of a library', async () => {
+    it('runs a destructive task over a large share of the library', async () => {
       let deletes = 0;
       server.use(
         http.get(`${RADARR_URL}/api/v3/movie`, () => HttpResponse.json(movies(40))),
@@ -392,9 +392,8 @@ describe('AutomationExecutor — invalid automations', () => {
       await executor.execute(automation.id);
 
       const [run] = await getDb().select().from(automationRuns);
-      expect(run.status).toBe('skipped');
-      expect(run.error).toMatch(/40 of 40 titles/);
-      expect(deletes).toBe(0);
+      expect(run.status).toBe('success');
+      expect(deletes).toBe(40);
     });
 
     it('tells Run Now beforehand that a run over most of a library will be skipped', async () => {
