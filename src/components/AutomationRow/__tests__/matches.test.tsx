@@ -84,4 +84,32 @@ describe('What an automation would act on now, on its row', () => {
     await user.click(within(flag).getByRole('button', { name: /Would act on 30 of 40 titles/ }));
     expect(await screen.findByText('Brazil')).toBeInTheDocument();
   });
+
+  it('says how current the copy its titles come from is', async () => {
+    server.use(
+      mockProcedure(contract.automations.readiness, () => readiness({ count: 1 })),
+      mockProcedure(contract.automations.matches, () => ({
+        data: [{ mediaItemId: 1, title: 'Alien', year: 1979 }],
+        total: 1,
+        records: [
+          {
+            providerId: 1,
+            provider: 'Radarr',
+            kind: 'catalog' as const,
+            refreshedAt: 1_794_816_000,
+            failedAt: 1_794_900_000,
+            error: 'Timed out',
+          },
+        ],
+      }))
+    );
+    const user = userEvent.setup();
+    row(704);
+
+    await user.click(await screen.findByRole('button', { name: 'Would act on 1 title' }));
+
+    expect(await screen.findByRole('status', { name: 'How current this is' })).toHaveTextContent(
+      "Radarr's library failed to refresh"
+    );
+  });
 });

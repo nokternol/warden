@@ -1,10 +1,11 @@
+import AsOfLine from '@app/components/AsOfLine';
 import TitleList from '@app/components/TitleList';
 import { useMatches } from '@app/hooks/useMatches';
 import { useState } from 'react';
 
 /**
  * How many titles an automation's run would act on now, from the row's check, opening in one step
- * to the titles themselves. A large share the check flags is stated in the same sentence, so the
+ * to the titles themselves and how current the copy they come from is. A large share the check flags is stated in the same sentence, so the
  * count is said once.
  */
 export default function WouldActOn({
@@ -36,13 +37,16 @@ export default function WouldActOn({
 }
 
 function Matches({ automationId }: { automationId: number }) {
-  const { matches, ...pages } = useMatches(automationId);
+  const { matches, records, ...pages } = useMatches(automationId);
   const titles = matches?.map((m) => ({ key: m.mediaItemId, title: m.title, year: m.year }));
   return (
-    <TitleList
-      pages={{ ...pages, titles }}
-      what="what this would act on"
-      empty="Nothing matches now."
-    />
+    <>
+      <TitleList
+        pages={{ ...pages, titles }}
+        what="what this would act on"
+        empty="Nothing matches now."
+      />
+      {records && <AsOfLine records={records} />}
+    </>
   );
 }

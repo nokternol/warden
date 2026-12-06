@@ -82,7 +82,16 @@ export const automationsHandlers = [
   mockProcedure(contract.automations.matches, () => ({
     data: MOCK_MATCHES,
     total: MOCK_MATCHES.length,
-    records: [],
+    records: [
+      {
+        providerId: 1,
+        provider: 'Radarr',
+        kind: 'catalog' as const,
+        refreshedAt: 1_794_816_000,
+        failedAt: null,
+        error: null,
+      },
+    ],
   })),
 ];
 
