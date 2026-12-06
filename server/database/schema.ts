@@ -228,6 +228,9 @@ export const automationRuns = sqliteTable(
     }),
     /** The automation's name when the run was recorded, so the run still names it once deleted. */
     automationName: text('automationName').notNull(),
+    /** The task's label and the provider's name when the run was recorded; null for a system run. */
+    taskLabel: text('taskLabel'),
+    providerName: text('providerName'),
     ranAt: createdAt('ranAt'),
     status: text('status').notNull(), // 'success' | 'error' | 'skipped'
     itemCount: integer('itemCount'),

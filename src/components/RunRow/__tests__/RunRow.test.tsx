@@ -8,6 +8,7 @@ const run: AutomationRunDto = {
   id: 1,
   automationId: 1,
   automationName: 'Nightly Cleanup',
+  task: { label: 'Unmonitor movie', provider: 'Radarr' },
   ranAt: '2026-06-04T02:00:00.000Z',
   status: 'success',
   itemCount: 5,
@@ -84,6 +85,22 @@ describe('RunRow', () => {
 
     const titles = (await screen.findByText('Alien')).closest('td') as HTMLTableCellElement;
     expect(titles.colSpan).toBe(screen.getAllByRole('columnheader').length);
+  });
+
+  it('says which task the run ran and in which provider', () => {
+    renderRow({
+      ...run,
+      automationId: null,
+      task: { label: 'Delete movie + files', provider: 'Radarr' },
+    });
+
+    expect(screen.getByText('Radarr · Delete movie + files')).toBeInTheDocument();
+  });
+
+  it('names no task for a system job run', () => {
+    renderRow({ ...run, automationName: 'Catalog refresh', task: null });
+
+    expect(screen.queryByText(/ · /)).not.toBeInTheDocument();
   });
 
   it('offers no expansion for a run that targeted nothing', () => {

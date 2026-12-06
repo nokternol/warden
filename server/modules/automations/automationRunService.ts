@@ -4,6 +4,7 @@ import type {
   ContentType,
   Freshness,
   RunItemDto,
+  RunTask,
 } from '@contract/schemas';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
@@ -20,6 +21,7 @@ export interface AutomationRunDto {
   /** Null once the automation is deleted: its runs are kept. */
   automationId: number | null;
   automationName: string;
+  task: RunTask | null;
   ranAt: Date;
   status: AutomationRunStatus;
   itemCount: number | null;
@@ -47,6 +49,8 @@ export interface CreateRunData {
   itemCount?: number;
   error?: string;
   kind?: 'user' | 'system';
+  /** The task a user run ran and the provider it ran in; absent for a system run. */
+  task?: RunTask;
   targets?: RunTargets;
 }
 
@@ -76,6 +80,8 @@ function rowToDto(row: {
   id: number;
   automationId: number | null;
   automationName: string;
+  taskLabel: string | null;
+  providerName: string | null;
   ranAt: unknown;
   status: string;
   itemCount: number | null;
@@ -88,6 +94,10 @@ function rowToDto(row: {
     id: row.id,
     automationId: row.automationId,
     automationName: row.automationName,
+    task:
+      row.taskLabel === null || row.providerName === null
+        ? null
+        : { label: row.taskLabel, provider: row.providerName },
     ranAt: toDate(row.ranAt),
     status: row.status as AutomationRunStatus,
     itemCount: row.itemCount ?? null,
@@ -105,6 +115,8 @@ const RUN_COLUMNS = {
   id: automationRuns.id,
   automationId: automationRuns.automationId,
   automationName: automationRuns.automationName,
+  taskLabel: automationRuns.taskLabel,
+  providerName: automationRuns.providerName,
   ranAt: automationRuns.ranAt,
   status: automationRuns.status,
   itemCount: automationRuns.itemCount,
@@ -132,6 +144,8 @@ export class AutomationRunService {
       .values({
         automationId: data.automationId,
         automationName: sql<string>`(SELECT ${automations.name} FROM ${automations} WHERE ${automations.id} = ${data.automationId})`,
+        taskLabel: data.task?.label ?? null,
+        providerName: data.task?.provider ?? null,
         ranAt: new Date(),
         status: data.status,
         itemCount: data.itemCount ?? null,
@@ -152,7 +166,12 @@ export class AutomationRunService {
   }
 
   /** Records that a run has started, with its targets, before anything is acted on. */
-  async beginRun(data: { automationId: number; kind: 'user' | 'system'; targets: RunTargets }) {
+  async beginRun(data: {
+    automationId: number;
+    kind: 'user' | 'system';
+    task?: RunTask;
+    targets: RunTargets;
+  }) {
     return this.createRun({
       ...data,
       status: 'running',

@@ -954,7 +954,12 @@ Earlier entries in this ledger use the names that were current when they healed 
   item's `mediaItemId` already follows, so the run and its run items are kept whichever of the two is
   deleted. Each run stores its automation's name from when it was recorded (`automationName`, migration
   0045), and every run listing reads that, so a deleted automation's runs stay on the Runs page under the
-  name they ran with.
+  name they ran with. A user run also stores its task's label and its provider's name (migration 0046,
+  supplied by the executor, which builds the provider that declares the task), and the Runs page shows
+  them under the name ([`src/components/RunRow/index.tsx`](ref:path:src/components/RunRow/index.tsx)), so
+  a run says what it did and in which service once the automation and the provider are gone.
+- **Still open:** runs recorded before migration 0046 have no stored task, so a deleted automation's older
+  runs say only its name.
 
 ## Open
 

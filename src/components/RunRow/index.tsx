@@ -47,7 +47,12 @@ function Root({ run, defaultExpanded = false }: RunRowProps) {
             ) : (
               <span className={styles.togglePlaceholder} aria-hidden />
             )}
-            {run.automationName}
+            <div className="min-w-0">
+              {run.automationName}
+              {run.task && (
+                <p className={styles.task}>{`${run.task.provider} · ${run.task.label}`}</p>
+              )}
+            </div>
           </div>
         </td>
         <td className={table.cell} data-label="Status">

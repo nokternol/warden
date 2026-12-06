@@ -8,6 +8,7 @@ import { type ReadinessFinding, instanceName } from '@contract/readiness';
 import {
   type AutomationRunStatus,
   type ContentType,
+  type RunTask,
   isInstanceScopedValue,
 } from '@contract/schemas';
 import type { Scope } from '@contract/scope';
@@ -39,6 +40,7 @@ import {
   SOURCE_OWNER,
   isMediaSourceType,
   mediaServerOfColumn,
+  offeredTasks,
   providerTypeLabel,
   runnableTask,
 } from '../providers';
@@ -250,6 +252,7 @@ export class AutomationExecutor {
     let taskId = '';
     let targets: RunTargets | undefined;
     let runId: number | undefined;
+    let task: RunTask | undefined;
 
     try {
       const automation = await this.automationService.getById(automationId);
@@ -298,6 +301,8 @@ export class AutomationExecutor {
         const providerSettings = await this.providerSettingsService.findById(
           automation.provider!.id
         );
+        const provider = this.providerFactory.create(providerSettings, log);
+        task = this.taskOf(provider, providerSettings, current.taskId);
         const queries = await this.loadQueries(current.queries ?? []);
         const problems = await this.blockingProblems(providerSettings, queries);
         if (problems.length > 0) {
@@ -310,7 +315,7 @@ export class AutomationExecutor {
           ) {
             const contentType = contentTypeOf(queries);
             const { records } = await this.libraryCache.contentOf(contentType);
-            await this.recordSkip(automationId, taskId, reason, {
+            await this.recordSkip(automationId, taskId, task, reason, {
               contentType,
               mediaItemIds: [],
               freshness: freshnessOf(records),
@@ -318,17 +323,22 @@ export class AutomationExecutor {
           }
           return;
         }
-        const plan = await this.planRun(current.taskId, providerSettings, queries);
+        const plan = await this.planRun(current.taskId, providerSettings, provider, queries);
         targets = plan.targets;
         itemCount = targets.mediaItemIds.length;
         if (plan.unrefreshed.length > 0) {
-          await this.recordSkip(automationId, taskId, plan.unrefreshed.join('; '), {
+          await this.recordSkip(automationId, taskId, task, plan.unrefreshed.join('; '), {
             ...targets,
             mediaItemIds: [],
           });
           return;
         }
-        const run = await this.automationRunService.beginRun({ automationId, kind, targets });
+        const run = await this.automationRunService.beginRun({
+          automationId,
+          kind,
+          task,
+          targets,
+        });
         runId = run.id;
         await plan.task.run(plan.actuatorIds, current.taskParameter);
         await this.recordResult(
@@ -350,6 +360,7 @@ export class AutomationExecutor {
           status: 'error',
           error: err instanceof Error ? err.message : 'Unknown error',
           kind,
+          task,
           targets,
         },
         runId
@@ -381,6 +392,7 @@ export class AutomationExecutor {
   private async recordSkip(
     automationId: number,
     taskId: string,
+    task: RunTask | undefined,
     reason: string,
     targets: RunTargets
   ): Promise<void> {
@@ -390,8 +402,19 @@ export class AutomationExecutor {
       status: 'skipped',
       error: reason,
       kind: 'user',
+      task,
       targets,
     });
+  }
+
+  /**
+   * What a user run does and where, by name: the task's label as its provider declares it (its id
+   * when the provider no longer declares it) and the provider's name.
+   */
+  private taskOf(provider: object, providerSettings: MetadataProvider, taskId: string): RunTask {
+    const declared = offeredTasks(provider, providerSettings, this.scope);
+    const label = declared.find((t) => t.id === taskId)?.label ?? taskId;
+    return { label, provider: providerSettings.name };
   }
 
   private async lastRunSkippedFor(automationId: number, reason: string): Promise<boolean> {
@@ -495,7 +518,13 @@ export class AutomationExecutor {
     return {
       providerSettings,
       queries,
-      plan: () => this.planRun(automation.taskId, providerSettings, queries),
+      plan: () =>
+        this.planRun(
+          automation.taskId,
+          providerSettings,
+          this.providerFactory.create(providerSettings, log),
+          queries
+        ),
     };
   }
 
@@ -508,11 +537,11 @@ export class AutomationExecutor {
   private async planRun(
     taskId: string,
     providerSettings: MetadataProvider,
+    provider: object,
     automationQueries: LoadedQuery[]
   ): Promise<RunPlan> {
     const contentType = automationQueries[0].record.contentType;
 
-    const provider = this.providerFactory.create(providerSettings, log);
     const task = runnableTask(provider, providerSettings, this.scope, taskId);
 
     const { library, copies, records } = await this.libraryCache.contentOf(contentType);
@@ -671,6 +700,7 @@ export class AutomationExecutor {
       status: Exclude<AutomationRunStatus, 'running'>;
       error?: string;
       kind: 'user' | 'system';
+      task?: RunTask;
       targets?: RunTargets;
     },
     runId?: number
@@ -684,6 +714,7 @@ export class AutomationExecutor {
             itemCount: result.itemCount,
             error: result.error,
             kind: result.kind,
+            task: result.task,
             targets: result.targets,
           });
 

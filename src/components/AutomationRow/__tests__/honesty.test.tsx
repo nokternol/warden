@@ -93,6 +93,7 @@ describe('what a row says', () => {
             id: 9,
             automationId: 7,
             automationName: 'Archive old movies',
+            task: { label: 'Unmonitor movie', provider: 'Radarr' },
             ranAt: '2026-01-02T00:00:00.000Z',
             status: 'skipped' as const,
             itemCount: null,

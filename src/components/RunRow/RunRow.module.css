@@ -4,6 +4,11 @@
   @apply flex items-center gap-2;
 }
 
+/* What the run did and where, under the automation's name, as the automation row words it. */
+.task {
+  @apply mt-0.5 text-xs text-text-muted break-words;
+}
+
 .error {
   @apply text-danger-text;
 }

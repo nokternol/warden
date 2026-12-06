@@ -59,7 +59,7 @@ export {
 } from './providerCatalogue';
 
 // Task availability: whether a task may run on a provider instance, asked by automations.
-export { runnableTask } from './taskEnablement';
+export { offeredTasks, runnableTask } from './taskEnablement';
 
 // Standalone provider-backed services, resolved via the cradle.
 export type { PlexService } from './plexService';
