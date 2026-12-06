@@ -137,6 +137,35 @@ describe('Run Now on an automation row', () => {
     await user.click(screen.getByRole('button', { name: 'Run now' }));
     expect(onRun).toHaveBeenCalledTimes(1);
   });
+  it('confirms a Run Now of a destructive automation flagged for review as a run that will act', async () => {
+    server.use(
+      mockProcedure(contract.providers.tasks, () => [
+        {
+          providerId: 1,
+          type: 'RADARR',
+          tasks: [
+            { id: 'deleteMovieWithFiles', label: 'Delete movie', destructive: true, enabled: true },
+          ],
+        },
+      ]),
+      mockProcedure(contract.automations.readiness, () =>
+        readiness({ count: 30, largeShare: { of: 40 } })
+      )
+    );
+    const user = userEvent.setup();
+    const onRun = vi.fn(async () => {});
+    render(<AutomationRow automation={automation(106)} onRun={onRun} />);
+    await screen.findByRole('region', { name: 'Flagged for review' });
+    const button = screen.getByRole('button', { name: 'Run Delete stale 106 now' });
+    await waitFor(() => expect(button).toBeEnabled());
+
+    await user.click(button);
+
+    expect(screen.getByText('Delete movie is destructive.')).toBeInTheDocument();
+    expect(screen.queryByText(/This run will be skipped/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Run now' }));
+    expect(onRun).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('A large share on an automation row', () => {
