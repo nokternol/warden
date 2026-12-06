@@ -1,9 +1,9 @@
 import type { Filter } from '@app/hooks/useMediaQueries';
 import { contract } from '@contract/index';
 import '@testing-library/jest-dom/vitest';
-import { render, screen, waitFor } from '@tests/helpers/component';
+import { act, render, screen, setupUser, waitFor } from '@tests/helpers/component';
 import { mockProcedure } from '@tests/mocks/contract';
-import { setRouterAddress } from '@tests/mocks/next/router';
+import { routerWrites, setRouterAddress } from '@tests/mocks/next/router';
 import { server } from '@tests/mocks/server';
 import { SWRConfig } from 'swr';
 import { describe, expect, it } from 'vitest';
@@ -40,6 +40,12 @@ function recordBrowses(contentType: 'movie' | 'series') {
   return browsed;
 }
 
+/** The query of the last address the page wrote. */
+function lastWrittenQuery() {
+  const write = routerWrites().at(-1);
+  return typeof write === 'object' ? write.query : undefined;
+}
+
 describe('MediaPage — the address bar', () => {
   it('orders the results by the sort the address bar names, and shows it in the sort control', async () => {
     setRouterAddress({ movieSort: 'year_desc' }, '/media');
@@ -49,5 +55,24 @@ describe('MediaPage — the address bar', () => {
     await waitFor(() => expect(movies.at(-1)?.sort).toBe('year_desc'));
     expect(screen.getAllByRole('button', { name: 'Sort by' })[0]).toHaveTextContent('Year');
     expect(screen.getAllByRole('button', { name: 'Sort ascending' })).not.toHaveLength(0);
+  });
+
+  it('changes a filter covering both tabs on both, and the address bar holds the new value', async () => {
+    setRouterAddress({}, '/media');
+    const series = recordBrowses('series');
+    recordBrowses('movie');
+    const user = setupUser();
+    render(<MediaPage />, { wrapper: Wrapper });
+
+    await user.click(
+      (await screen.findAllByRole('button', { name: /add filter/i }))[0] as HTMLElement
+    );
+    await user.click(screen.getByRole('option', { name: /has file/i }));
+    await user.click(screen.getByRole('button', { name: /downloaded/i }));
+
+    await waitFor(() => expect(lastWrittenQuery()).toMatchObject({ hasFile: 'true' }));
+    await waitFor(() =>
+      expect(series.at(-1)?.filters).toContainEqual({ ruleKey: 'hasFile', value: 'true' })
+    );
   });
 });
