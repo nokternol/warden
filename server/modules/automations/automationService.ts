@@ -14,6 +14,7 @@ import {
 } from '../../database/schema';
 import type { DrizzleDb } from '../../kernel/db';
 import { ForbiddenError, NotFoundError, ValidationError } from '../../kernel/errors';
+import type { DomainEventBus } from '../../kernel/eventBus';
 import { getChildLogger } from '../../kernel/logger';
 import {
   ADDRESS_COLUMN_BY_TYPE,
@@ -28,7 +29,7 @@ import type { AutomationScheduler } from './automationScheduler';
 const log = getChildLogger('AutomationService');
 
 /** What the automation service tells the scheduler: which automations are on the schedule. */
-type Schedule = Pick<AutomationScheduler, 'schedule' | 'unschedule' | 'stopAll'>;
+type Schedule = Pick<AutomationScheduler, 'schedule' | 'unschedule' | 'scheduledIds' | 'stopAll'>;
 
 export interface AutomationQueryDraft {
   queryId: number;
@@ -141,6 +142,7 @@ export class AutomationService {
     scope: Scope;
     automationRunService: AutomationRunService;
     automationScheduler: Schedule;
+    eventBus: DomainEventBus;
   }) {
     this.db = deps.db;
     this.providerSettingsService = deps.providerSettingsService;
@@ -148,6 +150,22 @@ export class AutomationService {
     this.scope = deps.scope;
     this.automationRunService = deps.automationRunService;
     this.automationScheduler = deps.automationScheduler;
+    // Deleting a provider deletes its automations with it, outside this service.
+    deps.eventBus.on('provider:changed', () => {
+      this.unscheduleRemoved().catch((err) => {
+        log.error('Failed to take removed automations off the schedule', { err });
+      });
+    });
+  }
+
+  /** Takes off the schedule every scheduled automation that is no longer stored. */
+  private async unscheduleRemoved(): Promise<void> {
+    const stored = new Set(
+      (await this.db.select({ id: automations.id }).from(automations)).map((row) => row.id)
+    );
+    for (const id of this.automationScheduler.scheduledIds()) {
+      if (!stored.has(id)) this.automationScheduler.unschedule(id);
+    }
   }
 
   async getById(id: number): Promise<AutomationDto> {

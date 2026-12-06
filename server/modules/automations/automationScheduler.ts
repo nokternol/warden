@@ -64,6 +64,11 @@ export class AutomationScheduler {
     }
   }
 
+  /** The automations on the schedule, by id. */
+  scheduledIds(): number[] {
+    return [...this.jobs.keys()];
+  }
+
   stopAll(): void {
     for (const [id, job] of this.jobs) {
       job.stop();

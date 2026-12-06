@@ -41,6 +41,7 @@ export function automationServiceCollaborators(db: DrizzleDb) {
     scope,
     automationRunService: new AutomationRunService({ db }),
     automationScheduler: new InMemorySchedule(),
+    eventBus: new DomainEventBus(),
   };
 }
 

@@ -3,6 +3,7 @@ import { MetadataProviderType, automations } from '@server/database/schema';
 import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { ForbiddenError, NotFoundError, ValidationError } from '@server/kernel/errors';
+import { DomainEventBus } from '@server/kernel/eventBus';
 import { AutomationRunService } from '@server/modules/automations/automationRunService';
 import { AutomationService } from '@server/modules/automations/automationService';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
@@ -610,19 +611,23 @@ describe('AutomationService', () => {
   describe('the schedule', () => {
     let schedule: InMemorySchedule;
     let scheduled: AutomationService;
+    let providers: ProviderSettingsService;
 
     beforeEach(() => {
       schedule = new InMemorySchedule();
       const db = getDb();
+      const eventBus = new DomainEventBus();
+      providers = new ProviderSettingsService({ db, eventBus });
       scheduled = new AutomationService({
         ...automationServiceCollaborators(db),
         db,
         automationScheduler: schedule,
+        eventBus,
       });
     });
 
     async function saveAutomation(schedule = '0 * * * *') {
-      const provider = await seedProvider(providerSettingsService);
+      const provider = await seedProvider(providers);
       const query = await seedQuery(mediaQueryService);
       return scheduled.create({
         name: 'Nightly',
@@ -668,6 +673,14 @@ describe('AutomationService', () => {
       await scheduled.delete(automation.id);
 
       expect(schedule.onSchedule.has(automation.id)).toBe(false);
+    });
+
+    it('deleting its provider takes an automation off the schedule', async () => {
+      const automation = await saveAutomation();
+
+      await providers.delete(automation.provider!.id);
+
+      await expect.poll(() => schedule.onSchedule.has(automation.id)).toBe(false);
     });
 
     it('starting Warden puts exactly its active automations on the schedule', async () => {

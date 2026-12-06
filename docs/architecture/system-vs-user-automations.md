@@ -26,7 +26,9 @@ An automation is on the schedule exactly while it is active, and
 [`AutomationService`](ref:path:server/modules/automations/automationService.ts) is the one place
 that moves it: saving, enabling, disabling and deleting change the schedule after the stored row
 changes, `start()` closes runs a previous stop left underway and then schedules every active
-automation, and `stop()` stops every timer. The procedures and `server/index.ts` only call the
+automation, and `stop()` stops every timer. Deleting a provider deletes its automations in the
+database, outside the service; the service hears `provider:changed` and takes every scheduled
+automation that is no longer stored off the schedule. The procedures and `server/index.ts` only call the
 service. A refused change to a system automation (disable or delete) is refused before anything
 changes, so its schedule keeps running.
 

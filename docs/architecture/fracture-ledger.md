@@ -909,7 +909,8 @@ Earlier entries in this ledger use the names that were current when they healed 
 - **Healed by:** the automation service, the only writer of whether an automation is active, moves its
   schedule: on save, enable, disable and delete, after the database write and after any refusal, and at
   start (closing runs a previous stop left underway, then scheduling every active automation) and stop.
-  The routes and startup only call the service.
+  When a provider's deletion deletes its automations, the service hears `provider:changed` and takes
+  them off the schedule. The routes and startup only call the service.
 
 ### Gates in front of a run — sign-off, a count to confirm and two verdicts (recorded and healed 2026-12-06, MVP slice C13, #248)
 

@@ -14,6 +14,10 @@ export class InMemorySchedule {
     this.onSchedule.delete(id);
   }
 
+  scheduledIds(): number[] {
+    return [...this.onSchedule.keys()];
+  }
+
   stopAll(): void {
     this.onSchedule.clear();
   }
