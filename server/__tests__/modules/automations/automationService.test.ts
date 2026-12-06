@@ -13,6 +13,7 @@ import {
 } from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
 import { serviceAt } from '@tests/helpers/providerAddress';
+import { InMemorySchedule } from '@tests/helpers/schedule';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 const ISO_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
@@ -603,6 +604,39 @@ describe('AutomationService', () => {
         error: 'Radarr timed out',
       });
       expect(listed.get(never.id)).toBeUndefined();
+    });
+  });
+
+  describe('the schedule', () => {
+    let schedule: InMemorySchedule;
+    let scheduled: AutomationService;
+
+    beforeEach(() => {
+      schedule = new InMemorySchedule();
+      const db = getDb();
+      scheduled = new AutomationService({
+        ...automationServiceCollaborators(db),
+        db,
+        automationScheduler: schedule,
+      });
+    });
+
+    async function saveAutomation(schedule = '0 * * * *') {
+      const provider = await seedProvider(providerSettingsService);
+      const query = await seedQuery(mediaQueryService);
+      return scheduled.create({
+        name: 'Nightly',
+        queries: [{ queryId: query.id, role: 'include' }],
+        providerId: provider.id,
+        taskId: 'unmonitorMovie',
+        schedule,
+      });
+    }
+
+    it('saving an automation puts it on the schedule', async () => {
+      const automation = await saveAutomation('0 3 * * *');
+
+      expect(schedule.onSchedule.get(automation.id)).toBe('0 3 * * *');
     });
   });
 });

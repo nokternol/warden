@@ -23,6 +23,7 @@ import {
   runnableTask,
 } from '../providers';
 import type { AutomationRunService } from './automationRunService';
+import type { AutomationScheduler } from './automationScheduler';
 
 const log = getChildLogger('AutomationService');
 
@@ -127,6 +128,10 @@ export class AutomationService {
   private readonly providerFactory: IProviderFactory;
   private readonly scope: Scope;
   private readonly automationRunService: AutomationRunService;
+  private readonly automationScheduler: Pick<
+    AutomationScheduler,
+    'schedule' | 'unschedule' | 'stopAll'
+  >;
 
   /** `scope` is the scope declaration a saved task is checked against. */
   constructor(deps: {
@@ -135,12 +140,14 @@ export class AutomationService {
     providerFactory: IProviderFactory;
     scope: Scope;
     automationRunService: AutomationRunService;
+    automationScheduler: Pick<AutomationScheduler, 'schedule' | 'unschedule' | 'stopAll'>;
   }) {
     this.db = deps.db;
     this.providerSettingsService = deps.providerSettingsService;
     this.providerFactory = deps.providerFactory;
     this.scope = deps.scope;
     this.automationRunService = deps.automationRunService;
+    this.automationScheduler = deps.automationScheduler;
   }
 
   async getById(id: number): Promise<AutomationDto> {
@@ -320,7 +327,9 @@ export class AutomationService {
       );
     }
 
-    return this.getById(row.id);
+    const saved = await this.getById(row.id);
+    this.automationScheduler.schedule(saved);
+    return saved;
   }
 
   private async assertMutable(id: number): Promise<void> {

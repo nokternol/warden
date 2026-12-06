@@ -6,6 +6,7 @@ import { AutomationRunService } from '@server/modules/automations/automationRunS
 import { MediaQueryEngine } from '@server/modules/media/mediaQueryEngine';
 import { ProviderFactory } from '@server/modules/providers/providerFactory';
 import { ProviderSettingsService } from '@server/modules/providers/providerSettingsService';
+import { InMemorySchedule } from '@tests/helpers/schedule';
 
 /**
  * The collaborators an `AutomationExecutor` needs beyond the services a test builds itself: a real
@@ -26,8 +27,9 @@ export function executorCollaborators() {
 /**
  * The collaborators an `AutomationService` needs beside its database: the provider settings and a
  * real provider factory over `db`, so a saved task is checked against the instance it names, and
- * the scope declaration as shipped. A test that defers a task passes its own `scope` after the
- * spread.
+ * the scope declaration as shipped, and an in-memory schedule that starts no timers. A test that
+ * defers a task, or observes the schedule, passes its own `scope` or `automationScheduler` after
+ * the spread.
  */
 export function automationServiceCollaborators(db: DrizzleDb) {
   return {
@@ -38,6 +40,7 @@ export function automationServiceCollaborators(db: DrizzleDb) {
     providerFactory: new ProviderFactory(),
     scope,
     automationRunService: new AutomationRunService({ db }),
+    automationScheduler: new InMemorySchedule(),
   };
 }
 
