@@ -2,7 +2,7 @@
 
 Every part of Warden that reads the catalog asks one question: which titles do these conditions
 select? The Media page asks it to list titles, a saved query's preview asks it to count them, and an
-automation asks it to decide what a run, its preview and its Run Now check act on.
+automation asks it to decide what a run acts on, and what its check counts and its matches list.
 [`MediaQueryEngine.select`](ref:path:server/modules/media/mediaQueryEngine.ts) answers it, and nothing
 else answers it another way (north-star belief 8).
 

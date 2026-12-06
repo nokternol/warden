@@ -105,7 +105,7 @@ legitimately differ — a 4K Radarr may enable `deleteMovieWithFiles` while a 10
 - **Default disabled.** A newly configured instance enables no tasks until chosen.
 - **Asked at save and at run, not the UI:** `AutomationService.create` reads the provider (an unknown id
   is refused as not found) and asks `runnableTask` before saving; `AutomationExecutor` asks it when
-  planning a run, readiness check or preview, before any provider HTTP call. A refused run is recorded as
+  planning a run, its check or its matches, before any provider HTTP call. A refused run is recorded as
   a run with status error and the reason. Both receive the scope declaration from the container.
 
 One shape serves both consumers: the settings surface lists all of an instance's tasks with their `enabled`
@@ -157,15 +157,20 @@ line ([`WouldActOn`](ref:path:src/components/AutomationRow/WouldActOn.tsx)), lis
 [`TitleList`](ref:path:src/components/TitleList/index.tsx) the Runs page lists a run's items with. An
 unsaved automation has no matches; viewing them is never required (north-star belief 7).
 
-The descriptor's `destructive` flag is what asks for the count: the automation builder
-([`src/components/AutomationBuilder/index.tsx`](ref:path:src/components/AutomationBuilder/index.tsx))
-fetches a preview only for a destructive task, states it in a confirmation (*"Delete movie + files · will
-affect 214 movies"*), and will not save a destructive automation until that confirmation is ticked.
-Choosing a different task, or changing the queries, clears the confirmation: the count it stated no longer holds. A non-destructive task asks nothing.
+The descriptor's `destructive` flag marks a task "Destructive" in the automation builder's task list
+([`src/components/AutomationBuilder/index.tsx`](ref:path:src/components/AutomationBuilder/index.tsx)), and the
+builder saves a destructive automation like any other: it counts nothing and asks for no confirmation.
 
-The automation row's Run Now counts through the same `planRun`, by automation id (`automations.readiness`, [`AutomationExecutor.readiness`](ref:path:server/modules/automations/automationExecutor.ts)), together with the automation's filter readiness findings: a user automation's destructive task, or one the catalogue no longer describes, or one with findings, checks inline before it runs ([`src/components/AutomationRow/index.tsx`](ref:path:src/components/AutomationRow/index.tsx)). The findings are answered before the count, so a failed count is stated, with a retry, without hiding them or stopping the run being started. Opening that check, and its retry, ask readiness again, which counts from the library copy as it stands, and the answer is written into the row's existing readiness entry, so the count a user confirms comes from the read their confirmation started: until that read answers nothing is confirmable, and if the read itself fails no earlier answer is shown, only the failure and a retry. The run reads the library copy again when it plans, after its status and blocking checks, and plans on that read; nothing is carried from the confirmation to the run.
+The flag also decides whether Run Now confirms. In the automation row
+([`src/components/AutomationRow/index.tsx`](ref:path:src/components/AutomationRow/index.tsx)), Run Now of a
+destructive task, or of one the catalogue no longer describes (it could be destructive), opens
+[`RunConfirmation`](ref:path:src/components/AutomationRow/RunConfirmation.tsx) at once. It names the task as
+destructive, lists the reasons the row's check already holds that the run will be skipped with that check's
+"As of" line, and can be confirmed before the check answers; it carries no count and reads nothing again. A
+non-destructive Run Now starts at once. The run reads the library copy when it plans, after its status and
+blocking checks, and acts on that read; nothing is carried from the confirmation to the run.
 
-**Run safety.** A run is written as `running`, with its targets, before its task acts, and finished in place, so a restart mid-task leaves a record: startup closes any run still `running` as failed, stating some items may have changed. A run's outcome is one status, so a failure can mean a task changed some of its items. Before acting, a user run is skipped with its reason while any query, included or excluded, has a filter readiness finding that stops its trigger ([`server/modules/media/filterReadiness.ts`](ref:path:server/modules/media/filterReadiness.ts)): among them a reported-fact filter no connected provider can supply, since a title with no stored value matches neither side of a filter, so an include misses it and an exclude on it protects nothing. A field no title holds a value for raises nothing: Warden believes a provider's successful refresh, so a value no title holds is the truth (north-star belief 6), and no finding today awaits a user's sign-off. A destructive run is never skipped for its size (north-star belief 7): one that would act on more than half of what it could act on (20 or more) still acts. What it could act on is its own copies for a catalog-owning actuator, the titles linked to its media server for any other. The automation's check flags that large share for review (`largeShare`, [`AutomationReadinessSchema`](ref:path:contract/automations.ts)) and never lists it among its problems, so a flag never reads as a reason the run will be skipped. The automation's row shows the flag under it ([`src/components/AutomationRow/LargeShareFlag.tsx`](ref:path:src/components/AutomationRow/LargeShareFlag.tsx)), and that is the only warning: Warden has no push channel, so belief 7's warning "well before the schedule reaches it" depends on the owner opening the Automations page before the run. Runs through one provider take turns, each using the automation as it stands when its turn comes. An excluded query protects the whole title from every actuator: a title that meets it, through any active instance's copies, is not selected (north-star belief 3). A second Run Now on a running automation answers 409.
+**Run safety.** A run is written as `running`, with its targets, before its task acts, and finished in place, so a restart mid-task leaves a record: startup closes any run still `running` as failed, stating some items may have changed. A run's outcome is one status, so a failure can mean a task changed some of its items. Before acting, a user run is skipped with its reason while any query, included or excluded, has a filter readiness finding that needs a fix ([`server/modules/media/filterReadiness.ts`](ref:path:server/modules/media/filterReadiness.ts)): among them a reported-fact filter no connected provider can supply, since a title with no stored value matches neither side of a filter, so an include misses it and an exclude on it protects nothing. A field no title holds a value for raises nothing: Warden believes a provider's successful refresh, so a value no title holds is the truth (north-star belief 6). Nothing is signed off. A destructive run is never skipped for its size (north-star belief 7): one that would act on more than half of what it could act on (20 or more) still acts. What it could act on is its own copies for a catalog-owning actuator, the titles linked to its media server for any other. The automation's check flags that large share for review (`largeShare`, [`AutomationReadinessSchema`](ref:path:contract/automations.ts)) and never lists it among its problems, so a flag never reads as a reason the run will be skipped. The automation's row shows the flag under it ([`src/components/AutomationRow/LargeShareFlag.tsx`](ref:path:src/components/AutomationRow/LargeShareFlag.tsx)), and that is the only warning: Warden has no push channel, so belief 7's warning "well before the schedule reaches it" depends on the owner opening the Automations page before the run. Runs through one provider take turns, each using the automation as it stands when its turn comes. An excluded query protects the whole title from every actuator: a title that meets it, through any active instance's copies, is not selected (north-star belief 3). A second Run Now on a running automation answers 409.
 
 ## Non-source execution: id translation through the identity graph
 
@@ -191,7 +196,7 @@ automation acts only in its own service, so the actuator decides what of those t
   ([`server/modules/media/actuatorIdResolver.ts`](ref:path:server/modules/media/actuatorIdResolver.ts)).
   A title the catalog refresh has not linked drops out (there is no id to address). Each title acted on
   is one target, recorded as one run item by its first copy's `media_item` id, so the run's item count,
-  its history and its preview count the same titles. The link model holds one media-server id per
+  its history, its check's count and its matches count the same titles. The link model holds one media-server id per
   title, which departs from belief 3 when a media server holds several editions of a title; the
   fracture ledger records it, and that a media-server run's history reads a source copy's state.
 

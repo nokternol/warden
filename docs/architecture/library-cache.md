@@ -91,7 +91,7 @@ readiness's `data-incomplete` both read it.
 successful refresh, so a view never claims fresher data than it has, plus the providers that failed or
 never refreshed. The client shows that as one line,
 [`AsOfLine`](ref:path:src/components/AsOfLine/index.tsx), on the Media page, the builder's counts, the
-query list, the Run Now check, the System page and run history.
+query list, an automation's matches and its Run Now confirmation, the System page and run history.
 
 ## When it reloads
 

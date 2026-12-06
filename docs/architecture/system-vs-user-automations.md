@@ -65,8 +65,11 @@ tables (`server/database/schema.ts:153,204`).
 - **Automations page** ([`src/components/AutomationRow/index.tsx`](ref:path:src/components/AutomationRow/index.tsx)) — user automations,
   fully configurable, run history, Run Now + Disable/Enable + Delete (hard delete, behind an inline
   confirm step).
-- **System → Tasks** — system automations. Read-only **except Run Now** — the one operator action
-  permitted on a system task (schedule, last run, next run, run history, plus on-demand execution).
+- **System → Tasks** — system automations. They run on their schedule; Run Now is the one operator
+  action permitted on a system task (schedule, last run, next run, run history, plus on-demand
+  execution). Their schedule is fixed in code today, which departs from north-star belief 6 (how
+  fresh Warden is "can be seen and set by the owner"); the fracture ledger's Open entry "Refresh
+  schedules — fixed in code" tracks it.
   Makes system health observable and operable without console access.
 
 The verb model today is Run Now / Disable / Enable / Delete, and an automation's status is `active` or `disabled` (`AutomationStatusSchema` in [`contract/schemas.ts`](ref:path:contract/schemas.ts)). A disabled automation is unscheduled but can still be run with Run Now. Delete is permanent — there is no archive
@@ -85,11 +88,14 @@ Feedback is split into two independent pieces, neither of which involves the dom
   check for ~2s once it succeeds, before reverting to idle. This confirms the click was
   *received*, not that the underlying job has *finished* — a distinction the row is careful not to
   blur (title text reads "Run triggered", never "Run complete"). Row actions are always visible, and a
-  failed trigger stays as an inline alert at the row. A user automation whose task is destructive,
-  or that has filter readiness findings, checks inline first through `automations.readiness`: it
-  states the count (or that counting failed), asks before proceeding past a finding awaiting sign-off,
-  and says when the run will be skipped and why. The row also lists what blocks the automation, with
-  Accept on each finding awaiting sign-off.
+  failed trigger stays as an inline alert at the row. Run Now of a user automation whose task is destructive,
+  or whose task the provider no longer offers, opens a confirmation at once: it names the task as
+  destructive (or says a task no longer offered may be destructive) and lists the reasons the row's
+  check already holds that the run will be skipped, with that check's "As of" line. It reads nothing
+  again, carries no count, and can be confirmed before the check answers. A non-destructive Run Now
+  starts at once, and the run records why it skipped, if it did. Nothing is signed off. Under the
+  row, the automation's check (`automations.readiness`) lists what stops it, how many titles it would
+  act on now, and a large share flagged for review; the titles themselves open in one step.
 - **Last outcome.** The row shows the last run's outcome and reason, and links to
   `/runs?automationId=N`. An automation's `lastRun` is read from its run record, never stored:
   [`AutomationRunService.lastRunsOf`](ref:path:server/modules/automations/automationRunService.ts)

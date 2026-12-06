@@ -132,7 +132,7 @@ encodes it.
   the container health check probes, and the deferred `appSettings.get` and `appSettings.update`,
   which have no client consumer yet. Deferred procedures stay in the contract and
   stay implemented; the root middleware answers them 404.
-- **Direction.** [`.dependency-cruiser.cjs`](ref:path:.dependency-cruiser.cjs) forbids `src/` importing
+- **Direction.** `.dependency-cruiser.cjs` forbids `src/` importing
   `server/`, `server/` importing `src/` (type-only imports included), and `contract/` importing either.
   [`boundaries.test.ts`](ref:path:server/__tests__/boundaries.test.ts) cruises a fixture tree with the
   same rule set to prove each rule fires. `yarn depcruise:ci` checks `src/`, `server/` and `contract/`.

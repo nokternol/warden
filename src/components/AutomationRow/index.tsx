@@ -80,8 +80,8 @@ function LastRun({ automation }: { automation: AutomationDto }) {
 /**
  * One automation: what it does, when, how its last run went and what can be done to it. Under it,
  * from its check, is what stops it, how many titles it would act on now, and a large share flagged
- * for review. System automations can
- * only be run on demand, so they omit `onToggle` and `onDelete`.
+ * for review. System automations run on their schedule and on demand but cannot be disabled or
+ * deleted, so they omit `onToggle` and `onDelete`.
  */
 function Root({
   automation,

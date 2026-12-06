@@ -547,6 +547,8 @@ Earlier entries in this ledger use the names that were current when they healed 
   automation row read those answers and keep no rules. Findings a user can accept are stored as
   sign-offs per automation. The `required` flag and the old health fields are gone, deferred rules
   cannot be saved, and a query an automation uses cannot be deleted.
+- **Superseded:** sign-off was removed in MVP slice C13 (#248): nothing raised a finding that could be
+  accepted, and belief 6 rules out manual steps in front of a run. See "Gates in front of a run" below.
 
 ### Catalog reads and counts — two read paths, counts in unnamed units (recorded and healed 2026-11-07)
 
@@ -644,7 +646,9 @@ Earlier entries in this ledger use the names that were current when they healed 
 - **Different on purpose:** an automation acting later, on a library that has changed since, counts
   differently from an earlier page or preview.
 - **Superseded:** this heal unified the features on the live read, the authority north-star belief 4
-  rules out. The "Library copies" entry below replaced the source read cache with the stored copy.
+  rules out. The "Library copies" entry below replaced the source read cache with the stored copy. The
+  automation preview and Run Now's count were removed in MVP slice C13 ("Gates in front of a run"
+  below).
 
 ### Library copies — a live 60-second read beside the database (recorded 2026-11-15 — healed 2026-11-16, MVP slice C16)
 
@@ -701,6 +705,8 @@ Earlier entries in this ledger use the names that were current when they healed 
 - **Different on purpose:** editions of one title in different states (one with a file, one without)
   can make the title meet contradicting conditions. Belief 3 leaves this unsolved by choice; treating
   editions separately is a later requirement.
+- **Superseded in part:** the automation preview and the Run Now check named here were removed in MVP
+  slice C13; the automation's check and its matches read the same answer.
 
 ### Provider capabilities — a table per capability, kept by each caller (recorded and healed 2026-11-16, MVP slice C9)
 
@@ -856,6 +862,86 @@ Earlier entries in this ledger use the names that were current when they healed 
   off and when something unexpected went wrong. A 404 that a
   caller takes as its answer (`notFoundIsAnswer`) is not a failure, so a delete of something already
   gone logs nothing.
+
+### May this task run here — three partial answers (recorded and healed 2026-12-06, MVP slice C13, #248)
+
+- **Departure:** north-star belief 8 says "Two ways of answering one question is a defect, however well
+  each works." Whether a task may run on a provider instance was answered three ways. Saving an automation
+  checked that Warden offers the task and the instance has it enabled, never that the instance declares
+  it, and checked nothing when the provider id was unknown. A run, the check and the preview checked
+  declared and enabled, never offered. Configuration listed declared and offered.
+- **How it misled:** a saved automation whose task Warden later stopped offering kept running, and an
+  automation for a provider that did not exist saved and failed later on the database's key.
+- **Healed by:** task availability answers once: a task may run when Warden offers it, the instance
+  declares it and the instance has it enabled. Saving and every run ask the same question and refuse with
+  which of the three fails; configuration lists the same offered tasks. A refused run is recorded as an
+  error run with the reason. The automation service and the executor receive the scope from the
+  container.
+
+### System jobs — their ids, names and work declared in several places (recorded and healed 2026-12-06, MVP slice C13, #248)
+
+- **Departure:** north-star belief 8 (one way of working). The startup seeder declared each system job's
+  task id, name and default schedule, and the system task runner chose each job's work by comparing the
+  task id with its own string literals, so a job could be declared without work or given work without
+  being declared.
+- **Healed by:** each system job is declared once, with its task id, the name the owner reads and its
+  default schedule. The seeder creates a missing job from that declaration and never changes a stored
+  job's schedule; the runner finds a job's work by the declared id, and the compiler refuses a declared
+  job without work. Who sets the schedule is still open: see "Refresh schedules" under Open.
+
+### An automation's last run — stored beside the run record (recorded and healed 2026-12-06, MVP slice C13, #248)
+
+- **Departure:** north-star belief 8: "Two ways of answering one question is a defect." An automation's
+  last run was answered twice: by a summary stored on the automation, written after each executed run
+  and rewritten at startup for a run cut off by a restart, and by the run record, which already held the
+  same status, item count and error.
+- **Healed by:** the last run is read from the run record: each automation's latest run that executed
+  (succeeded or failed), timed when it started, the time the Runs page shows. A skipped run, or one still
+  running, is not a last run. The summary columns are dropped (migration 0042). Nothing prunes runs; if
+  pruning arrives, an automation's last run goes with its record.
+
+### Schedules moved by the routes — a refused delete stopped a system job (recorded and healed 2026-12-06, MVP slice C13, #248)
+
+- **Departure:** north-star belief 7 says the owner can schedule any action and accepts what it does when
+  the run happens; a schedule that stops on its own, or runs for an automation that is gone, breaks that.
+  The HTTP routes and startup moved an automation's schedule beside the automation service's writes. The
+  delete route took the automation off the schedule before the service refused to delete a system job,
+  so a refused delete stopped a system job's schedule until Warden restarted.
+- **Healed by:** the automation service, the only writer of whether an automation is active, moves its
+  schedule: on save, enable, disable and delete, after the database write and after any refusal, and at
+  start (closing runs a previous stop left underway, then scheduling every active automation) and stop.
+  The routes and startup only call the service.
+
+### Gates in front of a run — sign-off, a count to confirm and two verdicts (recorded and healed 2026-12-06, MVP slice C13, #248)
+
+- **Departure:** north-star belief 6 says Warden "does not hold back actions, add manual steps or demand
+  fresh data to work around staleness", belief 7 that reviewing "is never required", and belief 8 that one
+  question gets one answer. Saving a destructive automation required ticking a confirmation of a counted
+  preview. Run Now re-read the library copy and counted before it could be confirmed, and could not be
+  confirmed until that read answered. A finding could be signed off per automation, and the check gave
+  separate verdicts for a scheduled run and for Run Now. Nothing raised the one kind of finding that
+  could be signed off, so that path was unreachable.
+- **Healed by:** a run acts on the copy as it stands. Saving a destructive automation asks nothing beyond
+  marking its task "Destructive". Run Now of a destructive task asks one confirmation, which names it
+  destructive, lists the reasons the row's check already holds that the run will be skipped with that
+  check's "As of" line, and can be confirmed at once; a non-destructive Run Now starts at once. The
+  check gives one answer: the findings that need a fix and the automation's own problems, either of which
+  stops a run on both triggers. Sign-off, its table (migration 0043), the builder's preview and Run Now's
+  count are gone.
+
+### A destructive run skipped for its size (recorded and healed 2026-12-06, MVP slice C13, #248)
+
+- **Departure:** north-star belief 7 says Warden "never decides for them whether an action may run because
+  of how much it would affect", and that it "warns well before the schedule reaches it when a destructive
+  action would affect a large share of the library, so the owner can review it." A destructive run that
+  would act on at least 20 titles and more than half of what it could act on was skipped, with the reason
+  recorded.
+- **Healed by:** the same threshold flags the run for review and never skips it. The automation's check
+  answers the large share beside its count, never among its problems, and the automation's row shows the
+  flag, stating the count once and opening the titles the run would act on. What a run could act on is
+  its own copies for Radarr or Sonarr, and the titles linked to it for a media server.
+- **Left on purpose:** Warden has no push channel, so the row flag is the warning: belief 7's "well before
+  the schedule reaches it" depends on the owner opening the Automations page before the run.
 
 ## Open
 
