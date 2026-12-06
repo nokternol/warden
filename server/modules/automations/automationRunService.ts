@@ -322,7 +322,6 @@ export class AutomationRunService {
       .select(RUN_COLUMNS)
       .from(automationRunItems)
       .innerJoin(automationRuns, eq(automationRunItems.runId, automationRuns.id))
-      .innerJoin(automations, eq(automationRuns.automationId, automations.id))
       .where(eq(automationRunItems.mediaItemId, mediaItemId))
       .orderBy(desc(automationRuns.ranAt), desc(automationRuns.id));
     return rows.map(rowToDto);

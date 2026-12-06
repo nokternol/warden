@@ -62,7 +62,7 @@ tables (`server/database/schema.ts:153,204`).
   (`automationService.ts`'s `assertMutable` check).
 - `DELETE /api/automations/:id` answers 409 while the automation's run is underway, asking the executor's
   in-flight guard as a second Run Now does ([`automations.procedures.ts`](ref:path:server/modules/automations/automations.procedures.ts)):
-  the delete would take the run's record with it while its task carries on. `DELETE /api/providers/:id` answers
+  the run's task would carry on acting for an automation the owner has already removed. `DELETE /api/providers/:id` answers
   409 the same way while any automation acting in the provider is running, since the provider's deletion
   deletes its automations.
 - `GET /api/automations` is filterable by `kind` (`automationService.list({ kind })`).

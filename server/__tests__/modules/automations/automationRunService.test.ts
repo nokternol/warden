@@ -341,6 +341,16 @@ describe('AutomationRunService', () => {
       expect(runs.map((r) => [r.id, r.automationName])).toEqual([[run.id, 'Nightly Cleanup']]);
     });
 
+    it("lists a deleted automation's run among the runs that targeted a title", async () => {
+      const { automation, automationService, run } = await runWithAnItem();
+      const [heat] = (await service.listRunItems(run.id)).data;
+
+      await automationService.delete(automation.id);
+
+      const runs = await service.listItemRuns(heat.mediaItemId as number);
+      expect(runs.map((r) => r.id)).toEqual([run.id]);
+    });
+
     it('keeps a run, with its run items, when its provider is deleted', async () => {
       const { provider, providerService, run } = await runWithAnItem();
 
