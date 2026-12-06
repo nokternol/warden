@@ -11,11 +11,8 @@ import { mockProcedure } from './contract';
  * `tests/`, so a story names its mocks rather than importing them.
  */
 const storyMocks: Record<string, RequestHandler[]> = {
-  /**
-   * The library's latest read counts 100 movies; a read started now (`fresh=true`) counts 214. A
-   * destructive Radarr task is offered, so Run Now asks for confirmation.
-   */
-  runNowStaleCopy: [
+  /** A destructive Radarr task is offered, so Run Now asks for confirmation. */
+  runNowDestructive: [
     mockProcedure(contract.providers.tasks, () => [
       {
         providerId: 1,
@@ -31,6 +28,39 @@ const storyMocks: Record<string, RequestHandler[]> = {
       },
     ]),
     mockProcedure(contract.automations.readiness, () => readiness(214)),
+  ],
+  /** One Radarr instance offering a non-destructive task and a destructive one. */
+  builderDestructiveTask: [
+    mockProcedure(contract.providers.list, () => [
+      {
+        id: 1,
+        type: 'RADARR',
+        name: 'Radarr Main',
+        url: 'http://localhost:7878/api/v3',
+        address: { scheme: 'http', machine: 'localhost', port: 7878 },
+        apiKey: '***',
+        settings: null,
+        isActive: true,
+        lastTest: null,
+        createdAt: '2024-01-01T00:00:00Z',
+        updatedAt: '2024-01-01T00:00:00Z',
+      },
+    ]),
+    mockProcedure(contract.providers.tasks, () => [
+      {
+        providerId: 1,
+        type: 'RADARR',
+        tasks: [
+          { id: 'unmonitorMovie', label: 'Unmonitor movie', destructive: false, enabled: true },
+          {
+            id: 'deleteMovieWithFiles',
+            label: 'Delete movie + files',
+            destructive: true,
+            enabled: true,
+          },
+        ],
+      },
+    ]),
   ],
 };
 

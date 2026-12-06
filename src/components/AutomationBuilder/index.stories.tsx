@@ -116,25 +116,23 @@ export const Populated: Story = () =>
     ]
   );
 
-const destructiveProviders = [makeProvider({ id: 1, name: 'Radarr Main' })];
-const destructiveAvailability: ProviderTaskAvailability[] = [
-  {
-    providerId: 1,
-    type: 'RADARR',
-    tasks: [
-      { id: 'unmonitorMovie', label: 'Unmonitor movie', destructive: false, enabled: true },
-      {
-        id: 'deleteMovieWithFiles',
-        label: 'Delete movie + files',
-        destructive: true,
-        enabled: true,
-      },
-    ],
-  },
-];
-
-/** "Delete movie + files" is marked Destructive; choosing it asks nothing more before saving. */
-export const DestructiveTask: Story = () => withData(destructiveProviders, destructiveAvailability);
+/**
+ * "Delete movie + files" is marked Destructive; choosing it asks nothing more before saving. Its
+ * providers and tasks are the `builderDestructiveTask` set in `tests/mocks/stories.ts`.
+ */
+export const DestructiveTask: Story = () => (
+  <SWRConfig value={{ provider: () => new Map() }}>
+    <div className="max-w-2xl p-6">
+      <AutomationBuilder
+        queries={queries}
+        onSubmit={() => {}}
+        onCancel={() => {}}
+        isSubmitting={false}
+      />
+    </div>
+  </SWRConfig>
+);
+DestructiveTask.meta = { mocks: 'builderDestructiveTask' };
 
 export const MultipleInstances: Story = () =>
   withData(

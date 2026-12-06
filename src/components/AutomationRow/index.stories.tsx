@@ -119,14 +119,14 @@ export const AutomationRowLastRunFailed: Story = () => (
 AutomationRowLastRunFailed.storyName = 'Last run failed (states the reason)';
 
 /**
- * Opening Run Now (the lightning icon) counts 214 movies from the library copy, and says how
- * current that copy is: Radarr 4K failed its last refresh. The answer is the `runNowStaleCopy` set
- * in `tests/mocks/stories.ts`.
+ * Run Now (the lightning icon) of a destructive task opens its confirmation at once: it names the
+ * task as destructive and says how current the row's check is (Radarr 4K failed its last refresh).
+ * The answers are the `runNowDestructive` set in `tests/mocks/stories.ts`.
  */
-export const AutomationRowRunNowStaleCopy: Story = () => (
+export const AutomationRowRunNowDestructive: Story = () => (
   <Frame>
     <AutomationRow automation={automation} onToggle={noop} onDelete={noop} onRun={resolves} />
   </Frame>
 );
-AutomationRowRunNowStaleCopy.storyName = 'Run Now states how current its count is (open it)';
-AutomationRowRunNowStaleCopy.meta = { mocks: 'runNowStaleCopy' };
+AutomationRowRunNowDestructive.storyName = 'Run Now confirms a destructive task at once (open it)';
+AutomationRowRunNowDestructive.meta = { mocks: 'runNowDestructive' };
