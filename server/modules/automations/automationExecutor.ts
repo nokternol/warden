@@ -116,6 +116,22 @@ export function largeShare({
   return { of: poolSize };
 }
 
+/** How many matches a page holds when the caller names no size. */
+const MATCHES_PAGE_SIZE = 100;
+
+/**
+ * Orders matches as a run's items are listed (`listRunItems`): by title as SQLite compares text,
+ * an untitled one first, then by copy, so the list reads the same before and after the run.
+ */
+function byTitleAsRunItems(a: AutomationMatch, b: AutomationMatch): number {
+  if (a.title !== b.title) {
+    if (a.title === null) return -1;
+    if (b.title === null) return 1;
+    return a.title < b.title ? -1 : 1;
+  }
+  return a.mediaItemId - b.mediaItemId;
+}
+
 /** A provider's data of one kind that a destructive run depends on. */
 interface Dependency {
   providerId: number;
@@ -454,10 +470,11 @@ export class AutomationExecutor {
    */
   async matches(
     automationId: number,
-    _page: { limit?: number; offset?: number }
+    { limit = MATCHES_PAGE_SIZE, offset = 0 }: { limit?: number; offset?: number }
   ): Promise<AutomationMatches> {
     const plan = await (await this.loadSaved(automationId)).plan();
-    return { data: plan.titles, total: plan.matchedCount };
+    const inOrder = [...plan.titles].sort(byTitleAsRunItems);
+    return { data: inOrder.slice(offset, offset + limit), total: plan.matchedCount };
   }
 
   /**

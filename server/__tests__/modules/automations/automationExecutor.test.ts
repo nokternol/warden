@@ -1570,6 +1570,25 @@ describe('AutomationExecutor', () => {
       ]);
       expect(matches.data.map(named)).toEqual(recorded.data.map(named));
     });
+
+    it('come a page at a time, in title order', async () => {
+      const { executor, automation } = await matchingAutomation([
+        createRadarrMovie({ id: 1, tmdbId: 101, title: 'Ronin' }),
+        createRadarrMovie({ id: 2, tmdbId: 102, title: 'Alien' }),
+        createRadarrMovie({ id: 3, tmdbId: 103, title: 'Heat' }),
+      ]);
+
+      const first = await executor.matches(automation.id, { limit: 2, offset: 0 });
+      const second = await executor.matches(automation.id, { limit: 2, offset: 2 });
+
+      expect([...first.data, ...second.data].map((m) => m.title)).toEqual([
+        'Alien',
+        'Heat',
+        'Ronin',
+      ]);
+      expect(first.data).toHaveLength(2);
+      expect([first.total, second.total]).toEqual([3, 3]);
+    });
   });
 
   // ─── Provider creation hoist ─────────────────────────────────────────────
