@@ -764,9 +764,8 @@ Earlier entries in this ledger use the names that were current when they healed 
   precedence it checks, so assembly registers nothing inline. Tests build pieces with test
   collaborators from one helper file. `ProviderFactory` and `MediaQueryEngine` are type-only exports,
   since nothing outside the container constructs them.
-- **Left on purpose:** the automation service's default for the scope declaration is the one remaining
-  constructor default on a collaborator; the scope declaration is being reframed as feature flags, which
-  decide how it is received. Recorded as Open below ("The scope declaration — reached three ways").
+- **Left on purpose:** the scope declaration is being reframed as feature flags, which decide how it is
+  received. Recorded as Open below ("The scope declaration — reached three ways").
 
 ### Facts — each service's facts described in about nine places (recorded and healed 2026-11-22, MVP slice C11)
 
@@ -940,10 +939,19 @@ Earlier entries in this ledger use the names that were current when they healed 
   answers the large share beside its count, never among its problems, and the automation's row shows the
   flag, stating the count once and opening the titles the run would act on. What a run could act on is
   its own copies for Radarr or Sonarr, and the titles linked to it for a media server.
-- **Left on purpose:** Warden has no push channel, so the row flag is the warning: belief 7's "well before
-  the schedule reaches it" depends on the owner opening the Automations page before the run.
+- **Still open:** the warning reaches the owner only on the Automations page. Recorded as Open below
+  ("A large-share warning only on the Automations page").
 
 ## Open
+
+### A large-share warning only on the Automations page (recorded 2026-12-06, MVP slice C13)
+
+- **Departure:** north-star belief 7 says Warden "warns well before the schedule reaches it when a
+  destructive action would affect a large share of the library, so the owner can review it." Warden has
+  no push channel, so the only warning is the flag on the automation's row
+  ([`src/components/AutomationRow/LargeShareFlag.tsx`](ref:path:src/components/AutomationRow/LargeShareFlag.tsx)).
+  A scheduled run acts unseen unless the owner opens the Automations page before it.
+- **Heals by:** a way for Warden to reach the owner outside the app, which no slice plans yet.
 
 ### The scope declaration — reached three ways (recorded 2026-11-21, MVP slice C8)
 

@@ -63,7 +63,7 @@ normalised record and its title's facts from the library cache.
 |---|---|---|
 | Media page (`browse` in [`media.procedures.ts`](ref:path:server/modules/media/media.procedures.ts)) | the URL filters as one included query | one row per selected title, placed and shown by its first `met` copy in the requested sort, or its first copy in that sort when `met` is empty; `sourceCount`/`sourceProviderIds` from all `copies` |
 | Query preview ([`mediaQueries.procedures.ts`](ref:path:server/modules/mediaQueries/mediaQueries.procedures.ts)) | the saved query's filters as one included query | the number of selected titles |
-| Run planning ([`automationExecutor.ts`](ref:path:server/modules/automations/automationExecutor.ts)) | the automation's included and excluded queries, over every active instance's copies | what the actuator acts on (below); the preview and the Run Now check count the same |
+| Run planning ([`automationExecutor.ts`](ref:path:server/modules/automations/automationExecutor.ts)) | the automation's included and excluded queries, over every active instance's copies | what the actuator acts on (below); the automation's check counts the same titles, and its matches list them |
 
 Each caller keeps the `records` of the `contentOf` read it evaluated, so every answer says how current
 the copy was (belief 6).
