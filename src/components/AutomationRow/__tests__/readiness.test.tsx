@@ -115,26 +115,40 @@ describe('RunCheck', () => {
     expect(onConfirm).toHaveBeenCalledWith(['f1']);
   });
 
-  it('says the run will be skipped, and why, when something needs a fix', () => {
+  it('lists the reasons the held check gives that the run will be skipped, and how current that check is', () => {
     render(
       <RunCheck
         {...props}
         onConfirm={() => {}}
         readiness={readiness({
-          schedule: 'blocked',
-          runNow: 'stops',
+          problems: ["Radarr instance 1, this automation's provider, is not an active provider"],
           blocks: {
-            needsFix: [
-              finding('data-incomplete', 'f2', "Watched filter's data has not finished loading"),
-            ],
+            needsFix: [finding('no-provider', 'f2', 'Watched filter needs a Tautulli provider')],
             awaitingSignOff: [],
             signedOff: [],
           },
+          records: [
+            {
+              providerId: 2,
+              provider: 'Radarr 4K',
+              kind: 'catalog',
+              refreshedAt: 1_794_800_000,
+              failedAt: 1_794_816_000,
+              error: 'Timed out',
+            },
+          ],
         })}
       />
     );
+
     expect(screen.getByText(/This run will be skipped/)).toBeInTheDocument();
-    expect(screen.getByText(/Watched filter's data has not finished loading/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/this automation's provider, is not an active provider/)
+    ).toBeInTheDocument();
+    expect(screen.getByText('Watched filter needs a Tautulli provider')).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'How current this is' })).toHaveTextContent(
+      "Radarr 4K's library failed to refresh"
+    );
   });
 
   it('states how many items a destructive task will affect', () => {
@@ -177,44 +191,6 @@ describe('Run Now on an automation row', () => {
     updatedAt: '2024-01-01T00:00:00Z',
   });
 
-  /** Answers the row's checks in turn: the first is the read at mount, the rest follow it. */
-  function answerChecks(
-    ...answers: Array<
-      'fail' | { count: number; wait?: number; records?: AutomationReadiness['records'] }
-    >
-  ) {
-    let call = 0;
-    server.use(
-      mockProcedure(contract.providers.tasks, () => [
-        {
-          providerId: 1,
-          type: 'RADARR',
-          tasks: [
-            { id: 'deleteMovieWithFiles', label: 'Delete movie', destructive: true, enabled: true },
-          ],
-        },
-      ])
-    );
-    server.use(
-      mockProcedure(contract.automations.readiness, async () => {
-        const answer = answers[Math.min(call++, answers.length - 1)];
-        if (answer === 'fail') throw new Error('unreachable');
-        if (answer.wait) await delay(answer.wait);
-        return readiness({ count: answer.count, records: answer.records ?? [] });
-      })
-    );
-    return () => call;
-  }
-
-  async function openRunNow(id: number, checksMade: () => number) {
-    const user = userEvent.setup();
-    render(<AutomationRow automation={automation(id)} onRun={vi.fn(async () => {})} />);
-    const button = screen.getByRole('button', { name: `Run Delete stale ${id} now` });
-    await waitFor(() => expect(button).toBeEnabled());
-    await waitFor(() => expect(checksMade()).toBe(1));
-    await user.click(button);
-  }
-
   it('confirms a destructive Run Now at once, naming the task, without reading the check again', async () => {
     let checksMade = 0;
     server.use(
@@ -246,26 +222,5 @@ describe('Run Now on an automation row', () => {
     expect(checksMade).toBe(1);
     await user.click(screen.getByRole('button', { name: 'Run now' }));
     expect(onRun).toHaveBeenCalledTimes(1);
-  });
-
-  it('says how current its count is, naming a provider that failed its last refresh', async () => {
-    const checksMade = answerChecks({
-      count: 214,
-      records: [
-        {
-          providerId: 2,
-          provider: 'Radarr 4K',
-          kind: 'catalog',
-          refreshedAt: 1_794_800_000,
-          failedAt: 1_794_816_000,
-          error: 'Timed out',
-        },
-      ],
-    });
-    await openRunNow(104, checksMade);
-
-    expect(await screen.findByRole('status', { name: 'How current this is' })).toHaveTextContent(
-      "Radarr 4K's library failed to refresh"
-    );
   });
 });

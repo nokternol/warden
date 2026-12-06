@@ -28,10 +28,10 @@ export default function RunCheck({
 }) {
   const awaiting = readiness?.blocks.awaitingSignOff ?? [];
   const asks = readiness?.runNow === 'asks';
-  const stops = readiness?.runNow === 'stops';
   const reasons = readiness
     ? [...readiness.problems, ...readiness.blocks.needsFix.map((f) => f.message)]
     : [];
+  const stops = reasons.length > 0;
   const radius = blastRadius({
     data:
       readiness && readiness.count !== null

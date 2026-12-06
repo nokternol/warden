@@ -96,16 +96,29 @@ export const RunCheckAsks: Story = () => (
   </Frame>
 );
 
-export const RunCheckStops: Story = () => (
+/**
+ * The row's check already says the run will be skipped: the confirmation lists why, with how
+ * current that check is.
+ */
+export const RunConfirmationSkipped: Story = () => (
   <Frame>
     <RunCheck
       readiness={readiness({
-        schedule: 'blocked',
-        runNow: 'stops',
+        problems: ["Radarr instance 1, this automation's provider, is not an active provider"],
         blocks: { needsFix: [unsupplied], awaitingSignOff: [], signedOff: [] },
+        records: [
+          {
+            providerId: 2,
+            provider: 'Radarr 4K',
+            kind: 'catalog',
+            refreshedAt: 1_794_800_000,
+            failedAt: 1_794_816_000,
+            error: 'Timed out',
+          },
+        ],
       })}
-      taskLabel="Unmonitor movie"
-      destructive={false}
+      taskLabel="Delete movie + files"
+      destructive
       onConfirm={noop}
       onCancel={noop}
       onRetry={noop}
