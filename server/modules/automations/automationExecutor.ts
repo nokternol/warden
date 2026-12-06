@@ -92,7 +92,7 @@ interface RunPlan {
   records: RefreshRecord[];
 }
 
-/** Below this many titles a destructive run is small enough to be its own limit. */
+/** Below this many titles a destructive run is never a large share. */
 const LARGE_SHARE_MIN_TITLES = 20;
 
 /**
@@ -108,20 +108,6 @@ export function largeShare({
   if (!task.destructive || matchedCount < LARGE_SHARE_MIN_TITLES) return undefined;
   if (matchedCount * 2 <= poolSize) return undefined;
   return { of: poolSize };
-}
-
-/** A large share as a sentence for the check. */
-export function excessiveReach(
-  plan: Pick<RunPlan, 'task' | 'matchedCount' | 'poolSize'>
-): string | undefined {
-  const share = largeShare(plan);
-  if (!share) return undefined;
-  return `Not run: this would act on ${plan.matchedCount} of ${share.of} titles, more than half the library. Narrow its queries if that is intended.`;
-}
-
-/** Why a planned run will not act, one line per reason; empty when it will. */
-function whyPlanWontRun(plan: Pick<RunPlan, 'task' | 'matchedCount' | 'poolSize' | 'unrefreshed'>) {
-  return [...plan.unrefreshed, excessiveReach(plan)].filter((r): r is string => r !== undefined);
 }
 
 /** A provider's data of one kind that a destructive run depends on. */
@@ -428,8 +414,8 @@ export class AutomationExecutor {
   }
 
   /**
-   * The automation's check: why a run will not act, if it won't, and how many items it would act
-   * on, before anything runs. The findings are answered even when counting the targets fails. The count comes from the library copy as the
+   * The automation's check: why a run will not act, if it won't, how many items it would act on,
+   * and whether that is a large share to flag for review, before anything runs. The findings are answered even when counting the targets fails. The count comes from the library copy as the
    * cache holds it, the same copy a run acts on.
    */
   async readiness(automationId: number): Promise<AutomationReadiness> {
@@ -443,8 +429,8 @@ export class AutomationExecutor {
     const counted = await this.planRun(automation.taskId, providerSettings, queries).then(
       (plan) => {
         // A run skipped after planning says why here too, so the check gives every reason.
-        problems.push(...whyPlanWontRun(plan));
-        return { count: plan.matchedCount, records: plan.records };
+        problems.push(...plan.unrefreshed);
+        return { count: plan.matchedCount, largeShare: largeShare(plan), records: plan.records };
       },
       async (err: unknown) => ({
         count: null,

@@ -8,11 +8,7 @@ import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { DomainEventBus, type DomainEvents } from '@server/kernel/eventBus';
 import logger from '@server/kernel/logger';
-import {
-  AutomationExecutor,
-  excessiveReach,
-  largeShare,
-} from '@server/modules/automations/automationExecutor';
+import { AutomationExecutor, largeShare } from '@server/modules/automations/automationExecutor';
 import { AutomationRunService } from '@server/modules/automations/automationRunService';
 import { AutomationService } from '@server/modules/automations/automationService';
 import type { Filter } from '@server/modules/media/ruleRegistry';
@@ -400,13 +396,13 @@ describe('AutomationExecutor — invalid automations', () => {
       expect(deletes).toBe(40);
     });
 
-    it('tells Run Now beforehand that a run over most of a library will be skipped', async () => {
+    it("flags a destructive run over a large share for review on its check, not as a reason it won't act", async () => {
       server.use(http.get(`${RADARR_URL}/api/v3/movie`, () => HttpResponse.json(movies(40))));
       const automation = await destructiveAutomation();
 
       const readiness = await executor.readiness(automation.id);
 
-      expect(readiness.problems).toEqual([expect.stringMatching(/40 of 40 titles/)]);
+      expect(readiness).toMatchObject({ largeShare: { of: 40 }, count: 40, problems: [] });
     });
 
     it('tells Run Now how current the copy it counted from is', async () => {
@@ -485,13 +481,6 @@ describe('AutomationExecutor — invalid automations', () => {
       expect(largeShare({ task, matchedCount: 80, poolSize: 80 })).toEqual({ of: 80 });
       expect(largeShare({ task, matchedCount: 40, poolSize: 80 })).toBeUndefined();
       expect(largeShare({ task, matchedCount: 10, poolSize: 10 })).toBeUndefined();
-    });
-
-    it('judges reach on what the run would act on, against what it could', () => {
-      const task = { destructive: true } as never;
-      expect(excessiveReach({ task, matchedCount: 80, poolSize: 80 })).toMatch(/80 of 80 titles/);
-      expect(excessiveReach({ task, matchedCount: 40, poolSize: 80 })).toBeUndefined();
-      expect(excessiveReach({ task, matchedCount: 10, poolSize: 10 })).toBeUndefined();
     });
 
     it('loads each query it targets once per run', async () => {

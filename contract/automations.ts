@@ -51,7 +51,8 @@ export type CreateAutomationInput = z.input<typeof CreateAutomationInputSchema>;
 
 /**
  * Why a run of the automation will not act, ahead of it, and what it would act on. A run on
- * either trigger is skipped while `needsFix` or `problems` holds anything.
+ * either trigger is skipped while `needsFix` or `problems` holds anything. A `largeShare` flag
+ * never stops a run: it is for the owner to review.
  */
 const AutomationReadinessSchema = z.object({
   /** Filter findings that stop the automation until fixed, each saying what clears it. */
@@ -61,6 +62,8 @@ const AutomationReadinessSchema = z.object({
   /** How many items a run would hand the task now; null when the count failed. */
   count: z.number().int().nonnegative().nullable(),
   countError: z.string().optional(),
+  /** Set when a destructive run would act on a large share of the `of` titles its provider can act on. */
+  largeShare: z.object({ of: z.number().int().positive() }).optional(),
   contentType: ContentTypeSchema,
   /** The refresh records of the copy the count comes from. */
   records: z.array(RefreshRecordSchema),
