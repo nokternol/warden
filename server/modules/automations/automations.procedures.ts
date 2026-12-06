@@ -30,10 +30,6 @@ export function createAutomationProcedures(
       return null;
     }),
 
-    preview: api.automations.preview.handler(async ({ input }) =>
-      automationExecutor.preview(input)
-    ),
-
     run: api.automations.run.handler(async ({ input }) => {
       await automationService.getById(input.id);
       if (automationExecutor.isRunning(input.id)) {

@@ -1,4 +1,4 @@
-import type { AutomationPreview, AutomationReadiness } from '@contract/automations';
+import type { AutomationReadiness } from '@contract/automations';
 import { type RefreshRecord, freshnessOf } from '@contract/media';
 import { type ReadinessFinding, instanceName } from '@contract/readiness';
 import {
@@ -486,28 +486,6 @@ export class AutomationExecutor {
       problems,
       contentType: contentTypeOf(queries),
       ...counted,
-    };
-  }
-
-  /**
-   * What an unsaved automation would act on if it ran now: the same plan a run makes, counted
-   * as the run counts what it acts on, without running the task.
-   */
-  async preview(draft: {
-    providerId: number;
-    taskId: string;
-    queries: TargetingQuery[];
-  }): Promise<AutomationPreview> {
-    const providerSettings = await this.providerSettingsService.findById(draft.providerId);
-    const plan = await this.planRun(
-      draft.taskId,
-      providerSettings,
-      await this.loadQueries(draft.queries)
-    );
-    return {
-      count: plan.matchedCount,
-      contentType: plan.targets.contentType,
-      records: plan.records,
     };
   }
 
