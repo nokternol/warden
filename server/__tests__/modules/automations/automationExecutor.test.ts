@@ -1816,26 +1816,29 @@ describe('non-source actuators — id translation through the identity graph', (
     server.resetHandlers();
   });
 
-  /** A pooled owning-source stand-in: three Radarr movies from one instance. */
-  function fakeMovieSources(radarrProviderId: number) {
+  /** A pooled owning-source stand-in: Radarr movies 1 to `count` (three by default) from one instance. */
+  function fakeMovieSources(radarrProviderId: number, count = 3) {
     return libraryCacheHolding([
       {
         providerId: radarrProviderId,
-        rows: [1, 2, 3].map((n) =>
+        rows: Array.from({ length: count }, (_, i) => i + 1).map((n) =>
           createRadarrMovie({ id: n, tmdbId: n * 100, title: `Movie ${n}` })
         ),
       },
     ]);
   }
 
-  async function seedIdentityGraph(radarrProviderId: number) {
+  /**
+   * Movie n gets the n-th Plex rating key, or none where it is null. By default movies 1 and 2
+   * are stamped with Plex rating keys and movie 3 is not.
+   */
+  async function seedIdentityGraph(
+    radarrProviderId: number,
+    plexRatingKeys: Array<string | null> = ['rk-1', 'rk-2', null]
+  ) {
     const db = getDb();
-    // movies 1 and 2 are stamped with Plex rating keys; movie 3 is not.
-    for (const [externalId, plexRatingKey] of [
-      [1, 'rk-1'],
-      [2, 'rk-2'],
-      [3, null],
-    ] as Array<[number, string | null]>) {
+    for (const [index, plexRatingKey] of plexRatingKeys.entries()) {
+      const externalId = index + 1;
       const [{ id: identityId }] = await db
         .insert(mediaIdentity)
         .values({
@@ -2023,6 +2026,39 @@ describe('non-source actuators — id translation through the identity graph', (
     const readiness = await executor.readiness(automation.id);
 
     expect(readiness).toMatchObject({ count: 2, contentType: 'movie' }); // movie 3 has no Plex key
+  });
+
+  it('counts a large share against the titles linked to the media server', async () => {
+    const db = getDb();
+    const radarrProv = await seedRadarrProvider(providerSettingsService);
+    const plexProv = await seedPlexProvider();
+    const linked = Array.from({ length: 25 }, (_, i) => `rk-${i + 1}`);
+    const unlinked = Array.from({ length: 25 }, () => null);
+    await seedIdentityGraph(radarrProv.id, [...linked, ...unlinked]);
+    const plexInstance = new PlexProvider(
+      { name: 'Test Plex', url: 'http://localhost:32400', apiKey: 'plex-token', settings: {} },
+      mockConnectionLogger
+    );
+    const executor = new AutomationExecutor({
+      ...executorCollaborators(),
+      automationService,
+      automationRunService: new AutomationRunService({ db }),
+      providerSettingsService,
+      mediaQueryService,
+      filterReadiness: filterReadinessOver(getDb()),
+      providerFactory: { create: () => plexInstance },
+      libraryCache: fakeMovieSources(radarrProv.id, 50),
+    });
+    const query = await seedMediaQuery(mediaQueryService);
+    const automation = await seedAutomation(automationService, {
+      queryId: query.id,
+      providerId: plexProv.id,
+      taskId: 'deleteFromLibrary',
+    });
+
+    const readiness = await executor.readiness(automation.id);
+
+    expect(readiness.largeShare).toEqual({ of: 25 });
   });
 
   it('Tautulli rides the Plex addressing space end to end', async () => {
