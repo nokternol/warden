@@ -13,7 +13,7 @@ import { relativeTime, safeHumanSchedule } from '@app/lib/utils/time';
 import { Power, PowerOff, Trash2, Zap } from 'lucide-react';
 import { useState } from 'react';
 import ReadinessBlocks from './ReadinessBlocks';
-import RunCheck from './RunCheck';
+import RunConfirmation from './RunConfirmation';
 
 const RUN_FEEDBACK_DISMISS_MS = 2000;
 
@@ -277,15 +277,13 @@ function Root({
             )}
 
             {confirming === 'run' && (
-              <RunCheck
+              <RunConfirmation
                 readiness={readiness.data}
                 taskLabel={taskLabel}
-                destructive={needsRunConfirmation}
                 onConfirm={(consentedFindings) => {
                   void run(consentedFindings).then(() => readiness.mutate());
                 }}
                 onCancel={() => setConfirming(null)}
-                onRetry={() => void readiness.mutate()}
               />
             )}
 

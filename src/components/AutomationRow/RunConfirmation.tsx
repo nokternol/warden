@@ -1,57 +1,35 @@
 import AsOfLine from '@app/components/AsOfLine';
 import Button from '@app/components/Button';
-import { blastRadius } from '@app/lib/blastRadius';
 import type { AutomationReadiness } from '@contract/automations';
 
 /**
- * What a Run Now would do, asked before it runs: findings awaiting sign-off to proceed past for
- * this run only, problems that will skip it, and how many items a destructive task will affect.
- * A count that failed is said, but does not hide the findings or stop the run being started.
+ * The confirmation a Run Now of a destructive task asks for. It names the task as destructive and
+ * lists the reasons the row's check already holds that the run will be skipped, with how current
+ * that check is. It reads nothing itself and can be confirmed at once, whether or not the row's
+ * check has answered: the run decides on the copy as it stands and records any skip.
  */
-export default function RunCheck({
+export default function RunConfirmation({
   readiness,
-  failed,
   taskLabel,
-  destructive,
   onConfirm,
   onCancel,
-  onRetry,
 }: {
+  /** The check the row already holds; absent until it answers. */
   readiness?: AutomationReadiness;
-  /** The readiness check itself could not be read. */
-  failed?: boolean;
   taskLabel: string;
-  destructive: boolean;
   onConfirm: (consentedFindings: string[]) => void;
   onCancel: () => void;
-  onRetry: () => void;
 }) {
   const awaiting = readiness?.blocks.awaitingSignOff ?? [];
   const asks = readiness?.runNow === 'asks';
   const reasons = readiness
     ? [...readiness.problems, ...readiness.blocks.needsFix.map((f) => f.message)]
     : [];
-  const stops = reasons.length > 0;
-  const radius = blastRadius({
-    data:
-      readiness && readiness.count !== null
-        ? {
-            count: readiness.count,
-            contentType: readiness.contentType,
-            records: readiness.records,
-          }
-        : undefined,
-    error: readiness?.countError !== undefined ? new Error(readiness.countError) : undefined,
-  });
 
   return (
     <div className="mt-3 lg:col-span-full space-y-2 rounded border border-warning/40 bg-warning/10 px-3 py-2.5">
-      {!readiness && (
-        <p className="text-sm text-text-primary">
-          {failed ? "Couldn't check this automation." : 'Checking this automation…'}
-        </p>
-      )}
-      {stops && (
+      <p className="text-sm text-text-primary">{taskLabel} is destructive.</p>
+      {reasons.length > 0 && (
         <div className="text-sm text-text-primary">
           <p>This run will be skipped:</p>
           <ul className="list-disc pl-5">
@@ -78,25 +56,14 @@ export default function RunCheck({
           </p>
         </div>
       )}
-      {destructive && <p className="text-sm text-text-primary">{taskLabel} is destructive.</p>}
-      {readiness && !stops && destructive && (
-        <p className="text-sm text-text-primary">
-          {radius.state === 'counted' ? `${taskLabel} ${radius.phrase}.` : radius.phrase}
-        </p>
-      )}
       {readiness && <AsOfLine records={readiness.records} />}
       <div className="flex flex-wrap gap-2">
-        {(failed || (readiness && radius.state === 'failed')) && (
-          <Button type="button" variant="secondary" size="sm" onClick={onRetry}>
-            {readiness ? 'Retry count' : 'Retry'}
-          </Button>
-        )}
         <Button type="button" variant="secondary" size="sm" onClick={onCancel}>
           Cancel
         </Button>
         <Button
           type="button"
-          variant={destructive ? 'danger' : 'primary'}
+          variant="danger"
           size="sm"
           onClick={() => onConfirm(asks ? awaiting.map((f) => f.id) : [])}
         >

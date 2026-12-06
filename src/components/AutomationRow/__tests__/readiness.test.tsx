@@ -9,7 +9,7 @@ import { server } from '@tests/mocks/server';
 import { delay } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import ReadinessBlocks from '../ReadinessBlocks';
-import RunCheck from '../RunCheck';
+import RunConfirmation from '../RunConfirmation';
 import AutomationRow from '../index';
 
 const finding = (
@@ -83,18 +83,16 @@ describe('ReadinessBlocks', () => {
   });
 });
 
-describe('RunCheck', () => {
+describe('RunConfirmation', () => {
   const props = {
     taskLabel: 'Delete movie + files',
-    destructive: true,
     onCancel: () => {},
-    onRetry: () => {},
   };
 
   it('asks before running past a finding awaiting sign-off, and proceeds with consent to it', async () => {
     const onConfirm = vi.fn();
     render(
-      <RunCheck
+      <RunConfirmation
         {...props}
         onConfirm={onConfirm}
         readiness={readiness({
@@ -117,7 +115,7 @@ describe('RunCheck', () => {
 
   it('lists the reasons the held check gives that the run will be skipped, and how current that check is', () => {
     render(
-      <RunCheck
+      <RunConfirmation
         {...props}
         onConfirm={() => {}}
         readiness={readiness({
@@ -149,30 +147,6 @@ describe('RunCheck', () => {
     expect(screen.getByRole('status', { name: 'How current this is' })).toHaveTextContent(
       "Radarr 4K's library failed to refresh"
     );
-  });
-
-  it('states how many items a destructive task will affect', () => {
-    render(<RunCheck {...props} onConfirm={() => {}} readiness={readiness({})} />);
-    expect(screen.getByText('Delete movie + files will affect 214 movies.')).toBeInTheDocument();
-  });
-
-  it('says a failed count and offers a retry, without stopping the run being started', async () => {
-    const onConfirm = vi.fn();
-    const onRetry = vi.fn();
-    render(
-      <RunCheck
-        {...props}
-        onConfirm={onConfirm}
-        onRetry={onRetry}
-        readiness={readiness({ count: null, countError: 'Radarr could not be reached' })}
-      />
-    );
-    expect(screen.getByText(/Couldn't count the affected items/)).toBeInTheDocument();
-    const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Retry count' }));
-    expect(onRetry).toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Run now' }));
-    expect(onConfirm).toHaveBeenCalledWith([]);
   });
 });
 

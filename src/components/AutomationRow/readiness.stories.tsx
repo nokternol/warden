@@ -6,7 +6,7 @@ import {
 } from '@contract/readiness';
 import type { Story } from '@ladle/react';
 import ReadinessBlocks from './ReadinessBlocks';
-import RunCheck from './RunCheck';
+import RunConfirmation from './RunConfirmation';
 
 const finding = (description: FindingDescription): ReadinessFinding => ({
   id: JSON.stringify(description),
@@ -66,32 +66,17 @@ export const BlocksAutomationProblem: Story = () => (
   </Frame>
 );
 
-export const RunCheckCounted: Story = () => (
+export const RunConfirmationAsks: Story = () => (
   <Frame>
-    <RunCheck
-      readiness={readiness({})}
-      taskLabel="Delete movie + files"
-      destructive
-      onConfirm={noop}
-      onCancel={noop}
-      onRetry={noop}
-    />
-  </Frame>
-);
-
-export const RunCheckAsks: Story = () => (
-  <Frame>
-    <RunCheck
+    <RunConfirmation
       readiness={readiness({
         schedule: 'blocked',
         runNow: 'asks',
         blocks: { needsFix: [], awaitingSignOff: [noData], signedOff: [] },
       })}
       taskLabel="Delete movie + files"
-      destructive
       onConfirm={noop}
       onCancel={noop}
-      onRetry={noop}
     />
   </Frame>
 );
@@ -102,7 +87,7 @@ export const RunCheckAsks: Story = () => (
  */
 export const RunConfirmationSkipped: Story = () => (
   <Frame>
-    <RunCheck
+    <RunConfirmation
       readiness={readiness({
         problems: ["Radarr instance 1, this automation's provider, is not an active provider"],
         blocks: { needsFix: [unsupplied], awaitingSignOff: [], signedOff: [] },
@@ -118,23 +103,8 @@ export const RunConfirmationSkipped: Story = () => (
         ],
       })}
       taskLabel="Delete movie + files"
-      destructive
       onConfirm={noop}
       onCancel={noop}
-      onRetry={noop}
-    />
-  </Frame>
-);
-
-export const RunCheckCountFailed: Story = () => (
-  <Frame>
-    <RunCheck
-      readiness={readiness({ count: null, countError: 'Radarr could not be reached' })}
-      taskLabel="Delete movie + files"
-      destructive
-      onConfirm={noop}
-      onCancel={noop}
-      onRetry={noop}
     />
   </Frame>
 );
@@ -143,28 +113,8 @@ export const RunCheckCountFailed: Story = () => (
  * Run Now of a destructive task before the row's check has answered: it names the task as
  * destructive and can be confirmed at once.
  */
-export const RunConfirmation: Story = () => (
+export const RunConfirmationUnanswered: Story = () => (
   <Frame>
-    <RunCheck
-      taskLabel="Delete movie + files"
-      destructive
-      onConfirm={noop}
-      onCancel={noop}
-      onRetry={noop}
-    />
-  </Frame>
-);
-
-/** The check started at open failed: no earlier count is shown, only the failure and Retry. */
-export const RunCheckCheckFailed: Story = () => (
-  <Frame>
-    <RunCheck
-      failed
-      taskLabel="Delete movie + files"
-      destructive
-      onConfirm={noop}
-      onCancel={noop}
-      onRetry={noop}
-    />
+    <RunConfirmation taskLabel="Delete movie + files" onConfirm={noop} onCancel={noop} />
   </Frame>
 );
