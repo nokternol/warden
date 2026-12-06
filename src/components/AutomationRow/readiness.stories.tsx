@@ -8,6 +8,7 @@ import type { Story } from '@ladle/react';
 import LargeShareFlag from './LargeShareFlag';
 import ReadinessBlocks from './ReadinessBlocks';
 import RunConfirmation from './RunConfirmation';
+import WouldActOn from './WouldActOn';
 
 const finding = (description: FindingDescription): ReadinessFinding => ({
   id: JSON.stringify(description),
@@ -60,7 +61,9 @@ export const BlocksAutomationProblem: Story = () => (
 /** A destructive run would act on most of what its provider can act on: flagged, never stopped. */
 export const LargeShareFlagged: Story = () => (
   <Frame>
-    <LargeShareFlag count={30} of={40} />
+    <LargeShareFlag>
+      <WouldActOn automationId={1} count={30} of={40} />
+    </LargeShareFlag>
   </Frame>
 );
 

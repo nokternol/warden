@@ -263,12 +263,19 @@ function Root({
         <tr className={table.detailRow}>
           <td colSpan={AUTOMATION_COLUMNS.length} className={table.detailCell}>
             {readiness.data && <ReadinessBlocks readiness={readiness.data} />}
-            {readiness.data && readiness.data.count !== null && (
-              <WouldActOn automationId={automation.id} count={readiness.data.count} />
-            )}
-            {readiness.data?.largeShare && readiness.data.count !== null && (
-              <LargeShareFlag count={readiness.data.count} of={readiness.data.largeShare.of} />
-            )}
+            {readiness.data &&
+              readiness.data.count !== null &&
+              (readiness.data.largeShare ? (
+                <LargeShareFlag>
+                  <WouldActOn
+                    automationId={automation.id}
+                    count={readiness.data.count}
+                    of={readiness.data.largeShare.of}
+                  />
+                </LargeShareFlag>
+              ) : (
+                <WouldActOn automationId={automation.id} count={readiness.data.count} />
+              ))}
 
             {confirming === 'run' && (
               <RunConfirmation

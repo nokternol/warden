@@ -1,10 +1,11 @@
 import Badge from '@app/components/Badge';
 
 /**
- * A destructive automation's large share, flagged for the owner to review under its row: how many
- * titles a run would act on, of how many its provider can act on. A flag never stops a run.
+ * A destructive automation's large share, flagged for the owner to review under its row, around
+ * the row's statement of how many titles a run would act on, of how many its provider can act on.
+ * A flag never stops a run.
  */
-export default function LargeShareFlag({ count, of }: { count: number; of: number }) {
+export default function LargeShareFlag({ children }: { children: React.ReactNode }) {
   return (
     <section
       aria-label="Flagged for review"
@@ -13,9 +14,7 @@ export default function LargeShareFlag({ count, of }: { count: number; of: numbe
       <Badge variant="warning" size="sm">
         Flagged for review
       </Badge>
-      <p className="text-sm text-text-primary">
-        Would act on {count} of {of} titles, more than half the library.
-      </p>
+      {children}
     </section>
   );
 }

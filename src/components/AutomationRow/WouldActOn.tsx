@@ -4,12 +4,19 @@ import { useState } from 'react';
 
 /**
  * How many titles an automation's run would act on now, from the row's check, opening in one step
- * to the titles themselves.
+ * to the titles themselves. A large share the check flags is stated in the same sentence, so the
+ * count is said once.
  */
 export default function WouldActOn({
   automationId,
   count,
-}: { automationId: number; count: number }) {
+  of,
+}: {
+  automationId: number;
+  count: number;
+  /** What a large share is of, when the check flags one. */
+  of?: number;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <div className="mt-3 space-y-2">
@@ -19,7 +26,9 @@ export default function WouldActOn({
         onClick={() => setOpen(!open)}
         className="text-sm text-text-primary underline underline-offset-2 hover:text-text-secondary"
       >
-        Would act on {count} {count === 1 ? 'title' : 'titles'}
+        {of === undefined
+          ? `Would act on ${count} ${count === 1 ? 'title' : 'titles'}`
+          : `Would act on ${count} of ${of} titles, more than half the library.`}
       </button>
       {open && <Matches automationId={automationId} />}
     </div>

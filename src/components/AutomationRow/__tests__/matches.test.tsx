@@ -1,7 +1,7 @@
 import type { AutomationDto } from '@app/hooks/useAutomations';
 import type { AutomationReadiness } from '@contract/automations';
 import { contract } from '@contract/index';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { mockProcedure } from '@tests/mocks/contract';
 import { server } from '@tests/mocks/server';
@@ -68,5 +68,20 @@ describe('What an automation would act on now, on its row', () => {
 
     const titles = await screen.findAllByRole('listitem');
     expect(titles.map((t) => t.textContent)).toEqual(['Alien1979', 'Heat1995']);
+  });
+
+  it('states a flagged count once, and the flag opens the titles', async () => {
+    server.use(
+      mockProcedure(contract.automations.readiness, () =>
+        readiness({ count: 30, largeShare: { of: 40 } })
+      )
+    );
+    const user = userEvent.setup();
+    row(703);
+
+    const flag = await screen.findByRole('region', { name: 'Flagged for review' });
+    expect(screen.getAllByText(/Would act on 30/)).toHaveLength(1);
+    await user.click(within(flag).getByRole('button', { name: /Would act on 30 of 40 titles/ }));
+    expect(await screen.findByText('Brazil')).toBeInTheDocument();
   });
 });
