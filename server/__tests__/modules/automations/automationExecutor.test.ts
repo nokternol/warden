@@ -30,7 +30,11 @@ import {
   TautulliProvider,
 } from '@server/modules/providers';
 import type { ProviderConfig } from '@server/modules/providers/connections/baseProviderConnection';
-import { executorCollaborators, providerSettingsCollaborators } from '@tests/helpers/collaborators';
+import {
+  automationServiceCollaborators,
+  executorCollaborators,
+  providerSettingsCollaborators,
+} from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
 import { seedFacts } from '@tests/helpers/library';
 import { libraryCacheHolding, libraryCacheOver } from '@tests/helpers/library';
@@ -202,7 +206,7 @@ describe('AutomationExecutor', () => {
   beforeEach(async () => {
     await initializeDatabase(testConfig);
     const db = getDb();
-    automationService = new AutomationService({ db });
+    automationService = new AutomationService({ ...automationServiceCollaborators(), db });
     providerSettingsService = new ProviderSettingsService({
       ...providerSettingsCollaborators(),
       db,
@@ -1775,7 +1779,7 @@ describe('non-source actuators — id translation through the identity graph', (
   beforeEach(async () => {
     await initializeDatabase(testConfig);
     const db = getDb();
-    automationService = new AutomationService({ db });
+    automationService = new AutomationService({ ...automationServiceCollaborators(), db });
     providerSettingsService = new ProviderSettingsService({
       ...providerSettingsCollaborators(),
       db,
@@ -2197,7 +2201,7 @@ describe('task parameters — stored on the automation, threaded into run', () =
   beforeEach(async () => {
     await initializeDatabase(testConfig);
     const db = getDb();
-    automationService = new AutomationService({ db });
+    automationService = new AutomationService({ ...automationServiceCollaborators(), db });
     providerSettingsService = new ProviderSettingsService({
       ...providerSettingsCollaborators(),
       db,

@@ -21,7 +21,11 @@ import { ProviderSettingsService } from '@server/modules/providers';
  *
  * Run: vitest run --project server
  */
-import { executorCollaborators, providerSettingsCollaborators } from '@tests/helpers/collaborators';
+import {
+  automationServiceCollaborators,
+  executorCollaborators,
+  providerSettingsCollaborators,
+} from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
 import { libraryCacheHolding, libraryCacheOver } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
@@ -56,7 +60,7 @@ describe('AutomationExecutor — invalid automations', () => {
   beforeEach(async () => {
     await initializeDatabase(testConfig);
     const db = getDb();
-    automationService = new AutomationService({ db });
+    automationService = new AutomationService({ ...automationServiceCollaborators(), db });
     providerSettingsService = new ProviderSettingsService({
       ...providerSettingsCollaborators(),
       db,

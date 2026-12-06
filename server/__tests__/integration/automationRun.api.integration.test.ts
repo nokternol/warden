@@ -15,7 +15,10 @@ import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryServic
 import { ProviderSettingsService } from '@server/modules/providers';
 import { createMockConfig } from '@tests/factories';
 import { createApiClient } from '@tests/helpers/api';
-import { providerSettingsCollaborators } from '@tests/helpers/collaborators';
+import {
+  automationServiceCollaborators,
+  providerSettingsCollaborators,
+} from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import express, { type Express } from 'express';
@@ -145,7 +148,10 @@ describe('POST /api/automations/:id/run — Phase 3', () => {
       contentType: 'movie',
       filters: [],
     });
-    const automation = await new AutomationService({ db }).create({
+    const automation = await new AutomationService({
+      ...automationServiceCollaborators(),
+      db,
+    }).create({
       name: 'Invalid',
       queries: [{ queryId: query.id, role: 'include' }],
       providerId: provider.id,

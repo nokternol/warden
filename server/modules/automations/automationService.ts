@@ -14,7 +14,16 @@ import {
 } from '../../database/schema';
 import type { DrizzleDb } from '../../kernel/db';
 import { ForbiddenError, NotFoundError, ValidationError } from '../../kernel/errors';
-import { ADDRESS_COLUMN_BY_TYPE, contentTypeOfSourceType, readEnabledTaskIds } from '../providers';
+import { getChildLogger } from '../../kernel/logger';
+import {
+  ADDRESS_COLUMN_BY_TYPE,
+  type IProviderFactory,
+  contentTypeOfSourceType,
+  isMediaActuator,
+  readEnabledTaskIds,
+} from '../providers';
+
+const log = getChildLogger('AutomationService');
 
 export interface AutomationQueryDraft {
   queryId: number;
@@ -125,10 +134,16 @@ function rowToDto(
 export class AutomationService {
   private readonly db: DrizzleDb;
   private readonly scope: Scope;
+  private readonly providerFactory: IProviderFactory;
 
   /** `scope` is the scope declaration create() checks a task against; the cradle supplies it. */
-  constructor({ db, scope: declared = scope }: { db: DrizzleDb; scope?: Scope }) {
+  constructor({
+    db,
+    providerFactory,
+    scope: declared = scope,
+  }: { db: DrizzleDb; providerFactory: IProviderFactory; scope?: Scope }) {
     this.db = db;
+    this.providerFactory = providerFactory;
     this.scope = declared;
   }
 
@@ -265,7 +280,13 @@ export class AutomationService {
     }
 
     const [providerRow] = await this.db
-      .select({ type: metadataProviders.type, settings: metadataProviders.settings })
+      .select({
+        type: metadataProviders.type,
+        name: metadataProviders.name,
+        url: metadataProviders.url,
+        apiKey: metadataProviders.apiKey,
+        settings: metadataProviders.settings,
+      })
       .from(metadataProviders)
       .where(eq(metadataProviders.id, draft.providerId));
     const providerType = providerRow?.type as MetadataProviderType | undefined;
@@ -278,6 +299,15 @@ export class AutomationService {
       const settings = providerRow.settings
         ? (JSON.parse(providerRow.settings) as Record<string, unknown>)
         : null;
+      const instance = this.providerFactory.create(
+        { ...providerRow, type: providerRow.type as MetadataProviderType, settings },
+        log
+      );
+      if (!isMediaActuator(instance) || !instance.tasks().some((t) => t.id === draft.taskId)) {
+        throw new ValidationError(
+          `Provider instance ${draft.providerId} does not declare task "${draft.taskId}"`
+        );
+      }
       if (!readEnabledTaskIds(settings).includes(draft.taskId)) {
         throw new ValidationError(
           `Task "${draft.taskId}" is not enabled on provider instance ${draft.providerId}`

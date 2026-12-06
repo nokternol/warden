@@ -18,6 +18,14 @@ export function executorCollaborators() {
 }
 
 /**
+ * The collaborators an `AutomationService` needs beside its database: a real provider factory, so
+ * a saved task is checked against what the provider instance declares.
+ */
+export function automationServiceCollaborators() {
+  return { providerFactory: new ProviderFactory() };
+}
+
+/**
  * The collaborators a `ProviderSettingsService` needs beside its database: a fresh event bus. A
  * test that observes it passes its own after the spread.
  */

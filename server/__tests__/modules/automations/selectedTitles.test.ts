@@ -19,7 +19,11 @@ import { createRadarrMovie } from '@tests/factories';
  * every edition of it everywhere, so it is selected when any instance's copy meets a condition,
  * and the acting service acts on every copy of it the service holds.
  */
-import { executorCollaborators, providerSettingsCollaborators } from '@tests/helpers/collaborators';
+import {
+  automationServiceCollaborators,
+  executorCollaborators,
+  providerSettingsCollaborators,
+} from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
 import { libraryCacheHolding } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
@@ -47,7 +51,7 @@ describe('runs act on the titles their conditions select', () => {
       ...providerSettingsCollaborators(),
       db,
     });
-    automationService = new AutomationService({ db });
+    automationService = new AutomationService({ ...automationServiceCollaborators(), db });
     mediaQueryService = new MediaQueryService({ db, filterReadiness: filterReadinessOver(db) });
     automationRunService = new AutomationRunService({ db });
   });

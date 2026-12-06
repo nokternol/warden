@@ -10,7 +10,10 @@ import { AutomationService } from '@server/modules/automations/automationService
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
 import { ProviderSettingsService } from '@server/modules/providers';
 import { createMockConfig } from '@tests/factories';
-import { providerSettingsCollaborators } from '@tests/helpers/collaborators';
+import {
+  automationServiceCollaborators,
+  providerSettingsCollaborators,
+} from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import express, { type Express } from 'express';
@@ -70,7 +73,7 @@ describe('serveApi — the contract served over HTTP', () => {
       contentType: 'movie',
       filters: [],
     });
-    await new AutomationService({ db }).create({
+    await new AutomationService({ ...automationServiceCollaborators(), db }).create({
       name: 'Nightly unmonitor',
       queries: [{ queryId: query.id, role: 'include' }],
       providerId: provider.id,

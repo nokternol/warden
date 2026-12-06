@@ -6,7 +6,10 @@ import { ForbiddenError, ValidationError } from '@server/kernel/errors';
 import { AutomationService } from '@server/modules/automations/automationService';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
 import { ProviderSettingsService } from '@server/modules/providers';
-import { providerSettingsCollaborators } from '@tests/helpers/collaborators';
+import {
+  automationServiceCollaborators,
+  providerSettingsCollaborators,
+} from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -52,7 +55,7 @@ describe('AutomationService', () => {
   beforeEach(async () => {
     await initializeDatabase(testConfig);
     const db = getDb();
-    automationService = new AutomationService({ db });
+    automationService = new AutomationService({ ...automationServiceCollaborators(), db });
     providerSettingsService = new ProviderSettingsService({
       ...providerSettingsCollaborators(),
       db,
@@ -155,6 +158,27 @@ describe('AutomationService', () => {
       ).rejects.toThrow(/not enabled/i);
     });
 
+    it('refuses to save a task the provider instance does not declare', async () => {
+      const query = await seedQuery(mediaQueryService);
+      const provider = await providerSettingsService.create({
+        type: MetadataProviderType.RADARR,
+        name: 'Radarr',
+        ...serviceAt('http://localhost:7878'),
+        apiKey: 'key',
+        settings: { enabledTasks: ['unmonitorSeries'] },
+      });
+
+      await expect(
+        automationService.create({
+          name: 'Series task on Radarr',
+          queries: [{ queryId: query.id, role: 'include' }],
+          providerId: provider.id,
+          taskId: 'unmonitorSeries',
+          schedule: '0 * * * *',
+        })
+      ).rejects.toThrow(/does not declare/i);
+    });
+
     it('rejects a task the scope declaration defers, even when it is enabled', async () => {
       const deferringRadarrSearch: Scope = {
         deferred: {
@@ -162,7 +186,11 @@ describe('AutomationService', () => {
           tasks: [{ providerType: 'RADARR', taskId: 'triggerSearch' }],
         },
       };
-      const scoped = new AutomationService({ db: getDb(), scope: deferringRadarrSearch });
+      const scoped = new AutomationService({
+        ...automationServiceCollaborators(),
+        db: getDb(),
+        scope: deferringRadarrSearch,
+      });
       const provider = await seedProvider(providerSettingsService);
       const query = await seedQuery(mediaQueryService);
 

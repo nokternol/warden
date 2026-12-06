@@ -13,7 +13,11 @@ import { createRadarrMovie } from '@tests/factories';
  * Exclude protection works by title for every actuator: an exclude matching any copy of a title,
  * on any active instance, protects that title.
  */
-import { executorCollaborators, providerSettingsCollaborators } from '@tests/helpers/collaborators';
+import {
+  automationServiceCollaborators,
+  executorCollaborators,
+  providerSettingsCollaborators,
+} from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
 import { libraryCacheHolding } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
@@ -57,7 +61,7 @@ describe('exclude protection', () => {
       ...providerSettingsCollaborators(),
       db,
     });
-    automationService = new AutomationService({ db });
+    automationService = new AutomationService({ ...automationServiceCollaborators(), db });
     mediaQueryService = new MediaQueryService({ db, filterReadiness: filterReadinessOver(db) });
     automationRunService = new AutomationRunService({ db });
   });

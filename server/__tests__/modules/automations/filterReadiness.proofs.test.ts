@@ -34,7 +34,11 @@ import type { Filter, NormalizedMovie } from '@server/modules/media/ruleRegistry
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
 import { PlexProvider, ProviderSettingsService } from '@server/modules/providers';
 import { CatalogRefreshJob } from '@server/modules/providers/catalogRefreshJob';
-import { executorCollaborators, providerSettingsCollaborators } from '@tests/helpers/collaborators';
+import {
+  automationServiceCollaborators,
+  executorCollaborators,
+  providerSettingsCollaborators,
+} from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
 import { seedFacts } from '@tests/helpers/library';
 import { libraryCacheHolding, libraryCacheOver } from '@tests/helpers/library';
@@ -71,7 +75,7 @@ describe('filter readiness, as automations see it', () => {
   beforeEach(async () => {
     await initializeDatabase(testConfig);
     const db = getDb();
-    automationService = new AutomationService({ db });
+    automationService = new AutomationService({ ...automationServiceCollaborators(), db });
     providerSettingsService = new ProviderSettingsService({
       ...providerSettingsCollaborators(),
       db,
@@ -299,7 +303,7 @@ describe('a non-source actuator whose query names a source instance', () => {
       ...providerSettingsCollaborators(),
       db,
     });
-    const automationService = new AutomationService({ db });
+    const automationService = new AutomationService({ ...automationServiceCollaborators(), db });
     const mediaQueryService = new MediaQueryService({
       db,
       filterReadiness: filterReadinessOver(db),

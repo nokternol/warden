@@ -3,6 +3,7 @@ import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { AutomationService } from '@server/modules/automations/automationService';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
+import { automationServiceCollaborators } from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -362,7 +363,7 @@ describe('MediaQueryService', () => {
       })
       .returning();
     const query = await service.create({ name: 'Q', contentType: 'movie', filters: [] });
-    const automations = new AutomationService({ db });
+    const automations = new AutomationService({ ...automationServiceCollaborators(), db });
     const automation = await automations.create({
       name: 'A',
       providerId: radarr.id,

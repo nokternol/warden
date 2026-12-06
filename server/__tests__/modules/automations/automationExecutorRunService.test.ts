@@ -17,6 +17,7 @@ import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryServic
 import { ProviderSettingsService } from '@server/modules/providers';
 import { CatalogRefreshJob } from '@server/modules/providers/catalogRefreshJob';
 import {
+  automationServiceCollaborators,
   emptyCatalogRun,
   executorCollaborators,
   providerSettingsCollaborators,
@@ -55,7 +56,7 @@ describe('AutomationExecutor writes to automation_runs', () => {
   beforeEach(async () => {
     await initializeDatabase(testConfig);
     const db = getDb();
-    automationService = new AutomationService({ db });
+    automationService = new AutomationService({ ...automationServiceCollaborators(), db });
     automationRunService = new AutomationRunService({ db });
     providerSettingsService = new ProviderSettingsService({
       ...providerSettingsCollaborators(),
