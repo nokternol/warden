@@ -990,6 +990,22 @@ Earlier entries in this ledger use the names that were current when they healed 
 - **Heals by:** C21 "Owner-settable refresh schedules" (#272), which adds a schedule-edit verb and lets
   the owner set the refreshes' schedules.
 
+### A provider's connection form — built once for adding and again for editing (recorded 2026-12-06, fracture audit at the end of MVP slice C13)
+
+- **Departure:** north-star belief 8 says "Each idea in Warden has one name and one way of working, the
+  same in what the owner sees, in how services are reached, and in how Warden is built." Entering and
+  testing a provider's connection is built twice. The add form
+  ([`AddProviderForm`](ref:path:src/components/AddProviderForm/index.tsx)) and the provider card's edit
+  form ([`ProviderCard`](ref:path:src/components/ProviderCard/index.tsx)) each hold their own form state
+  (name, address, API key, Jellyfin's user), decide on their own whether a type's address is hosted
+  (from its default URL), build the address parts and settings they save, and run the connection test
+  their own way. A change to what a connection needs is made in both, and the two already differ:
+  issue #270 lists edit-only defects (a saved key kept for a new machine, a test result cleared on
+  every save).
+- **Heals by:** one provider connection form, used to add and to edit, owning the fields, the hosted
+  rule, the payload and the connection test; the add form and the card only say whether it starts empty
+  or from a saved provider.
+
 ### Title lookup — two mechanisms, one blocked (recorded 2026-11-01, MVP slice B4)
 
 - **Fracture:** the title filter and the Search page's cross-provider metadata search both look up a
