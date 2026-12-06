@@ -504,5 +504,27 @@ describe('AutomationService', () => {
         error: 'Radarr timed out',
       });
     });
+
+    it('stays the executed run when a later run is skipped', async () => {
+      const automation = await seedAutomation();
+      const executed = await runService.createRun({
+        automationId: automation.id,
+        status: 'success',
+        itemCount: 4,
+      });
+      await runService.createRun({
+        automationId: automation.id,
+        status: 'skipped',
+        error: 'Tags filter names a provider that is not active',
+      });
+
+      const { lastRun } = await automationService.getById(automation.id);
+
+      expect(lastRun).toEqual({
+        at: executed.ranAt.toISOString(),
+        itemCount: 4,
+        status: 'success',
+      });
+    });
   });
 });
