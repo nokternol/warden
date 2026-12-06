@@ -719,6 +719,31 @@ names, so nothing is renamed twice.
 - **Done when:** the ledger entry moves to Healed, `contract/scope.ts`'s search entries say why they
   remain (or are removed), and Post-MVP no longer lists search as an unresolved duplicate.
 
+**C21 · Owner-settable refresh schedules** (after C13; split out of C13)
+- **Model:** Opus 5.5 (a new verb on automations, and the system-job invariant it touches).
+- **Why:** north-star belief 6: refreshing "is itself scheduled work, done by the same automation
+  mechanism that gives Warden its value, so how fresh Warden is can be seen and set by the owner."
+  The owner can see how fresh Warden is (the "As of" line, the System page's schedules) but cannot
+  set it: the Catalog refresh and Enrichment run on the default schedules declared in code
+  (`server/modules/system/systemJobs.ts`), and a system automation cannot be modified. The fracture
+  ledger holds this open as *"Refresh schedules — fixed in code, not set by the owner"*. C13 declared
+  the system jobs once and protected the groundwork: a stored job keeps its own schedule when Warden
+  starts, and the automation service moves every schedule. No automation has a verb to change its
+  schedule today, so this slice adds one.
+- **Behaviours** (written into this section after the slice's diagnosis, in its own PR). The shape
+  the north star asks for:
+  - The owner changes the Catalog refresh's and Enrichment's schedules on the System page, and the
+    new schedule takes effect without a restart.
+  - A changed schedule survives a restart; a new system job still starts on its declared default.
+  - An invalid schedule is refused where it is entered, with the reason, and the old schedule keeps
+    running.
+  - A system job still cannot be disabled or deleted.
+- **Decided in the slice's diagnosis, with the owner where the north star is silent:** whether the
+  schedule-edit verb is one verb for every automation (belief 8: one way of working) or for system
+  jobs only, and whether a refresh schedule has any limit.
+- **Done when:** the fracture-ledger entry moves to Healed, and the glossary's **System job** entry
+  says the owner sets its schedule.
+
 ### Track D — Finish the in-scope features
 
 **D1 · Destructive tasks state their blast radius** (after C0; story first)

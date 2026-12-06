@@ -982,12 +982,13 @@ Earlier entries in this ledger use the names that were current when they healed 
 
 - **Departure:** north-star belief 6 says refreshing is scheduled work "done by the same automation
   mechanism that gives Warden its value, so how fresh Warden is can be seen and set by the owner". The
-  catalog refresh and the enrichment job run on cron literals fixed in code
-  ([`server/modules/system/ensureSystemJobs.ts`](ref:path:server/modules/system/ensureSystemJobs.ts):
-  hourly and every six hours), and system jobs cannot be edited, so the owner can see how fresh Warden
-  is (the "As of" line) but cannot set it.
-- **Heals by:** "system jobs declared once" in the automation running slice (#248), which gives the
-  refreshes an owner-settable schedule.
+  catalog refresh and the enrichment job start on default schedules declared in code
+  ([`server/modules/system/systemJobs.ts`](ref:path:server/modules/system/systemJobs.ts): hourly and
+  every six hours), and system jobs cannot be edited, so the owner can see how fresh Warden is (the "As
+  of" line, the System page) but cannot set it. A stored job keeps its own schedule across restarts, so
+  a schedule the owner sets would hold; nothing lets them set one.
+- **Heals by:** C21 "Owner-settable refresh schedules" (#272), which adds a schedule-edit verb and lets
+  the owner set the refreshes' schedules.
 
 ### Title lookup — two mechanisms, one blocked (recorded 2026-11-01, MVP slice B4)
 
