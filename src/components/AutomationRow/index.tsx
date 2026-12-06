@@ -114,9 +114,6 @@ function Root({
   const readiness = useAutomationReadiness(
     isUserAutomation && automation.provider ? automation.id : null
   );
-  // Run Now asks first unless the check has answered that it simply runs.
-  const needsRunCheck =
-    needsRunConfirmation || (isUserAutomation && readiness.data?.runNow !== 'runs');
   const extraQueries = automation.queries.length - 1;
 
   const run = async (consentedFindings?: string[]) => {
@@ -207,7 +204,7 @@ function Root({
               <button
                 type="button"
                 onClick={() => {
-                  if (needsRunCheck) setConfirming('run');
+                  if (needsRunConfirmation) setConfirming('run');
                   else void run();
                 }}
                 disabled={runStatus === 'loading' || !tasksKnown}
