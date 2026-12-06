@@ -25,6 +25,7 @@ describe('POST /api/automations — Session C', () => {
   let movieProviderId: number;
   let movieQueryId: number;
   let showQueryId: number;
+  let stopSchedule: () => void;
 
   beforeAll(async () => {
     const mockConfig = createMockConfig({
@@ -40,6 +41,7 @@ describe('POST /api/automations — Session C', () => {
     const config = loadConfig();
     const db = await initializeDatabase(config);
     const container = buildContainer({ config, db });
+    stopSchedule = () => container.cradle.automationService.stop();
 
     const providerService = new ProviderSettingsService({ ...providerSettingsCollaborators(), db });
     const mediaQueryService = new MediaQueryService({
@@ -84,6 +86,7 @@ describe('POST /api/automations — Session C', () => {
   });
 
   afterAll(async () => {
+    stopSchedule();
     await closeDatabase();
   });
 

@@ -1,3 +1,5 @@
+import { type SystemJobId, isSystemJobId } from './systemJobs';
+
 export interface CatalogRefreshJobLike {
   runForMovies(): Promise<number>;
   runForSeries(): Promise<number>;
@@ -27,34 +29,39 @@ export interface SystemTaskRunnerDeps {
   enrichmentJobFactory: EnrichmentJobFactoryLike;
 }
 
-export class SystemTaskRunner {
-  private readonly catalogRefreshJobFactory: CatalogRefreshJobFactoryLike;
-  private readonly enrichmentJobFactory: EnrichmentJobFactoryLike;
+/** Fails a run that could not refresh some providers, naming them. */
+function failIfAnyFailed(failed: string[]): void {
+  if (failed.length > 0) throw new Error(`Could not refresh ${failed.join(', ')}`);
+}
 
-  constructor(deps: SystemTaskRunnerDeps) {
-    this.catalogRefreshJobFactory = deps.catalogRefreshJobFactory;
-    this.enrichmentJobFactory = deps.enrichmentJobFactory;
+/** Runs the work of a declared system job, found by its task id. */
+export class SystemTaskRunner {
+  private readonly work: Record<SystemJobId, () => Promise<number>>;
+
+  constructor({ catalogRefreshJobFactory, enrichmentJobFactory }: SystemTaskRunnerDeps) {
+    this.work = {
+      'system:identity-resolution': async () => {
+        const job = await catalogRefreshJobFactory.create();
+        const movies = await job.runForMovies();
+        const series = await job.runForSeries();
+        const plex = await job.runForPlex();
+        const jellyfin = await job.runForJellyfin();
+        await job.runForLists();
+        failIfAnyFailed(job.failedProviders());
+        return movies + series + plex + jellyfin;
+      },
+      'system:enrichment': async () => {
+        const job = await enrichmentJobFactory.create();
+        const count = await job.run();
+        failIfAnyFailed(job.failedProviders());
+        return count;
+      },
+    };
   }
 
+  /** The task id is a stored string, so an id no system job declares is refused here. */
   async run(taskId: string): Promise<number> {
-    if (taskId === 'system:identity-resolution') {
-      const job = await this.catalogRefreshJobFactory.create();
-      const movies = await job.runForMovies();
-      const series = await job.runForSeries();
-      const plex = await job.runForPlex();
-      const jellyfin = await job.runForJellyfin();
-      await job.runForLists();
-      const failed = job.failedProviders();
-      if (failed.length > 0) throw new Error(`Could not refresh ${failed.join(', ')}`);
-      return movies + series + plex + jellyfin;
-    }
-    if (taskId === 'system:enrichment') {
-      const job = await this.enrichmentJobFactory.create();
-      const count = await job.run();
-      const failed = job.failedProviders();
-      if (failed.length > 0) throw new Error(`Could not refresh ${failed.join(', ')}`);
-      return count;
-    }
-    throw new Error(`Task "${taskId}" is not yet implemented`);
+    if (!isSystemJobId(taskId)) throw new Error(`Task "${taskId}" is not yet implemented`);
+    return this.work[taskId]();
   }
 }

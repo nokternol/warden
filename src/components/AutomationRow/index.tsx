@@ -7,14 +7,14 @@ import { useAutomationReadiness } from '@app/hooks/useAutomationReadiness';
 import { useLatestRun } from '@app/hooks/useAutomationRuns';
 import type { AutomationDto } from '@app/hooks/useAutomations';
 import { tasksForProvider, useProviderTasks } from '@app/hooks/useProviderTasks';
-import { api } from '@app/lib/api/client';
 import { RUN_STATUS } from '@app/lib/runStatus';
 import { cn } from '@app/lib/utils/cn';
 import { relativeTime, safeHumanSchedule } from '@app/lib/utils/time';
 import { Power, PowerOff, Trash2, Zap } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import ReadinessBlocks from './ReadinessBlocks';
-import RunCheck from './RunCheck';
+import RunConfirmation from './RunConfirmation';
+import WouldActOn from './WouldActOn';
 
 const RUN_FEEDBACK_DISMISS_MS = 2000;
 
@@ -36,7 +36,7 @@ const message = (err: unknown, fallback: string) => (err instanceof Error ? err.
 /** The last attempt's outcome, its reason in full, and the way to that automation's runs. */
 function LastRun({ automation }: { automation: AutomationDto }) {
   const latest = useLatestRun(automation.id);
-  // A skip leaves the last-run summary alone, so the newest recorded run is what can show one.
+  // A skip is never an automation's last run, so the newest recorded run is what can show one.
   const skipped = latest?.status === 'skipped' ? latest : undefined;
   const outcome = skipped?.status ?? automation.lastRun?.status;
   const at = skipped?.ranAt ?? automation.lastRun?.at;
@@ -78,59 +78,22 @@ function LastRun({ automation }: { automation: AutomationDto }) {
 }
 
 /**
- * The readiness a Run Now confirmation may show: only the answer to the read that opening it (or
- * Retry) started. That read counts from the library copy as it stands, and its answer replaces the
- * row's readiness in place, under the row's own key, without fetching it again. Until it answers
- * nothing is confirmable, and if it fails no earlier answer is shown. Each read gets an id, so one
- * from an earlier open settling late cannot end a newer one.
- */
-function useCheckOnOpen(
-  automationId: number,
-  readiness: ReturnType<typeof useAutomationReadiness>
-) {
-  const checkId = useRef(0);
-  const [checking, setChecking] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const recheck = () => {
-    const id = ++checkId.current;
-    setChecking(true);
-    setFailed(false);
-    void (async () => {
-      try {
-        const answer = await api.automations.readiness({ id: automationId });
-        if (checkId.current === id) await readiness.mutate(answer, { revalidate: false });
-      } catch {
-        if (checkId.current === id) setFailed(true);
-      } finally {
-        if (checkId.current === id) setChecking(false);
-      }
-    })();
-  };
-  return {
-    recheck,
-    checked: !checking && !failed ? readiness.data : undefined,
-    failed: !checking && failed,
-  };
-}
-
-/**
- * One automation: what it does, when, how its last run went and what can be done to it. System
- * automations can only be run on demand, so they omit `onToggle` and `onDelete`.
+ * One automation: what it does, when, how its last run went and what can be done to it. Under it,
+ * from its check, is what stops it, how many titles it would act on now, and a large share flagged
+ * for review. System automations run on their schedule and on demand but cannot be disabled or
+ * deleted, so they omit `onToggle` and `onDelete`.
  */
 function Root({
   automation,
   onToggle,
   onDelete,
   onRun,
-  onSignOff,
 }: {
   automation: AutomationDto;
   onToggle?: () => unknown;
   onDelete?: () => unknown;
-  /** Starts a Run Now, proceeding past the findings awaiting sign-off it names. */
-  onRun?: (consentedFindings?: string[]) => Promise<void>;
-  /** Accepts a finding awaiting sign-off as known risk for this automation. */
-  onSignOff?: (findingId: string) => Promise<void>;
+  /** Starts a Run Now. */
+  onRun?: () => Promise<void>;
 }) {
   const [confirming, setConfirming] = useState<'delete' | 'run' | null>(null);
   const [runStatus, setRunStatus] = useState<RunStatus>('idle');
@@ -151,19 +114,15 @@ function Root({
   const readiness = useAutomationReadiness(
     isUserAutomation && automation.provider ? automation.id : null
   );
-  // Run Now asks first unless the check has answered that it simply runs.
-  const needsRunCheck =
-    needsRunConfirmation || (isUserAutomation && readiness.data?.runNow !== 'runs');
-  const runCheck = useCheckOnOpen(automation.id, readiness);
   const extraQueries = automation.queries.length - 1;
 
-  const run = async (consentedFindings?: string[]) => {
+  const run = async () => {
     if (!onRun || runStatus === 'loading') return;
     setConfirming(null);
     setRunStatus('loading');
     setActionError(null);
     try {
-      await onRun(consentedFindings);
+      await onRun();
       setRunStatus('pass');
       setTimeout(() => setRunStatus('idle'), RUN_FEEDBACK_DISMISS_MS);
     } catch (err) {
@@ -245,10 +204,8 @@ function Root({
               <button
                 type="button"
                 onClick={() => {
-                  if (needsRunCheck) {
-                    setConfirming('run');
-                    runCheck.recheck();
-                  } else void run();
+                  if (needsRunConfirmation) setConfirming('run');
+                  else void run();
                 }}
                 disabled={runStatus === 'loading' || !tasksKnown}
                 title={runTitle}
@@ -304,32 +261,19 @@ function Root({
       {(confirming || actionError || readiness.data) && (
         <tr className={table.detailRow}>
           <td colSpan={AUTOMATION_COLUMNS.length} className={table.detailCell}>
+            {readiness.data && <ReadinessBlocks readiness={readiness.data} />}
             {readiness.data && (
-              <ReadinessBlocks
-                readiness={readiness.data}
-                onSignOff={
-                  onSignOff &&
-                  ((findingId) => {
-                    void act(async () => {
-                      await onSignOff(findingId);
-                      await readiness.mutate();
-                    }, "Couldn't sign it off.");
-                  })
-                }
-              />
+              <WouldActOn automationId={automation.id} readiness={readiness.data} />
             )}
 
             {confirming === 'run' && (
-              <RunCheck
-                readiness={runCheck.checked}
-                failed={runCheck.failed}
-                taskLabel={taskLabel}
-                destructive={needsRunConfirmation}
-                onConfirm={(consentedFindings) => {
-                  void run(consentedFindings).then(() => readiness.mutate());
+              <RunConfirmation
+                readiness={readiness.data}
+                taskLabel={task?.label}
+                onConfirm={() => {
+                  void run().then(() => readiness.mutate());
                 }}
                 onCancel={() => setConfirming(null)}
-                onRetry={runCheck.recheck}
               />
             )}
 

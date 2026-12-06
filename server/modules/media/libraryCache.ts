@@ -48,6 +48,11 @@ export interface LibraryCopy<C extends ContentType = ContentType> {
   links: { plexRatingKey: string | null; jellyfinItemId: string | null };
   /** The copy as the query engine reads it: normalised, carrying its title group and facts. */
   item: MediaItem;
+  /**
+   * The title and year its title's identity holds: the name it was first refreshed with, which a
+   * run item records. The provider's own record may have renamed it since.
+   */
+  identity: { title: string | null; year: number | null };
 }
 
 /** One content type's part of the loaded copy, as a feature evaluates and describes it. */
@@ -220,6 +225,8 @@ export class LibraryCache implements ProviderListsReader {
           contentType: mediaIdentity.contentType,
           plexRatingKey: mediaIdentity.plexRatingKey,
           jellyfinItemId: mediaIdentity.jellyfinItemId,
+          title: mediaIdentity.title,
+          year: mediaIdentity.year,
           data: mediaItemPayload.data,
         })
         .from(mediaItems)
@@ -270,6 +277,7 @@ export class LibraryCache implements ProviderListsReader {
         record,
         links: { plexRatingKey: row.plexRatingKey, jellyfinItemId: row.jellyfinItemId },
         item,
+        identity: { title: row.title, year: row.year },
       };
       (library.copies[row.contentType] as LibraryCopy[]).push(copy);
     }

@@ -20,7 +20,10 @@ import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryServic
 import { ProviderSettingsService } from '@server/modules/providers';
 import { createMockConfig } from '@tests/factories';
 import { createApiClient } from '@tests/helpers/api';
-import { providerSettingsCollaborators } from '@tests/helpers/collaborators';
+import {
+  automationServiceCollaborators,
+  providerSettingsCollaborators,
+} from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import express, { type Express } from 'express';
@@ -55,7 +58,7 @@ describe('GET /api/automations/runs', () => {
       db,
       filterReadiness: filterReadinessOver(db),
     });
-    const automationService = new AutomationService({ db });
+    const automationService = new AutomationService({ ...automationServiceCollaborators(db), db });
 
     const provider = await providerService.create({
       type: MetadataProviderType.RADARR,

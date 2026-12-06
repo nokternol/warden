@@ -28,7 +28,7 @@ system automations, which are invariant by design and should never be deletable 
   would silently destroy recoverable data — the entire point of archiving — so it's deferred indefinitely
   unless the archived-table size ever actually becomes a problem in practice.
 - **System automations are exempt.** They cannot be archived or deleted at all, consistent with their
-  existing Run-Now-only invariants.
+  existing invariants (they run on their schedule and on Run Now, and cannot be disabled or deleted).
 
 ## Blockers / friction
 

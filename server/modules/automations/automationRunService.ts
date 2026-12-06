@@ -1,5 +1,11 @@
-import type { AutomationRunStatus, ContentType, Freshness, RunItemDto } from '@contract/schemas';
-import { asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import type {
+  AutomationLastRun,
+  AutomationRunStatus,
+  ContentType,
+  Freshness,
+  RunItemDto,
+} from '@contract/schemas';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
   automationRunItems,
   automationRuns,
@@ -53,6 +59,9 @@ export const INTERRUPTED_RUN_ERROR =
   'Warden stopped during this run, so some of its items may have changed.';
 
 const DEFAULT_PAGE_SIZE = 50;
+
+/** The statuses of a run that executed: one that is neither still running nor skipped. */
+const EXECUTED: AutomationLastRun['status'][] = ['success', 'error'];
 
 export interface ListRunsOptions extends PageRequest {
   automationId?: number;
@@ -183,25 +192,46 @@ export class AutomationRunService {
 
   /** A run still marked running at startup was cut off: its task may have acted on some items. */
   async closeInterruptedRuns(): Promise<void> {
-    const interrupted = await this.db
-      .select({ automationId: automationRuns.automationId, itemCount: automationRuns.itemCount })
-      .from(automationRuns)
-      .where(eq(automationRuns.status, 'running'));
-    for (const { automationId, itemCount } of interrupted) {
-      await this.db
-        .update(automations)
-        .set({
-          lastRunAt: new Date().toISOString(),
-          lastRunItemCount: itemCount ?? 0,
-          lastRunStatus: 'error',
-          lastRunError: INTERRUPTED_RUN_ERROR,
-        })
-        .where(eq(automations.id, automationId));
-    }
     await this.db
       .update(automationRuns)
       .set({ status: 'error', error: INTERRUPTED_RUN_ERROR })
       .where(eq(automationRuns.status, 'running'));
+  }
+
+  /** Each automation's last run: its latest run that executed. */
+  async lastRunsOf(automationIds: number[]): Promise<Map<number, AutomationLastRun>> {
+    if (automationIds.length === 0) return new Map();
+    const ranked = this.db
+      .select({
+        automationId: automationRuns.automationId,
+        ranAt: automationRuns.ranAt,
+        status: automationRuns.status,
+        itemCount: automationRuns.itemCount,
+        error: automationRuns.error,
+        rank: sql<number>`row_number() over (partition by ${automationRuns.automationId} order by ${automationRuns.ranAt} desc, ${automationRuns.id} desc)`.as(
+          'rank'
+        ),
+      })
+      .from(automationRuns)
+      .where(
+        and(
+          inArray(automationRuns.automationId, automationIds),
+          inArray(automationRuns.status, EXECUTED)
+        )
+      )
+      .as('ranked');
+    const rows = await this.db.select().from(ranked).where(eq(ranked.rank, 1));
+    return new Map(
+      rows.map((row) => [
+        row.automationId,
+        {
+          at: row.ranAt.toISOString(),
+          itemCount: row.itemCount ?? 0,
+          status: row.status as AutomationLastRun['status'],
+          error: row.error ?? undefined,
+        },
+      ])
+    );
   }
 
   async countRuns(opts: Pick<ListRunsOptions, 'automationId'> = {}): Promise<number> {

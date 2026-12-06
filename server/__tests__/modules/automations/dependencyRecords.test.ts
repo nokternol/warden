@@ -3,7 +3,6 @@ import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { DomainEventBus } from '@server/kernel/eventBus';
 import { getChildLogger } from '@server/kernel/logger';
-import { AutomationBlockService } from '@server/modules/automations/automationBlockService';
 import { AutomationExecutor } from '@server/modules/automations/automationExecutor';
 import { AutomationRunService } from '@server/modules/automations/automationRunService';
 import { AutomationService } from '@server/modules/automations/automationService';
@@ -24,7 +23,11 @@ import { createRadarrMovie } from '@tests/factories';
  * never refreshed (north-star belief 7); a non-destructive run proceeds. Nothing here judges a
  * run by how much it would affect.
  */
-import { executorCollaborators, providerSettingsCollaborators } from '@tests/helpers/collaborators';
+import {
+  automationServiceCollaborators,
+  executorCollaborators,
+  providerSettingsCollaborators,
+} from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
 import { refreshCopies } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
@@ -54,7 +57,7 @@ describe('runs and the refresh records they depend on', () => {
       ...providerSettingsCollaborators(),
       db,
     });
-    automationService = new AutomationService({ db });
+    automationService = new AutomationService({ ...automationServiceCollaborators(db), db });
     mediaQueryService = new MediaQueryService({ db, filterReadiness: filterReadinessOver(db) });
     const tasks = { enabledTasks: ['deleteMovieWithFiles', 'triggerSearch'] };
     ({ id: radarrA } = await providerSettingsService.create({
@@ -97,7 +100,6 @@ describe('runs and the refresh records they depend on', () => {
       automationRunService: new AutomationRunService({ db }),
       providerSettingsService,
       mediaQueryService,
-      automationBlockService: new AutomationBlockService({ db }),
       filterReadiness: filterReadinessOver(db),
       providerFactory: { create: () => opts.connection },
       libraryCache: new LibraryCache({ db, eventBus: new DomainEventBus() }),

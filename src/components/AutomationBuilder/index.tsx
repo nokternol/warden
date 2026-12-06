@@ -1,10 +1,8 @@
-import AsOfLine from '@app/components/AsOfLine';
 import AutomationQueryList from '@app/components/AutomationQueryList';
 import type { AutomationQueryItem } from '@app/components/AutomationQueryList';
 import Badge from '@app/components/Badge';
 import Button from '@app/components/Button';
 import EmptyState from '@app/components/EmptyState';
-import { useAutomationPreview } from '@app/hooks/useAutomationPreview';
 import type { CreateAutomationInput } from '@app/hooks/useAutomations';
 import type { MediaQueryRecord } from '@app/hooks/useMediaQueries';
 import { useProviderSettings } from '@app/hooks/useProviderSettings';
@@ -12,7 +10,6 @@ import { optionsForProvider, useProviderTaskOptions } from '@app/hooks/useProvid
 import type { ProviderTaskParameter } from '@app/hooks/useProviderTasks';
 import { useProviderTasks } from '@app/hooks/useProviderTasks';
 import { descriptorFor, useProviderTypes } from '@app/hooks/useProviderTypes';
-import { blastRadius } from '@app/lib/blastRadius';
 import { cn } from '@app/lib/utils/cn';
 import { relativeTime, safeHumanSchedule } from '@app/lib/utils/time';
 import type { ProviderType } from '@contract/providers';
@@ -53,14 +50,12 @@ interface BuilderTask {
 }
 
 /**
- * The chosen task with the answers that belong to it: its parameter value and
- * whether its destructive effect is confirmed. Choosing a task starts a fresh
- * selection, so neither answer carries over to a different task.
+ * The chosen task with the parameter value that belongs to it. Choosing a task
+ * starts a fresh selection, so the value never carries over to a different task.
  */
 interface TaskSelection {
   task: BuilderTask;
   parameterValue: string;
-  confirmed: boolean;
 }
 
 function ScheduleChip({
@@ -151,7 +146,6 @@ export default function AutomationBuilder({
   const [selection, setSelection] = useState<TaskSelection | null>(null);
   const selectedTask = selection?.task ?? null;
   const taskParameterValue = selection?.parameterValue ?? '';
-  const effectConfirmed = selection?.confirmed ?? false;
 
   const selectParameter =
     selectedTask?.parameter?.type === 'select' ? selectedTask.parameter : undefined;
@@ -178,18 +172,6 @@ export default function AutomationBuilder({
 
   const hasInclude = automationQueries.some((s) => s.role === 'include');
 
-  // Only a destructive task states its blast radius, so only it asks the server to count.
-  const previewDraft =
-    selectedTask?.destructive && hasInclude
-      ? {
-          providerId: selectedTask.providerId,
-          taskId: selectedTask.taskId,
-          queries: automationQueries.map((q) => ({ queryId: q.queryId, role: q.role })),
-        }
-      : null;
-  const preview = useAutomationPreview(previewDraft);
-  const radius = hasInclude ? blastRadius(preview) : null;
-
   const hasRequiredParameter = !selectedTask?.parameter || taskParameterValue.trim().length > 0;
 
   const canSubmit =
@@ -197,8 +179,7 @@ export default function AutomationBuilder({
     hasInclude &&
     selectedTask !== null &&
     isValidCron &&
-    hasRequiredParameter &&
-    (!selectedTask.destructive || (effectConfirmed && radius?.state === 'counted'));
+    hasRequiredParameter;
 
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
@@ -262,12 +243,7 @@ export default function AutomationBuilder({
           <AutomationQueryList
             automationQueries={automationQueries}
             queries={queries.map((q) => ({ id: q.id, name: q.name }))}
-            onChange={(next) => {
-              // The confirmation states a count for the queries it was given;
-              // a different set of queries needs confirming afresh.
-              setAutomationQueries(next);
-              setSelection((current) => current && { ...current, confirmed: false });
-            }}
+            onChange={setAutomationQueries}
           />
         </div>
 
@@ -315,9 +291,7 @@ export default function AutomationBuilder({
                             type="radio"
                             name="task"
                             checked={selected}
-                            onChange={() =>
-                              setSelection({ task: bt, parameterValue: '', confirmed: false })
-                            }
+                            onChange={() => setSelection({ task: bt, parameterValue: '' })}
                             className="flex-shrink-0 text-primary"
                           />
                           <div className="flex flex-1 min-w-0 items-center gap-2">
@@ -379,49 +353,6 @@ export default function AutomationBuilder({
                 </option>
               ))}
             </select>
-          </div>
-        )}
-
-        {/* ── Destructive confirmation ── */}
-        {selectedTask?.destructive && (
-          <div className="rounded border border-warning/40 bg-warning/10 px-3.5 py-3 text-sm text-text-primary space-y-2">
-            <label
-              className={cn(
-                'flex items-start gap-2.5',
-                radius?.state === 'counted' ? 'cursor-pointer' : 'cursor-not-allowed'
-              )}
-            >
-              <input
-                type="checkbox"
-                checked={effectConfirmed && radius?.state === 'counted'}
-                disabled={radius?.state !== 'counted'}
-                onChange={(e) => {
-                  const confirmed = e.target.checked;
-                  setSelection((current) => current && { ...current, confirmed });
-                }}
-                className="mt-0.5 flex-shrink-0 text-primary disabled:opacity-40"
-              />
-              <span>
-                {radius === null
-                  ? 'Choose a query to see how many items this affects.'
-                  : radius.state === 'counted'
-                    ? `Confirm: ${selectedTask.label} · ${radius.phrase}`
-                    : radius.phrase}
-              </span>
-            </label>
-            {hasInclude && preview.data && <AsOfLine records={preview.data.records} />}
-            {radius?.state === 'failed' && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  void preview.mutate();
-                }}
-              >
-                Retry count
-              </Button>
-            )}
           </div>
         )}
 

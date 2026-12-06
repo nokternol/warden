@@ -39,8 +39,9 @@ A load reads, for active providers only:
 
 - **Copies.** Every copy with a payload and not marked removed, each as a
   [`LibraryCopy`](ref:path:server/modules/media/libraryCache.ts): its `media_item` id, title group,
-  instance, the provider's record, the title's media-server links, and the normalised item the query
-  engine reads. The item carries its title group (`_sourceIds.identity`), its Plex/Jellyfin ids and
+  instance, the provider's record, the title's media-server links, the normalised item the query
+  engine reads, and the title and year its title group holds (the name a run item records, which
+  the provider's record may have changed since). The item carries its title group (`_sourceIds.identity`), its Plex/Jellyfin ids and
   its facts, so evaluation reads nothing else.
 - **Facts, one value each.** Facts are stored per provider. The load resolves them with
   [`resolveFacts`](ref:path:server/modules/media/enrichmentMerge.ts): where more than one active
@@ -63,7 +64,7 @@ Everything that shows or uses library data:
   read stored lists through the type-only
   [`ProviderListsReader`](ref:path:server/modules/providers/providerListsReader.ts), which the cache
   implements and the container injects, so `providers` never imports `media`.
-- **Runs, previews and Run Now checks**
+- **Runs, matches and the automation's check**
   ([`automationExecutor.ts`](ref:path:server/modules/automations/automationExecutor.ts)) plan on the
   copy as it stands, from one `select` over every active instance's copies, and address titles by their
   linked ids. A run records the `media_item` ids it
@@ -78,8 +79,8 @@ view of them.
 [`recordsFor`](ref:path:server/modules/media/libraryCache.ts) picks the refresh records a view of a
 content type answers from: the `catalog` and `lists` records of each active instance owning it, and
 the `links` and `facts` records of every active media server and fact reporter (`reportsFacts`). A kind that never refreshed
-appears with neither time, as not refreshed yet. Browse, query counts, automation previews and
-readiness carry these records.
+appears with neither time, as not refreshed yet. Browse, query counts, an automation's matches and
+its check (readiness) carry these records.
 
 [`reporterReliability`](ref:path:server/modules/media/libraryCache.ts) is the one answer to whether a
 reported fact's reporters can be relied on: for a rule and content type it gives, per active reporter
@@ -90,7 +91,7 @@ readiness's `data-incomplete` both read it.
 successful refresh, so a view never claims fresher data than it has, plus the providers that failed or
 never refreshed. The client shows that as one line,
 [`AsOfLine`](ref:path:src/components/AsOfLine/index.tsx), on the Media page, the builder's counts, the
-query list, the Run Now check, the System page and run history.
+query list, an automation's matches and its Run Now confirmation, the System page and run history.
 
 ## When it reloads
 

@@ -78,7 +78,7 @@ export const QueryHealthSchema = z
     /** Every reason the query's filters cannot be trusted, from filter readiness. */
     findings: z.array(ReadinessFindingSchema),
     /** How the query list shows them. */
-    queryList: z.enum(['clear', 'checkData', 'broken']),
+    queryList: z.enum(['clear', 'broken']),
   })
   .strict();
 
@@ -293,6 +293,7 @@ export const RunItemSchema = z
 
 export type AutomationStatus = z.infer<typeof AutomationStatusSchema>;
 export type AutomationRunStatus = z.infer<typeof AutomationRunStatusSchema>;
+export type AutomationLastRun = z.infer<typeof AutomationLastRunSchema>;
 export type AutomationDto = z.infer<typeof AutomationSchema>;
 export type AutomationRunDto = z.infer<typeof AutomationRunSchema>;
 export type RunItemDto = z.infer<typeof RunItemSchema>;

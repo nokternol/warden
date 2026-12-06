@@ -8,67 +8,33 @@ const log = getChildLogger('AutomationProcedures');
 export function createAutomationProcedures(
   cradle: Pick<
     AutomationsCradle,
-    | 'automationService'
-    | 'automationRunService'
-    | 'automationScheduler'
-    | 'automationExecutor'
-    | 'automationBlockService'
+    'automationService' | 'automationRunService' | 'automationExecutor'
   >
 ) {
-  const {
-    automationService,
-    automationRunService,
-    automationScheduler,
-    automationExecutor,
-    automationBlockService,
-  } = cradle;
+  const { automationService, automationRunService, automationExecutor } = cradle;
 
   return api.automations.router({
     list: api.automations.list.handler(async ({ input }) =>
       automationService.list({ kind: input.kind })
     ),
 
-    create: api.automations.create.handler(async ({ input }) => {
-      const automation = await automationService.create(input);
-      automationScheduler.schedule({
-        id: automation.id,
-        name: automation.name,
-        schedule: automation.schedule,
-      });
-      return automation;
-    }),
+    create: api.automations.create.handler(async ({ input }) => automationService.create(input)),
 
-    updateStatus: api.automations.updateStatus.handler(async ({ input }) => {
-      const automation = await automationService.updateStatus(input.id, input.status);
-      if (input.status === 'active') {
-        automationScheduler.schedule({
-          id: automation.id,
-          name: automation.name,
-          schedule: automation.schedule,
-        });
-      } else {
-        automationScheduler.unschedule(automation.id);
-      }
-      return automation;
-    }),
+    updateStatus: api.automations.updateStatus.handler(async ({ input }) =>
+      automationService.updateStatus(input.id, input.status)
+    ),
 
     delete: api.automations.delete.handler(async ({ input }) => {
-      automationScheduler.unschedule(input.id);
       await automationService.delete(input.id);
       return null;
     }),
-
-    preview: api.automations.preview.handler(async ({ input }) =>
-      automationExecutor.preview(input)
-    ),
 
     run: api.automations.run.handler(async ({ input }) => {
       await automationService.getById(input.id);
       if (automationExecutor.isRunning(input.id)) {
         throw new ConflictError('This automation is already running.');
       }
-      const started = { trigger: 'runNow' as const, consentedFindings: input.consentedFindings };
-      void automationExecutor.execute(input.id, started).catch((err) => {
+      void automationExecutor.execute(input.id, { trigger: 'runNow' }).catch((err) => {
         log.error('Background automation run failed', { automationId: input.id, err });
       });
       return null;
@@ -78,10 +44,9 @@ export function createAutomationProcedures(
       automationExecutor.readiness(input.id)
     ),
 
-    signOff: api.automations.signOff.handler(async ({ input }) => {
-      await automationBlockService.signOff(input.id, input.findingId);
-      return null;
-    }),
+    matches: api.automations.matches.handler(async ({ input }) =>
+      automationExecutor.matches(input.id, input)
+    ),
 
     runs: api.automations.runs.handler(async ({ input }) => {
       const [data, total] = await Promise.all([

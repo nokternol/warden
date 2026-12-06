@@ -67,11 +67,6 @@ describe('describeFinding', () => {
       "Watched filter's data is incomplete: a provider that supplies it has not refreshed",
       /next refreshes successfully/,
     ],
-    [
-      { kind: 'no-data', ruleLabel: 'Request status', contentType: 'movie' },
-      'Request status filter has no data: no movie holds a value for it',
-      /signed off on the Automations page/,
-    ],
   ];
 
   it.each(cases)('words %o', (description, message, clears) => {

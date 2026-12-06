@@ -50,14 +50,9 @@ async function startServer() {
     // Saved API keys are kept out of every log line before anything can call a provider
     await container.cradle.providerSettingsService.keepSavedKeysOutOfLogs();
 
-    // Seed the cron scheduler with active automations from DB
-    const { automationService, automationScheduler, automationRunService } = container.cradle;
-    await automationRunService.closeInterruptedRuns();
-    const activeAutomations = await automationService.listActive();
-    for (const a of activeAutomations) {
-      automationScheduler.schedule(a);
-    }
-    log.info('Automation scheduler seeded', { count: automationScheduler.count });
+    // Close runs a previous stop left underway and put every active automation on the schedule
+    const { automationService } = container.cradle;
+    await automationService.start();
 
     const server = express();
 
@@ -125,7 +120,7 @@ async function startServer() {
     // Graceful shutdown
     const shutdown = async (signal: string) => {
       log.info(`${signal} received, closing server gracefully`);
-      automationScheduler.stopAll();
+      automationService.stop();
       httpServer.close(async () => {
         log.info('HTTP server closed');
         await closeDatabase();

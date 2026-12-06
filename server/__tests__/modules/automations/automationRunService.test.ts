@@ -18,7 +18,10 @@ import type { NormalizedMovie } from '@server/modules/media';
 import { resetMediaData } from '@server/modules/media/mediaReset';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
 import { ProviderSettingsService } from '@server/modules/providers';
-import { providerSettingsCollaborators } from '@tests/helpers/collaborators';
+import {
+  automationServiceCollaborators,
+  providerSettingsCollaborators,
+} from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { and, eq } from 'drizzle-orm';
@@ -46,7 +49,7 @@ async function seedFixtures() {
   const db = getDb();
   const providerService = new ProviderSettingsService({ ...providerSettingsCollaborators(), db });
   const mediaQueryService = new MediaQueryService({ db, filterReadiness: filterReadinessOver(db) });
-  const automationService = new AutomationService({ db });
+  const automationService = new AutomationService({ ...automationServiceCollaborators(db), db });
 
   const provider = await providerService.create({
     type: MetadataProviderType.RADARR,
@@ -221,7 +224,10 @@ describe('AutomationRunService', () => {
         db,
         filterReadiness: filterReadinessOver(db),
       });
-      const automationService = new AutomationService({ db });
+      const automationService = new AutomationService({
+        ...automationServiceCollaborators(db),
+        db,
+      });
 
       const provider = await providerService.create({
         type: MetadataProviderType.RADARR,

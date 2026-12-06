@@ -46,29 +46,6 @@ describe('QueryRow', () => {
     ).toBeInTheDocument();
   });
 
-  it('asks to check data, saying what clears it, when every finding can be signed off', () => {
-    const suspect: MediaQueryRecord = {
-      ...query,
-      health: {
-        ...query.health,
-        findings: [
-          {
-            ...finding(
-              'no-data',
-              'Request status filter has no data: no movie holds a value for it'
-            ),
-            clears:
-              'An automation relying on this filter needs it signed off on the Automations page.',
-          },
-        ],
-        queryList: 'checkData',
-      },
-    };
-    render(<QueryRow query={suspect} onLoad={vi.fn()} onDelete={vi.fn()} />);
-    expect(screen.getByText('Check data')).toBeInTheDocument();
-    expect(screen.getByText(/needs it signed off on the Automations page/)).toBeInTheDocument();
-  });
-
   it('a failed delete says so and keeps the confirmation', async () => {
     const user = userEvent.setup();
     render(

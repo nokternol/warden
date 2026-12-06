@@ -24,7 +24,6 @@ import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { ConflictError, ValidationError } from '@server/kernel/errors';
 import { DomainEventBus } from '@server/kernel/eventBus';
 import { getChildLogger } from '@server/kernel/logger';
-import { AutomationBlockService } from '@server/modules/automations/automationBlockService';
 import { AutomationExecutor } from '@server/modules/automations/automationExecutor';
 import { AutomationRunService } from '@server/modules/automations/automationRunService';
 import { AutomationService } from '@server/modules/automations/automationService';
@@ -34,7 +33,11 @@ import type { Filter, NormalizedMovie } from '@server/modules/media/ruleRegistry
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
 import { PlexProvider, ProviderSettingsService } from '@server/modules/providers';
 import { CatalogRefreshJob } from '@server/modules/providers/catalogRefreshJob';
-import { executorCollaborators, providerSettingsCollaborators } from '@tests/helpers/collaborators';
+import {
+  automationServiceCollaborators,
+  executorCollaborators,
+  providerSettingsCollaborators,
+} from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
 import { seedFacts } from '@tests/helpers/library';
 import { libraryCacheHolding, libraryCacheOver } from '@tests/helpers/library';
@@ -71,7 +74,7 @@ describe('filter readiness, as automations see it', () => {
   beforeEach(async () => {
     await initializeDatabase(testConfig);
     const db = getDb();
-    automationService = new AutomationService({ db });
+    automationService = new AutomationService({ ...automationServiceCollaborators(db), db });
     providerSettingsService = new ProviderSettingsService({
       ...providerSettingsCollaborators(),
       db,
@@ -84,7 +87,6 @@ describe('filter readiness, as automations see it', () => {
       providerSettingsService,
       libraryCache: libraryCacheOver(providerSettingsService),
       mediaQueryService,
-      automationBlockService: new AutomationBlockService({ db: getDb() }),
       filterReadiness: filterReadinessOver(getDb()),
     });
     unmonitorCalls = 0;
@@ -299,7 +301,7 @@ describe('a non-source actuator whose query names a source instance', () => {
       ...providerSettingsCollaborators(),
       db,
     });
-    const automationService = new AutomationService({ db });
+    const automationService = new AutomationService({ ...automationServiceCollaborators(db), db });
     const mediaQueryService = new MediaQueryService({
       db,
       filterReadiness: filterReadinessOver(db),
@@ -351,7 +353,6 @@ describe('a non-source actuator whose query names a source instance', () => {
       automationRunService: new AutomationRunService({ db }),
       providerSettingsService,
       mediaQueryService,
-      automationBlockService: new AutomationBlockService({ db: getDb() }),
       filterReadiness: filterReadinessOver(db),
       providerFactory: { create: () => plexInstance },
       libraryCache: libraryCacheHolding([

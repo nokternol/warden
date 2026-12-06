@@ -119,14 +119,51 @@ export const AutomationRowLastRunFailed: Story = () => (
 AutomationRowLastRunFailed.storyName = 'Last run failed (states the reason)';
 
 /**
- * Opening Run Now (the lightning icon) counts 214 movies from the library copy, and says how
- * current that copy is: Radarr 4K failed its last refresh. The answer is the `runNowStaleCopy` set
- * in `tests/mocks/stories.ts`.
+ * Run Now (the lightning icon) of a destructive task opens its confirmation at once: it names the
+ * task as destructive and says how current the row's check is (Radarr 4K failed its last refresh).
+ * The answers are the `runNowDestructive` set in `tests/mocks/stories.ts`.
  */
-export const AutomationRowRunNowStaleCopy: Story = () => (
+export const AutomationRowRunNowDestructive: Story = () => (
   <Frame>
     <AutomationRow automation={automation} onToggle={noop} onDelete={noop} onRun={resolves} />
   </Frame>
 );
-AutomationRowRunNowStaleCopy.storyName = 'Run Now states how current its count is (open it)';
-AutomationRowRunNowStaleCopy.meta = { mocks: 'runNowStaleCopy' };
+AutomationRowRunNowDestructive.storyName = 'Run Now confirms a destructive task at once (open it)';
+AutomationRowRunNowDestructive.meta = { mocks: 'runNowDestructive' };
+
+/**
+ * A destructive automation whose run would act on 30 of the 40 titles its provider holds: the row
+ * flags it for review under its row, and nothing needs a fix. The answers are the `largeShare`
+ * set in `tests/mocks/stories.ts`.
+ */
+export const AutomationRowLargeShare: Story = () => (
+  <Frame>
+    <AutomationRow automation={automation} onToggle={noop} onDelete={noop} onRun={resolves} />
+  </Frame>
+);
+AutomationRowLargeShare.storyName = 'A large share flagged for review';
+AutomationRowLargeShare.meta = { mocks: 'largeShare' };
+
+/**
+ * An automation whose run would act on nothing now: the row says so, with nothing to open. The
+ * answers are the `nothingMatches` set in `tests/mocks/stories.ts`.
+ */
+export const AutomationRowNothingMatches: Story = () => (
+  <Frame>
+    <AutomationRow automation={automation} onToggle={noop} onDelete={noop} onRun={resolves} />
+  </Frame>
+);
+AutomationRowNothingMatches.storyName = 'Would act on nothing now';
+AutomationRowNothingMatches.meta = { mocks: 'nothingMatches' };
+
+/**
+ * An automation whose check could not work out what its run would act on: the row says why, with
+ * nothing to open. The answers are the `countFailed` set in `tests/mocks/stories.ts`.
+ */
+export const AutomationRowCountFailed: Story = () => (
+  <Frame>
+    <AutomationRow automation={automation} onToggle={noop} onDelete={noop} onRun={resolves} />
+  </Frame>
+);
+AutomationRowCountFailed.storyName = 'What it would act on could not be worked out';
+AutomationRowCountFailed.meta = { mocks: 'countFailed' };

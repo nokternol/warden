@@ -1,4 +1,5 @@
 import type { ContentType } from '@contract/schemas';
+import { type Scope, scope } from '@contract/scope';
 import {
   MetadataProviderType,
   automationRuns,
@@ -10,7 +11,6 @@ import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { DomainEventBus, type DomainEvents } from '@server/kernel/eventBus';
 import { getChildLogger } from '@server/kernel/logger';
-import { AutomationBlockService } from '@server/modules/automations/automationBlockService';
 import { AutomationExecutor } from '@server/modules/automations/automationExecutor';
 import { AutomationRunService } from '@server/modules/automations/automationRunService';
 import { AutomationScheduler } from '@server/modules/automations/automationScheduler';
@@ -30,7 +30,11 @@ import {
   TautulliProvider,
 } from '@server/modules/providers';
 import type { ProviderConfig } from '@server/modules/providers/connections/baseProviderConnection';
-import { executorCollaborators, providerSettingsCollaborators } from '@tests/helpers/collaborators';
+import {
+  automationServiceCollaborators,
+  executorCollaborators,
+  providerSettingsCollaborators,
+} from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
 import { seedFacts } from '@tests/helpers/library';
 import { libraryCacheHolding, libraryCacheOver } from '@tests/helpers/library';
@@ -202,7 +206,7 @@ describe('AutomationExecutor', () => {
   beforeEach(async () => {
     await initializeDatabase(testConfig);
     const db = getDb();
-    automationService = new AutomationService({ db });
+    automationService = new AutomationService({ ...automationServiceCollaborators(db), db });
     providerSettingsService = new ProviderSettingsService({
       ...providerSettingsCollaborators(),
       db,
@@ -215,7 +219,6 @@ describe('AutomationExecutor', () => {
       providerSettingsService,
       libraryCache: libraryCacheOver(providerSettingsService),
       mediaQueryService,
-      automationBlockService: new AutomationBlockService({ db: getDb() }),
       filterReadiness: filterReadinessOver(getDb()),
     });
   });
@@ -247,7 +250,6 @@ describe('AutomationExecutor', () => {
         providerSettingsService,
         libraryCache: libraryCacheOver(providerSettingsService),
         mediaQueryService,
-        automationBlockService: new AutomationBlockService({ db: getDb() }),
         filterReadiness: filterReadinessOver(getDb()),
         systemTaskRunner: { run },
       });
@@ -272,7 +274,6 @@ describe('AutomationExecutor', () => {
         providerSettingsService,
         libraryCache: libraryCacheOver(providerSettingsService),
         mediaQueryService,
-        automationBlockService: new AutomationBlockService({ db: getDb() }),
         filterReadiness: filterReadinessOver(getDb()),
         systemTaskRunner: { run },
       });
@@ -295,7 +296,6 @@ describe('AutomationExecutor', () => {
         providerSettingsService,
         libraryCache: libraryCacheOver(providerSettingsService),
         mediaQueryService,
-        automationBlockService: new AutomationBlockService({ db: getDb() }),
         filterReadiness: filterReadinessOver(getDb()),
         systemTaskRunner: { run: async () => 5 },
       });
@@ -324,7 +324,6 @@ describe('AutomationExecutor', () => {
         providerSettingsService,
         libraryCache: libraryCacheOver(providerSettingsService),
         mediaQueryService,
-        automationBlockService: new AutomationBlockService({ db: getDb() }),
         filterReadiness: filterReadinessOver(getDb()),
         systemTaskRunner: { run },
       });
@@ -509,6 +508,48 @@ describe('AutomationExecutor', () => {
       expect(dto.lastRun!.status).toBe('error');
       expect(dto.lastRun!.error).toMatch(/not enabled/i);
       expect(movieEndpointHit).toBe(false);
+    });
+
+    it('records an error run for a task Warden no longer offers, without calling the provider', async () => {
+      let editorHit = false;
+      server.use(
+        http.put(`${RADARR_URL}/api/v3/movie/editor`, () => {
+          editorHit = true;
+          return HttpResponse.json([]);
+        })
+      );
+      const provider = await seedRadarrProvider(providerSettingsService);
+      const query = await seedMediaQuery(mediaQueryService, []);
+      const automation = await seedAutomation(automationService, {
+        queryId: query.id,
+        providerId: provider.id,
+        taskId: 'unmonitorMovie',
+      });
+
+      // The task was offered at save time; the scope declaration later defers it.
+      const deferringUnmonitor: Scope = {
+        deferred: {
+          ...scope.deferred,
+          tasks: [{ providerType: 'RADARR', taskId: 'unmonitorMovie' }],
+        },
+      };
+      const deferringExecutor = new AutomationExecutor({
+        ...executorCollaborators(),
+        scope: deferringUnmonitor,
+        automationService,
+        automationRunService: new AutomationRunService({ db: getDb() }),
+        providerSettingsService,
+        libraryCache: libraryCacheOver(providerSettingsService),
+        mediaQueryService,
+        filterReadiness: filterReadinessOver(getDb()),
+      });
+
+      await deferringExecutor.execute(automation.id);
+
+      const [dto] = await automationService.list();
+      expect(dto.lastRun!.status).toBe('error');
+      expect(dto.lastRun!.error).toMatch(/not offered/i);
+      expect(editorHit).toBe(false);
     });
   });
 
@@ -785,7 +826,6 @@ describe('AutomationExecutor', () => {
         providerSettingsService,
         libraryCache: libraryCacheOver(providerSettingsService, mockFactory),
         mediaQueryService,
-        automationBlockService: new AutomationBlockService({ db: getDb() }),
         filterReadiness: filterReadinessOver(getDb()),
         providerFactory: mockFactory,
         automationRunService: {
@@ -827,7 +867,6 @@ describe('AutomationExecutor', () => {
         providerSettingsService,
         libraryCache: libraryCacheOver(providerSettingsService, mockFactory),
         mediaQueryService,
-        automationBlockService: new AutomationBlockService({ db: getDb() }),
         filterReadiness: filterReadinessOver(getDb()),
         providerFactory: mockFactory,
         automationRunService: {
@@ -852,7 +891,7 @@ describe('AutomationExecutor', () => {
         unmonitorMovies: async (_: number[]) => {},
       });
 
-      const recordRun = vi.fn();
+      const createRun = vi.fn(async () => ({ id: 1, ranAt: new Date().toISOString() }));
       const mockAutomationService = {
         getById: async () => ({
           id: 99,
@@ -867,7 +906,6 @@ describe('AutomationExecutor', () => {
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
         }),
-        recordRun,
       };
 
       const mockMediaQueryService = {
@@ -899,7 +937,6 @@ describe('AutomationExecutor', () => {
         ...executorCollaborators(),
         automationService: mockAutomationService as unknown as AutomationService,
         mediaQueryService: mockMediaQueryService as unknown as MediaQueryService,
-        automationBlockService: new AutomationBlockService({ db: getDb() }),
         filterReadiness: filterReadinessOver(getDb()),
         providerSettingsService: mockProviderSettingsService as unknown as ProviderSettingsService,
         libraryCache: libraryCacheOver(
@@ -910,15 +947,15 @@ describe('AutomationExecutor', () => {
         automationRunService: {
           beginRun: async () => ({ id: 1 }),
           finishRun: async () => ({ id: 1, ranAt: new Date().toISOString() }),
-          createRun: vi.fn(async () => ({ id: 1, ranAt: new Date().toISOString() })),
+          createRun,
         } as unknown as AutomationRunService,
       });
 
       await legacyExecutor.execute(99);
 
-      expect(recordRun).toHaveBeenCalledWith(
-        99,
+      expect(createRun).toHaveBeenCalledWith(
         expect.objectContaining({
+          automationId: 99,
           status: 'error',
           error: expect.stringMatching(/no queries/i),
         })
@@ -958,7 +995,6 @@ describe('AutomationExecutor', () => {
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
         }),
-        recordRun: vi.fn(),
       };
 
       const mockMediaQueryService = {
@@ -991,7 +1027,6 @@ describe('AutomationExecutor', () => {
         automationService: mockAutomationService as unknown as AutomationService,
         mediaQueryService: mockMediaQueryService as unknown as MediaQueryService,
         // The provider settings are mocked, so readiness judges against the same instance.
-        automationBlockService: new AutomationBlockService({ db: getDb() }),
         filterReadiness: {
           readInputs: async () => ({
             providers: [{ id: 1, type: MetadataProviderType.RADARR }],
@@ -1065,7 +1100,6 @@ describe('AutomationExecutor', () => {
         providerSettingsService,
         libraryCache: libraryCacheOver(providerSettingsService, mockFactory),
         mediaQueryService,
-        automationBlockService: new AutomationBlockService({ db: getDb() }),
         filterReadiness: filterReadinessOver(getDb()),
         providerFactory: mockFactory,
       });
@@ -1109,7 +1143,6 @@ describe('AutomationExecutor', () => {
         providerSettingsService,
         libraryCache: libraryCacheOver(providerSettingsService, providerFactory),
         mediaQueryService,
-        automationBlockService: new AutomationBlockService({ db: getDb() }),
         filterReadiness: filterReadinessOver(getDb()),
         providerFactory,
       });
@@ -1190,7 +1223,6 @@ describe('AutomationExecutor', () => {
         providerSettingsService,
         libraryCache: libraryCacheOver(providerSettingsService, mockFactory),
         mediaQueryService,
-        automationBlockService: new AutomationBlockService({ db: getDb() }),
         filterReadiness: filterReadinessOver(getDb()),
         providerFactory: mockFactory,
       });
@@ -1252,7 +1284,6 @@ describe('AutomationExecutor', () => {
         providerSettingsService,
         libraryCache: libraryCacheOver(providerSettingsService, mockFactory),
         mediaQueryService,
-        automationBlockService: new AutomationBlockService({ db: getDb() }),
         filterReadiness: filterReadinessOver(getDb()),
         providerFactory: mockFactory,
       });
@@ -1313,7 +1344,6 @@ describe('AutomationExecutor', () => {
         providerSettingsService,
         libraryCache: libraryCacheOver(providerSettingsService, mockFactory),
         mediaQueryService,
-        automationBlockService: new AutomationBlockService({ db: getDb() }),
         filterReadiness: filterReadinessOver(getDb()),
         providerFactory: mockFactory,
         automationRunService: {
@@ -1369,7 +1399,6 @@ describe('AutomationExecutor', () => {
         providerSettingsService,
         libraryCache: libraryCacheOver(providerSettingsService, mockFactory),
         mediaQueryService,
-        automationBlockService: new AutomationBlockService({ db: getDb() }),
         filterReadiness: filterReadinessOver(getDb()),
         providerFactory: mockFactory,
         automationRunService: {
@@ -1385,10 +1414,10 @@ describe('AutomationExecutor', () => {
     });
   });
 
-  // ─── Preview: an unsaved automation's count ──────────────────────────────
+  // ─── The check: what a saved automation's run would act on ───────────────
 
-  describe('preview — what an unsaved automation would act on', () => {
-    function previewExecutor(movies: RadarrMovie[]) {
+  describe("readiness — the count of what an automation's run would act on", () => {
+    function countingExecutor(movies: RadarrMovie[]) {
       return new AutomationExecutor({
         ...executorCollaborators(),
         automationService,
@@ -1397,7 +1426,6 @@ describe('AutomationExecutor', () => {
           create: () => radarrSource(movies),
         }),
         mediaQueryService,
-        automationBlockService: new AutomationBlockService({ db: getDb() }),
         filterReadiness: filterReadinessOver(getDb()),
         providerFactory: { create: () => radarrSource(movies) },
         automationRunService: {
@@ -1419,17 +1447,20 @@ describe('AutomationExecutor', () => {
       const profile20 = await seedMediaQuery(mediaQueryService, [
         { ruleKey: 'qualityProfileIds', value: { ids: [20] } },
       ]);
-
-      const preview = await previewExecutor(movies).preview({
-        providerId: provider.id,
-        taskId: 'deleteMovieWithFiles',
+      const automation = await automationService.create({
+        name: 'Difference',
         queries: [
           { queryId: onDisk.id, role: 'include' },
           { queryId: profile20.id, role: 'exclude' },
         ],
+        providerId: provider.id,
+        taskId: 'deleteMovieWithFiles',
+        schedule: '0 * * * *',
       });
 
-      expect(preview).toMatchObject({ count: 1, contentType: 'movie' });
+      const readiness = await countingExecutor(movies).readiness(automation.id);
+
+      expect(readiness).toMatchObject({ count: 1, contentType: 'movie' });
     });
 
     it('counts the union of two included queries, as a run does', async () => {
@@ -1443,17 +1474,20 @@ describe('AutomationExecutor', () => {
       const missing = await seedMediaQuery(mediaQueryService, [
         { ruleKey: 'hasFile', value: false },
       ]);
-
-      const preview = await previewExecutor(movies).preview({
-        providerId: provider.id,
-        taskId: 'deleteMovieWithFiles',
+      const automation = await automationService.create({
+        name: 'Union',
         queries: [
           { queryId: onDisk.id, role: 'include' },
           { queryId: missing.id, role: 'include' },
         ],
+        providerId: provider.id,
+        taskId: 'deleteMovieWithFiles',
+        schedule: '0 * * * *',
       });
 
-      expect(preview.count).toBe(3);
+      const readiness = await countingExecutor(movies).readiness(automation.id);
+
+      expect(readiness.count).toBe(3);
     });
 
     it('never runs the task and records no run', async () => {
@@ -1462,26 +1496,110 @@ describe('AutomationExecutor', () => {
       const deleteMovies = vi.spyOn(radarr, 'deleteMovies').mockResolvedValue(undefined);
       const provider = await seedRadarrProvider(providerSettingsService);
       const query = await seedMediaQuery(mediaQueryService);
-      const dryRunExecutor = new AutomationExecutor({
+      const automation = await seedAutomation(automationService, {
+        queryId: query.id,
+        providerId: provider.id,
+        taskId: 'deleteMovieWithFiles',
+      });
+      const checkingExecutor = new AutomationExecutor({
         ...executorCollaborators(),
         automationService,
         providerSettingsService,
         libraryCache: libraryCacheOver(providerSettingsService, { create: () => radarr }),
         mediaQueryService,
-        automationBlockService: new AutomationBlockService({ db: getDb() }),
         filterReadiness: filterReadinessOver(getDb()),
         providerFactory: { create: () => radarr },
         automationRunService: new AutomationRunService({ db }),
       });
 
-      await dryRunExecutor.preview({
-        providerId: provider.id,
-        taskId: 'deleteMovieWithFiles',
-        queries: [{ queryId: query.id, role: 'include' }],
-      });
+      await checkingExecutor.readiness(automation.id);
 
       expect(deleteMovies).not.toHaveBeenCalled();
       expect(await db.select().from(automationRuns)).toHaveLength(0);
+    });
+  });
+
+  // ─── Matches: what an automation would act on now ────────────────────────
+
+  describe('matches — what an automation would act on now', () => {
+    async function matchingAutomation(movies: RadarrMovie[]) {
+      const radarr = radarrSource(movies, { unmonitorMovies: async () => undefined });
+      const automationRunService = new AutomationRunService({ db: getDb() });
+      const matchingExecutor = new AutomationExecutor({
+        ...executorCollaborators(),
+        automationService,
+        automationRunService,
+        providerSettingsService,
+        libraryCache: libraryCacheOver(providerSettingsService, { create: () => radarr }),
+        mediaQueryService,
+        filterReadiness: filterReadinessOver(getDb()),
+        providerFactory: { create: () => radarr },
+      });
+      const provider = await seedRadarrProvider(providerSettingsService);
+      const query = await seedMediaQuery(mediaQueryService);
+      const automation = await seedAutomation(automationService, {
+        queryId: query.id,
+        providerId: provider.id,
+        taskId: 'unmonitorMovie',
+      });
+      return { executor: matchingExecutor, automationRunService, automation };
+    }
+
+    it('are the titles its run records, by title and year', async () => {
+      // Radarr renamed this film after Warden first recorded its title.
+      await getDb()
+        .insert(mediaIdentity)
+        .values({ contentType: 'movie', tmdbId: 348, title: 'Alien', year: 1979 });
+      const { executor, automationRunService, automation } = await matchingAutomation([
+        createRadarrMovie({ id: 1, tmdbId: 348, title: "Alien (Director's Cut)", year: 1979 }),
+        createRadarrMovie({ id: 2, tmdbId: 562, title: 'Die Hard', year: 1988 }),
+      ]);
+
+      const matches = await executor.matches(automation.id, {});
+      await executor.execute(automation.id);
+
+      const [run] = await automationRunService.listRuns({ automationId: automation.id });
+      const recorded = await automationRunService.listRunItems(run.id);
+      const named = ({ title, year }: { title: string | null; year: number | null }) => ({
+        title,
+        year,
+      });
+      expect(matches.data.map(named)).toEqual([
+        { title: 'Alien', year: 1979 },
+        { title: 'Die Hard', year: 1988 },
+      ]);
+      expect(matches.data.map(named)).toEqual(recorded.data.map(named));
+    });
+
+    it('come a page at a time, in title order', async () => {
+      const { executor, automation } = await matchingAutomation([
+        createRadarrMovie({ id: 1, tmdbId: 101, title: 'Ronin' }),
+        createRadarrMovie({ id: 2, tmdbId: 102, title: 'Alien' }),
+        createRadarrMovie({ id: 3, tmdbId: 103, title: 'Heat' }),
+      ]);
+
+      const first = await executor.matches(automation.id, { limit: 2, offset: 0 });
+      const second = await executor.matches(automation.id, { limit: 2, offset: 2 });
+
+      expect([...first.data, ...second.data].map((m) => m.title)).toEqual([
+        'Alien',
+        'Heat',
+        'Ronin',
+      ]);
+      expect(first.data).toHaveLength(2);
+      expect([first.total, second.total]).toEqual([3, 3]);
+    });
+
+    it('say how current the copy they come from is', async () => {
+      const { executor, automation } = await matchingAutomation([
+        createRadarrMovie({ id: 1, tmdbId: 101, title: 'Heat' }),
+      ]);
+
+      const matches = await executor.matches(automation.id, {});
+
+      expect(matches.records).toContainEqual(
+        expect.objectContaining({ kind: 'catalog', refreshedAt: expect.any(Number) })
+      );
     });
   });
 
@@ -1528,7 +1646,6 @@ describe('AutomationExecutor', () => {
         // The library is read through its own connection, so only the executor's calls are counted.
         libraryCache: libraryCacheOver(providerSettingsService, { create: () => mockRadarr }),
         mediaQueryService,
-        automationBlockService: new AutomationBlockService({ db: getDb() }),
         filterReadiness: filterReadinessOver(getDb()),
         providerFactory: mockFactory,
         automationRunService: {
@@ -1566,7 +1683,6 @@ describe('AutomationExecutor', () => {
         providerSettingsService,
         libraryCache: libraryCacheOver(providerSettingsService),
         mediaQueryService,
-        automationBlockService: new AutomationBlockService({ db: getDb() }),
         filterReadiness: filterReadinessOver(getDb()),
         systemTaskRunner: { run },
         eventBus: bus,
@@ -1602,7 +1718,6 @@ describe('AutomationExecutor', () => {
         providerSettingsService,
         libraryCache: libraryCacheOver(providerSettingsService),
         mediaQueryService,
-        automationBlockService: new AutomationBlockService({ db: getDb() }),
         filterReadiness: filterReadinessOver(getDb()),
         systemTaskRunner: { run: vi.fn(async () => 3) },
         eventBus: bus,
@@ -1641,7 +1756,6 @@ describe('AutomationExecutor', () => {
         providerSettingsService,
         libraryCache: libraryCacheOver(providerSettingsService),
         mediaQueryService,
-        automationBlockService: new AutomationBlockService({ db: getDb() }),
         filterReadiness: filterReadinessOver(getDb()),
         systemTaskRunner: {
           run: vi.fn(async () => {
@@ -1676,7 +1790,6 @@ describe('AutomationExecutor', () => {
         providerSettingsService,
         libraryCache: libraryCacheOver(providerSettingsService),
         mediaQueryService,
-        automationBlockService: new AutomationBlockService({ db: getDb() }),
         filterReadiness: filterReadinessOver(getDb()),
         systemTaskRunner: { run: vi.fn(run) },
         eventBus: bus,
@@ -1707,7 +1820,6 @@ describe('AutomationExecutor', () => {
         providerSettingsService,
         libraryCache: libraryCacheOver(providerSettingsService, { create: () => mockRadarr }),
         mediaQueryService,
-        automationBlockService: new AutomationBlockService({ db: getDb() }),
         filterReadiness: filterReadinessOver(getDb()),
         providerFactory: { create: () => mockRadarr },
         automationRunService: new AutomationRunService({ db: getDb() }),
@@ -1775,7 +1887,7 @@ describe('non-source actuators — id translation through the identity graph', (
   beforeEach(async () => {
     await initializeDatabase(testConfig);
     const db = getDb();
-    automationService = new AutomationService({ db });
+    automationService = new AutomationService({ ...automationServiceCollaborators(db), db });
     providerSettingsService = new ProviderSettingsService({
       ...providerSettingsCollaborators(),
       db,
@@ -1788,26 +1900,29 @@ describe('non-source actuators — id translation through the identity graph', (
     server.resetHandlers();
   });
 
-  /** A pooled owning-source stand-in: three Radarr movies from one instance. */
-  function fakeMovieSources(radarrProviderId: number) {
+  /** A pooled owning-source stand-in: Radarr movies 1 to `count` (three by default) from one instance. */
+  function fakeMovieSources(radarrProviderId: number, count = 3) {
     return libraryCacheHolding([
       {
         providerId: radarrProviderId,
-        rows: [1, 2, 3].map((n) =>
+        rows: Array.from({ length: count }, (_, i) => i + 1).map((n) =>
           createRadarrMovie({ id: n, tmdbId: n * 100, title: `Movie ${n}` })
         ),
       },
     ]);
   }
 
-  async function seedIdentityGraph(radarrProviderId: number) {
+  /**
+   * Movie n gets the n-th Plex rating key, or none where it is null. By default movies 1 and 2
+   * are stamped with Plex rating keys and movie 3 is not.
+   */
+  async function seedIdentityGraph(
+    radarrProviderId: number,
+    plexRatingKeys: Array<string | null> = ['rk-1', 'rk-2', null]
+  ) {
     const db = getDb();
-    // movies 1 and 2 are stamped with Plex rating keys; movie 3 is not.
-    for (const [externalId, plexRatingKey] of [
-      [1, 'rk-1'],
-      [2, 'rk-2'],
-      [3, null],
-    ] as Array<[number, string | null]>) {
+    for (const [index, plexRatingKey] of plexRatingKeys.entries()) {
+      const externalId = index + 1;
       const [{ id: identityId }] = await db
         .insert(mediaIdentity)
         .values({
@@ -1853,7 +1968,6 @@ describe('non-source actuators — id translation through the identity graph', (
       automationRunService: new AutomationRunService({ db }),
       providerSettingsService,
       mediaQueryService,
-      automationBlockService: new AutomationBlockService({ db: getDb() }),
       filterReadiness: filterReadinessOver(getDb()),
       providerFactory: { create: () => plexInstance },
       libraryCache: fakeMovieSources(radarrProv.id),
@@ -1894,7 +2008,6 @@ describe('non-source actuators — id translation through the identity graph', (
       automationRunService,
       providerSettingsService,
       mediaQueryService,
-      automationBlockService: new AutomationBlockService({ db: getDb() }),
       filterReadiness: filterReadinessOver(getDb()),
       providerFactory: { create: () => plexInstance },
       libraryCache: fakeMovieSources(radarrProv.id),
@@ -1943,7 +2056,6 @@ describe('non-source actuators — id translation through the identity graph', (
       automationRunService,
       providerSettingsService,
       mediaQueryService,
-      automationBlockService: new AutomationBlockService({ db: getDb() }),
       filterReadiness: filterReadinessOver(getDb()),
       providerFactory: { create: () => plexInstance },
       libraryCache: libraryCacheHolding(
@@ -1969,7 +2081,7 @@ describe('non-source actuators — id translation through the identity graph', (
     expect(run.itemCount).toBe(1);
   });
 
-  it('previews only the matches that translate to a Plex id', async () => {
+  it('counts in its check only the matches that translate to a Plex id', async () => {
     const db = getDb();
     const radarrProv = await seedRadarrProvider(providerSettingsService);
     const plexProv = await seedPlexProvider();
@@ -1984,20 +2096,53 @@ describe('non-source actuators — id translation through the identity graph', (
       automationRunService: new AutomationRunService({ db }),
       providerSettingsService,
       mediaQueryService,
-      automationBlockService: new AutomationBlockService({ db: getDb() }),
       filterReadiness: filterReadinessOver(getDb()),
       providerFactory: { create: () => plexInstance },
       libraryCache: fakeMovieSources(radarrProv.id),
     });
     const query = await seedMediaQuery(mediaQueryService);
-
-    const preview = await executor.preview({
+    const automation = await seedAutomation(automationService, {
+      queryId: query.id,
       providerId: plexProv.id,
       taskId: 'deleteFromLibrary',
-      queries: [{ queryId: query.id, role: 'include' }],
     });
 
-    expect(preview).toMatchObject({ count: 2, contentType: 'movie' }); // movie 3 has no Plex key
+    const readiness = await executor.readiness(automation.id);
+
+    expect(readiness).toMatchObject({ count: 2, contentType: 'movie' }); // movie 3 has no Plex key
+  });
+
+  it('counts a large share against the titles linked to the media server', async () => {
+    const db = getDb();
+    const radarrProv = await seedRadarrProvider(providerSettingsService);
+    const plexProv = await seedPlexProvider();
+    const linked = Array.from({ length: 25 }, (_, i) => `rk-${i + 1}`);
+    const unlinked = Array.from({ length: 25 }, () => null);
+    await seedIdentityGraph(radarrProv.id, [...linked, ...unlinked]);
+    const plexInstance = new PlexProvider(
+      { name: 'Test Plex', url: 'http://localhost:32400', apiKey: 'plex-token', settings: {} },
+      mockConnectionLogger
+    );
+    const executor = new AutomationExecutor({
+      ...executorCollaborators(),
+      automationService,
+      automationRunService: new AutomationRunService({ db }),
+      providerSettingsService,
+      mediaQueryService,
+      filterReadiness: filterReadinessOver(getDb()),
+      providerFactory: { create: () => plexInstance },
+      libraryCache: fakeMovieSources(radarrProv.id, 50),
+    });
+    const query = await seedMediaQuery(mediaQueryService);
+    const automation = await seedAutomation(automationService, {
+      queryId: query.id,
+      providerId: plexProv.id,
+      taskId: 'deleteFromLibrary',
+    });
+
+    const readiness = await executor.readiness(automation.id);
+
+    expect(readiness.largeShare).toEqual({ of: 25 });
   });
 
   it('Tautulli rides the Plex addressing space end to end', async () => {
@@ -2026,7 +2171,6 @@ describe('non-source actuators — id translation through the identity graph', (
       automationRunService: new AutomationRunService({ db }),
       providerSettingsService,
       mediaQueryService,
-      automationBlockService: new AutomationBlockService({ db: getDb() }),
       filterReadiness: filterReadinessOver(getDb()),
       providerFactory: { create: () => tautulliInstance },
       libraryCache: fakeMovieSources(radarrProv.id),
@@ -2044,7 +2188,7 @@ describe('non-source actuators — id translation through the identity graph', (
     expect(deleteWatchHistory).toHaveBeenCalledTimes(1);
     expect(deleteWatchHistory.mock.calls[0][0].sort()).toEqual(['rk-1', 'rk-2']);
   });
-  it('previews one Plex title once even when two source instances hold it', async () => {
+  it('counts one Plex title once in its check even when two source instances hold it', async () => {
     const db = getDb();
     const radarrProv = await seedRadarrProvider(providerSettingsService);
     const radarr4kProv = await seedRadarrProvider(providerSettingsService);
@@ -2068,7 +2212,6 @@ describe('non-source actuators — id translation through the identity graph', (
       automationRunService: new AutomationRunService({ db }),
       providerSettingsService,
       mediaQueryService,
-      automationBlockService: new AutomationBlockService({ db: getDb() }),
       filterReadiness: filterReadinessOver(getDb()),
       providerFactory: { create: () => plexInstance },
       libraryCache: libraryCacheHolding(
@@ -2079,17 +2222,18 @@ describe('non-source actuators — id translation through the identity graph', (
       ),
     });
     const query = await seedMediaQuery(mediaQueryService);
-
-    const preview = await executor.preview({
+    const automation = await seedAutomation(automationService, {
+      queryId: query.id,
       providerId: plexProv.id,
       taskId: 'deleteFromLibrary',
-      queries: [{ queryId: query.id, role: 'include' }],
     });
 
-    expect(preview.count).toBe(1); // the one library entry Plex will delete
+    const readiness = await executor.readiness(automation.id);
+
+    expect(readiness.count).toBe(1); // the one library entry Plex will delete
   });
 
-  it('previews the titles its run acts on and records, even when two titles share a Plex id', async () => {
+  it('counts in its check the titles its run acts on and records, even when two titles share a Plex id', async () => {
     const db = getDb();
     const radarrProv = await seedRadarrProvider(providerSettingsService);
     const plexProv = await seedPlexProvider();
@@ -2117,7 +2261,6 @@ describe('non-source actuators — id translation through the identity graph', (
       automationRunService,
       providerSettingsService,
       mediaQueryService,
-      automationBlockService: new AutomationBlockService({ db: getDb() }),
       filterReadiness: filterReadinessOver(getDb()),
       providerFactory: { create: () => plexInstance },
       libraryCache: libraryCacheHolding([
@@ -2137,21 +2280,17 @@ describe('non-source actuators — id translation through the identity graph', (
       taskId: 'deleteFromLibrary',
     });
 
-    const preview = await executor.preview({
-      providerId: plexProv.id,
-      taskId: 'deleteFromLibrary',
-      queries: [{ queryId: query.id, role: 'include' }],
-    });
+    const readiness = await executor.readiness(automation.id);
     await executor.execute(automation.id);
 
     const [run] = await automationRunService.listRuns({ automationId: automation.id });
     const items = await automationRunService.listRunItems(run.id);
     expect(items.data).toHaveLength(2);
     expect(run.itemCount).toBe(2);
-    expect(preview.count).toBe(2);
+    expect(readiness.count).toBe(2);
   });
 
-  it('previews a Tautulli task in the Plex addressing space', async () => {
+  it("counts a Tautulli task's check in the Plex addressing space", async () => {
     const db = getDb();
     const radarrProv = await seedRadarrProvider(providerSettingsService);
     const tautulliProv = await providerSettingsService.create({
@@ -2172,20 +2311,20 @@ describe('non-source actuators — id translation through the identity graph', (
       automationRunService: new AutomationRunService({ db }),
       providerSettingsService,
       mediaQueryService,
-      automationBlockService: new AutomationBlockService({ db: getDb() }),
       filterReadiness: filterReadinessOver(getDb()),
       providerFactory: { create: () => tautulliInstance },
       libraryCache: fakeMovieSources(radarrProv.id),
     });
     const query = await seedMediaQuery(mediaQueryService);
-
-    const preview = await executor.preview({
+    const automation = await seedAutomation(automationService, {
+      queryId: query.id,
       providerId: tautulliProv.id,
       taskId: 'deleteWatchHistory',
-      queries: [{ queryId: query.id, role: 'include' }],
     });
 
-    expect(preview.count).toBe(2);
+    const readiness = await executor.readiness(automation.id);
+
+    expect(readiness.count).toBe(2);
   });
 });
 
@@ -2197,7 +2336,7 @@ describe('task parameters — stored on the automation, threaded into run', () =
   beforeEach(async () => {
     await initializeDatabase(testConfig);
     const db = getDb();
-    automationService = new AutomationService({ db });
+    automationService = new AutomationService({ ...automationServiceCollaborators(db), db });
     providerSettingsService = new ProviderSettingsService({
       ...providerSettingsCollaborators(),
       db,
@@ -2235,7 +2374,6 @@ describe('task parameters — stored on the automation, threaded into run', () =
       providerSettingsService,
       libraryCache: libraryCacheOver(providerSettingsService, { create: () => radarr }),
       mediaQueryService,
-      automationBlockService: new AutomationBlockService({ db: getDb() }),
       filterReadiness: filterReadinessOver(getDb()),
       providerFactory: { create: () => radarr },
     });
@@ -2271,7 +2409,6 @@ describe('task parameters — stored on the automation, threaded into run', () =
       providerSettingsService,
       libraryCache: libraryCacheOver(providerSettingsService, { create: () => radarr }),
       mediaQueryService,
-      automationBlockService: new AutomationBlockService({ db: getDb() }),
       filterReadiness: filterReadinessOver(getDb()),
       providerFactory: { create: () => radarr },
     });

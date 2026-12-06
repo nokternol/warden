@@ -192,12 +192,13 @@ describe('MediaPage filter readiness', () => {
         ],
         findings: [
           {
-            id: 'no-data::watched:2',
-            kind: 'no-data' as const,
+            id: 'no-provider::watched',
+            kind: 'no-provider' as const,
             ruleKey: 'watched',
-            providerIds: [2],
-            message: 'Watched filter has no data: no movie holds a value for it',
-            clears: 'Clears when a title gets a value.',
+            providerIds: [],
+            message:
+              'Watched filter needs a Plex, Jellyfin or Tautulli provider, and none is active',
+            clears: 'Activate a Plex, Jellyfin or Tautulli provider.',
           },
         ],
         mediaPage: 'warns' as const,
@@ -206,7 +207,7 @@ describe('MediaPage filter readiness', () => {
     render(<MediaPage />, { wrapper: Wrapper });
 
     const notice = await screen.findByRole('status', { name: 'Filter warnings' });
-    expect(notice).toHaveTextContent('Watched filter has no data');
+    expect(notice).toHaveTextContent('Watched filter needs a Plex, Jellyfin or Tautulli provider');
     const asOf = screen
       .getAllByRole('status', { name: 'How current this is' })
       .map((line) => line.textContent)

@@ -9,7 +9,6 @@ import { MetadataProviderType, mediaIdentity, mediaItems } from '@server/databas
  */
 import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
-import { AutomationBlockService } from '@server/modules/automations/automationBlockService';
 import { AutomationExecutor } from '@server/modules/automations/automationExecutor';
 import { AutomationRunService } from '@server/modules/automations/automationRunService';
 import { AutomationService } from '@server/modules/automations/automationService';
@@ -17,6 +16,7 @@ import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryServic
 import { ProviderSettingsService } from '@server/modules/providers';
 import { CatalogRefreshJob } from '@server/modules/providers/catalogRefreshJob';
 import {
+  automationServiceCollaborators,
   emptyCatalogRun,
   executorCollaborators,
   providerSettingsCollaborators,
@@ -55,7 +55,7 @@ describe('AutomationExecutor writes to automation_runs', () => {
   beforeEach(async () => {
     await initializeDatabase(testConfig);
     const db = getDb();
-    automationService = new AutomationService({ db });
+    automationService = new AutomationService({ ...automationServiceCollaborators(db), db });
     automationRunService = new AutomationRunService({ db });
     providerSettingsService = new ProviderSettingsService({
       ...providerSettingsCollaborators(),
@@ -69,7 +69,6 @@ describe('AutomationExecutor writes to automation_runs', () => {
       providerSettingsService,
       libraryCache: libraryCacheOver(providerSettingsService),
       mediaQueryService,
-      automationBlockService: new AutomationBlockService({ db: getDb() }),
       filterReadiness: filterReadinessOver(getDb()),
     });
   });

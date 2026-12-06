@@ -15,11 +15,14 @@ import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryServic
 import { ProviderSettingsService } from '@server/modules/providers';
 import { createMockConfig } from '@tests/factories';
 import { createApiClient } from '@tests/helpers/api';
-import { providerSettingsCollaborators } from '@tests/helpers/collaborators';
+import {
+  automationServiceCollaborators,
+  providerSettingsCollaborators,
+} from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import express, { type Express } from 'express';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 describe('POST /api/automations/:id/run — Phase 3', () => {
   let client: ReturnType<typeof createApiClient>;
@@ -78,31 +81,6 @@ describe('POST /api/automations/:id/run — Phase 3', () => {
     await expect.poll(async () => (await runsFor(systemAutomationId)).length).toBeGreaterThan(0);
   });
 
-  it('starts a Run Now carrying the findings the user chose to proceed past', async () => {
-    const execute = vi
-      .spyOn(container.cradle.automationExecutor, 'execute')
-      .mockResolvedValue(undefined);
-
-    const res = await client
-      .post(`/api/automations/${systemAutomationId}/run`)
-      .send({ consentedFindings: ['no-data:1:requestStatus:4'] });
-
-    expect(res.status).toBe(202);
-    expect(execute).toHaveBeenCalledWith(systemAutomationId, {
-      trigger: 'runNow',
-      consentedFindings: ['no-data:1:requestStatus:4'],
-    });
-    execute.mockRestore();
-  });
-
-  it('answers 409 to a sign-off for a finding that is not awaiting one', async () => {
-    const res = await client
-      .post(`/api/automations/${systemAutomationId}/sign-offs`)
-      .send({ findingId: 'no-data:1:requestStatus:4' });
-
-    expect(res.status).toBe(409);
-  });
-
   it('returns 404 for an unknown automation id', async () => {
     const res = await client.post('/api/automations/999999/run');
 
@@ -145,7 +123,10 @@ describe('POST /api/automations/:id/run — Phase 3', () => {
       contentType: 'movie',
       filters: [],
     });
-    const automation = await new AutomationService({ db }).create({
+    const automation = await new AutomationService({
+      ...automationServiceCollaborators(db),
+      db,
+    }).create({
       name: 'Invalid',
       queries: [{ queryId: query.id, role: 'include' }],
       providerId: provider.id,

@@ -209,63 +209,20 @@ function instanceFindings(
 
 /** What the screens that show a filter list on its own do with its findings. */
 export interface FilterAnswer {
-  queryList: 'clear' | 'checkData' | 'broken';
+  queryList: 'clear' | 'broken';
   mediaPage: 'clear' | 'warns';
-}
-
-/**
- * Whether a user can accept a finding as known risk. Only "no title holds a value" can be: the
- * system cannot tell an empty field from a failed load, and only the user knows the field is
- * empty on purpose. Every other finding names something that cannot work until it is fixed.
- */
-function canBeSignedOff(finding: ReadinessFinding): boolean {
-  return finding.kind === 'no-data';
 }
 
 export function filterAnswer(all: readonly ReadinessFinding[]): FilterAnswer {
   const findings = all.filter((f) => !isInformational(f));
   if (findings.length === 0) return { queryList: 'clear', mediaPage: 'clear' };
-  return {
-    queryList: findings.every(canBeSignedOff) ? 'checkData' : 'broken',
-    mediaPage: 'warns',
-  };
+  return { queryList: 'broken', mediaPage: 'warns' };
 }
 
-/** An automation's findings, as its row shows them. */
-export interface AutomationBlocks {
-  /** Cannot work until fixed; no one can accept them. */
-  needsFix: ReadinessFinding[];
-  /** Stop the schedule until a user accepts them as known risk. */
-  awaitingSignOff: ReadinessFinding[];
-  /** Accepted as known risk, listed so the accepted risk stays visible. */
-  signedOff: ReadinessFinding[];
-}
-
-/** What each part of the system that runs an automation does with its findings. */
-export interface AutomationAnswer {
-  schedule: 'runs' | 'blocked';
-  /** `asks` while a finding awaits sign-off that the user has not chosen to proceed past. */
-  runNow: 'runs' | 'asks' | 'stops';
-  blocks: AutomationBlocks;
-}
-
-export function automationAnswer(
-  all: readonly ReadinessFinding[],
-  signedOffIds: ReadonlySet<string>,
-  consentedIds: ReadonlySet<string> = new Set()
-): AutomationAnswer {
-  const findings = all.filter((f) => !isInformational(f));
-  const suspect = findings.filter(canBeSignedOff);
-  const blocks: AutomationBlocks = {
-    needsFix: findings.filter((f) => !canBeSignedOff(f)),
-    awaitingSignOff: suspect.filter((f) => !signedOffIds.has(f.id)),
-    signedOff: suspect.filter((f) => signedOffIds.has(f.id)),
-  };
-  if (blocks.needsFix.length > 0) return { schedule: 'blocked', runNow: 'stops', blocks };
-  if (blocks.awaitingSignOff.length > 0) {
-    // Consent covers the findings the user saw; one that appeared since asks again.
-    const consented = blocks.awaitingSignOff.every((f) => consentedIds.has(f.id));
-    return { schedule: 'blocked', runNow: consented ? 'runs' : 'asks', blocks };
-  }
-  return { schedule: 'runs', runNow: 'runs', blocks };
+/**
+ * The findings that stop an automation: every finding that is not informational. Each names
+ * something that cannot work until it is fixed, so a run on either trigger does not act.
+ */
+export function needsFix(all: readonly ReadinessFinding[]): ReadinessFinding[] {
+  return all.filter((f) => !isInformational(f));
 }

@@ -70,13 +70,14 @@ build
 
 #agents
 # .claude is local/session state and most skills are installed, not authored here -
-# ignored by default. plan-with-graph is the one skill with tracked, load-bearing
-# content (the post-commit hook calls its script directly), so it's carved out.
+# ignored by default. The skills authored for this repo are carved out: plan-with-graph
+# and fracture-audit hold scripts the git hooks run, and docs-lifecycle is the docs recipe.
 .claude/*
 !.claude/skills/
 .claude/skills/*
 !.claude/skills/plan-with-graph/
 !.claude/skills/docs-lifecycle/
+!.claude/skills/fracture-audit/
 
 # Agent Context Files
 .agent/plans/

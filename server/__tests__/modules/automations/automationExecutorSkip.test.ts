@@ -8,8 +8,7 @@ import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { DomainEventBus, type DomainEvents } from '@server/kernel/eventBus';
 import logger from '@server/kernel/logger';
-import { AutomationBlockService } from '@server/modules/automations/automationBlockService';
-import { AutomationExecutor, excessiveReach } from '@server/modules/automations/automationExecutor';
+import { AutomationExecutor, largeShare } from '@server/modules/automations/automationExecutor';
 import { AutomationRunService } from '@server/modules/automations/automationRunService';
 import { AutomationService } from '@server/modules/automations/automationService';
 import type { Filter } from '@server/modules/media/ruleRegistry';
@@ -21,7 +20,11 @@ import { ProviderSettingsService } from '@server/modules/providers';
  *
  * Run: vitest run --project server
  */
-import { executorCollaborators, providerSettingsCollaborators } from '@tests/helpers/collaborators';
+import {
+  automationServiceCollaborators,
+  executorCollaborators,
+  providerSettingsCollaborators,
+} from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
 import { libraryCacheHolding, libraryCacheOver } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
@@ -56,7 +59,7 @@ describe('AutomationExecutor — invalid automations', () => {
   beforeEach(async () => {
     await initializeDatabase(testConfig);
     const db = getDb();
-    automationService = new AutomationService({ db });
+    automationService = new AutomationService({ ...automationServiceCollaborators(db), db });
     providerSettingsService = new ProviderSettingsService({
       ...providerSettingsCollaborators(),
       db,
@@ -69,7 +72,6 @@ describe('AutomationExecutor — invalid automations', () => {
       providerSettingsService,
       libraryCache: libraryCacheOver(providerSettingsService),
       mediaQueryService,
-      automationBlockService: new AutomationBlockService({ db: getDb() }),
       filterReadiness: filterReadinessOver(getDb()),
     });
     unmonitorCalls = 0;
@@ -223,7 +225,6 @@ describe('AutomationExecutor — invalid automations', () => {
       providerSettingsService,
       libraryCache: libraryCacheOver(providerSettingsService),
       mediaQueryService,
-      automationBlockService: new AutomationBlockService({ db: getDb() }),
       filterReadiness: filterReadinessOver(getDb()),
       eventBus: bus,
     });
@@ -377,7 +378,7 @@ describe('AutomationExecutor — invalid automations', () => {
       });
     }
 
-    it('will not run a destructive task over most of a library', async () => {
+    it('runs a destructive task over a large share of the library', async () => {
       let deletes = 0;
       server.use(
         http.get(`${RADARR_URL}/api/v3/movie`, () => HttpResponse.json(movies(40))),
@@ -391,19 +392,27 @@ describe('AutomationExecutor — invalid automations', () => {
       await executor.execute(automation.id);
 
       const [run] = await getDb().select().from(automationRuns);
-      expect(run.status).toBe('skipped');
-      expect(run.error).toMatch(/40 of 40 titles/);
-      expect(deletes).toBe(0);
+      expect(run.status).toBe('success');
+      expect(deletes).toBe(40);
     });
 
-    it('tells Run Now beforehand that a run over most of a library will be skipped', async () => {
+    it("flags a destructive run over a large share for review on its check, not as a reason it won't act", async () => {
       server.use(http.get(`${RADARR_URL}/api/v3/movie`, () => HttpResponse.json(movies(40))));
       const automation = await destructiveAutomation();
 
       const readiness = await executor.readiness(automation.id);
 
-      expect(readiness.runNow).toBe('stops');
-      expect(readiness.problems).toEqual([expect.stringMatching(/40 of 40 titles/)]);
+      expect(readiness).toMatchObject({ largeShare: { of: 40 }, count: 40, problems: [] });
+    });
+
+    it('never flags a non-destructive automation for review, however much it would act on', async () => {
+      server.use(http.get(`${RADARR_URL}/api/v3/movie`, () => HttpResponse.json(movies(40))));
+      const radarr = await seedRadarr('Radarr');
+      const automation = await seedAutomationOver(radarr.id, []);
+
+      const readiness = await executor.readiness(automation.id);
+
+      expect(readiness.largeShare).toBeUndefined();
     });
 
     it('tells Run Now how current the copy it counted from is', async () => {
@@ -477,11 +486,11 @@ describe('AutomationExecutor — invalid automations', () => {
       expect(runs.map((r) => r.status)).toEqual(['success', 'success']);
     });
 
-    it('judges reach on what the run would act on, against what it could', () => {
+    it('takes a large share as at least 20 titles and more than half of what the provider can act on', () => {
       const task = { destructive: true } as never;
-      expect(excessiveReach({ task, matchedCount: 80, poolSize: 80 })).toMatch(/80 of 80 titles/);
-      expect(excessiveReach({ task, matchedCount: 40, poolSize: 80 })).toBeUndefined();
-      expect(excessiveReach({ task, matchedCount: 10, poolSize: 10 })).toBeUndefined();
+      expect(largeShare({ task, matchedCount: 80, poolSize: 80 })).toEqual({ of: 80 });
+      expect(largeShare({ task, matchedCount: 40, poolSize: 80 })).toBeUndefined();
+      expect(largeShare({ task, matchedCount: 10, poolSize: 10 })).toBeUndefined();
     });
 
     it('loads each query it targets once per run', async () => {

@@ -49,7 +49,6 @@ export default function AutomationsPage() {
     setStatus,
     remove: removeAutomation,
     run,
-    signOff,
   } = useAutomations({ kind: 'user' });
   const { providers } = useProviderSettings();
   const { sources } = useMediaSources();
@@ -172,8 +171,7 @@ export default function AutomationsPage() {
                         setStatus(a.id, a.status === 'active' ? 'disabled' : 'active')
                       }
                       onDelete={() => removeAutomation(a.id)}
-                      onRun={(consented) => run(a.id, consented)}
-                      onSignOff={(findingId) => signOff(a.id, findingId)}
+                      onRun={() => run(a.id)}
                     />
                   ))}
                 </RowTable>

@@ -11,7 +11,6 @@ export const READINESS_KINDS = [
   'unknown-rule',
   'inactive-instance',
   'data-incomplete',
-  'no-data',
 ] as const;
 
 export type ReadinessKind = (typeof READINESS_KINDS)[number];
@@ -61,8 +60,7 @@ export type FindingDescription =
       /** Set when the instance is active but is not a source of the query's content type. */
       expectedLabel?: string;
     }
-  | { kind: 'data-incomplete'; ruleLabel: string }
-  | { kind: 'no-data'; ruleLabel: string; contentType: ContentType };
+  | { kind: 'data-incomplete'; ruleLabel: string };
 
 /** "Radarr instance 3", or "Provider instance 3" for an instance that no longer exists. */
 export function instanceName({ id, typeLabel }: NamedInstance): string {
@@ -132,12 +130,6 @@ export function describeFinding(description: FindingDescription): {
       return {
         message: `${description.ruleLabel} filter's data is incomplete: a provider that supplies it has not refreshed`,
         clears: 'Clears when that provider next refreshes successfully.',
-      };
-    case 'no-data':
-      return {
-        message: `${description.ruleLabel} filter has no data: no ${NOUN[description.contentType]} holds a value for it`,
-        clears:
-          'Clears when a title gets a value. If it is empty on purpose, an automation relying on this filter needs it signed off on the Automations page before its schedule runs.',
       };
   }
 }

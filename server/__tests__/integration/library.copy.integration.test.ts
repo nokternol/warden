@@ -60,6 +60,7 @@ describe('the library copy', () => {
   });
 
   afterEach(async () => {
+    ctx.cradle.automationService.stop();
     await closeDatabase();
   });
 

@@ -1,9 +1,9 @@
 import type { AutomationDto } from '@app/hooks/useAutomations';
 import type { AutomationReadiness } from '@contract/automations';
 import { contract } from '@contract/index';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { mockProcedure, mockProcedureFailure } from '@tests/mocks/contract';
+import { mockProcedure } from '@tests/mocks/contract';
 import { server } from '@tests/mocks/server';
 import { SWRConfig } from 'swr';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -32,9 +32,7 @@ const task = (destructive: boolean) => ({
 });
 
 const readiness = (over: Partial<AutomationReadiness>): AutomationReadiness => ({
-  schedule: 'runs',
-  runNow: 'runs',
-  blocks: { needsFix: [], awaitingSignOff: [], signedOff: [] },
+  needsFix: [],
   problems: [],
   count: 214,
   contentType: 'movie',
@@ -126,12 +124,6 @@ describe('what a row says', () => {
 });
 
 describe('Run Now on a destructive task', () => {
-  const destructive = () =>
-    server.use(
-      mockProcedure(contract.providers.tasks, () => [
-        { providerId: 1, type: 'RADARR', tasks: [task(true)] },
-      ])
-    );
   const runButton = async () => {
     const button = screen.getByRole('button', { name: 'Run Archive old movies now' });
     await waitFor(() => expect(button).toBeEnabled());
@@ -148,91 +140,27 @@ describe('Run Now on a destructive task', () => {
     await screen.findByText('Task no longer offered');
     await user.click(await runButton());
     expect(onRun).not.toHaveBeenCalled();
-    expect(await screen.findByRole('button', { name: /cancel/i })).toBeInTheDocument();
+    expect(
+      await screen.findByText('This task is no longer offered and may be destructive.')
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /cancel/i })).toBeInTheDocument();
   });
 
-  it('confirms inline, stating the count, before running', async () => {
-    destructive();
-    const user = userEvent.setup();
-    const onRun = vi.fn().mockResolvedValue(undefined);
-    renderRow({ onRun });
-    await screen.findByText('Delete movie + files');
-    await user.click(await runButton());
-
-    expect(onRun).not.toHaveBeenCalled();
-    expect(await screen.findByText(/will affect 214 movies/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Run now' }));
-    expect(onRun).toHaveBeenCalledTimes(1);
-  });
-
-  it('says a failed count without stopping the run being started', async () => {
-    destructive();
-    server.use(
-      mockProcedure(contract.automations.readiness, () =>
-        readiness({ count: null, countError: 'Radarr could not be reached' })
-      )
-    );
-    const user = userEvent.setup();
-    const onRun = vi.fn();
-    renderRow({ onRun });
-    await screen.findByText('Delete movie + files');
-    await user.click(await runButton());
-
-    expect(await screen.findByText(/couldn.t count/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Run now' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Retry count' })).toBeInTheDocument();
-  });
-
-  it('runs a non-destructive task in one click', async () => {
-    const user = userEvent.setup();
-    const onRun = vi.fn().mockResolvedValue(undefined);
-    renderRow({ onRun });
-    await screen.findByText('Delete movie + files');
-    await user.click(await runButton());
-    expect(onRun).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('a filter with no data', () => {
-  const awaiting = {
-    id: 'no-data:1:requestStatus:4',
-    kind: 'no-data' as const,
-    providerIds: [4],
-    message: 'Request status filter has no data: no movie holds a value for it',
-    clears: 'Clears when a title gets a value.',
-  };
-  beforeEach(() => {
+  it('runs a non-destructive task in one click, even when its check says it will be skipped', async () => {
     server.use(
       mockProcedure(contract.automations.readiness, () =>
         readiness({
-          schedule: 'blocked',
-          runNow: 'asks',
-          blocks: { needsFix: [], awaitingSignOff: [awaiting], signedOff: [] },
+          problems: ["Radarr instance 1, this automation's provider, is not an active provider"],
         })
       )
     );
-  });
-
-  it('asks before a Run Now, and proceeds with consent to that finding', async () => {
     const user = userEvent.setup();
     const onRun = vi.fn().mockResolvedValue(undefined);
     renderRow({ onRun });
-    const button = screen.getByRole('button', { name: 'Run Archive old movies now' });
-    await screen.findByRole('region', { name: 'Awaiting sign-off' });
-    await user.click(button);
-
-    expect(onRun).not.toHaveBeenCalled();
-    await user.click(await screen.findByRole('button', { name: 'Proceed' }));
-    expect(onRun).toHaveBeenCalledWith([awaiting.id]);
-  });
-
-  it('lists the finding under the row, and Accept signs it off', async () => {
-    const user = userEvent.setup();
-    const onSignOff = vi.fn().mockResolvedValue(undefined);
-    renderRow({ onSignOff });
-    const region = await screen.findByRole('region', { name: 'Awaiting sign-off' });
-    await user.click(within(region).getByRole('button', { name: 'Accept' }));
-    expect(onSignOff).toHaveBeenCalledWith(awaiting.id);
+    await screen.findByText('Delete movie + files');
+    await screen.findByRole('region', { name: 'Needs fix' });
+    await user.click(await runButton());
+    expect(onRun).toHaveBeenCalledTimes(1);
   });
 });
 
