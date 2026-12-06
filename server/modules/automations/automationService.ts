@@ -360,8 +360,13 @@ export class AutomationService {
     this.automationScheduler.unschedule(id);
   }
 
-  /** Puts every active automation on the schedule, as Warden starts. */
+  /**
+   * As Warden starts: closes the runs a previous stop left underway, then puts every active
+   * automation on the schedule. Closing comes first, so a timer that ticks at once opens a run
+   * that is never mistaken for an interrupted one.
+   */
   async start(): Promise<void> {
+    await this.automationRunService.closeInterruptedRuns();
     const active = await this.listActive();
     for (const automation of active) this.automationScheduler.schedule(automation);
     log.info('Automation scheduler seeded', { count: active.length });

@@ -684,5 +684,20 @@ describe('AutomationService', () => {
       expect(schedule.onSchedule).toEqual(new Map([[active.id, '0 3 * * *']]));
       expect(schedule.onSchedule.has(disabled.id)).toBe(false);
     });
+
+    it('starting Warden closes runs a previous stop left underway', async () => {
+      const automation = await saveAutomation();
+      await new AutomationRunService({ db: getDb() }).beginRun({
+        automationId: automation.id,
+        kind: 'user',
+        targets: { contentType: 'movie', mediaItemIds: [] },
+      });
+
+      await scheduled.start();
+
+      const { lastRun } = await scheduled.getById(automation.id);
+      expect(lastRun?.status).toBe('error');
+      expect(lastRun?.error).toMatch(/may have changed/);
+    });
   });
 });
