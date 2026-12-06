@@ -360,6 +360,15 @@ export class AutomationService {
       throw new ForbiddenError('System automations cannot be modified');
   }
 
+  /** The automations that act in the provider, by id. */
+  async actingIn(providerId: number): Promise<number[]> {
+    const rows = await this.db
+      .select({ id: automations.id })
+      .from(automations)
+      .where(eq(automations.providerId, providerId));
+    return rows.map((row) => row.id);
+  }
+
   async updateStatus(id: number, status: AutomationStatus): Promise<AutomationDto> {
     await this.assertMutable(id);
     await this.db

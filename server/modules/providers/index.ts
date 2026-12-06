@@ -79,6 +79,7 @@ export type { RefreshKind, StoredRefreshRecord } from './providerRefresh';
 export { readProviderLists } from './providerLists';
 export type { ProviderListsData } from './providerLists';
 export type { ProviderListsReader } from './providerListsReader';
+export type { RunningAutomations } from './runningAutomations';
 
 // Connection classes and the payload types callers read. Search (#238) imports
 // the classes directly; every other caller asks for a capability through the role interfaces and the factory's role

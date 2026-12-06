@@ -48,6 +48,7 @@ describe('provider tasks under the scope declaration', () => {
       providerSettingsService: cradle.providerSettingsService,
       providerFactory: cradle.providerFactory,
       libraryCache: cradle.libraryCache,
+      automationExecutor: cradle.automationExecutor,
       config: cradle.config,
       scope: deferringRadarrSearch,
     };

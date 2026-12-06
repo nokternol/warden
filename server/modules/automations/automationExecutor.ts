@@ -375,6 +375,12 @@ export class AutomationExecutor {
     return this.inFlight.has(automationId);
   }
 
+  /** Whether a run of any automation acting in the provider is underway. */
+  async isRunningIn(providerId: number): Promise<boolean> {
+    const actingIn = await this.automationService.actingIn(providerId);
+    return actingIn.some((id) => this.isRunning(id));
+  }
+
   private async takeProviderTurn(providerId: number, work: () => Promise<void>): Promise<void> {
     const previous = this.providerTurns.get(providerId) ?? Promise.resolve();
     const turn = previous.then(work, work);
