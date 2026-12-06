@@ -550,5 +550,27 @@ describe('AutomationService', () => {
         error: 'Radarr timed out',
       });
     });
+
+    it("of a system job is the job's latest executed run", async () => {
+      const [job] = await getDb()
+        .insert(automations)
+        .values({
+          name: 'system:library-refresh',
+          taskId: 'libraryRefresh',
+          schedule: '0 * * * *',
+          kind: 'system',
+        })
+        .returning();
+      const run = await runService.createRun({
+        automationId: job.id,
+        status: 'success',
+        itemCount: 120,
+        kind: 'system',
+      });
+
+      const { lastRun } = await automationService.getById(job.id);
+
+      expect(lastRun).toEqual({ at: run.ranAt.toISOString(), itemCount: 120, status: 'success' });
+    });
   });
 });
