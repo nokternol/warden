@@ -222,9 +222,10 @@ export const automationRuns = sqliteTable(
   'automation_runs',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
-    automationId: integer('automationId')
-      .notNull()
-      .references(() => automations.id, { onDelete: 'cascade' }),
+    /** Empties when the automation is deleted: a run's record outlives its automation. */
+    automationId: integer('automationId').references(() => automations.id, {
+      onDelete: 'set null',
+    }),
     ranAt: createdAt('ranAt'),
     status: text('status').notNull(), // 'success' | 'error' | 'skipped'
     itemCount: integer('itemCount'),

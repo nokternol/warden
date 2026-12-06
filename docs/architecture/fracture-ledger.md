@@ -942,6 +942,18 @@ Earlier entries in this ledger use the names that were current when they healed 
 - **Still open:** the warning reaches the owner only on the Automations page. Recorded as Open below
   ("A large-share warning only on the Automations page").
 
+### Deleting an automation or a provider removed its run history (recorded and healed 2026-12-06, MVP slice C13, #248)
+
+- **Departure:** north-star belief 7 says "Warden can always say what it did, in which service, to which
+  titles and when, even after the titles, the automation or the service are gone", and belief 5 that the
+  history of what Warden did is never lost. A run's `automationId` cascaded from `automations`, and an
+  automation's `providerId` from `metadata_provider`, so deleting an automation, or the provider it acted
+  in, deleted every run of it and, through `automation_run_items`, every title those runs targeted.
+- **Healed by:** a run's `automationId` empties when its automation is deleted (`ON DELETE SET NULL`,
+  migration 0044, in [`server/database/schema.ts`](ref:path:server/database/schema.ts)), the pattern a run
+  item's `mediaItemId` already follows, so the run and its run items are kept whichever of the two is
+  deleted.
+
 ## Open
 
 ### A large-share warning only on the Automations page (recorded 2026-12-06, MVP slice C13)

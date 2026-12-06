@@ -17,7 +17,8 @@ import type { DrizzleDb } from '../../kernel/db';
 
 export interface AutomationRunDto {
   id: number;
-  automationId: number;
+  /** Null once the automation is deleted: its runs are kept. */
+  automationId: number | null;
   automationName: string;
   ranAt: Date;
   status: AutomationRunStatus;
@@ -73,7 +74,7 @@ function toDate(value: unknown): Date {
 
 function rowToDto(row: {
   id: number;
-  automationId: number;
+  automationId: number | null;
   automationName: string;
   ranAt: unknown;
   status: string;
@@ -221,16 +222,23 @@ export class AutomationRunService {
       )
       .as('ranked');
     const rows = await this.db.select().from(ranked).where(eq(ranked.rank, 1));
+    // Every row is one of `automationIds`, so none has an empty automationId.
     return new Map(
-      rows.map((row) => [
-        row.automationId,
-        {
-          at: row.ranAt.toISOString(),
-          itemCount: row.itemCount ?? 0,
-          status: row.status as AutomationLastRun['status'],
-          error: row.error ?? undefined,
-        },
-      ])
+      rows.flatMap((row) =>
+        row.automationId === null
+          ? []
+          : [
+              [
+                row.automationId,
+                {
+                  at: row.ranAt.toISOString(),
+                  itemCount: row.itemCount ?? 0,
+                  status: row.status as AutomationLastRun['status'],
+                  error: row.error ?? undefined,
+                },
+              ] as const,
+            ]
+      )
     );
   }
 

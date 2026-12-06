@@ -268,7 +268,8 @@ export function freshnessOf(all: readonly RefreshRecord[]): Freshness {
 export const AutomationRunSchema = z
   .object({
     id: z.number(),
-    automationId: z.number(),
+    /** Null once the automation is deleted: its runs are kept. */
+    automationId: z.number().nullable(),
     automationName: z.string(),
     ranAt: IsoDateSchema,
     status: AutomationRunStatusSchema,

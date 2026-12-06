@@ -71,7 +71,7 @@ async function seedFixtures() {
     schedule: '0 2 * * *',
   });
 
-  return { automation, provider };
+  return { automation, provider, automationService, providerService };
 }
 
 /** A Radarr catalog item as the executor targets it. */
@@ -309,6 +309,36 @@ describe('AutomationRunService', () => {
 
       expect(total).toBe(1);
       expect(data[0]).toMatchObject({ title: 'Heat', mediaItemId: null, deleted: true });
+    });
+  });
+
+  describe('a run outlives its automation', () => {
+    async function runWithAnItem() {
+      const fixtures = await seedFixtures();
+      const run = await service.createRun({
+        automationId: fixtures.automation.id,
+        status: 'success',
+        targets: await movies(catalogMovie(fixtures.provider.id, 1, 'Heat')),
+      });
+      return { ...fixtures, run };
+    }
+
+    it('keeps a run, with its run items, when its automation is deleted', async () => {
+      const { automation, automationService, run } = await runWithAnItem();
+
+      await automationService.delete(automation.id);
+
+      expect(await service.countRuns()).toBe(1);
+      expect((await service.listRunItems(run.id)).total).toBe(1);
+    });
+
+    it('keeps a run, with its run items, when its provider is deleted', async () => {
+      const { provider, providerService, run } = await runWithAnItem();
+
+      await providerService.delete(provider.id);
+
+      expect(await service.countRuns()).toBe(1);
+      expect((await service.listRunItems(run.id)).total).toBe(1);
     });
   });
 
