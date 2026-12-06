@@ -289,34 +289,33 @@ export class AutomationService {
       })
       .from(metadataProviders)
       .where(eq(metadataProviders.id, draft.providerId));
-    const providerType = providerRow?.type as MetadataProviderType | undefined;
+    if (!providerRow) throw new NotFoundError(`Provider with id ${draft.providerId} not found`);
+    const providerType = providerRow.type as MetadataProviderType;
 
-    if (providerRow && providerType && !isOfferedTask(this.scope, providerType, draft.taskId)) {
+    if (!isOfferedTask(this.scope, providerType, draft.taskId)) {
       throw new ValidationError(`Task "${draft.taskId}" is not offered for ${providerType}`);
     }
 
-    if (providerRow) {
-      const settings = providerRow.settings
-        ? (JSON.parse(providerRow.settings) as Record<string, unknown>)
-        : null;
-      const instance = this.providerFactory.create(
-        { ...providerRow, type: providerRow.type as MetadataProviderType, settings },
-        log
+    const settings = providerRow.settings
+      ? (JSON.parse(providerRow.settings) as Record<string, unknown>)
+      : null;
+    const instance = this.providerFactory.create(
+      { ...providerRow, type: providerType, settings },
+      log
+    );
+    if (!isMediaActuator(instance) || !instance.tasks().some((t) => t.id === draft.taskId)) {
+      throw new ValidationError(
+        `Provider instance ${draft.providerId} does not declare task "${draft.taskId}"`
       );
-      if (!isMediaActuator(instance) || !instance.tasks().some((t) => t.id === draft.taskId)) {
-        throw new ValidationError(
-          `Provider instance ${draft.providerId} does not declare task "${draft.taskId}"`
-        );
-      }
-      if (!readEnabledTaskIds(settings).includes(draft.taskId)) {
-        throw new ValidationError(
-          `Task "${draft.taskId}" is not enabled on provider instance ${draft.providerId}`
-        );
-      }
+    }
+    if (!readEnabledTaskIds(settings).includes(draft.taskId)) {
+      throw new ValidationError(
+        `Task "${draft.taskId}" is not enabled on provider instance ${draft.providerId}`
+      );
     }
 
     const includeQueries = draft.queries.filter((s) => s.role === 'include');
-    if (includeQueries.length > 0 && providerType) {
+    if (includeQueries.length > 0) {
       const [queryRow] = await this.db
         .select({ contentType: mediaQueries.contentType })
         .from(mediaQueries)

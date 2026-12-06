@@ -2,7 +2,7 @@ import { type Scope, scope } from '@contract/scope';
 import { MetadataProviderType, automations } from '@server/database/schema';
 import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
-import { ForbiddenError, ValidationError } from '@server/kernel/errors';
+import { ForbiddenError, NotFoundError, ValidationError } from '@server/kernel/errors';
 import { AutomationService } from '@server/modules/automations/automationService';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
 import { ProviderSettingsService } from '@server/modules/providers';
@@ -156,6 +156,20 @@ describe('AutomationService', () => {
           schedule: '0 * * * *',
         })
       ).rejects.toThrow(/not enabled/i);
+    });
+
+    it('refuses to save an automation for a provider that does not exist, as not found', async () => {
+      const query = await seedQuery(mediaQueryService);
+
+      await expect(
+        automationService.create({
+          name: 'No such provider',
+          queries: [{ queryId: query.id, role: 'include' }],
+          providerId: 9999,
+          taskId: 'unmonitorMovie',
+          schedule: '0 * * * *',
+        })
+      ).rejects.toThrow(NotFoundError);
     });
 
     it('refuses to save a task the provider instance does not declare', async () => {
