@@ -699,5 +699,14 @@ describe('AutomationService', () => {
       expect(lastRun?.status).toBe('error');
       expect(lastRun?.error).toMatch(/may have changed/);
     });
+
+    it('stopping Warden takes every automation off the schedule', async () => {
+      await saveAutomation('0 3 * * *');
+      await saveAutomation('0 4 * * *');
+
+      scheduled.stop();
+
+      expect(schedule.onSchedule.size).toBe(0);
+    });
   });
 });

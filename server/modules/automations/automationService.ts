@@ -372,6 +372,11 @@ export class AutomationService {
     log.info('Automation scheduler seeded', { count: active.length });
   }
 
+  /** Takes every automation off the schedule, as Warden stops. */
+  stop(): void {
+    this.automationScheduler.stopAll();
+  }
+
   async listActive(): Promise<{ id: number; name: string; schedule: string }[]> {
     return this.db
       .select({ id: automations.id, name: automations.name, schedule: automations.schedule })
