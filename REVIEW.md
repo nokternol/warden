@@ -1,3 +1,8 @@
+## What is a finding?
+A blocking finding should be graded by its impact on the owner, state and data.
+Any inconsistent or unrecoverable state is a BLOCKER that requires fixing now.
+A standards violation is a smell like any other and should not follow a textbook fix, it is traced and designed to determine the scope of the change to fix.
+
 ## The standards that neither linting or tests can cover
 1. Discriminating Unions: Use state machines over isolated booleans, make invalid states illegal by design. Use ReturnType pattern for known business failures
 2. Boundary Narrowing: Typescript is only strong when the data is literal in code. Use TS backed parser like Zod over inline validation at the system boundaries.
