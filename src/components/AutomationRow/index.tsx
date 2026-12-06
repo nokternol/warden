@@ -7,12 +7,11 @@ import { useAutomationReadiness } from '@app/hooks/useAutomationReadiness';
 import { useLatestRun } from '@app/hooks/useAutomationRuns';
 import type { AutomationDto } from '@app/hooks/useAutomations';
 import { tasksForProvider, useProviderTasks } from '@app/hooks/useProviderTasks';
-import { api } from '@app/lib/api/client';
 import { RUN_STATUS } from '@app/lib/runStatus';
 import { cn } from '@app/lib/utils/cn';
 import { relativeTime, safeHumanSchedule } from '@app/lib/utils/time';
 import { Power, PowerOff, Trash2, Zap } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import ReadinessBlocks from './ReadinessBlocks';
 import RunCheck from './RunCheck';
 
@@ -78,42 +77,6 @@ function LastRun({ automation }: { automation: AutomationDto }) {
 }
 
 /**
- * The readiness a Run Now confirmation may show: only the answer to the read that opening it (or
- * Retry) started. That read counts from the library copy as it stands, and its answer replaces the
- * row's readiness in place, under the row's own key, without fetching it again. Until it answers
- * nothing is confirmable, and if it fails no earlier answer is shown. Each read gets an id, so one
- * from an earlier open settling late cannot end a newer one.
- */
-function useCheckOnOpen(
-  automationId: number,
-  readiness: ReturnType<typeof useAutomationReadiness>
-) {
-  const checkId = useRef(0);
-  const [checking, setChecking] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const recheck = () => {
-    const id = ++checkId.current;
-    setChecking(true);
-    setFailed(false);
-    void (async () => {
-      try {
-        const answer = await api.automations.readiness({ id: automationId });
-        if (checkId.current === id) await readiness.mutate(answer, { revalidate: false });
-      } catch {
-        if (checkId.current === id) setFailed(true);
-      } finally {
-        if (checkId.current === id) setChecking(false);
-      }
-    })();
-  };
-  return {
-    recheck,
-    checked: !checking && !failed ? readiness.data : undefined,
-    failed: !checking && failed,
-  };
-}
-
-/**
  * One automation: what it does, when, how its last run went and what can be done to it. System
  * automations can only be run on demand, so they omit `onToggle` and `onDelete`.
  */
@@ -154,7 +117,6 @@ function Root({
   // Run Now asks first unless the check has answered that it simply runs.
   const needsRunCheck =
     needsRunConfirmation || (isUserAutomation && readiness.data?.runNow !== 'runs');
-  const runCheck = useCheckOnOpen(automation.id, readiness);
   const extraQueries = automation.queries.length - 1;
 
   const run = async (consentedFindings?: string[]) => {
@@ -245,10 +207,8 @@ function Root({
               <button
                 type="button"
                 onClick={() => {
-                  if (needsRunCheck) {
-                    setConfirming('run');
-                    runCheck.recheck();
-                  } else void run();
+                  if (needsRunCheck) setConfirming('run');
+                  else void run();
                 }}
                 disabled={runStatus === 'loading' || !tasksKnown}
                 title={runTitle}
@@ -321,15 +281,14 @@ function Root({
 
             {confirming === 'run' && (
               <RunCheck
-                readiness={runCheck.checked}
-                failed={runCheck.failed}
+                readiness={readiness.data}
                 taskLabel={taskLabel}
                 destructive={needsRunConfirmation}
                 onConfirm={(consentedFindings) => {
                   void run(consentedFindings).then(() => readiness.mutate());
                 }}
                 onCancel={() => setConfirming(null)}
-                onRetry={runCheck.recheck}
+                onRetry={() => void readiness.mutate()}
               />
             )}
 

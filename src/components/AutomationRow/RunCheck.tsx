@@ -78,6 +78,7 @@ export default function RunCheck({
           </p>
         </div>
       )}
+      {destructive && <p className="text-sm text-text-primary">{taskLabel} is destructive.</p>}
       {readiness && !stops && destructive && (
         <p className="text-sm text-text-primary">
           {radius.state === 'counted' ? `${taskLabel} ${radius.phrase}.` : radius.phrase}
@@ -97,7 +98,6 @@ export default function RunCheck({
           type="button"
           variant={destructive ? 'danger' : 'primary'}
           size="sm"
-          disabled={!readiness}
           onClick={() => onConfirm(asks ? awaiting.map((f) => f.id) : [])}
         >
           {asks ? 'Proceed' : 'Run now'}

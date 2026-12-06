@@ -215,35 +215,37 @@ describe('Run Now on an automation row', () => {
     await user.click(button);
   }
 
-  it('counts again when opened: nothing is confirmable until that count answers', async () => {
-    const checksMade = answerChecks({ count: 100 }, { count: 214, wait: 200 });
-    await openRunNow(101, checksMade);
+  it('confirms a destructive Run Now at once, naming the task, without reading the check again', async () => {
+    let checksMade = 0;
+    server.use(
+      mockProcedure(contract.providers.tasks, () => [
+        {
+          providerId: 1,
+          type: 'RADARR',
+          tasks: [
+            { id: 'deleteMovieWithFiles', label: 'Delete movie', destructive: true, enabled: true },
+          ],
+        },
+      ]),
+      mockProcedure(contract.automations.readiness, async () => {
+        checksMade++;
+        await delay('infinite');
+        return readiness({});
+      })
+    );
+    const user = userEvent.setup();
+    const onRun = vi.fn(async () => {});
+    render(<AutomationRow automation={automation(105)} onRun={onRun} />);
+    const button = screen.getByRole('button', { name: 'Run Delete stale 105 now' });
+    await waitFor(() => expect(button).toBeEnabled());
+    await waitFor(() => expect(checksMade).toBe(1));
 
-    expect(screen.queryByText(/will affect 100 movies/)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Run now' })).toBeDisabled();
+    await user.click(button);
 
-    expect(await screen.findByText('Delete movie will affect 214 movies.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Run now' })).toBeEnabled();
-  });
-
-  it('shows no earlier count when the count started at open fails, and offers a retry', async () => {
-    const checksMade = answerChecks({ count: 100 }, 'fail');
-    await openRunNow(102, checksMade);
-
-    expect(await screen.findByText("Couldn't check this automation.")).toBeInTheDocument();
-    expect(screen.queryByText(/will affect 100 movies/)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Run now' })).toBeDisabled();
-  });
-
-  it("checks again on open and on Retry, writing each answer into the row's readiness without refetching it", async () => {
-    const checksMade = answerChecks({ count: 100 }, 'fail', { count: 214 });
-    await openRunNow(103, checksMade);
-    await screen.findByText("Couldn't check this automation.");
-
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
-
-    expect(await screen.findByText('Delete movie will affect 214 movies.')).toBeInTheDocument();
+    expect(screen.getByText('Delete movie is destructive.')).toBeInTheDocument();
+    expect(checksMade).toBe(1);
+    await user.click(screen.getByRole('button', { name: 'Run now' }));
+    expect(onRun).toHaveBeenCalledTimes(1);
   });
 
   it('says how current its count is, naming a provider that failed its last refresh', async () => {

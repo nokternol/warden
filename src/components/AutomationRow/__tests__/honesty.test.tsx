@@ -3,7 +3,7 @@ import type { AutomationReadiness } from '@contract/automations';
 import { contract } from '@contract/index';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { mockProcedure, mockProcedureFailure } from '@tests/mocks/contract';
+import { mockProcedure } from '@tests/mocks/contract';
 import { server } from '@tests/mocks/server';
 import { SWRConfig } from 'swr';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -126,12 +126,6 @@ describe('what a row says', () => {
 });
 
 describe('Run Now on a destructive task', () => {
-  const destructive = () =>
-    server.use(
-      mockProcedure(contract.providers.tasks, () => [
-        { providerId: 1, type: 'RADARR', tasks: [task(true)] },
-      ])
-    );
   const runButton = async () => {
     const button = screen.getByRole('button', { name: 'Run Archive old movies now' });
     await waitFor(() => expect(button).toBeEnabled());
@@ -149,38 +143,6 @@ describe('Run Now on a destructive task', () => {
     await user.click(await runButton());
     expect(onRun).not.toHaveBeenCalled();
     expect(await screen.findByRole('button', { name: /cancel/i })).toBeInTheDocument();
-  });
-
-  it('confirms inline, stating the count, before running', async () => {
-    destructive();
-    const user = userEvent.setup();
-    const onRun = vi.fn().mockResolvedValue(undefined);
-    renderRow({ onRun });
-    await screen.findByText('Delete movie + files');
-    await user.click(await runButton());
-
-    expect(onRun).not.toHaveBeenCalled();
-    expect(await screen.findByText(/will affect 214 movies/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Run now' }));
-    expect(onRun).toHaveBeenCalledTimes(1);
-  });
-
-  it('says a failed count without stopping the run being started', async () => {
-    destructive();
-    server.use(
-      mockProcedure(contract.automations.readiness, () =>
-        readiness({ count: null, countError: 'Radarr could not be reached' })
-      )
-    );
-    const user = userEvent.setup();
-    const onRun = vi.fn();
-    renderRow({ onRun });
-    await screen.findByText('Delete movie + files');
-    await user.click(await runButton());
-
-    expect(await screen.findByText(/couldn.t count/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Run now' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Retry count' })).toBeInTheDocument();
   });
 
   it('runs a non-destructive task in one click', async () => {

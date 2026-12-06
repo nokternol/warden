@@ -126,8 +126,11 @@ export const RunCheckCountFailed: Story = () => (
   </Frame>
 );
 
-/** Opening Run Now refetches the check; nothing is confirmable until that read answers. */
-export const RunCheckChecking: Story = () => (
+/**
+ * Run Now of a destructive task before the row's check has answered: it names the task as
+ * destructive and can be confirmed at once.
+ */
+export const RunConfirmation: Story = () => (
   <Frame>
     <RunCheck
       taskLabel="Delete movie + files"
