@@ -155,3 +155,15 @@ export const AutomationRowNothingMatches: Story = () => (
 );
 AutomationRowNothingMatches.storyName = 'Would act on nothing now';
 AutomationRowNothingMatches.meta = { mocks: 'nothingMatches' };
+
+/**
+ * An automation whose check could not work out what its run would act on: the row says why, with
+ * nothing to open. The answers are the `countFailed` set in `tests/mocks/stories.ts`.
+ */
+export const AutomationRowCountFailed: Story = () => (
+  <Frame>
+    <AutomationRow automation={automation} onToggle={noop} onDelete={noop} onRun={resolves} />
+  </Frame>
+);
+AutomationRowCountFailed.storyName = 'What it would act on could not be worked out';
+AutomationRowCountFailed.meta = { mocks: 'countFailed' };

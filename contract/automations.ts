@@ -61,6 +61,7 @@ const AutomationReadinessSchema = z.object({
   problems: z.array(z.string()),
   /** How many items a run would hand the task now; null when the count failed. */
   count: z.number().int().nonnegative().nullable(),
+  /** Why the count failed, when it did; the automation's row shows it in place of the count. */
   countError: z.string().optional(),
   /** Set when a destructive run would act on a large share of the `of` titles its provider can act on. */
   largeShare: z.object({ of: z.number().int().positive() }).optional(),

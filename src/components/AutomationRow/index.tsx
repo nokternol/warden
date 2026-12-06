@@ -12,7 +12,6 @@ import { cn } from '@app/lib/utils/cn';
 import { relativeTime, safeHumanSchedule } from '@app/lib/utils/time';
 import { Power, PowerOff, Trash2, Zap } from 'lucide-react';
 import { useState } from 'react';
-import LargeShareFlag from './LargeShareFlag';
 import ReadinessBlocks from './ReadinessBlocks';
 import RunConfirmation from './RunConfirmation';
 import WouldActOn from './WouldActOn';
@@ -263,19 +262,9 @@ function Root({
         <tr className={table.detailRow}>
           <td colSpan={AUTOMATION_COLUMNS.length} className={table.detailCell}>
             {readiness.data && <ReadinessBlocks readiness={readiness.data} />}
-            {readiness.data &&
-              readiness.data.count !== null &&
-              (readiness.data.largeShare ? (
-                <LargeShareFlag>
-                  <WouldActOn
-                    automationId={automation.id}
-                    count={readiness.data.count}
-                    of={readiness.data.largeShare.of}
-                  />
-                </LargeShareFlag>
-              ) : (
-                <WouldActOn automationId={automation.id} count={readiness.data.count} />
-              ))}
+            {readiness.data && (
+              <WouldActOn automationId={automation.id} readiness={readiness.data} />
+            )}
 
             {confirming === 'run' && (
               <RunConfirmation

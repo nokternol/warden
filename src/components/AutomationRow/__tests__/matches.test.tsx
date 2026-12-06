@@ -120,4 +120,18 @@ describe('What an automation would act on now, on its row', () => {
     expect(await screen.findByText('Would act on no titles')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Would act on/ })).not.toBeInTheDocument();
   });
+
+  it('says why when its check could not count, with nothing to open', async () => {
+    server.use(
+      mockProcedure(contract.automations.readiness, () =>
+        readiness({ count: null, countError: 'Radarr is not reachable' })
+      )
+    );
+    row(706);
+
+    expect(
+      await screen.findByText(/Couldn't work out what this would act on: Radarr is not reachable/)
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Would act on/ })).not.toBeInTheDocument();
+  });
 });

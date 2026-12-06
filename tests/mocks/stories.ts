@@ -42,6 +42,14 @@ const storyMocks: Record<string, RequestHandler[]> = {
   ],
   /** The automation's run would act on no titles now. */
   nothingMatches: [mockProcedure(contract.automations.readiness, () => readiness(0))],
+  /** The automation's check could not plan its run, so it has no count. */
+  countFailed: [
+    mockProcedure(contract.automations.readiness, () => ({
+      ...readiness(0),
+      count: null,
+      countError: 'Provider instance 1 does not declare task "deleteMovieWithFiles"',
+    })),
+  ],
   /** One Radarr instance offering a non-destructive task and a destructive one. */
   builderDestructiveTask: [
     mockProcedure(contract.providers.list, () => [
