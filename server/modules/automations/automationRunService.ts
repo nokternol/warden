@@ -5,7 +5,7 @@ import type {
   Freshness,
   RunItemDto,
 } from '@contract/schemas';
-import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
   automationRunItems,
   automationRuns,
@@ -59,6 +59,9 @@ export const INTERRUPTED_RUN_ERROR =
   'Warden stopped during this run, so some of its items may have changed.';
 
 const DEFAULT_PAGE_SIZE = 50;
+
+/** The statuses of a run that executed: one that is neither still running nor skipped. */
+const EXECUTED: AutomationLastRun['status'][] = ['success', 'error'];
 
 export interface ListRunsOptions extends PageRequest {
   automationId?: number;
@@ -228,7 +231,7 @@ export class AutomationRunService {
       .where(
         and(
           inArray(automationRuns.automationId, automationIds),
-          ne(automationRuns.status, 'skipped')
+          inArray(automationRuns.status, EXECUTED)
         )
       )
       .as('ranked');

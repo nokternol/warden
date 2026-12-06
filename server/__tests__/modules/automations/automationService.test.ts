@@ -526,5 +526,29 @@ describe('AutomationService', () => {
         status: 'success',
       });
     });
+
+    it('stays the run before when a later run is still underway', async () => {
+      const automation = await seedAutomation();
+      const executed = await runService.createRun({
+        automationId: automation.id,
+        status: 'error',
+        itemCount: 1,
+        error: 'Radarr timed out',
+      });
+      await runService.beginRun({
+        automationId: automation.id,
+        kind: 'user',
+        targets: { contentType: 'movie', mediaItemIds: [] },
+      });
+
+      const { lastRun } = await automationService.getById(automation.id);
+
+      expect(lastRun).toEqual({
+        at: executed.ranAt.toISOString(),
+        itemCount: 1,
+        status: 'error',
+        error: 'Radarr timed out',
+      });
+    });
   });
 });
