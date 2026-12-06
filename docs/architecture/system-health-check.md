@@ -16,7 +16,8 @@ initializeDatabase()
     → ensureSystemJobs(db)   — inserts missing system automations, corrects their display names
     → (future checks)
   → buildContainer(...)
-  → automationService.listActive() + automationScheduler.schedule(a) per automation (seed loop)
+  → providerSettingsService.keepSavedKeysOutOfLogs()
+  → automationService.start()  — closes runs a previous stop left underway, then schedules every active automation
   → server.listen()
 ```
 

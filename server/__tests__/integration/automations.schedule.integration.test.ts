@@ -13,7 +13,6 @@ import type { DrizzleDb } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createAutomationProcedures } from '@server/modules/automations';
-import type { AutomationScheduler } from '@server/modules/automations/automationScheduler';
 import { AutomationService } from '@server/modules/automations/automationService';
 import { createMockConfig } from '@tests/factories';
 import { createApiClient } from '@tests/helpers/api';
@@ -59,7 +58,6 @@ describe('automation routes and the schedule', () => {
       serveApi({
         automations: createAutomationProcedures({
           automationService,
-          automationScheduler: schedule as unknown as AutomationScheduler,
           automationRunService: cradle.automationRunService,
           automationExecutor: cradle.automationExecutor,
           automationBlockService: cradle.automationBlockService,

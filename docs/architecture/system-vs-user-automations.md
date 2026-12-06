@@ -22,6 +22,14 @@ System and user automations share the same mechanisms: they are scheduled by
 `automation_runs`. A `kind` column is the minimal change to preserve this while enabling
 correct visibility and access control.
 
+An automation is on the schedule exactly while it is active, and
+[`AutomationService`](ref:path:server/modules/automations/automationService.ts) is the one place
+that moves it: saving, enabling, disabling and deleting change the schedule after the stored row
+changes, `start()` closes runs a previous stop left underway and then schedules every active
+automation, and `stop()` stops every timer. The procedures and `server/index.ts` only call the
+service. A refused change to a system automation (disable or delete) is refused before anything
+changes, so its schedule keeps running.
+
 Separate tables would duplicate the run-recording pattern and create parallel service
 infrastructure for what is fundamentally the same operation with different ownership.
 

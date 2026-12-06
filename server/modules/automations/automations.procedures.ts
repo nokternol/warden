@@ -8,49 +8,22 @@ const log = getChildLogger('AutomationProcedures');
 export function createAutomationProcedures(
   cradle: Pick<
     AutomationsCradle,
-    | 'automationService'
-    | 'automationRunService'
-    | 'automationScheduler'
-    | 'automationExecutor'
-    | 'automationBlockService'
+    'automationService' | 'automationRunService' | 'automationExecutor' | 'automationBlockService'
   >
 ) {
-  const {
-    automationService,
-    automationRunService,
-    automationScheduler,
-    automationExecutor,
-    automationBlockService,
-  } = cradle;
+  const { automationService, automationRunService, automationExecutor, automationBlockService } =
+    cradle;
 
   return api.automations.router({
     list: api.automations.list.handler(async ({ input }) =>
       automationService.list({ kind: input.kind })
     ),
 
-    create: api.automations.create.handler(async ({ input }) => {
-      const automation = await automationService.create(input);
-      automationScheduler.schedule({
-        id: automation.id,
-        name: automation.name,
-        schedule: automation.schedule,
-      });
-      return automation;
-    }),
+    create: api.automations.create.handler(async ({ input }) => automationService.create(input)),
 
-    updateStatus: api.automations.updateStatus.handler(async ({ input }) => {
-      const automation = await automationService.updateStatus(input.id, input.status);
-      if (input.status === 'active') {
-        automationScheduler.schedule({
-          id: automation.id,
-          name: automation.name,
-          schedule: automation.schedule,
-        });
-      } else {
-        automationScheduler.unschedule(automation.id);
-      }
-      return automation;
-    }),
+    updateStatus: api.automations.updateStatus.handler(async ({ input }) =>
+      automationService.updateStatus(input.id, input.status)
+    ),
 
     delete: api.automations.delete.handler(async ({ input }) => {
       await automationService.delete(input.id);

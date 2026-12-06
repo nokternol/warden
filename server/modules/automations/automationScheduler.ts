@@ -71,8 +71,4 @@ export class AutomationScheduler {
     }
     this.jobs.clear();
   }
-
-  get count(): number {
-    return this.jobs.size;
-  }
 }

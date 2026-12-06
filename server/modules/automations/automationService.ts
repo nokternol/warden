@@ -27,6 +27,9 @@ import type { AutomationScheduler } from './automationScheduler';
 
 const log = getChildLogger('AutomationService');
 
+/** What the automation service tells the scheduler: which automations are on the schedule. */
+type Schedule = Pick<AutomationScheduler, 'schedule' | 'unschedule' | 'stopAll'>;
+
 export interface AutomationQueryDraft {
   queryId: number;
   role: 'include' | 'exclude';
@@ -128,10 +131,7 @@ export class AutomationService {
   private readonly providerFactory: IProviderFactory;
   private readonly scope: Scope;
   private readonly automationRunService: AutomationRunService;
-  private readonly automationScheduler: Pick<
-    AutomationScheduler,
-    'schedule' | 'unschedule' | 'stopAll'
-  >;
+  private readonly automationScheduler: Schedule;
 
   /** `scope` is the scope declaration a saved task is checked against. */
   constructor(deps: {
@@ -140,7 +140,7 @@ export class AutomationService {
     providerFactory: IProviderFactory;
     scope: Scope;
     automationRunService: AutomationRunService;
-    automationScheduler: Pick<AutomationScheduler, 'schedule' | 'unschedule' | 'stopAll'>;
+    automationScheduler: Schedule;
   }) {
     this.db = deps.db;
     this.providerSettingsService = deps.providerSettingsService;
@@ -377,7 +377,7 @@ export class AutomationService {
     this.automationScheduler.stopAll();
   }
 
-  async listActive(): Promise<{ id: number; name: string; schedule: string }[]> {
+  private async listActive(): Promise<{ id: number; name: string; schedule: string }[]> {
     return this.db
       .select({ id: automations.id, name: automations.name, schedule: automations.schedule })
       .from(automations)

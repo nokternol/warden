@@ -35,6 +35,7 @@ describe('media caches after an automation run', () => {
   });
 
   afterAll(async () => {
+    cradle.automationService.stop();
     await closeDatabase();
   });
 
