@@ -15,6 +15,7 @@ import { useState } from 'react';
 import LargeShareFlag from './LargeShareFlag';
 import ReadinessBlocks from './ReadinessBlocks';
 import RunConfirmation from './RunConfirmation';
+import WouldActOn from './WouldActOn';
 
 const RUN_FEEDBACK_DISMISS_MS = 2000;
 
@@ -79,7 +80,8 @@ function LastRun({ automation }: { automation: AutomationDto }) {
 
 /**
  * One automation: what it does, when, how its last run went and what can be done to it. Under it,
- * from its check, is what stops it and a large share flagged for review. System automations can
+ * from its check, is what stops it, how many titles it would act on now, and a large share flagged
+ * for review. System automations can
  * only be run on demand, so they omit `onToggle` and `onDelete`.
  */
 function Root({
@@ -261,6 +263,9 @@ function Root({
         <tr className={table.detailRow}>
           <td colSpan={AUTOMATION_COLUMNS.length} className={table.detailCell}>
             {readiness.data && <ReadinessBlocks readiness={readiness.data} />}
+            {readiness.data && readiness.data.count !== null && (
+              <WouldActOn count={readiness.data.count} />
+            )}
             {readiness.data?.largeShare && readiness.data.count !== null && (
               <LargeShareFlag count={readiness.data.count} of={readiness.data.largeShare.of} />
             )}
