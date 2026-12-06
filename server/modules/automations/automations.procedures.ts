@@ -25,6 +25,12 @@ export function createAutomationProcedures(
     ),
 
     delete: api.automations.delete.handler(async ({ input }) => {
+      // Deleting would take the run's record with it, while its task carries on.
+      if (automationExecutor.isRunning(input.id)) {
+        throw new ConflictError(
+          "This automation is running, so it can't be deleted. Delete it once the run finishes."
+        );
+      }
       await automationService.delete(input.id);
       return null;
     }),

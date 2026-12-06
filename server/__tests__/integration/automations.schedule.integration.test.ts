@@ -1,6 +1,7 @@
 /**
  * The automation routes and the schedule: the routes ask the automation service, which owns an
- * automation's schedule; a refused change leaves the schedule as it was.
+ * automation's schedule; a refused change leaves the schedule as it was. A delete asks the executor
+ * whether the automation's run is underway, so the test answers that question itself.
  *
  * Run: vitest run --project server
  */
@@ -18,6 +19,7 @@ import { createMockConfig } from '@tests/factories';
 import { createApiClient } from '@tests/helpers/api';
 import { automationServiceCollaborators } from '@tests/helpers/collaborators';
 import { InMemorySchedule } from '@tests/helpers/schedule';
+import { eq } from 'drizzle-orm';
 import express from 'express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -25,6 +27,8 @@ describe('automation routes and the schedule', () => {
   let client: ReturnType<typeof createApiClient>;
   let schedule: InMemorySchedule;
   let db: DrizzleDb;
+  /** The automations the executor answers as running. */
+  const running = new Set<number>();
 
   beforeAll(async () => {
     const mockConfig = createMockConfig({
@@ -59,7 +63,9 @@ describe('automation routes and the schedule', () => {
         automations: createAutomationProcedures({
           automationService,
           automationRunService: cradle.automationRunService,
-          automationExecutor: cradle.automationExecutor,
+          automationExecutor: Object.assign(Object.create(cradle.automationExecutor), {
+            isRunning: (id: number) => running.has(id),
+          }),
         }),
       })
     );
@@ -101,5 +107,23 @@ describe('automation routes and the schedule', () => {
 
     expect(res.status).toBe(403);
     expect(schedule.onSchedule.get(job.id)).toBe('0 * * * *');
+  });
+
+  it('refuses to delete an automation while its run is in progress, saying why', async () => {
+    const [automation] = await db
+      .insert(automations)
+      .values({ name: 'Nightly', taskId: 'unmonitorMovie', schedule: '0 2 * * *' })
+      .returning();
+    running.add(automation.id);
+
+    const res = await client.delete(`/api/automations/${automation.id}`);
+
+    expect(res.status).toBe(409);
+    expect(JSON.stringify(res.body)).toContain('running');
+    const [stillThere] = await db
+      .select()
+      .from(automations)
+      .where(eq(automations.id, automation.id));
+    expect(stillThere).toBeDefined();
   });
 });

@@ -58,6 +58,9 @@ tables (`server/database/schema.ts:153,204`).
 
 - `DELETE /api/automations/:id` and `PATCH /api/automations/:id/status` both reject `kind = 'system'`
   (`automationService.ts`'s `assertMutable` check).
+- `DELETE /api/automations/:id` answers 409 while the automation's run is underway, asking the executor's
+  in-flight guard as a second Run Now does ([`automations.procedures.ts`](ref:path:server/modules/automations/automations.procedures.ts)):
+  the delete would take the run's record with it while its task carries on.
 - `GET /api/automations` is filterable by `kind` (`automationService.list({ kind })`).
 
 ## UI placement
