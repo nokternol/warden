@@ -151,8 +151,11 @@ lookup, enablement, include-minus-exclude query evaluation, actuator id translat
 stands, and never calls `task.run` or records a run, so the matches and the run cannot drift: a Plex or Tautulli
 automation's matches are only the titles with a Plex id, exactly as a run would target them. Each title is named
 by its identity's title and year, the name a run item records. The check (`readiness`) loads the automation the
-same way and counts the same plan. An unsaved automation has no matches; viewing them is never required
-(north-star belief 7).
+same way and counts the same plan. It is served a page of at most 100 titles at a time
+(`automations.matches`), and the automation's row opens it in one step from its "Would act on N titles"
+line ([`WouldActOn`](ref:path:src/components/AutomationRow/WouldActOn.tsx)), listing the titles with the
+[`TitleList`](ref:path:src/components/TitleList/index.tsx) the Runs page lists a run's items with. An
+unsaved automation has no matches; viewing them is never required (north-star belief 7).
 
 The descriptor's `destructive` flag is what asks for the count: the automation builder
 ([`src/components/AutomationBuilder/index.tsx`](ref:path:src/components/AutomationBuilder/index.tsx))

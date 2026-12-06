@@ -2,6 +2,7 @@ import type { AutomationDto } from '@app/hooks/useAutomations';
 import type { AutomationReadiness } from '@contract/automations';
 import { contract } from '@contract/index';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { mockProcedure } from '@tests/mocks/contract';
 import { server } from '@tests/mocks/server';
 import { describe, expect, it } from 'vitest';
@@ -46,5 +47,26 @@ describe('What an automation would act on now, on its row', () => {
     row(701);
 
     expect(await screen.findByText('Would act on 3 titles')).toBeInTheDocument();
+  });
+
+  it('lists the titles it would act on, in one step', async () => {
+    server.use(
+      mockProcedure(contract.automations.readiness, () => readiness({ count: 2 })),
+      mockProcedure(contract.automations.matches, () => ({
+        data: [
+          { mediaItemId: 1, title: 'Alien', year: 1979 },
+          { mediaItemId: 2, title: 'Heat', year: 1995 },
+        ],
+        total: 2,
+        records: [],
+      }))
+    );
+    const user = userEvent.setup();
+    row(702);
+
+    await user.click(await screen.findByRole('button', { name: 'Would act on 2 titles' }));
+
+    const titles = await screen.findAllByRole('listitem');
+    expect(titles.map((t) => t.textContent)).toEqual(['Alien1979', 'Heat1995']);
   });
 });

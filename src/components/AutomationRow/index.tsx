@@ -264,7 +264,7 @@ function Root({
           <td colSpan={AUTOMATION_COLUMNS.length} className={table.detailCell}>
             {readiness.data && <ReadinessBlocks readiness={readiness.data} />}
             {readiness.data && readiness.data.count !== null && (
-              <WouldActOn count={readiness.data.count} />
+              <WouldActOn automationId={automation.id} count={readiness.data.count} />
             )}
             {readiness.data?.largeShare && readiness.data.count !== null && (
               <LargeShareFlag count={readiness.data.count} of={readiness.data.largeShare.of} />

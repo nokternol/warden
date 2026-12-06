@@ -35,6 +35,13 @@ export const MOCK_AUTOMATIONS: AutomationDto[] = [
   },
 ];
 
+/** The titles the default check's count of 3 stands for. */
+const MOCK_MATCHES = [
+  { mediaItemId: 11, title: 'Alien', year: 1979 },
+  { mediaItemId: 12, title: 'Brazil', year: 1985 },
+  { mediaItemId: 13, title: 'Heat', year: 1995 },
+];
+
 export const automationsHandlers = [
   mockProcedure(contract.automations.list, () => MOCK_AUTOMATIONS),
 
@@ -70,6 +77,11 @@ export const automationsHandlers = [
     problems: [],
     count: 3,
     contentType: 'movie' as const,
+    records: [],
+  })),
+  mockProcedure(contract.automations.matches, () => ({
+    data: MOCK_MATCHES,
+    total: MOCK_MATCHES.length,
     records: [],
   })),
 ];

@@ -1,0 +1,33 @@
+/* A list of titles with their years, a page at a time. */
+
+.note {
+  @apply text-sm text-text-secondary;
+}
+
+.itemList {
+  @apply grid gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-3;
+}
+
+.pageNote {
+  @apply mt-3 flex flex-wrap items-center gap-3 text-xs text-text-secondary;
+}
+
+.item {
+  @apply flex items-center gap-1.5 text-sm min-w-0 text-text-primary;
+}
+
+.itemRemoved {
+  @apply text-text-secondary;
+}
+
+.itemTitle {
+  @apply break-words min-w-0;
+}
+
+.itemTitleRemoved {
+  @apply line-through decoration-current;
+}
+
+.itemYear {
+  @apply text-text-secondary;
+}
