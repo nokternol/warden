@@ -87,9 +87,8 @@ Everything else is read from those declarations, never re-declared:
   ([`providerTypeNames.test.ts`](ref:path:server/__tests__/modules/providerTypeNames.test.ts)) fails if
   any non-test file in `server/modules` outside one allowlist names a provider type.
 
-**One source per content type is the current rule** (north-star belief 9: "Today each content type is
-managed by one kind of service; allowing a second kind for the same content type is a later
-requirement."). A unit test over the real class map
+**One source per content type is the current rule** (north-star belief 9: "Each content type is
+managed by one kind of service; a second kind is a later requirement."). A unit test over the real class map
 ([`providerClasses.test.ts`](ref:path:server/__tests__/modules/providers/providerClasses.test.ts))
 holds it.
 
@@ -195,7 +194,11 @@ returns reuses its retained group, and the upsert clears the mark on the same ro
 A run takes its targets' `media_item` ids straight from the library cache, so every target is a recorded
 copy and a run never writes to the identity tables. A link keeps the title and year from when the run
 targeted the copy, so a run's history outlives the media rows: removing copies through a provider's
-deletion or a media reset empties `mediaItemId`, and the run still lists those titles as removed. Each run
+deletion or a media reset empties `mediaItemId`, and the run still lists those titles as removed. The run
+itself outlives its automation the same way: deleting the automation, or the provider it acted in, empties
+the run's `automationId` and keeps the run and its links, and the run names the automation by the name it
+stored when it was recorded. A user run also stores its task's label and its provider's name from when it
+was recorded, so it says what it did and in which service. Each run
 also records how current the copy it acted on was (`freshnessAsOf`, `freshnessStale`). `createRun` writes the run row
 and its links in one `db.batch`, a single SQLite transaction. A user run's `itemCount` is the number of
 copies it targeted.
@@ -249,7 +252,7 @@ others read everything). Everything that needs to know who supplies a fact deriv
   [`resolveFacts`](ref:path:server/modules/media/enrichmentMerge.ts) applies it per title when the cache
   loads; between two providers of the same kind it takes the first connected (lowest provider id), and a
   title only one of them holds keeps that one's value. The owner's choice between two of a kind
-  (north-star belief 3: "between two of the same kind, the owner's choice wins, or the first connected
+  (north-star belief 3: "between two of one kind the owner's choice wins, or the first connected
   until they choose") is not built yet (#264): the stored `primaryMediaServer` setting is not applied. A
   test over every declaration fails when a fact is reported by two or more kinds and one is missing from
   its order.

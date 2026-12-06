@@ -35,14 +35,15 @@ export const MOCK_AUTOMATIONS: AutomationDto[] = [
   },
 ];
 
+/** The titles the default check's count of 3 stands for. */
+const MOCK_MATCHES = [
+  { mediaItemId: 11, title: 'Alien', year: 1979 },
+  { mediaItemId: 12, title: 'Brazil', year: 1985 },
+  { mediaItemId: 13, title: 'Heat', year: 1995 },
+];
+
 export const automationsHandlers = [
   mockProcedure(contract.automations.list, () => MOCK_AUTOMATIONS),
-
-  mockProcedure(contract.automations.preview, () => ({
-    count: 3,
-    contentType: 'movie' as const,
-    records: [],
-  })),
 
   mockProcedure(contract.automations.create, async ({ request }) => {
     const body = (await request.json()) as Record<string, unknown>;
@@ -72,15 +73,26 @@ export const automationsHandlers = [
 
   mockProcedure(contract.automations.run, () => null),
   mockProcedure(contract.automations.readiness, () => ({
-    schedule: 'runs' as const,
-    runNow: 'runs' as const,
-    blocks: { needsFix: [], awaitingSignOff: [], signedOff: [] },
+    needsFix: [],
     problems: [],
     count: 3,
     contentType: 'movie' as const,
     records: [],
   })),
-  mockProcedure(contract.automations.signOff, () => null),
+  mockProcedure(contract.automations.matches, () => ({
+    data: MOCK_MATCHES,
+    total: MOCK_MATCHES.length,
+    records: [
+      {
+        providerId: 1,
+        provider: 'Radarr',
+        kind: 'catalog' as const,
+        refreshedAt: 1_794_816_000,
+        failedAt: null,
+        error: null,
+      },
+    ],
+  })),
 ];
 
 const MOCK_HEALTH = {

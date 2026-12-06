@@ -63,12 +63,12 @@ per-lookup caches in the media procedures.
   has one.
 - **Adding a service** is that service's connection and declarations, and nothing outside it.
 
-## 5. Automations (beliefs 1, 6, 7, 8)
+## 5. Automations (beliefs 1, 6, 7, 8) — built (#248), except an owner-settable refresh schedule (C21)
 
 - **One answer to "may this task run here":** offered, declared by the instance and enabled on it.
   Configuration, saving and running ask the same question.
 - **System jobs declared once.**
-- **One writer for an automation's last-run summary.**
+- **An automation's last run is read from its run record**, never stored beside it.
 - **The automation's owner moves its schedule** (create, enable, disable, delete, startup). The
   HTTP layer only calls it.
 - **A run acts on the copy as it stands.** No gate at save, no fresh count before Run Now, no
@@ -111,6 +111,7 @@ page, the client mutation pattern, per-row fetching, and the refresh's write per
 | #248 Automation running | Section 5. | #247 |
 | #249 Media page | Section 7, and the page's structure. | #247 |
 | #243 Small fixes | One container convention, one time helper, the scope declaration read one way, stale docs and narrating comments, unused code. | this design |
+| #272 Owner-settable refresh schedules (C21) | Belief 6's "the owner can see and set how fresh Warden is" for the refresh schedules, split out of #248: a schedule-edit verb. | #248 |
 | #250 Remaining duplication | Whatever duplicates are left after the slices above. | all above |
 
 The shared 60-second read was a second copy of the library under belief 4. The fracture ledger

@@ -19,6 +19,7 @@ function copyOf(title: number, providerId: number, movie: Partial<RadarrMovie> =
     record,
     links: { plexRatingKey: null, jellyfinItemId: null },
     item,
+    identity: { title: record.title, year: record.year ?? null },
   };
 }
 

@@ -11,6 +11,14 @@ Always stop any server or dev process you start before ending your response. Thi
 
 Use `pkill -f "<process pattern>"` or track the PID at start and kill it explicitly. Do not leave background processes running — the user will find stale `yarn dev` or `yarn ladle` instances after every session otherwise.
 
+## Gates run in git hooks
+
+- A commit runs Biome and the typecheck on staged files, the tests the change affects (`vitest run --changed`), and refuses `biome-ignore`.
+- After a commit or a branch switch, `.claude/skills/plan-with-graph/graph_refresh.sh` runs in the background: it rebuilds the graph, relinks every doc to the code it cites, and writes the fracture candidates report.
+- A push runs `yarn verify:fast` and `yarn depcruise:ci`.
+- Don't run these yourself before committing or pushing: the hooks run them, so a manual run only spends tokens. During a cycle, run the test you are working on.
+- When a hook fails, fix the cause and commit or push again. Never skip a hook with `--no-verify`.
+
 ## Writing: comments, commits, PRs
 
 Everything written into the repo must be **durable**: useful to a future reader who has none of the session's context. Each artifact describes its own subject, and nothing about the session that produced it.
@@ -74,7 +82,10 @@ Rules:
 - For codebase questions, first run `graphify query "<question>"` when graphify-out/graph.json exists. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
 - If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
 - Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
-- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
+- The graph is built from the code's AST: cheap, deterministic and no LLM. Lean on it, not on graphify's LLM semantic extraction.
+- The git hooks keep the graph current. To query changes not yet committed, run `.claude/skills/plan-with-graph/graph_refresh.sh`, never `graphify update .` on its own: a rebuild drops every doc-to-code edge, and the refresh script relinks them.
+- Docs join the graph only through `ref:` links: `[text](ref:label:ExactNodeLabel)` for a symbol, `[text](ref:path:repo/relative/path.ts)` for a file. A code name in backticks alone makes no edge. Every code mention in `docs/architecture/` and `GLOSSARY.md` is a `ref:` link.
 - `docs/architecture/` facts are edge-linked to the code they cite — querying a file/symbol can surface the doc explaining *why* it's built that way, which grep cannot. A truncated or code-only result doesn't mean no doc exists: before concluding, narrow the query (name the file/symbol directly, or `graphify explain "<concept>"`) rather than falling back to grep on the first pass.
-- **After writing or editing a `docs/architecture/` doc (including a brand-new one), the correct update is `graphify update .` (plain CLI, AST-only) then `link_doc_to_code.py --apply` — nothing else is needed.** `.md` files have their own deterministic, no-LLM AST extractor (`extract_markdown`) that produces the file + heading nodes `link_doc_to_code.py` resolves `ref:` edges against; `graphify update .` picks these up on every run, same as code. `link_doc_to_code.py` takes a path **relative to the repo root** (e.g. `docs/architecture/foo.md`) — every node's `source_file` is stored relative, so an absolute path silently matches nothing and misreports "not ingested yet."
+- Before changing a symbol, run `graphify explain "<symbol>"`. A fracture ledger entry linked to it names the code doing the same job under another name, which a search for this name cannot find.
+- Code that does one job under two names is found by the fracture audit (`.claude/skills/fracture-audit/`), from code connected to nearly the same things. Run it at the start and end of every MVP slice. Each confirmed case goes in the fracture ledger, with `ref:` links to both sides; each rejected one goes in `accepted.tsv` with its reason.
 - **Do not run graphify's incremental LLM semantic-extraction pass** (`/graphify --update`'s subagent dispatch for doc/paper/image files, i.e. the `plan-with-graph`/`update.md` flow's Part B + `build_merge`) just to get a doc linked — it is not needed for `ref:` resolution (see above) and is the risky, non-durable path regardless: re-confirmed 2026-07-05 after three prior sessions hit the same thing, `build_merge` cannot reliably fold new semantic nodes back into an existing `graph.json` without dropping unrelated files' previously-extracted nodes, so that token spend does not survive to the next session — see `link_doc_to_code.py`'s module docstring for the full history (fixing it inside graphify was tried and rejected). Only reach for that pass if you deliberately want the extra concept/rationale/hyperedge nodes it produces, and accept they may not survive the next incremental update.

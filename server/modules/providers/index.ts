@@ -33,7 +33,6 @@ export type {
   MediaActuator,
   TitleIdColumn,
 } from './roles';
-export { isMediaActuator } from './roles';
 
 // Factories: connections from stored settings, sources from connections. The container
 // constructs the factory; consumers receive it and type it from here.
@@ -59,8 +58,8 @@ export {
   titleIdColumnOf,
 } from './providerCatalogue';
 
-// Per-provider task enablement read by automations.
-export { readEnabledTaskIds } from './taskEnablement';
+// Task availability: whether a task may run on a provider instance, asked by automations.
+export { offeredTasks, runnableTask } from './taskEnablement';
 
 // Standalone provider-backed services, resolved via the cradle.
 export type { PlexService } from './plexService';
@@ -80,6 +79,7 @@ export type { RefreshKind, StoredRefreshRecord } from './providerRefresh';
 export { readProviderLists } from './providerLists';
 export type { ProviderListsData } from './providerLists';
 export type { ProviderListsReader } from './providerListsReader';
+export type { RunningAutomations } from './runningAutomations';
 
 // Connection classes and the payload types callers read. Search (#238) imports
 // the classes directly; every other caller asks for a capability through the role interfaces and the factory's role

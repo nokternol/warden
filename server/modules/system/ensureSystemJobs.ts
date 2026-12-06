@@ -1,16 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { automations } from '../../database/schema';
 import type { DrizzleDb } from '../../kernel/db';
-
-/** `taskId` identifies a job; `name` is what the owner reads on System and Runs. */
-const SYSTEM_JOBS = [
-  {
-    name: 'Catalog refresh',
-    taskId: 'system:identity-resolution',
-    schedule: '0 * * * *',
-  },
-  { name: 'Enrichment', taskId: 'system:enrichment', schedule: '0 */6 * * *' },
-] as const;
+import { SYSTEM_JOBS } from './systemJobs';
 
 export async function ensureSystemJobs(db: DrizzleDb): Promise<void> {
   const existing = await db

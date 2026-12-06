@@ -1,5 +1,5 @@
 import { buildContainer } from '@server/container';
-import { MetadataProviderType } from '@server/database/schema';
+import { MetadataProviderType, automations } from '@server/database/schema';
 /**
  * Provider CRUD API integration tests.
  *
@@ -10,7 +10,7 @@ import { MetadataProviderType } from '@server/database/schema';
  */
 import { serveApi } from '@server/kernel/api';
 import { loadConfig } from '@server/kernel/config';
-import { closeDatabase, initializeDatabase } from '@server/kernel/db';
+import { closeDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createProvidersProcedures } from '@server/modules/providers';
@@ -19,13 +19,14 @@ import { createApiClient, expectErrorResponse, expectSuccessResponse } from '@te
 import { serviceAt } from '@tests/helpers/providerAddress';
 import express, { type Express } from 'express';
 import type { NextFunction, Request, Response } from 'express';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 describe('Provider CRUD API Integration', () => {
   let authedApp: Express;
   let unauthedApp: Express;
   let authedClient: ReturnType<typeof createApiClient>;
   let unauthedClient: ReturnType<typeof createApiClient>;
+  let container: ReturnType<typeof buildContainer>;
 
   beforeAll(async () => {
     const mockConfig = createMockConfig({
@@ -40,7 +41,7 @@ describe('Provider CRUD API Integration', () => {
 
     const config = loadConfig();
     const db = await initializeDatabase(config);
-    const container = buildContainer({ config, db });
+    container = buildContainer({ config, db });
     const providerRoutes = serveApi({
       providers: createProvidersProcedures(container.cradle),
     });
@@ -78,6 +79,7 @@ describe('Provider CRUD API Integration', () => {
   });
 
   afterAll(async () => {
+    container.cradle.automationService.stop();
     await closeDatabase();
   });
 
@@ -230,6 +232,37 @@ describe('Provider CRUD API Integration', () => {
       const listRes = await authedClient.get('/api/providers');
       const list = expectSuccessResponse(listRes);
       expect(list.find((r: { id: number }) => r.id === createdData.id)).toBeUndefined();
+    });
+
+    it('refuses to delete a provider while one of its automations is running, saying why', async () => {
+      const provider = expectSuccessResponse(
+        await authedClient.post('/api/providers', {
+          type: MetadataProviderType.RADARR,
+          name: 'Radarr',
+          ...serviceAt('http://localhost:7878'),
+          apiKey: 'k',
+        })
+      );
+      const [automation] = await getDb()
+        .insert(automations)
+        .values({
+          name: 'Nightly',
+          providerId: provider.id,
+          taskId: 'unmonitorMovie',
+          schedule: '0 2 * * *',
+        })
+        .returning();
+      // The executor's answer to whether a run is underway; its own behaviour is tested beside it.
+      vi.spyOn(container.cradle.automationExecutor, 'isRunning').mockImplementation(
+        (id) => id === automation.id
+      );
+
+      const res = await authedClient.delete(`/api/providers/${provider.id}`);
+
+      expect(res.status).toBe(409);
+      expect(JSON.stringify(res.body)).toContain('running');
+      const list = expectSuccessResponse(await authedClient.get('/api/providers'));
+      expect(list.some((r: { id: number }) => r.id === provider.id)).toBe(true);
     });
   });
 });

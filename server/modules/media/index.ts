@@ -57,10 +57,8 @@ export { MEDIA_RULES, getRule, suppliersOf, toDescriptor } from './ruleRegistry'
 
 // Filter readiness — the one place a filter list's findings are raised, worded and given a
 // consequence. Facts are read once per request; the judging and answers are pure.
-export { automationAnswer, filterAnswer, findingsFor } from './filterReadiness';
+export { filterAnswer, findingsFor, needsFix } from './filterReadiness';
 export type {
-  AutomationAnswer,
-  AutomationBlocks,
   FilterAnswer,
   FilterList,
   FilterReadiness,

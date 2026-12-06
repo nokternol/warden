@@ -22,7 +22,7 @@ providers/
                               #   source owners, addressing columns
   providerFactory.ts          # Constructs connections from the class map; one query per role
   providerSettingsService.ts  # Persistence + projection of configured providers
-  taskEnablement.ts           # Per-instance enabledTasks authority (readEnabledTaskIds)
+  taskEnablement.ts           # Task availability: offered, declared and enabled (runnableTask)
   plexService.ts              # Validates a Plex auth token against plex.tv (used by auth login)
   tmdbService.ts              # TMDB lookups backed by MediaCache
   catalogRefreshJob.ts        # System job reading the providers' library data into the copy

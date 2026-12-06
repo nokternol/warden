@@ -1,6 +1,6 @@
-import type { AutomationStatus } from '@contract/schemas';
+import type { AutomationLastRun, AutomationStatus } from '@contract/schemas';
 import type { ContentType } from '@contract/schemas';
-import { type Scope, isOfferedTask, scope } from '@contract/scope';
+import type { Scope } from '@contract/scope';
 import { Cron } from 'croner';
 import { type SQL, eq, inArray } from 'drizzle-orm';
 import {
@@ -14,7 +14,22 @@ import {
 } from '../../database/schema';
 import type { DrizzleDb } from '../../kernel/db';
 import { ForbiddenError, NotFoundError, ValidationError } from '../../kernel/errors';
-import { ADDRESS_COLUMN_BY_TYPE, contentTypeOfSourceType, readEnabledTaskIds } from '../providers';
+import type { DomainEventBus } from '../../kernel/eventBus';
+import { getChildLogger } from '../../kernel/logger';
+import {
+  ADDRESS_COLUMN_BY_TYPE,
+  type IProviderFactory,
+  type ProviderSettingsService,
+  contentTypeOfSourceType,
+  runnableTask,
+} from '../providers';
+import type { AutomationRunService } from './automationRunService';
+import type { AutomationScheduler } from './automationScheduler';
+
+const log = getChildLogger('AutomationService');
+
+/** What the automation service tells the scheduler: which automations are on the schedule. */
+type Schedule = Pick<AutomationScheduler, 'schedule' | 'unschedule' | 'scheduledIds' | 'stopAll'>;
 
 export interface AutomationQueryDraft {
   queryId: number;
@@ -50,12 +65,7 @@ export interface AutomationDto {
   taskParameter?: string;
   schedule: string;
   status: AutomationStatus;
-  lastRun?: {
-    at: string;
-    itemCount: number;
-    status: 'success' | 'error';
-    error?: string;
-  };
+  lastRun?: AutomationLastRun;
   nextRun?: string;
   createdAt: string;
   updatedAt: string;
@@ -87,7 +97,8 @@ function rowToDto(
   row: AutomationRow,
   query: { id: number; name: string; contentType: string } | null,
   provider: { id: number; name: string; type: string } | null,
-  queries: AutomationQueryDto[] = []
+  queries: AutomationQueryDto[] = [],
+  lastRun?: AutomationLastRun
 ): AutomationDto {
   const dto: AutomationDto = {
     id: row.id,
@@ -106,14 +117,7 @@ function rowToDto(
     updatedAt: row.updatedAt.toISOString(),
   };
 
-  if (row.lastRunAt) {
-    dto.lastRun = {
-      at: row.lastRunAt,
-      itemCount: row.lastRunItemCount ?? 0,
-      status: (row.lastRunStatus as 'success' | 'error') ?? 'success',
-      error: row.lastRunError ?? undefined,
-    };
-  }
+  if (lastRun) dto.lastRun = lastRun;
 
   if (row.status === 'active') {
     dto.nextRun = computeNextRun(row.schedule);
@@ -124,12 +128,44 @@ function rowToDto(
 
 export class AutomationService {
   private readonly db: DrizzleDb;
+  private readonly providerSettingsService: ProviderSettingsService;
+  private readonly providerFactory: IProviderFactory;
   private readonly scope: Scope;
+  private readonly automationRunService: AutomationRunService;
+  private readonly automationScheduler: Schedule;
 
-  /** `scope` is the scope declaration create() checks a task against; the cradle supplies it. */
-  constructor({ db, scope: declared = scope }: { db: DrizzleDb; scope?: Scope }) {
-    this.db = db;
-    this.scope = declared;
+  /** `scope` is the scope declaration a saved task is checked against. */
+  constructor(deps: {
+    db: DrizzleDb;
+    providerSettingsService: ProviderSettingsService;
+    providerFactory: IProviderFactory;
+    scope: Scope;
+    automationRunService: AutomationRunService;
+    automationScheduler: Schedule;
+    eventBus: DomainEventBus;
+  }) {
+    this.db = deps.db;
+    this.providerSettingsService = deps.providerSettingsService;
+    this.providerFactory = deps.providerFactory;
+    this.scope = deps.scope;
+    this.automationRunService = deps.automationRunService;
+    this.automationScheduler = deps.automationScheduler;
+    // Deleting a provider deletes its automations with it, outside this service.
+    deps.eventBus.on('provider:changed', () => {
+      this.unscheduleRemoved().catch((err) => {
+        log.error('Failed to take removed automations off the schedule', { err });
+      });
+    });
+  }
+
+  /** Takes off the schedule every scheduled automation that is no longer stored. */
+  private async unscheduleRemoved(): Promise<void> {
+    const stored = new Set(
+      (await this.db.select({ id: automations.id }).from(automations)).map((row) => row.id)
+    );
+    for (const id of this.automationScheduler.scheduledIds()) {
+      if (!stored.has(id)) this.automationScheduler.unschedule(id);
+    }
   }
 
   async getById(id: number): Promise<AutomationDto> {
@@ -180,7 +216,8 @@ export class AutomationService {
           }
         : null;
 
-    return rowToDto(r.automation, query, provider, queries);
+    const lastRuns = await this.automationRunService.lastRunsOf([id]);
+    return rowToDto(r.automation, query, provider, queries, lastRuns.get(id));
   }
 
   async list(options?: { kind?: 'user' | 'system' }): Promise<AutomationDto[]> {
@@ -221,6 +258,8 @@ export class AutomationService {
       queriesByAutomationId.set(s.automationId, existing);
     }
 
+    const lastRuns = await this.automationRunService.lastRunsOf(automationIds);
+
     return rows.map((r) => {
       const automationQueryRows = queriesByAutomationId.get(r.automation.id) ?? [];
       const queries: AutomationQueryDto[] = automationQueryRows.map((s) => ({
@@ -241,7 +280,7 @@ export class AutomationService {
         r.providerId != null && r.providerName != null && r.providerType != null
           ? { id: r.providerId, name: r.providerName, type: r.providerType }
           : null;
-      return rowToDto(r.automation, query, provider, queries);
+      return rowToDto(r.automation, query, provider, queries, lastRuns.get(r.automation.id));
     });
   }
 
@@ -264,29 +303,11 @@ export class AutomationService {
       }
     }
 
-    const [providerRow] = await this.db
-      .select({ type: metadataProviders.type, settings: metadataProviders.settings })
-      .from(metadataProviders)
-      .where(eq(metadataProviders.id, draft.providerId));
-    const providerType = providerRow?.type as MetadataProviderType | undefined;
-
-    if (providerRow && providerType && !isOfferedTask(this.scope, providerType, draft.taskId)) {
-      throw new ValidationError(`Task "${draft.taskId}" is not offered for ${providerType}`);
-    }
-
-    if (providerRow) {
-      const settings = providerRow.settings
-        ? (JSON.parse(providerRow.settings) as Record<string, unknown>)
-        : null;
-      if (!readEnabledTaskIds(settings).includes(draft.taskId)) {
-        throw new ValidationError(
-          `Task "${draft.taskId}" is not enabled on provider instance ${draft.providerId}`
-        );
-      }
-    }
+    const provider = await this.providerSettingsService.findById(draft.providerId);
+    runnableTask(this.providerFactory.create(provider, log), provider, this.scope, draft.taskId);
 
     const includeQueries = draft.queries.filter((s) => s.role === 'include');
-    if (includeQueries.length > 0 && providerType) {
+    if (includeQueries.length > 0) {
       const [queryRow] = await this.db
         .select({ contentType: mediaQueries.contentType })
         .from(mediaQueries)
@@ -294,9 +315,9 @@ export class AutomationService {
 
       if (queryRow) {
         const contentType = queryRow.contentType as ContentType;
-        if (!addressesContentType(providerType, contentType)) {
+        if (!addressesContentType(provider.type, contentType)) {
           throw new ValidationError(
-            `Provider type "${providerType}" is not compatible with contentType "${contentType}"`
+            `Provider type "${provider.type}" is not compatible with contentType "${contentType}"`
           );
         }
       }
@@ -324,7 +345,9 @@ export class AutomationService {
       );
     }
 
-    return this.getById(row.id);
+    const saved = await this.getById(row.id);
+    this.automationScheduler.schedule(saved);
+    return saved;
   }
 
   private async assertMutable(id: number): Promise<void> {
@@ -337,40 +360,54 @@ export class AutomationService {
       throw new ForbiddenError('System automations cannot be modified');
   }
 
+  /** The automations that act in the provider, by id. */
+  async actingIn(providerId: number): Promise<number[]> {
+    const rows = await this.db
+      .select({ id: automations.id })
+      .from(automations)
+      .where(eq(automations.providerId, providerId));
+    return rows.map((row) => row.id);
+  }
+
   async updateStatus(id: number, status: AutomationStatus): Promise<AutomationDto> {
     await this.assertMutable(id);
     await this.db
       .update(automations)
       .set({ status, updatedAt: new Date() })
       .where(eq(automations.id, id));
-    return this.getById(id);
+    const updated = await this.getById(id);
+    if (status === 'active') this.automationScheduler.schedule(updated);
+    else this.automationScheduler.unschedule(id);
+    return updated;
   }
 
   async delete(id: number): Promise<void> {
     await this.assertMutable(id);
     await this.db.delete(automations).where(eq(automations.id, id));
+    this.automationScheduler.unschedule(id);
   }
 
-  async listActive(): Promise<{ id: number; name: string; schedule: string }[]> {
+  /**
+   * As Warden starts: closes the runs a previous stop left underway, then puts every active
+   * automation on the schedule. Closing comes first, so a timer that ticks at once opens a run
+   * that is never mistaken for an interrupted one.
+   */
+  async start(): Promise<void> {
+    await this.automationRunService.closeInterruptedRuns();
+    const active = await this.listActive();
+    for (const automation of active) this.automationScheduler.schedule(automation);
+    log.info('Automation scheduler seeded', { count: active.length });
+  }
+
+  /** Takes every automation off the schedule, as Warden stops. */
+  stop(): void {
+    this.automationScheduler.stopAll();
+  }
+
+  private async listActive(): Promise<{ id: number; name: string; schedule: string }[]> {
     return this.db
       .select({ id: automations.id, name: automations.name, schedule: automations.schedule })
       .from(automations)
       .where(eq(automations.status, 'active'));
-  }
-
-  async recordRun(
-    id: number,
-    result: { itemCount: number; status: 'success' | 'error'; error?: string }
-  ): Promise<void> {
-    await this.db
-      .update(automations)
-      .set({
-        lastRunAt: new Date().toISOString(),
-        lastRunItemCount: result.itemCount,
-        lastRunStatus: result.status,
-        lastRunError: result.error ?? null,
-        updatedAt: new Date(),
-      })
-      .where(eq(automations.id, id));
   }
 }

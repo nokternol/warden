@@ -22,6 +22,16 @@ System and user automations share the same mechanisms: they are scheduled by
 `automation_runs`. A `kind` column is the minimal change to preserve this while enabling
 correct visibility and access control.
 
+An automation is on the schedule exactly while it is active, and
+[`AutomationService`](ref:path:server/modules/automations/automationService.ts) is the one place
+that moves it: saving, enabling, disabling and deleting change the schedule after the stored row
+changes, `start()` closes runs a previous stop left underway and then schedules every active
+automation, and `stop()` stops every timer. Deleting a provider deletes its automations in the
+database, outside the service; the service hears `provider:changed` and takes every scheduled
+automation that is no longer stored off the schedule. The procedures and `server/index.ts` only call the
+service. A refused change to a system automation (disable or delete) is refused before anything
+changes, so its schedule keeps running.
+
 Separate tables would duplicate the run-recording pattern and create parallel service
 infrastructure for what is fundamentally the same operation with different ownership.
 
@@ -50,6 +60,11 @@ tables (`server/database/schema.ts:153,204`).
 
 - `DELETE /api/automations/:id` and `PATCH /api/automations/:id/status` both reject `kind = 'system'`
   (`automationService.ts`'s `assertMutable` check).
+- `DELETE /api/automations/:id` answers 409 while the automation's run is underway, asking the executor's
+  in-flight guard as a second Run Now does ([`automations.procedures.ts`](ref:path:server/modules/automations/automations.procedures.ts)):
+  the run's task would carry on acting for an automation the owner has already removed. `DELETE /api/providers/:id` answers
+  409 the same way while any automation acting in the provider is running, since the provider's deletion
+  deletes its automations.
 - `GET /api/automations` is filterable by `kind` (`automationService.list({ kind })`).
 
 ## UI placement
@@ -57,12 +72,17 @@ tables (`server/database/schema.ts:153,204`).
 - **Automations page** ([`src/components/AutomationRow/index.tsx`](ref:path:src/components/AutomationRow/index.tsx)) — user automations,
   fully configurable, run history, Run Now + Disable/Enable + Delete (hard delete, behind an inline
   confirm step).
-- **System → Tasks** — system automations. Read-only **except Run Now** — the one operator action
-  permitted on a system task (schedule, last run, next run, run history, plus on-demand execution).
+- **System → Tasks** — system automations. They run on their schedule; Run Now is the one operator
+  action permitted on a system task (schedule, last run, next run, run history, plus on-demand
+  execution). Their schedule is fixed in code today, which departs from north-star belief 6 ("the
+  owner can see and set how fresh Warden is"); the fracture ledger's Open entry "Refresh
+  schedules — fixed in code" tracks it.
   Makes system health observable and operable without console access.
 
 The verb model today is Run Now / Disable / Enable / Delete, and an automation's status is `active` or `disabled` (`AutomationStatusSchema` in [`contract/schemas.ts`](ref:path:contract/schemas.ts)). A disabled automation is unscheduled but can still be run with Run Now. Delete is permanent — there is no archive
-or restore path; deleting a user automation also removes its run history.
+or restore path. A deleted automation's runs, and their run items, are kept: a run's `automationId` empties
+rather than the run being deleted, and each run is listed under the automation's name it stored when it
+was recorded (north-star belief 7).
 
 ## Run Now feedback
 
@@ -77,14 +97,22 @@ Feedback is split into two independent pieces, neither of which involves the dom
   check for ~2s once it succeeds, before reverting to idle. This confirms the click was
   *received*, not that the underlying job has *finished* — a distinction the row is careful not to
   blur (title text reads "Run triggered", never "Run complete"). Row actions are always visible, and a
-  failed trigger stays as an inline alert at the row. A user automation whose task is destructive,
-  or that has filter readiness findings, checks inline first through `automations.readiness`: it
-  states the count (or that counting failed), asks before proceeding past a finding awaiting sign-off,
-  and says when the run will be skipped and why. The row also lists what blocks the automation, with
-  Accept on each finding awaiting sign-off.
+  failed trigger stays as an inline alert at the row. Run Now of a user automation whose task is destructive,
+  or whose task the provider no longer offers, opens a confirmation at once: it names the task as
+  destructive (or says a task no longer offered may be destructive) and lists the reasons the row's
+  check already holds that the run will be skipped, with that check's "As of" line. It reads nothing
+  again, carries no count, and can be confirmed before the check answers. A non-destructive Run Now
+  starts at once, and the run records why it skipped, if it did. Nothing is signed off. Under the
+  row, the automation's check (`automations.readiness`) lists what stops it, how many titles it would
+  act on now, and a large share flagged for review; the titles themselves open in one step.
 - **Last outcome.** The row shows the last run's outcome and reason, and links to
-  `/runs?automationId=N`. A skip leaves the `lastRun` summary alone, so the row reads the newest run
-  from the run history to show a skipped-as-invalid attempt.
+  `/runs?automationId=N`. An automation's `lastRun` is read from its run record, never stored:
+  [`AutomationRunService.lastRunsOf`](ref:path:server/modules/automations/automationRunService.ts)
+  answers, in one query for any number of automations, each one's latest run that executed (succeeded
+  or failed), timed when that run started, the time the Runs page shows. A skipped run, or one still
+  running, is not a last run, so the row reads the newest run from the run history to show a
+  skipped-as-invalid attempt. A run cut off by a restart becomes the last run once startup closes it
+  as failed. Nothing prunes runs; if pruning arrives, an automation's last run goes with its record.
 - **Eventual list revalidation.** [`useAutomations.run()`](ref:path:src/hooks/useAutomations.ts) fires
   four staggered SWR revalidations (1.5s/4s/9s/18s) after a successful trigger, so `lastRun` catches
   up once the async job actually completes without the user reloading. This is a fixed polling

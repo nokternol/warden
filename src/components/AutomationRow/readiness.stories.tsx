@@ -6,7 +6,8 @@ import {
 } from '@contract/readiness';
 import type { Story } from '@ladle/react';
 import ReadinessBlocks from './ReadinessBlocks';
-import RunCheck from './RunCheck';
+import RunConfirmation from './RunConfirmation';
+import WouldActOn from './WouldActOn';
 
 const finding = (description: FindingDescription): ReadinessFinding => ({
   id: JSON.stringify(description),
@@ -15,23 +16,15 @@ const finding = (description: FindingDescription): ReadinessFinding => ({
   ...describeFinding(description),
 });
 
-const noData = finding({
-  kind: 'no-data',
-  ruleLabel: 'Request status',
-  contentType: 'movie',
-});
 const unsupplied = finding({
   kind: 'no-provider',
   ruleLabel: 'Watched',
   supplierLabels: ['Tautulli', 'Plex', 'Jellyfin'],
   offered: true,
 });
-const signedOff = finding({ kind: 'no-data', ruleLabel: 'Has issue', contentType: 'movie' });
 
 const readiness = (over: Partial<AutomationReadiness>): AutomationReadiness => ({
-  schedule: 'runs',
-  runNow: 'runs',
-  blocks: { needsFix: [], awaitingSignOff: [], signedOff: [] },
+  needsFix: [],
   problems: [],
   count: 214,
   contentType: 'movie',
@@ -44,13 +37,12 @@ const Frame = ({ children }: { children: React.ReactNode }) => (
 );
 const noop = () => {};
 
-export const BlocksMixed: Story = () => (
+export const BlocksNeedsFix: Story = () => (
   <Frame>
     <ReadinessBlocks
       readiness={readiness({
-        blocks: { needsFix: [unsupplied], awaitingSignOff: [noData], signedOff: [signedOff] },
+        needsFix: [unsupplied],
       })}
-      onSignOff={noop}
     />
   </Frame>
 );
@@ -61,94 +53,58 @@ export const BlocksAutomationProblem: Story = () => (
       readiness={readiness({
         problems: ["Radarr instance 1, this automation's provider, is not an active provider"],
       })}
-      onSignOff={noop}
     />
   </Frame>
 );
 
-export const RunCheckCounted: Story = () => (
+/** A destructive run would act on most of what its provider can act on: flagged, never stopped. */
+export const LargeShareFlagged: Story = () => (
   <Frame>
-    <RunCheck
-      readiness={readiness({})}
-      taskLabel="Delete movie + files"
-      destructive
-      onConfirm={noop}
-      onCancel={noop}
-      onRetry={noop}
-    />
+    <WouldActOn automationId={1} readiness={readiness({ count: 30, largeShare: { of: 40 } })} />
   </Frame>
 );
 
-export const RunCheckAsks: Story = () => (
+/**
+ * The row's check already says the run will be skipped: the confirmation lists why, with how
+ * current that check is.
+ */
+export const RunConfirmationSkipped: Story = () => (
   <Frame>
-    <RunCheck
+    <RunConfirmation
       readiness={readiness({
-        schedule: 'blocked',
-        runNow: 'asks',
-        blocks: { needsFix: [], awaitingSignOff: [noData], signedOff: [] },
+        problems: ["Radarr instance 1, this automation's provider, is not an active provider"],
+        needsFix: [unsupplied],
+        records: [
+          {
+            providerId: 2,
+            provider: 'Radarr 4K',
+            kind: 'catalog',
+            refreshedAt: 1_794_800_000,
+            failedAt: 1_794_816_000,
+            error: 'Timed out',
+          },
+        ],
       })}
       taskLabel="Delete movie + files"
-      destructive
       onConfirm={noop}
       onCancel={noop}
-      onRetry={noop}
     />
   </Frame>
 );
 
-export const RunCheckStops: Story = () => (
+/**
+ * Run Now of a destructive task before the row's check has answered: it names the task as
+ * destructive and can be confirmed at once.
+ */
+export const RunConfirmationUnanswered: Story = () => (
   <Frame>
-    <RunCheck
-      readiness={readiness({
-        schedule: 'blocked',
-        runNow: 'stops',
-        blocks: { needsFix: [unsupplied], awaitingSignOff: [], signedOff: [] },
-      })}
-      taskLabel="Unmonitor movie"
-      destructive={false}
-      onConfirm={noop}
-      onCancel={noop}
-      onRetry={noop}
-    />
+    <RunConfirmation taskLabel="Delete movie + files" onConfirm={noop} onCancel={noop} />
   </Frame>
 );
 
-export const RunCheckCountFailed: Story = () => (
+/** Run Now of a task the provider no longer offers: it says the task may be destructive. */
+export const RunConfirmationTaskNotOffered: Story = () => (
   <Frame>
-    <RunCheck
-      readiness={readiness({ count: null, countError: 'Radarr could not be reached' })}
-      taskLabel="Delete movie + files"
-      destructive
-      onConfirm={noop}
-      onCancel={noop}
-      onRetry={noop}
-    />
-  </Frame>
-);
-
-/** Opening Run Now refetches the check; nothing is confirmable until that read answers. */
-export const RunCheckChecking: Story = () => (
-  <Frame>
-    <RunCheck
-      taskLabel="Delete movie + files"
-      destructive
-      onConfirm={noop}
-      onCancel={noop}
-      onRetry={noop}
-    />
-  </Frame>
-);
-
-/** The check started at open failed: no earlier count is shown, only the failure and Retry. */
-export const RunCheckCheckFailed: Story = () => (
-  <Frame>
-    <RunCheck
-      failed
-      taskLabel="Delete movie + files"
-      destructive
-      onConfirm={noop}
-      onCancel={noop}
-      onRetry={noop}
-    />
+    <RunConfirmation onConfirm={noop} onCancel={noop} />
   </Frame>
 );

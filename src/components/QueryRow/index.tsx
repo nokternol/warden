@@ -11,7 +11,6 @@ import { useState } from 'react';
 /** How the query list labels a query its findings say cannot be trusted. */
 const QUERY_LIST_BADGE = {
   broken: { variant: 'error', label: 'Broken' },
-  checkData: { variant: 'warning', label: 'Check data' },
 } as const;
 
 export default function QueryRow({

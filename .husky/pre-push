@@ -1,0 +1,2 @@
+yarn verify:fast
+yarn depcruise:ci

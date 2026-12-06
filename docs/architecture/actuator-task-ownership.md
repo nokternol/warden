@@ -94,12 +94,19 @@ Jellyfin collection ids — each provider parses its own).
 Discovery and enforcement are **instance-keyed**, not type-keyed, because two instances of one type can
 legitimately differ — a 4K Radarr may enable `deleteMovieWithFiles` while a 1080p Radarr withholds it.
 
-- **Enablement is per instance**, held in `provider.settings.enabledTasks` and read by the single pure
-  authority `readEnabledTaskIds(settings)` ([`server/modules/providers/taskEnablement.ts`](ref:path:server/modules/providers/taskEnablement.ts)).
+- **Task availability has one owner**,
+  [`server/modules/providers/taskEnablement.ts`](ref:path:server/modules/providers/taskEnablement.ts).
+  A task may run on a provider instance when Warden offers it (the scope declaration does not defer it
+  for the instance's type), the instance declares it (its `tasks()` lists it) and the instance has it
+  enabled. `runnableTask(instance, provider, scope, taskId)` returns the task or refuses with a
+  `ValidationError` naming which of the three fails; `offeredTasks(instance, provider, scope)` lists the
+  instance's declared, offered tasks, each tagged `enabled`.
+- **Enablement is per instance**, held in `provider.settings.enabledTasks` (`readEnabledTaskIds`).
 - **Default disabled.** A newly configured instance enables no tasks until chosen.
-- **Enforced at two boundaries, not the UI:** `automationService.create` rejects a `taskId` not enabled on
-  *that instance*; `AutomationExecutor` refuses (before any provider HTTP call) a task not enabled on the
-  instance at run time. Disabled ⇒ neither creatable nor executable.
+- **Asked at save and at run, not the UI:** `AutomationService.create` reads the provider (an unknown id
+  is refused as not found) and asks `runnableTask` before saving; `AutomationExecutor` asks it when
+  planning a run, its check or its matches, before any provider HTTP call. A refused run is recorded as
+  a run with status error and the reason. Both receive the scope declaration from the container.
 
 One shape serves both consumers: the settings surface lists all of an instance's tasks with their `enabled`
 state to toggle; the builder offers the enabled subset.
@@ -115,20 +122,19 @@ Array<{ providerId: number; type: MetadataProviderType; tasks: Array<ActuatorTas
 ```
 
 It lists configured providers, constructs each via `ProviderFactory`, keeps those for which
-`isMediaActuator(instance)` holds, and projects each instance's `tasks()` to descriptors tagged `enabled`,
-leaving out any task the scope declaration defers (`isOfferedTask`, in
-[`contract/scope.ts`](ref:path:contract/scope.ts)). A deferred task names its provider type, because
-task ids are unique only within a type. A deferred task is refused on write as well: a provider update whose
-`settings.enabledTasks` names one answers 400, and `AutomationService.create` rejects one even if it
-was enabled before it was deferred.
+`isMediaActuator(instance)` holds, and lists each instance's `offeredTasks`: its declared tasks less any
+the scope declaration defers (`isOfferedTask`, in [`contract/scope.ts`](ref:path:contract/scope.ts)),
+tagged `enabled`. A deferred task names its provider type, because task ids are unique only within a
+type. A deferred task is refused where enablement enters as well: a provider update whose
+`settings.enabledTasks` names one answers 400. A saved automation whose task is deferred later is
+refused at its next run.
 Non-actuators emit nothing (every provider type is constructable from the factory's class map) — the
 surface advertises only what some configured instance can actually do.
 
 ## The executor dispatches through the instance
 
-`AutomationExecutor` binds the specific provider instance by `automation.provider.id`, resolves the task by
-`provider.tasks().find(t => t.id === taskId)`, enforces enablement via
-`readEnabledTaskIds(providerSettings.settings)`, evaluates the query, and calls
+`AutomationExecutor` binds the specific provider instance by `automation.provider.id`, takes the task from
+`runnableTask` (offered, declared and enabled), evaluates the query, and calls
 `task.run(ids, automation.taskParameter)` — the runner already bound to the instance. A user run sends
 no `media:changed`: the library copy changes only on the scheduled catalog refresh and enrichment, so
 what a run changed shows after the next refresh. `ActuatorTaskDescriptor.affects` ([`roles.ts`](ref:path:server/modules/providers/roles.ts))
@@ -138,24 +144,33 @@ it is kept for refreshing what a run just changed (#256).
 separate: internal jobs run via `SystemTaskRunner`, not actuator tasks, and absent from the discovery
 surface.
 
-**Previewing a run.** `AutomationExecutor.preview` answers "how many items would this unsaved automation
-act on now" by running the same private `planRun` a real run uses (task lookup, enablement, include-minus-
-exclude query evaluation, actuator id translation) and counting the actuator ids it hands back. It never
-calls `task.run` and records no run, so the count and the run cannot drift: a Plex or Tautulli preview
-counts only matches with a Plex id, exactly as a run would target them. It is served as
-`POST /api/automations/preview`
-([`automations.procedures.ts`](ref:path:server/modules/automations/automations.procedures.ts)). A task not
-enabled on the instance is a `ValidationError` (400), the same refusal a run records.
+**What an automation would act on now.** `AutomationExecutor.matches`
+([`automationExecutor.ts`](ref:path:server/modules/automations/automationExecutor.ts)) answers, by a saved
+automation's id, the titles its run would target now. It runs the same private `planRun` a real run uses (task
+lookup, enablement, include-minus-exclude query evaluation, actuator id translation) on the library copy as it
+stands, and never calls `task.run` or records a run, so the matches and the run cannot drift: a Plex or Tautulli
+automation's matches are only the titles with a Plex id, exactly as a run would target them. Each title is named
+by its identity's title and year, the name a run item records. The check (`readiness`) loads the automation the
+same way and counts the same plan. It is served a page of at most 100 titles at a time
+(`automations.matches`), and the automation's row opens it in one step from its "Would act on N titles"
+line ([`WouldActOn`](ref:path:src/components/AutomationRow/WouldActOn.tsx)), listing the titles with the
+[`TitleList`](ref:path:src/components/TitleList/index.tsx) the Runs page lists a run's items with. An
+unsaved automation has no matches; viewing them is never required (north-star belief 7).
 
-The descriptor's `destructive` flag is what asks for the count: the automation builder
-([`src/components/AutomationBuilder/index.tsx`](ref:path:src/components/AutomationBuilder/index.tsx))
-fetches a preview only for a destructive task, states it in a confirmation (*"Delete movie + files · will
-affect 214 movies"*), and will not save a destructive automation until that confirmation is ticked.
-Choosing a different task, or changing the queries, clears the confirmation: the count it stated no longer holds. A non-destructive task asks nothing.
+The descriptor's `destructive` flag marks a task "Destructive" in the automation builder's task list
+([`src/components/AutomationBuilder/index.tsx`](ref:path:src/components/AutomationBuilder/index.tsx)), and the
+builder saves a destructive automation like any other: it counts nothing and asks for no confirmation.
 
-The automation row's Run Now counts through the same `planRun`, by automation id (`automations.readiness`, [`AutomationExecutor.readiness`](ref:path:server/modules/automations/automationExecutor.ts)), together with the automation's filter readiness findings: a user automation's destructive task, or one the catalogue no longer describes, or one with findings, checks inline before it runs ([`src/components/AutomationRow/index.tsx`](ref:path:src/components/AutomationRow/index.tsx)). The findings are answered before the count, so a failed count is stated, with a retry, without hiding them or stopping the run being started. Opening that check, and its retry, ask readiness again, which counts from the library copy as it stands, and the answer is written into the row's existing readiness entry, so the count a user confirms comes from the read their confirmation started: until that read answers nothing is confirmable, and if the read itself fails no earlier answer is shown, only the failure and a retry. The run reads the library copy again when it plans, after its status and blocking checks, and plans on that read; nothing is carried from the confirmation to the run.
+The flag also decides whether Run Now confirms. In the automation row
+([`src/components/AutomationRow/index.tsx`](ref:path:src/components/AutomationRow/index.tsx)), Run Now of a
+destructive task, or of one the catalogue no longer describes (it could be destructive), opens
+[`RunConfirmation`](ref:path:src/components/AutomationRow/RunConfirmation.tsx) at once. It names the task as
+destructive, lists the reasons the row's check already holds that the run will be skipped with that check's
+"As of" line, and can be confirmed before the check answers; it carries no count and reads nothing again. A
+non-destructive Run Now starts at once. The run reads the library copy when it plans, after its status and
+blocking checks, and acts on that read; nothing is carried from the confirmation to the run.
 
-**Run safety.** A run is written as `running`, with its targets, before its task acts, and finished in place, so a restart mid-task leaves a record: startup closes any run still `running` as failed, stating some items may have changed. A run's outcome is one status, so a failure can mean a task changed some of its items. Before acting, a user run is skipped with its reason while any query, included or excluded, has a filter readiness finding that stops its trigger ([`server/modules/media/filterReadiness.ts`](ref:path:server/modules/media/filterReadiness.ts)): among them a reported-fact filter no connected provider can supply, since a title with no stored value matches neither side of a filter, so an include misses it and an exclude on it protects nothing. A field no title holds a value for raises nothing: Warden believes a provider's successful refresh, so a value no title holds is the truth (north-star belief 6), and no finding today awaits a user's sign-off. A destructive task is skipped if it would act on more than half of what it could act on (20 or more): its own copies for a catalog-owning actuator, the titles linked to its media server for any other. Its reason says titles. Run Now's check reports that verdict among its problems, so the dialog says the run will be skipped before the user confirms it. Runs through one provider take turns, each using the automation as it stands when its turn comes. An excluded query protects the whole title from every actuator: a title that meets it, through any active instance's copies, is not selected (north-star belief 3). A second Run Now on a running automation answers 409.
+**Run safety.** A run is written as `running`, with its targets, before its task acts, and finished in place, so a restart mid-task leaves a record: startup closes any run still `running` as failed, stating some items may have changed. A run's outcome is one status, so a failure can mean a task changed some of its items. Before acting, a user run is skipped with its reason while any query, included or excluded, has a filter readiness finding that needs a fix ([`server/modules/media/filterReadiness.ts`](ref:path:server/modules/media/filterReadiness.ts)): among them a reported-fact filter no connected provider can supply, since a title with no stored value matches neither side of a filter, so an include misses it and an exclude on it protects nothing. A field no title holds a value for raises nothing: Warden believes a provider's successful refresh, so a value no title holds is the truth (north-star belief 6). Nothing is signed off. A destructive run is never skipped for its size (north-star belief 7): one that would act on more than half of what it could act on (20 or more) still acts. What it could act on is its own copies for a catalog-owning actuator, the titles linked to its media server for any other. The automation's check flags that large share for review (`largeShare`, [`AutomationReadinessSchema`](ref:path:contract/automations.ts)) and never lists it among its problems, so a flag never reads as a reason the run will be skipped. The automation's row shows the flag under it ([`src/components/AutomationRow/LargeShareFlag.tsx`](ref:path:src/components/AutomationRow/LargeShareFlag.tsx)), and that is the only warning: Warden has no push channel, so belief 7's warning "well before the schedule reaches it" depends on the owner opening the Automations page before the run. That is a departure, recorded Open in the [fracture ledger](fracture-ledger.md). Runs through one provider take turns, each using the automation as it stands when its turn comes. An excluded query protects the whole title from every actuator: a title that meets it, through any active instance's copies, is not selected (north-star belief 3). A second Run Now on a running automation answers 409, and so does deleting it, since its task would carry on acting for an automation the owner has removed, or deleting the provider it acts in, which deletes the automation.
 
 ## Non-source execution: id translation through the identity graph
 
@@ -181,7 +196,7 @@ automation acts only in its own service, so the actuator decides what of those t
   ([`server/modules/media/actuatorIdResolver.ts`](ref:path:server/modules/media/actuatorIdResolver.ts)).
   A title the catalog refresh has not linked drops out (there is no id to address). Each title acted on
   is one target, recorded as one run item by its first copy's `media_item` id, so the run's item count,
-  its history and its preview count the same titles. The link model holds one media-server id per
+  its history, its check's count and its matches count the same titles. The link model holds one media-server id per
   title, which departs from belief 3 when a media server holds several editions of a title; the
   fracture ledger records it, and that a media-server run's history reads a source copy's state.
 
@@ -203,11 +218,11 @@ and clears links the server no longer lists.
 - `PlexProvider`, `JellyfinProvider`, `TautulliProvider` — `implements MediaActuator`, every task bound
   to its provider's real API.
 - [`server/modules/media/actuatorIdResolver.ts`](ref:path:server/modules/media/actuatorIdResolver.ts) — non-source id translation through the identity graph.
-- [`server/modules/providers/taskEnablement.ts`](ref:path:server/modules/providers/taskEnablement.ts) — `readEnabledTaskIds`, the one authority both create and the
-  executor consult.
+- [`server/modules/providers/taskEnablement.ts`](ref:path:server/modules/providers/taskEnablement.ts) — task availability: `runnableTask`, which save and run
+  ask, and `offeredTasks`, which discovery lists.
 - [`server/modules/providers/providerFactory.ts`](ref:path:server/modules/providers/providerFactory.ts) — constructs every configured type from the class map so
   discovery can ask any instance for its role.
-- [`server/modules/automations/automationService.ts`](ref:path:server/modules/automations/automationService.ts), [`automationExecutor.ts`](ref:path:server/modules/automations/automationExecutor.ts) — create-time and run-time enablement.
+- [`server/modules/automations/automationService.ts`](ref:path:server/modules/automations/automationService.ts), [`automationExecutor.ts`](ref:path:server/modules/automations/automationExecutor.ts) — ask task availability at save and at run.
 - [`server/modules/providers/providers.procedures.ts`](ref:path:server/modules/providers/providers.procedures.ts) — instance-keyed discovery of tasks and of each task's
   parameter choices.
 

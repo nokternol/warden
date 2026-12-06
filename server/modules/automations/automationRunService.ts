@@ -1,5 +1,12 @@
-import type { AutomationRunStatus, ContentType, Freshness, RunItemDto } from '@contract/schemas';
-import { asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import type {
+  AutomationLastRun,
+  AutomationRunStatus,
+  ContentType,
+  Freshness,
+  RunItemDto,
+  RunTask,
+} from '@contract/schemas';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
   automationRunItems,
   automationRuns,
@@ -11,8 +18,10 @@ import type { DrizzleDb } from '../../kernel/db';
 
 export interface AutomationRunDto {
   id: number;
-  automationId: number;
+  /** Null once the automation is deleted: its runs are kept. */
+  automationId: number | null;
   automationName: string;
+  task: RunTask | null;
   ranAt: Date;
   status: AutomationRunStatus;
   itemCount: number | null;
@@ -40,6 +49,8 @@ export interface CreateRunData {
   itemCount?: number;
   error?: string;
   kind?: 'user' | 'system';
+  /** The task a user run ran and the provider it ran in; absent for a system run. */
+  task?: RunTask;
   targets?: RunTargets;
 }
 
@@ -54,6 +65,9 @@ export const INTERRUPTED_RUN_ERROR =
 
 const DEFAULT_PAGE_SIZE = 50;
 
+/** The statuses of a run that executed: one that is neither still running nor skipped. */
+const EXECUTED: AutomationLastRun['status'][] = ['success', 'error'];
+
 export interface ListRunsOptions extends PageRequest {
   automationId?: number;
 }
@@ -64,8 +78,10 @@ function toDate(value: unknown): Date {
 
 function rowToDto(row: {
   id: number;
-  automationId: number;
+  automationId: number | null;
   automationName: string;
+  taskLabel: string | null;
+  providerName: string | null;
   ranAt: unknown;
   status: string;
   itemCount: number | null;
@@ -78,6 +94,10 @@ function rowToDto(row: {
     id: row.id,
     automationId: row.automationId,
     automationName: row.automationName,
+    task:
+      row.taskLabel === null || row.providerName === null
+        ? null
+        : { label: row.taskLabel, provider: row.providerName },
     ranAt: toDate(row.ranAt),
     status: row.status as AutomationRunStatus,
     itemCount: row.itemCount ?? null,
@@ -90,11 +110,13 @@ function rowToDto(row: {
   };
 }
 
-/** A run row with its automation's name — the columns every run listing reads. */
+/** The columns every run listing reads. */
 const RUN_COLUMNS = {
   id: automationRuns.id,
   automationId: automationRuns.automationId,
-  automationName: automations.name,
+  automationName: automationRuns.automationName,
+  taskLabel: automationRuns.taskLabel,
+  providerName: automationRuns.providerName,
   ranAt: automationRuns.ranAt,
   status: automationRuns.status,
   itemCount: automationRuns.itemCount,
@@ -121,6 +143,9 @@ export class AutomationRunService {
       .insert(automationRuns)
       .values({
         automationId: data.automationId,
+        automationName: sql<string>`(SELECT ${automations.name} FROM ${automations} WHERE ${automations.id} = ${data.automationId})`,
+        taskLabel: data.task?.label ?? null,
+        providerName: data.task?.provider ?? null,
         ranAt: new Date(),
         status: data.status,
         itemCount: data.itemCount ?? null,
@@ -137,27 +162,16 @@ export class AutomationRunService {
         ? await this.db.batch([insertRun, this.linkToLatestRun(mediaItemIds)])
         : [await insertRun];
 
-    const [automationRow] = await this.db
-      .select({ name: automations.name })
-      .from(automations)
-      .where(eq(automations.id, data.automationId));
-
-    return rowToDto({
-      id: row.id,
-      automationId: row.automationId,
-      automationName: automationRow?.name ?? '',
-      ranAt: row.ranAt,
-      status: row.status,
-      itemCount: row.itemCount ?? null,
-      error: row.error ?? null,
-      freshnessAsOf: row.freshnessAsOf,
-      freshnessStale: row.freshnessStale,
-      createdAt: row.createdAt,
-    });
+    return rowToDto(row);
   }
 
   /** Records that a run has started, with its targets, before anything is acted on. */
-  async beginRun(data: { automationId: number; kind: 'user' | 'system'; targets: RunTargets }) {
+  async beginRun(data: {
+    automationId: number;
+    kind: 'user' | 'system';
+    task?: RunTask;
+    targets: RunTargets;
+  }) {
     return this.createRun({
       ...data,
       status: 'running',
@@ -176,32 +190,59 @@ export class AutomationRunService {
     const [row] = await this.db
       .select(RUN_COLUMNS)
       .from(automationRuns)
-      .innerJoin(automations, eq(automationRuns.automationId, automations.id))
       .where(eq(automationRuns.id, runId));
     return rowToDto(row);
   }
 
   /** A run still marked running at startup was cut off: its task may have acted on some items. */
   async closeInterruptedRuns(): Promise<void> {
-    const interrupted = await this.db
-      .select({ automationId: automationRuns.automationId, itemCount: automationRuns.itemCount })
-      .from(automationRuns)
-      .where(eq(automationRuns.status, 'running'));
-    for (const { automationId, itemCount } of interrupted) {
-      await this.db
-        .update(automations)
-        .set({
-          lastRunAt: new Date().toISOString(),
-          lastRunItemCount: itemCount ?? 0,
-          lastRunStatus: 'error',
-          lastRunError: INTERRUPTED_RUN_ERROR,
-        })
-        .where(eq(automations.id, automationId));
-    }
     await this.db
       .update(automationRuns)
       .set({ status: 'error', error: INTERRUPTED_RUN_ERROR })
       .where(eq(automationRuns.status, 'running'));
+  }
+
+  /** Each automation's last run: its latest run that executed. */
+  async lastRunsOf(automationIds: number[]): Promise<Map<number, AutomationLastRun>> {
+    if (automationIds.length === 0) return new Map();
+    const ranked = this.db
+      .select({
+        automationId: automationRuns.automationId,
+        ranAt: automationRuns.ranAt,
+        status: automationRuns.status,
+        itemCount: automationRuns.itemCount,
+        error: automationRuns.error,
+        rank: sql<number>`row_number() over (partition by ${automationRuns.automationId} order by ${automationRuns.ranAt} desc, ${automationRuns.id} desc)`.as(
+          'rank'
+        ),
+      })
+      .from(automationRuns)
+      .where(
+        and(
+          inArray(automationRuns.automationId, automationIds),
+          inArray(automationRuns.status, EXECUTED)
+        )
+      )
+      .as('ranked');
+    const rows = await this.db.select().from(ranked).where(eq(ranked.rank, 1));
+    // Every row is one of `automationIds`, so none has an empty automationId.
+    return new Map(
+      rows.flatMap((row) =>
+        row.automationId === null
+          ? []
+          : [
+              [
+                row.automationId,
+                {
+                  at: row.ranAt.toISOString(),
+                  itemCount: row.itemCount ?? 0,
+                  status: row.status as AutomationLastRun['status'],
+                  error: row.error ?? undefined,
+                },
+              ] as const,
+            ]
+      )
+    );
   }
 
   async countRuns(opts: Pick<ListRunsOptions, 'automationId'> = {}): Promise<number> {
@@ -220,7 +261,6 @@ export class AutomationRunService {
     let query = this.db
       .select(RUN_COLUMNS)
       .from(automationRuns)
-      .innerJoin(automations, eq(automationRuns.automationId, automations.id))
       .orderBy(desc(automationRuns.ranAt), desc(automationRuns.id))
       .limit(limit)
       .offset(offset)
@@ -282,7 +322,6 @@ export class AutomationRunService {
       .select(RUN_COLUMNS)
       .from(automationRunItems)
       .innerJoin(automationRuns, eq(automationRunItems.runId, automationRuns.id))
-      .innerJoin(automations, eq(automationRuns.automationId, automations.id))
       .where(eq(automationRunItems.mediaItemId, mediaItemId))
       .orderBy(desc(automationRuns.ranAt), desc(automationRuns.id));
     return rows.map(rowToDto);

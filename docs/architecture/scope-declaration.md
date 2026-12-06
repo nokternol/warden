@@ -48,7 +48,9 @@ the default of an injectable `scope` parameter. The client has no cradle, so it 
   the provider card's task toggles and the automation builder read. A deferred task is also refused on
   write: a provider update whose `settings.enabledTasks` names one answers 400, and
   [`AutomationService.create`](ref:path:server/modules/automations/automationService.ts) rejects one
-  even if it was enabled before it was deferred.
+  even if it was enabled before it was deferred; a saved automation whose task is deferred later is
+  refused at each run, recorded as an error run with the reason. Both ask task availability
+  ([`taskEnablement.ts`](ref:path:server/modules/providers/taskEnablement.ts)) with the cradle's `scope`.
 - **Procedures.** The root middleware of the contract implementer
   ([`server/kernel/api.ts`](ref:path:server/kernel/api.ts)) refuses a deferred procedure with a
   `NOT_FOUND` error, so its handler never runs. `createApiRouter` passes it the cradle's `scope` through

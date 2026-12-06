@@ -55,9 +55,11 @@ labels, and an instance by its own type, so a deleted instance reads "Provider i
 | `unknown-rule` | A stored filter names a rule that is no longer registered. The engine's own throw stays as a backstop. |
 | `inactive-instance` | A filter value names an instance that is not an active source of the content type: inactive, deleted, or active but of the wrong type (a Sonarr tag on a movie query). This applies to every actuator. |
 | `data-incomplete` | A reported-fact filter none of whose active reporters can be relied on: each one's latest `facts` refresh failed or never ran, or, for a reporter matched through a media server's links, that server's `links` refresh did. Read from `reporterReliability`, the one answer a destructive run's gate also reads, so the two cannot disagree; one failed reporter beside a good one raises nothing. Names the reporters. Informational (below). |
-| `no-data` | No longer raised. Warden believes a supplier's successful refresh, so a fact no title holds is the truth (north-star belief 6). The kind and the sign-off path it fed remain in the code, unreachable. |
 
 Findings are deduplicated by id, so two filters naming the same missing instance say it once.
+
+There is no finding for a fact that no title holds. Warden believes a supplier's successful refresh,
+so an empty answer is the truth (north-star belief 6), and nothing is raised for it.
 
 ## One answer per consumer
 
@@ -65,34 +67,31 @@ Two pure functions turn findings into what each consumer does. Informational fin
 (`INFORMATIONAL_KINDS` in [`contract/readiness.ts`](ref:path:contract/readiness.ts), today only
 `data-incomplete`) say how complete the data is, not that a filter cannot work: both functions ignore
 them, so they never stop a schedule or Run Now and leave the query list and the Media page clear.
-Screens show them only through the copy's "As of" line, which names the provider. Only `no-data` can be
-signed off, and it is no longer raised.
+Screens show them only through the copy's "As of" line, which names the provider. Nothing is signed
+off or stored: every other finding needs a fix, and it stops a run until it is fixed.
 
-- `filterAnswer(findings)`: the query list shows `clear`, `checkData` (every finding can be signed off)
-  or `broken`, and the Media page `clear` or `warns`.
-- `automationAnswer(findings, signedOffIds, consentedIds)`: the schedule `runs` or is `blocked`; Run Now
-  `runs`, `asks` (a finding awaits sign-off that the user has not chosen to proceed past) or `stops`;
-  and the findings split into needs-fix, awaiting sign-off and signed off.
+- [`filterAnswer`](ref:path:server/modules/media/filterReadiness.ts) `(findings)`: the query list shows `clear` or `broken`,
+  and the Media page `clear` or `warns`.
+- [`needsFix`](ref:path:server/modules/media/filterReadiness.ts) `(findings)`: the findings that stop an automation, on either
+  trigger. The automation's check (`automations.readiness`) answers them beside the automation's own
+  problems, as one answer: a run will not act while either is non-empty.
 
 | Consumer | What it does |
 |---|---|
-| Query list ([`QueryRow`](ref:path:src/components/QueryRow/index.tsx)) | A **Broken** or **Check data** badge, then each finding's message and what clears it. |
+| Query list ([`QueryRow`](ref:path:src/components/QueryRow/index.tsx)) | A **Broken** badge, then each finding's message and what clears it. |
 | Media page ([`ReadinessNotice`](ref:path:src/components/ReadinessNotice/index.tsx)) | A warning-styled notice beside the results, leaving out informational findings. The copy's "As of" line, above it, names providers that failed or never refreshed. |
-| Scheduled run ([`AutomationExecutor`](ref:path:server/modules/automations/automationExecutor.ts)) | Runs only when every finding is fixed or signed off. A blocked schedule keeps ticking to re-check, and records its skip once while the reason is unchanged. |
-| Run Now | Always records its outcome. Runs past the findings awaiting sign-off that the user chose to proceed past, for that run only; a finding not named stops it, so a stale prompt cannot approve a new finding. |
-| Automation row ([`AutomationRow`](ref:path:src/components/AutomationRow/index.tsx)) | Lists needs-fix lines with what clears them, awaiting sign-off lines with Accept, and signed-off lines, so accepted risk stays visible. Run Now checks first through `automations.readiness` when the check opens or is retried; it counts from the library copy as it stands and answers the findings before the target count, so a failed count cannot hide them or stop the run being started. Until that read answers nothing is confirmable, and a failed read shows no earlier answer. |
+| Scheduled run ([`AutomationExecutor`](ref:path:server/modules/automations/automationExecutor.ts)) | Acts only when no finding needs a fix and the automation has no problem of its own. A skipped schedule keeps ticking to re-check, and records its skip once while the reason is unchanged. |
+| Run Now | Decides the same way, on the copy as it stands when it runs, and always records its outcome, a skip included. It never reads the check again before starting. |
+| Automation row ([`AutomationRow`](ref:path:src/components/AutomationRow/index.tsx)) | Under the row, [`ReadinessBlocks`](ref:path:src/components/AutomationRow/ReadinessBlocks.tsx) lists the automation's problems and its needs-fix findings, each finding with what clears it. The check answers the findings even when counting the targets fails, so a failed count cannot hide them. Run Now of a destructive task opens [`RunConfirmation`](ref:path:src/components/AutomationRow/RunConfirmation.tsx) at once: it lists the reasons the row's check already holds that the run will be skipped, with that check's "As of" line, and can be confirmed before the check answers. A non-destructive Run Now starts at once. |
 
 The executor adds one problem of its own: the automation's provider is not active.
 
-## Sign-offs are stored
+## Nothing is signed off
 
-[`AutomationBlockService`](ref:path:server/modules/automations/automationBlockService.ts) keeps one
-`automation_blocks` row per automation and `no-data` finding id. Each check reconciles the rows: it
-inserts new findings and deletes those it no longer finds, row by row, so a sign-off landing during a
-check is never overwritten. A finding that clears and comes back is a new row and needs a new sign-off.
-The suppliers' instance ids are part of the finding's id, so a sign-off given while one Seerr instance
-supplied the field does not carry over to its replacement. Accepting a row that the latest check
-deleted, or one already signed off, answers 409.
+Findings are derived on every check and every run; none is stored. Warden does not hold back a run
+for the owner to approve a finding (north-star belief 6: no manual steps to work around staleness,
+and belief 7: reviewing is never required). A finding either needs a fix, and stops the run until it
+is fixed, or is informational, and stops nothing.
 
 ## Accepted limits
 
@@ -101,9 +100,10 @@ The answer is one place, not a complete one. These are known and not checked:
 - **An unreachable source shows through its refresh record**, not as a finding: the "As of" line names
   it, and a destructive run depending on it skips.
 - **Some reasons a run stops belong to the automation, not its filters**: the automation's own provider
-  being inactive, the reach guard, a provider a destructive run depends on that failed or was never
-  read, or a fact it filters on that no refreshed provider supplies, and a task that is not enabled. They are not findings and cannot be signed off. The first
+  being inactive, a provider a destructive run depends on that failed or was never
+  read, or a fact it filters on that no refreshed provider supplies, and a task that may not run there
+  (not offered, not declared by the instance or not enabled on it). They are not findings. The first
   three are also listed among
-  the readiness check's problems, so Run Now says the run will be skipped; a task that is not enabled
+  the readiness check's problems, so Run Now says the run will be skipped; a task that may not run
   shows as a failed count and as the run's outcome.
 - **Findings are refetched with the screen**, not pushed when a refresh completes.

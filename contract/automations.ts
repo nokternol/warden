@@ -24,7 +24,8 @@ export type AutomationQueryInput = z.input<typeof AutomationQueryInputSchema>;
 
 /**
  * A new automation's draft. `queryId` is the single-query shorthand: it becomes
- * one included query when `queries` is absent.
+ * one included query when `queries` is absent. A draft without an included query
+ * is refused: nothing would pick the titles a run acts on.
  */
 const CreateAutomationInputSchema = z
   .object({
@@ -45,53 +46,66 @@ const CreateAutomationInputSchema = z
     queries:
       val.queries ??
       (val.queryId ? [{ queryId: val.queryId, role: 'include' as const, sortOrder: 0 }] : []),
-  }));
+  }))
+  .refine((draft) => draft.queries.some((q) => q.role === 'include'), {
+    message: 'An automation needs an included query to pick the titles it acts on.',
+    path: ['queries'],
+  });
 
 export type CreateAutomationInput = z.input<typeof CreateAutomationInputSchema>;
 
-/** An unsaved automation's targeting: the queries it draws from and the task it would run. */
-const AutomationPreviewInputSchema = z.object({
-  providerId: z.number().int().positive(),
-  taskId: z.string().min(1),
-  queries: z
-    .array(AutomationQueryInputSchema)
-    .refine((queries) => queries.some((q) => q.role === 'include'), {
-      message: 'At least one query must be included',
-    }),
-});
-
-export type AutomationPreviewInput = z.input<typeof AutomationPreviewInputSchema>;
-
-const AutomationPreviewSchema = z.object({
-  /** How many items a run would hand the task now. */
-  count: z.number().int().nonnegative(),
-  contentType: ContentTypeSchema,
-  /** The refresh records of the copy the count comes from. */
-  records: z.array(RefreshRecordSchema),
-});
-
-export type AutomationPreview = z.infer<typeof AutomationPreviewSchema>;
-
+/**
+ * Why a run of the automation will not act, ahead of it, and what it would act on. A run on
+ * either trigger is skipped while `needsFix` or `problems` holds anything. A `largeShare` flag
+ * never stops a run: it is for the owner to review.
+ */
 const AutomationReadinessSchema = z.object({
-  schedule: z.enum(['runs', 'blocked']),
-  /** `asks` while a finding awaits sign-off: Run Now proceeds only past findings it names. */
-  runNow: z.enum(['runs', 'asks', 'stops']),
-  blocks: z.object({
-    needsFix: z.array(ReadinessFindingSchema),
-    awaitingSignOff: z.array(ReadinessFindingSchema),
-    signedOff: z.array(ReadinessFindingSchema),
-  }),
+  /** Filter findings that stop the automation until fixed, each saying what clears it. */
+  needsFix: z.array(ReadinessFindingSchema),
   /** Reasons that belong to the automation rather than its filters, such as its provider. */
   problems: z.array(z.string()),
   /** How many items a run would hand the task now; null when the count failed. */
   count: z.number().int().nonnegative().nullable(),
+  /** Why the count failed, when it did; the automation's row shows it in place of the count. */
   countError: z.string().optional(),
+  /** Set when a destructive run would act on a large share of the `of` titles its provider can act on. */
+  largeShare: z.object({ of: z.number().int().positive() }).optional(),
   contentType: ContentTypeSchema,
   /** The refresh records of the copy the count comes from. */
   records: z.array(RefreshRecordSchema),
 });
 
 export type AutomationReadiness = z.infer<typeof AutomationReadinessSchema>;
+
+/** One title an automation's run would target now, named as its run item will record it. */
+const AutomationMatchSchema = z.object({
+  mediaItemId: z.number(),
+  title: z.string().nullable(),
+  year: z.number().nullable(),
+});
+
+/**
+ * What an automation would act on now: a page of its matches, how many there are in all, and how
+ * current the copy they come from is.
+ */
+const AutomationMatchesSchema = z.object({
+  data: z.array(AutomationMatchSchema),
+  total: z.number(),
+  /** The refresh records of the copy the matches come from. */
+  records: z.array(RefreshRecordSchema),
+});
+
+export type AutomationMatch = z.infer<typeof AutomationMatchSchema>;
+export type AutomationMatches = z.infer<typeof AutomationMatchesSchema>;
+
+/** The largest page a listing answers. */
+const MAX_PAGE_SIZE = 100;
+
+/** A window onto a listing: `limit` is capped at `MAX_PAGE_SIZE`; unset fields take the first page. */
+const pageInput = {
+  limit: emptyToUndefined(QueryIntSchema.transform((v) => Math.min(v, MAX_PAGE_SIZE))),
+  offset: emptyToUndefined(QueryIntSchema),
+};
 
 export const automations = {
   list: base
@@ -114,43 +128,28 @@ export const automations = {
     .input(z.object({ id: IdSchema }))
     .output(z.null()),
 
-  /**
-   * What an unsaved automation would act on if it ran now, resolved exactly as
-   * a run resolves its targets. Nothing runs and no run is recorded. A POST
-   * because the draft (several queries with roles) is a body, not a resource id.
-   */
-  preview: base
-    .route({ method: 'POST', path: '/api/automations/preview' })
-    .input(AutomationPreviewInputSchema)
-    .output(AutomationPreviewSchema),
-
-  /**
-   * Starts a Run Now in the background; answers 202 once the automation is known to exist.
-   * `consentedFindings` names the findings awaiting sign-off the user chose to proceed past for
-   * this run only; one not named stops the run.
-   */
+  /** Starts a Run Now in the background; answers 202 once the automation is known to exist. */
   run: base
     .route({ method: 'POST', path: '/api/automations/{id}/run', successStatus: 202 })
-    .input(z.object({ id: IdSchema, consentedFindings: z.array(z.string()).optional() }))
+    .input(z.object({ id: IdSchema }))
     .output(z.null()),
 
-  /**
-   * What a Run Now of the automation would do and why: its filter findings split into those
-   * needing a fix, awaiting sign-off and signed off, plus how many items it would act on.
-   */
+  /** The automation's check: why a run will not act, if it won't, and how many items it would act on. */
   readiness: base
     .route({ method: 'GET', path: '/api/automations/{id}/readiness' })
     .input(z.object({ id: IdSchema }))
     .output(AutomationReadinessSchema),
 
-  /**
-   * Accepts a finding awaiting sign-off as known risk for this automation, so its schedule can
-   * run. Answers 409 when the latest check no longer found it, or it is already signed off.
-   */
-  signOff: base
-    .route({ method: 'POST', path: '/api/automations/{id}/sign-offs' })
-    .input(z.object({ id: IdSchema, findingId: z.string().min(1) }))
-    .output(z.null()),
+  /** What the automation would act on now, by title; `limit` is capped at 100. */
+  matches: base
+    .route({ method: 'GET', path: '/api/automations/{id}/matches' })
+    .input(
+      z.object({
+        id: IdSchema,
+        ...pageInput,
+      })
+    )
+    .output(AutomationMatchesSchema),
 
   /** Run history, newest first; `limit` is capped at 100. */
   runs: base
@@ -158,8 +157,7 @@ export const automations = {
     .input(
       z.object({
         automationId: emptyToUndefined(QueryIntSchema),
-        limit: emptyToUndefined(QueryIntSchema.transform((v) => Math.min(v, 100))),
-        offset: emptyToUndefined(QueryIntSchema),
+        ...pageInput,
       })
     )
     .output(z.object({ data: z.array(AutomationRunSchema), total: z.number() })),
@@ -170,8 +168,7 @@ export const automations = {
     .input(
       z.object({
         runId: IdSchema,
-        limit: emptyToUndefined(QueryIntSchema.transform((v) => Math.min(v, 100))),
-        offset: emptyToUndefined(QueryIntSchema),
+        ...pageInput,
       })
     )
     .output(z.object({ data: z.array(RunItemSchema), total: z.number() })),

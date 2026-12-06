@@ -13,6 +13,7 @@ const run: AutomationRunDto = {
   id: 50,
   automationId: 1,
   automationName: 'Nightly',
+  task: { label: 'Unmonitor movie', provider: 'Radarr' },
   ranAt: '2026-06-04T02:00:00.000Z',
   status: 'error',
   itemCount: 150,

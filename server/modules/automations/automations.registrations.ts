@@ -1,5 +1,4 @@
 import { type AwilixContainer, type NameAndRegistrationPair, asClass } from 'awilix';
-import { AutomationBlockService } from './automationBlockService';
 import { AutomationExecutor } from './automationExecutor';
 import { AutomationRunService } from './automationRunService';
 import { AutomationScheduler } from './automationScheduler';
@@ -14,7 +13,6 @@ import { AutomationService } from './automationService';
 export interface AutomationsCradle {
   automationService: AutomationService;
   automationRunService: AutomationRunService;
-  automationBlockService: AutomationBlockService;
   automationExecutor: AutomationExecutor;
   automationScheduler: AutomationScheduler;
 }
@@ -30,7 +28,6 @@ export function registerAutomationsDependencies<TCradle extends AutomationsCradl
   const registrations: NameAndRegistrationPair<AutomationsCradle> = {
     automationService: asClass(AutomationService).singleton(),
     automationRunService: asClass(AutomationRunService).singleton(),
-    automationBlockService: asClass(AutomationBlockService).singleton(),
     automationExecutor: asClass(AutomationExecutor).singleton(),
     automationScheduler: asClass(AutomationScheduler).singleton(),
   };

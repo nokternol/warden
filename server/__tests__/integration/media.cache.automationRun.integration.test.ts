@@ -35,6 +35,7 @@ describe('media caches after an automation run', () => {
   });
 
   afterAll(async () => {
+    cradle.automationService.stop();
     await closeDatabase();
   });
 
@@ -93,7 +94,7 @@ describe('media caches after an automation run', () => {
     await cradle.providerSettingsService.delete(provider.id);
   }, 15_000);
 
-  it("a Radarr automation's targets and reach count cover only its own instance", async () => {
+  it("counts a Radarr automation's large share against its own copies, not a sibling instance's", async () => {
     const OWN_HOST = 'http://localhost:7881';
     const OWN = `${OWN_HOST}/api/v3`;
     const SIBLING_HOST = 'http://localhost:7882';
@@ -143,7 +144,6 @@ describe('media caches after an automation run', () => {
     await refreshCatalog(cradle);
     const readiness = await cradle.automationExecutor.readiness(automation.id);
 
-    expect(readiness.count).toBe(25);
-    expect(readiness.problems).toContainEqual(expect.stringContaining('act on 25 of 25 titles'));
+    expect(readiness.largeShare).toEqual({ of: 25 });
   }, 15_000);
 });

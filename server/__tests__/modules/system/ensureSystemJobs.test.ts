@@ -92,4 +92,22 @@ describe('ensureSystemJobs()', () => {
       .where(eq(automations.taskId, 'system:enrichment'));
     expect(rows.map((row) => row.name)).toEqual(['Enrichment']);
   });
+
+  it('leaves a stored system job on its own schedule', async () => {
+    const db = getDb();
+    await db.insert(automations).values({
+      name: 'system:enrichment',
+      taskId: 'system:enrichment',
+      schedule: '15 3 * * *',
+      kind: 'system',
+    });
+
+    await ensureSystemJobs(db);
+
+    const [row] = await db
+      .select({ schedule: automations.schedule })
+      .from(automations)
+      .where(eq(automations.taskId, 'system:enrichment'));
+    expect(row.schedule).toBe('15 3 * * *');
+  });
 });

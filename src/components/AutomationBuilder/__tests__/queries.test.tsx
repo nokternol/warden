@@ -1,10 +1,9 @@
 import type { MediaQueryRecord } from '@app/hooks/useMediaQueries';
 import { contract } from '@contract/index';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { mockProcedure, mockProcedureFailure } from '@tests/mocks/contract';
+import { mockProcedure } from '@tests/mocks/contract';
 import { server } from '@tests/mocks/server';
-import { delay } from 'msw';
 import { SWRConfig } from 'swr';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AutomationBuilder from '../index';
@@ -58,12 +57,7 @@ beforeEach(() => {
     mockProcedure(contract.providers.tasks, () => [
       { providerId: 1, type: 'RADARR', tasks: [UNMONITOR, DELETE] },
     ]),
-    mockProcedure(contract.mediaQueries.preview, () => ({ count: 5 }) as never),
-    mockProcedure(contract.automations.preview, () => ({
-      count: 3,
-      contentType: 'movie' as const,
-      records: [],
-    }))
+    mockProcedure(contract.mediaQueries.preview, () => ({ count: 5 }) as never)
   );
 });
 
@@ -138,54 +132,6 @@ describe('the schedule', () => {
     renderBuilder();
     expect(await screen.findByText(/destructive tasks delete or change/i)).toBeInTheDocument();
     expect(screen.getByText(/exclude removes/i)).toBeInTheDocument();
-  });
-});
-
-describe('the blast radius', () => {
-  const confirmBox = () => screen.getByRole('checkbox');
-
-  it('keeps the confirmation disabled until the count has arrived', async () => {
-    server.use(
-      mockProcedure(contract.automations.preview, async () => {
-        await delay('infinite');
-        return { count: 3, contentType: 'movie' as const, records: [] };
-      })
-    );
-    const user = userEvent.setup();
-    renderBuilder();
-    await pickTask(user, 'Delete movie');
-    expect(await screen.findByText(/counting affected items/i)).toBeInTheDocument();
-    expect(confirmBox()).toBeDisabled();
-  });
-
-  it('asks for a query when none is chosen, instead of counting', async () => {
-    const user = userEvent.setup();
-    renderBuilder();
-    await pickTask(user, 'Delete movie');
-    await user.click(screen.getByRole('button', { name: /remove query 1/i }));
-    expect(screen.getByText(/choose a query to see how many/i)).toBeInTheDocument();
-    expect(screen.queryByText(/counting/i)).not.toBeInTheDocument();
-    expect(confirmBox()).toBeDisabled();
-  });
-
-  it('blocks on a failed count and offers a retry', async () => {
-    server.use(mockProcedureFailure(contract.automations.preview, 500));
-    const user = userEvent.setup();
-    renderBuilder();
-    await pickTask(user, 'Delete movie');
-    expect(await screen.findByText(/couldn.t count the affected items/i)).toBeInTheDocument();
-    expect(confirmBox()).toBeDisabled();
-
-    server.use(
-      mockProcedure(contract.automations.preview, () => ({
-        count: 3,
-        contentType: 'movie' as const,
-        records: [],
-      }))
-    );
-    await user.click(screen.getByRole('button', { name: 'Retry count' }));
-    await waitFor(() => expect(confirmBox()).toBeEnabled());
-    expect(screen.getByText(/will affect 3 movies/)).toBeInTheDocument();
   });
 });
 

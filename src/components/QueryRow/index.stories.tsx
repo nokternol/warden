@@ -63,24 +63,6 @@ export const Broken: Story = () => (
   </Panel>
 );
 
-export const CheckData: Story = () => (
-  <Panel>
-    <QueryRow
-      query={{
-        ...query,
-        health: {
-          findings: [
-            finding({ kind: 'no-data', ruleLabel: 'Request status', contentType: 'movie' }),
-          ],
-          queryList: 'checkData',
-        },
-      }}
-      onLoad={noop}
-      onDelete={noop}
-    />
-  </Panel>
-);
-
 export const FilterNoLongerOffered: Story = () => (
   <Panel>
     <QueryRow

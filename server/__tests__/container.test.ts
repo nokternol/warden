@@ -77,6 +77,18 @@ describe('Container wiring', () => {
       );
     });
 
+    it.each(['automationService', 'automationScheduler', 'automationExecutor'] as const)(
+      'builds the automation service, scheduler and executor when %s is resolved first',
+      (first) => {
+        const container = buildContainer({ config: testConfig, db: getDb() });
+
+        expect(() => container.cradle[first]).not.toThrow();
+        expect(() => container.cradle.automationService).not.toThrow();
+        expect(() => container.cradle.automationScheduler).not.toThrow();
+        expect(() => container.cradle.automationExecutor).not.toThrow();
+      }
+    );
+
     it('resolves automationRunService as the same instance on every resolution', () => {
       const db = getDb();
       const container = buildContainer({ config: testConfig, db });

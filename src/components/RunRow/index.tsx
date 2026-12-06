@@ -1,10 +1,9 @@
 import AsOfLine from '@app/components/AsOfLine';
-import { LoadError, SkeletonRows } from '@app/components/AsyncBoundary';
 import Badge from '@app/components/Badge';
-import Button from '@app/components/Button';
 import { rowTableStyles as table } from '@app/components/RowTable';
+import TitleList from '@app/components/TitleList';
 import type { AutomationRunDto } from '@app/hooks/useAutomationRuns';
-import { type RunItemDto, useRunItems } from '@app/hooks/useRunItems';
+import { useRunItems } from '@app/hooks/useRunItems';
 import { RUN_STATUS } from '@app/lib/runStatus';
 import { cn } from '@app/lib/utils/cn';
 import { ChevronRight } from 'lucide-react';
@@ -48,7 +47,12 @@ function Root({ run, defaultExpanded = false }: RunRowProps) {
             ) : (
               <span className={styles.togglePlaceholder} aria-hidden />
             )}
-            {run.automationName}
+            <div className="min-w-0">
+              {run.automationName}
+              {run.task && (
+                <p className={styles.task}>{`${run.task.provider} · ${run.task.label}`}</p>
+              )}
+            </div>
           </div>
         </td>
         <td className={table.cell} data-label="Status">
@@ -92,74 +96,23 @@ function ExpandToggle({ open, onToggle }: { open: boolean; onToggle: () => void 
 
 /** The detail row listing a run's targeted titles. */
 function TargetedItems({ runId }: { runId: number }) {
+  const { items, ...pages } = useRunItems(runId);
+  const titles = items?.map((item) => ({
+    key: item.id,
+    title: item.title,
+    year: item.year,
+    removed: item.deleted,
+  }));
   return (
     <tr className={cn(table.detailRow, styles.itemsRow)}>
       <td colSpan={RUN_COLUMNS.length} className={cn(table.detailCell, styles.itemsCell)}>
-        <TargetedItemList runId={runId} />
+        <TitleList
+          pages={{ ...pages, titles }}
+          what="this run's items"
+          empty="No items recorded for this run."
+        />
       </td>
     </tr>
-  );
-}
-
-function Note({ children }: { children: React.ReactNode }) {
-  return <p className={styles.note}>{children}</p>;
-}
-
-function TargetedItemList({ runId }: { runId: number }) {
-  const { items, total, error, refresh, isFetchingMore, loadMore } = useRunItems(runId);
-
-  if (!items) {
-    return error ? (
-      <LoadError what="this run's items" onRetry={() => refresh()} />
-    ) : (
-      <SkeletonRows count={2} />
-    );
-  }
-  if (items.length === 0) return <Note>No items recorded for this run.</Note>;
-
-  return (
-    <>
-      <ul className={styles.itemList}>
-        {items.map((item) => (
-          <TargetedItem key={item.id} item={item} />
-        ))}
-      </ul>
-      {total > items.length && (
-        <div className={styles.pageNote}>
-          <span>
-            Showing {items.length} of {total} items
-          </span>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            disabled={isFetchingMore}
-            onClick={() => {
-              void loadMore();
-            }}
-          >
-            Show more items
-          </Button>
-        </div>
-      )}
-      {error && <LoadError what="more items" onRetry={() => refresh()} />}
-    </>
-  );
-}
-
-function TargetedItem({ item }: { item: RunItemDto }) {
-  return (
-    <li className={cn(styles.item, item.deleted && styles.itemRemoved)}>
-      <span className={cn(styles.itemTitle, item.deleted && styles.itemTitleRemoved)}>
-        {item.title ?? 'Untitled'}
-      </span>
-      {item.year !== null && <span className={styles.itemYear}>{item.year}</span>}
-      {item.deleted && (
-        <Badge variant="default" size="sm" title="This item has since left its source">
-          Removed
-        </Badge>
-      )}
-    </li>
   );
 }
 

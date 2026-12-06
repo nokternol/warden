@@ -35,8 +35,8 @@ provided it has a live producer of an offered type).
 | **Sign-in** | Plex sign-in by the owner only (the first sign-in claims the instance), sign-out, and a session that survives a container restart. |
 | **Providers** | Add, edit, test and delete a provider of an offered type. Radarr/Sonarr allow multiple instances. Enable tasks per instance. |
 | **Media** | Browse movies and series from configured sources. Filter, filter by title, sort and paginate. A filter that can't be trusted shows as a warning beside the results, apart from any provider that could not be read. Results reflect Warden's own changes (a run, a provider added or removed) without waiting for the cache to expire. |
-| **Queries** | Save a filter set as a query, list, preview and delete. The list marks a query **Broken** or **Check data** with each reason and what fixes it. A query an automation uses can't be deleted, and a query on a rule no offered provider produces can't be saved. |
-| **Automations** | Create from one or more include/exclude queries, a task (with its select parameter, if any) and a schedule. List, Run Now, Disable/Enable and Delete. A destructive task states its blast radius before saving. First-run guidance when setup is incomplete. An automation whose filters can't be trusted is skipped, not run, and its row lists what blocks it and what fixes it. A filter whose field holds no data at all can be accepted per automation, after which its schedule runs. Run Now checks first: it asks before running past a filter not yet accepted (for that run only), says when the run will be skipped, and states how many items a destructive task will affect. |
+| **Queries** | Save a filter set as a query, list, preview and delete. The list marks a query **Broken** with each reason and what fixes it. A query an automation uses can't be deleted, and a query on a rule no offered provider produces can't be saved. |
+| **Automations** | Create from one or more include/exclude queries, a task (with its select parameter, if any) and a schedule. List, Run Now, Disable/Enable and Delete. A destructive task is marked as destructive. First-run guidance when setup is incomplete. An automation whose filters can't be trusted is skipped, not run, and its row lists what stops it and what fixes it. The row states how many titles it would act on now, opens them in one step, and flags a destructive run that would act on a large share for review; a run is never skipped for its size. Run Now of a destructive task asks once, naming it destructive and listing any reason the run will be skipped, and can be confirmed at once. |
 | **Runs** | History of runs with status (succeeded, failed, or skipped as invalid with its reason), count, error and the items each run targeted, including items since removed from their source. |
 | **System** | System automations (identity resolution, enrichment) listed with Run Now, health status, and media data reset. |
 | **Delivery** | `docker compose up` with a persistent volume, a health check, graceful stop, migrations on boot, and an image published by CI. |
@@ -719,6 +719,31 @@ names, so nothing is renamed twice.
 - **Done when:** the ledger entry moves to Healed, `contract/scope.ts`'s search entries say why they
   remain (or are removed), and Post-MVP no longer lists search as an unresolved duplicate.
 
+**C21 · Owner-settable refresh schedules** (after C13; split out of C13)
+- **Model:** Opus 5.5 (a new verb on automations, and the system-job invariant it touches).
+- **Why:** north-star belief 6: "Refreshing is scheduled work on the same automation
+  mechanism, so the owner can see and set how fresh Warden is."
+  The owner can see how fresh Warden is (the "As of" line, the System page's schedules) but cannot
+  set it: the Catalog refresh and Enrichment run on the default schedules declared in code
+  (`server/modules/system/systemJobs.ts`), and a system automation cannot be modified. The fracture
+  ledger holds this open as *"Refresh schedules — fixed in code, not set by the owner"*. C13 declared
+  the system jobs once and protected the groundwork: a stored job keeps its own schedule when Warden
+  starts, and the automation service moves every schedule. No automation has a verb to change its
+  schedule today, so this slice adds one.
+- **Behaviours** (written into this section after the slice's diagnosis, in its own PR). The shape
+  the north star asks for:
+  - The owner changes the Catalog refresh's and Enrichment's schedules on the System page, and the
+    new schedule takes effect without a restart.
+  - A changed schedule survives a restart; a new system job still starts on its declared default.
+  - An invalid schedule is refused where it is entered, with the reason, and the old schedule keeps
+    running.
+  - A system job still cannot be disabled or deleted.
+- **Decided in the slice's diagnosis, with the owner where the north star is silent:** whether the
+  schedule-edit verb is one verb for every automation (belief 8: one way of working) or for system
+  jobs only, and whether a refresh schedule has any limit.
+- **Done when:** the fracture-ledger entry moves to Healed, and the glossary's **System job** entry
+  says the owner sets its schedule.
+
 ### Track D — Finish the in-scope features
 
 **D1 · Destructive tasks state their blast radius** (after C0; story first)
@@ -738,6 +763,11 @@ names, so nothing is renamed twice.
   included query, or a task not enabled on the instance, answers 400; an unknown provider answers
   404. The builder reads it through `useAutomationPreview`, and holds the chosen task, its parameter
   value and its confirmation together, so choosing another task starts fresh.
+- **Current state:** C13 (#248) removed the count and the confirmation (north-star beliefs 6 and 7: no
+  manual step in front of a run, reviewing never required). The builder marks a destructive task
+  "Destructive" and saves it like any other; `automations.preview` and `useAutomationPreview` are gone.
+  A saved automation's row states how many titles it would act on now and opens them in one step
+  (`automations.matches`), and flags a large share for review.
 
 **D2 · A run says what changed** *(decisions 4, 4a)*
 - **Model:** Opus 5.5 (schema + identity-job behaviour + transaction).
@@ -839,8 +869,9 @@ names, so nothing is renamed twice.
   `computeHealth` change was needed, and no rule is `required` today, so the missing-required-provider
   branch is only exercised against a stubbed health. A skipped run writes only the `automation_runs`
   row, with the reason in `error` and `itemCount` 0, no run items, and `run:completed` carries status
-  `skipped`. It does **not** update the automation's last-run summary: `AutomationLastRunSchema` stays
-  `success | error`, so the Dashboard and Automations page are unchanged. `AutomationRunSchema.status`
+  `skipped`. It does **not** become the automation's last run: `AutomationLastRunSchema` stays
+  `success | error`, so the Dashboard and Automations page are unchanged. (Since C13 the last run is
+  read from the run record, never stored.) `AutomationRunSchema.status`
   gains `skipped`. `automation_runs.status` is an unconstrained text column, so no migration was
   needed. On the Runs page a skipped run shows an *Invalid* warning badge and its full reason.
 - **Current state:** the guard above was replaced by filter readiness
@@ -851,12 +882,12 @@ names, so nothing is renamed twice.
     gone. A filter whose rule no active provider can supply blocks the run (there is no "optional
     provider" that lets it through). A Plex, Jellyfin or Tautulli automation whose filter names an
     active source instance of the right content type runs.
-  - A filter whose field holds no value for any title can be signed off per automation
-    (`automation_blocks`); once signed off it no longer blocks the schedule.
-  - Run Now checks first (`automations.readiness`) and runs past a finding awaiting sign-off only when
-    the user chose to proceed for that run; otherwise it records the skip. A scheduled skip is
-    recorded once while its reason is unchanged, and every Run Now records its own outcome.
-  - The Automations page shows each automation's blocks with what clears them, so invalidity is no
+  - A filter whose field holds no value for any title raises nothing: a provider's successful refresh
+    is the truth. Nothing is signed off (removed in C13, #248).
+  - Run Now decides on the copy as it stands, as a scheduled run does, and records any skip with its
+    reason; a destructive task asks one confirmation first, which can be given at once. A scheduled
+    skip is recorded once while its reason is unchanged, and every Run Now records its own outcome.
+  - The Automations page shows what stops each automation with what clears it, so invalidity is no
     longer shown on the Runs page only.
 
 ### Track E — Containerised delivery
@@ -951,11 +982,11 @@ names, so nothing is renamed twice.
   4. The [Destination scenario](#destination-scenario), and a second Plex account being refused.
   5. No out-of-scope route or page is reachable on the running image (the contract and S1's
      navigation list are the expected surface).
-  6. Filter readiness against the real providers: with Seerr connected and no requests made, a query
-     on a Seerr filter shows **Check data**; an automation using it is blocked on schedule until its
-     problem is accepted on the Automations page; Run Now asks before running past it and runs with
-     consent. A destructive automation's Run Now states its item count. Deleting a query an
-     automation uses is refused with the reason.
+  6. Filter readiness against the real providers: a query on a filter no connected provider can
+     supply shows **Broken**, and an automation using it is skipped with the reason on schedule and
+     on Run Now. A destructive automation's Run Now asks once, naming the task as destructive. Its
+     row states how many titles it would act on and opens them. Deleting a query an automation uses
+     is refused with the reason.
   7. After an automation run changes titles, and after a provider is added, the Media page shows the
      change on its next load without waiting for the cache to expire.
 - Docs: move every fracture-ledger entry this plan opened to Healed. Update `GLOSSARY.md` and the

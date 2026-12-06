@@ -3,7 +3,7 @@ import { isOfferedProviderType, isOfferedTask } from '@contract/scope';
 import type { MetadataProviderType } from '@server/database/schema';
 import { api } from '@server/kernel/api';
 import type { KernelCradle } from '@server/kernel/container';
-import { ValidationError } from '@server/kernel/errors';
+import { ConflictError, ValidationError } from '@server/kernel/errors';
 import { getChildLogger } from '@server/kernel/logger';
 import { probeConnection } from './connectionProbe';
 import { PROVIDER_CATALOGUE, describeProviderTypes, providerTypeLabel } from './providerCatalogue';
@@ -11,7 +11,8 @@ import { addressOf } from './providerInput';
 import type { ProviderListsReader } from './providerListsReader';
 import type { ProvidersCradle } from './providers.registrations';
 import { type MediaActuator, isMediaActuator } from './roles';
-import { readEnabledTaskIds } from './taskEnablement';
+import type { RunningAutomations } from './runningAutomations';
+import { offeredTasks, readEnabledTaskIds } from './taskEnablement';
 
 const log = getChildLogger('ProvidersProcedures');
 
@@ -69,9 +70,13 @@ async function storedChoices(
  */
 export function createProvidersProcedures(
   cradle: Pick<ProvidersCradle, 'providerSettingsService' | 'providerFactory'> &
-    Pick<KernelCradle, 'scope'> & { libraryCache: ProviderListsReader }
+    Pick<KernelCradle, 'scope'> & {
+      libraryCache: ProviderListsReader;
+      automationExecutor: RunningAutomations;
+    }
 ) {
-  const { providerSettingsService, providerFactory, libraryCache, scope } = cradle;
+  const { providerSettingsService, providerFactory, libraryCache, automationExecutor, scope } =
+    cradle;
 
   /** Refuses a provider type the scope declaration defers. */
   function assertOfferedType(type: ProviderType): void {
@@ -115,6 +120,12 @@ export function createProvidersProcedures(
     }),
 
     delete: api.providers.delete.handler(async ({ input }) => {
+      // Deleting the provider deletes its automations, while a run of one carries on.
+      if (await automationExecutor.isRunningIn(input.id)) {
+        throw new ConflictError(
+          "An automation that acts in this provider is running, so the provider can't be deleted. Delete it once the run finishes."
+        );
+      }
       await providerSettingsService.delete(input.id);
       return null;
     }),
@@ -157,20 +168,7 @@ export function createProvidersProcedures(
         const instance = providerFactory.create(p, log);
         if (!isMediaActuator(instance)) return [];
 
-        const enabled = readEnabledTaskIds(p.settings);
-        return [
-          {
-            providerId: p.id,
-            type: p.type,
-            tasks: instance
-              .tasks()
-              .filter((task) => isOfferedTask(scope, p.type, task.id))
-              .map(({ run: _run, ...descriptor }) => ({
-                ...descriptor,
-                enabled: enabled.includes(descriptor.id),
-              })),
-          },
-        ];
+        return [{ providerId: p.id, type: p.type, tasks: offeredTasks(instance, p, scope) }];
       });
     }),
 

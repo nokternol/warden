@@ -25,6 +25,7 @@ describe('POST /api/automations — Session C', () => {
   let movieProviderId: number;
   let movieQueryId: number;
   let showQueryId: number;
+  let stopSchedule: () => void;
 
   beforeAll(async () => {
     const mockConfig = createMockConfig({
@@ -40,6 +41,7 @@ describe('POST /api/automations — Session C', () => {
     const config = loadConfig();
     const db = await initializeDatabase(config);
     const container = buildContainer({ config, db });
+    stopSchedule = () => container.cradle.automationService.stop();
 
     const providerService = new ProviderSettingsService({ ...providerSettingsCollaborators(), db });
     const mediaQueryService = new MediaQueryService({
@@ -84,6 +86,7 @@ describe('POST /api/automations — Session C', () => {
   });
 
   afterAll(async () => {
+    stopSchedule();
     await closeDatabase();
   });
 
@@ -148,5 +151,25 @@ describe('POST /api/automations — Session C', () => {
     expect(res.status).toBe(200);
     const data = (res.body as { data: { queries: unknown[] } }).data;
     expect(data.queries).toEqual([{ queryId: movieQueryId, role: 'include', sortOrder: 0 }]);
+  });
+
+  it('refuses to save an automation without an included query, saying why', async () => {
+    const draft = {
+      name: 'No included query',
+      providerId: movieProviderId,
+      taskId: 'unmonitorMovie',
+      schedule: '0 2 * * *',
+    };
+
+    const withNoQueries = await client.post('/api/automations', draft);
+    const withOnlyAnExclude = await client.post('/api/automations', {
+      ...draft,
+      queries: [{ queryId: movieQueryId, role: 'exclude', sortOrder: 0 }],
+    });
+
+    for (const res of [withNoQueries, withOnlyAnExclude]) {
+      expect(res.status).toBe(400);
+      expect(JSON.stringify(res.body)).toContain('needs an included query');
+    }
   });
 });

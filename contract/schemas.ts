@@ -78,7 +78,7 @@ export const QueryHealthSchema = z
     /** Every reason the query's filters cannot be trusted, from filter readiness. */
     findings: z.array(ReadinessFindingSchema),
     /** How the query list shows them. */
-    queryList: z.enum(['clear', 'checkData', 'broken']),
+    queryList: z.enum(['clear', 'broken']),
   })
   .strict();
 
@@ -265,11 +265,17 @@ export function freshnessOf(all: readonly RefreshRecord[]): Freshness {
   };
 }
 
+/** A run's task and the provider it ran in, by their names when the run was recorded. */
+export const RunTaskSchema = z.object({ label: z.string(), provider: z.string() }).strict();
+
 export const AutomationRunSchema = z
   .object({
     id: z.number(),
-    automationId: z.number(),
+    /** Null once the automation is deleted: its runs are kept. */
+    automationId: z.number().nullable(),
     automationName: z.string(),
+    /** What the run did and in which service, as named when it ran; null for a system run. */
+    task: RunTaskSchema.nullable(),
     ranAt: IsoDateSchema,
     status: AutomationRunStatusSchema,
     itemCount: z.number().nullable(),
@@ -293,8 +299,10 @@ export const RunItemSchema = z
 
 export type AutomationStatus = z.infer<typeof AutomationStatusSchema>;
 export type AutomationRunStatus = z.infer<typeof AutomationRunStatusSchema>;
+export type AutomationLastRun = z.infer<typeof AutomationLastRunSchema>;
 export type AutomationDto = z.infer<typeof AutomationSchema>;
 export type AutomationRunDto = z.infer<typeof AutomationRunSchema>;
 export type RunItemDto = z.infer<typeof RunItemSchema>;
+export type RunTask = z.infer<typeof RunTaskSchema>;
 export type MediaQueryRecord = z.infer<typeof MediaQueryRecordSchema>;
 export type ProviderSummary = z.infer<typeof ProviderSchema>;

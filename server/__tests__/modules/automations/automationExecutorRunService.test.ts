@@ -9,7 +9,6 @@ import { MetadataProviderType, mediaIdentity, mediaItems } from '@server/databas
  */
 import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
-import { AutomationBlockService } from '@server/modules/automations/automationBlockService';
 import { AutomationExecutor } from '@server/modules/automations/automationExecutor';
 import { AutomationRunService } from '@server/modules/automations/automationRunService';
 import { AutomationService } from '@server/modules/automations/automationService';
@@ -17,6 +16,7 @@ import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryServic
 import { ProviderSettingsService } from '@server/modules/providers';
 import { CatalogRefreshJob } from '@server/modules/providers/catalogRefreshJob';
 import {
+  automationServiceCollaborators,
   emptyCatalogRun,
   executorCollaborators,
   providerSettingsCollaborators,
@@ -55,7 +55,7 @@ describe('AutomationExecutor writes to automation_runs', () => {
   beforeEach(async () => {
     await initializeDatabase(testConfig);
     const db = getDb();
-    automationService = new AutomationService({ db });
+    automationService = new AutomationService({ ...automationServiceCollaborators(db), db });
     automationRunService = new AutomationRunService({ db });
     providerSettingsService = new ProviderSettingsService({
       ...providerSettingsCollaborators(),
@@ -69,7 +69,6 @@ describe('AutomationExecutor writes to automation_runs', () => {
       providerSettingsService,
       libraryCache: libraryCacheOver(providerSettingsService),
       mediaQueryService,
-      automationBlockService: new AutomationBlockService({ db: getDb() }),
       filterReadiness: filterReadinessOver(getDb()),
     });
   });
@@ -281,6 +280,48 @@ describe('AutomationExecutor writes to automation_runs', () => {
       const items = await automationRunService.listRunItems(run.id);
       expect(items.data.map((i) => i.title)).toEqual(['Alien']);
       expect(run.itemCount).toBe(1);
+    });
+  });
+
+  describe('what a run did', () => {
+    it('records on every run the task it ran and the provider it ran in, by their names then', async () => {
+      const provider = await providerSettingsService.create({
+        type: MetadataProviderType.RADARR,
+        name: 'Test Radarr',
+        ...serviceAt(RADARR_URL),
+        apiKey: 'test-key',
+        settings: { enabledTasks: ['unmonitorMovie'] },
+      });
+      const query = await mediaQueryService.create({
+        name: 'Q',
+        contentType: 'movie',
+        filters: [],
+      });
+      const automation = await automationService.create({
+        name: 'Nightly',
+        queries: [{ queryId: query.id, role: 'include' as const }],
+        providerId: provider.id,
+        taskId: 'unmonitorMovie',
+        schedule: '0 2 * * *',
+      });
+      server.use(
+        http.get(`${RADARR_URL}/api/v3/movie`, () =>
+          HttpResponse.json([createRadarrMovie({ id: 1, tmdbId: 101, title: 'Heat' })])
+        ),
+        http.put(`${RADARR_URL}/api/v3/movie/editor`, () => HttpResponse.json({}))
+      );
+      await executor.execute(automation.id);
+      await providerSettingsService.update(provider.id, { settings: { enabledTasks: [] } });
+      await executor.execute(automation.id);
+      await providerSettingsService.update(provider.id, { isActive: false });
+      await executor.execute(automation.id, { trigger: 'runNow' });
+
+      const runs = await automationRunService.listRuns({ automationId: automation.id });
+      expect(runs.map((r) => [r.status, r.task])).toEqual([
+        ['skipped', { label: 'Unmonitor movie', provider: 'Test Radarr' }],
+        ['error', { label: 'Unmonitor movie', provider: 'Test Radarr' }],
+        ['success', { label: 'Unmonitor movie', provider: 'Test Radarr' }],
+      ]);
     });
   });
 });

@@ -12,21 +12,29 @@ interface SchedulerDeps {
   automationExecutor: Executor;
 }
 
+/**
+ * Keeps one cron timer per automation on the schedule; when a timer ticks it asks the executor to
+ * run that automation as a scheduled run. The executor is read from `deps` when a timer ticks,
+ * never at construction: the executor depends on the automation service, which depends on this
+ * scheduler, so reading it in the constructor would make the container's resolution cyclic.
+ */
 export class AutomationScheduler {
   private readonly jobs = new Map<number, Cron>();
-  private readonly executor: Executor;
+  private readonly deps: SchedulerDeps;
 
   constructor(deps: SchedulerDeps) {
-    this.executor = deps.automationExecutor;
+    this.deps = deps;
   }
 
   schedule(automation: { id: number; name: string; schedule: string }): void {
     this.unschedule(automation.id);
     try {
       const job = new Cron(automation.schedule, { protect: true }, () => {
-        this.executor.execute(automation.id, { trigger: 'schedule' }).catch((err) => {
-          log.error('Automation execution error', { id: automation.id, err });
-        });
+        this.deps.automationExecutor
+          .execute(automation.id, { trigger: 'schedule' })
+          .catch((err) => {
+            log.error('Automation execution error', { id: automation.id, err });
+          });
       });
       this.jobs.set(automation.id, job);
       log.debug('Automation scheduled', {
@@ -56,15 +64,16 @@ export class AutomationScheduler {
     }
   }
 
+  /** The automations on the schedule, by id. */
+  scheduledIds(): number[] {
+    return [...this.jobs.keys()];
+  }
+
   stopAll(): void {
     for (const [id, job] of this.jobs) {
       job.stop();
       log.debug('Automation stopped on shutdown', { id });
     }
     this.jobs.clear();
-  }
-
-  get count(): number {
-    return this.jobs.size;
   }
 }

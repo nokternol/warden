@@ -6,6 +6,7 @@ const succeeded: AutomationRunDto = {
   id: 1,
   automationId: 1,
   automationName: 'Nightly Cleanup',
+  task: { label: 'Unmonitor movie', provider: 'Radarr' },
   ranAt: '2026-06-04T02:00:00.000Z',
   status: 'success',
   itemCount: 5,
@@ -33,6 +34,25 @@ const skipped: AutomationRunDto = {
   status: 'skipped',
   itemCount: 0,
   error: 'Tags filter names Radarr instance 3, which is not an active provider',
+};
+
+/** A run whose automation has since been deleted: it still names what ran and where. */
+const ofDeletedAutomation: AutomationRunDto = {
+  ...succeeded,
+  id: 4,
+  automationId: null,
+  automationName: 'Old cleanup',
+  task: { label: 'Delete movie + files', provider: 'Radarr' },
+};
+
+/** A system job's run: Warden's own work, with no provider task. */
+const systemRun: AutomationRunDto = {
+  ...succeeded,
+  id: 5,
+  automationName: 'Catalog refresh',
+  task: null,
+  itemCount: null,
+  freshness: null,
 };
 
 function RunsTable({ children }: { children: React.ReactNode }) {
@@ -72,3 +92,17 @@ export const Skipped: Story = () => (
   </RunsTable>
 );
 Skipped.storyName = 'Skipped (automation was invalid)';
+
+export const OfDeletedAutomation: Story = () => (
+  <RunsTable>
+    <RunRow run={ofDeletedAutomation} />
+  </RunsTable>
+);
+OfDeletedAutomation.storyName = 'Run of a deleted automation';
+
+export const SystemRun: Story = () => (
+  <RunsTable>
+    <RunRow run={systemRun} />
+  </RunsTable>
+);
+SystemRun.storyName = 'System job run (no provider task)';

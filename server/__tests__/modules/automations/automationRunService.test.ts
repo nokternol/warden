@@ -18,7 +18,10 @@ import type { NormalizedMovie } from '@server/modules/media';
 import { resetMediaData } from '@server/modules/media/mediaReset';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
 import { ProviderSettingsService } from '@server/modules/providers';
-import { providerSettingsCollaborators } from '@tests/helpers/collaborators';
+import {
+  automationServiceCollaborators,
+  providerSettingsCollaborators,
+} from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { and, eq } from 'drizzle-orm';
@@ -46,7 +49,7 @@ async function seedFixtures() {
   const db = getDb();
   const providerService = new ProviderSettingsService({ ...providerSettingsCollaborators(), db });
   const mediaQueryService = new MediaQueryService({ db, filterReadiness: filterReadinessOver(db) });
-  const automationService = new AutomationService({ db });
+  const automationService = new AutomationService({ ...automationServiceCollaborators(db), db });
 
   const provider = await providerService.create({
     type: MetadataProviderType.RADARR,
@@ -68,7 +71,7 @@ async function seedFixtures() {
     schedule: '0 2 * * *',
   });
 
-  return { automation, provider };
+  return { automation, provider, automationService, providerService };
 }
 
 /** A Radarr catalog item as the executor targets it. */
@@ -221,7 +224,10 @@ describe('AutomationRunService', () => {
         db,
         filterReadiness: filterReadinessOver(db),
       });
-      const automationService = new AutomationService({ db });
+      const automationService = new AutomationService({
+        ...automationServiceCollaborators(db),
+        db,
+      });
 
       const provider = await providerService.create({
         type: MetadataProviderType.RADARR,
@@ -303,6 +309,55 @@ describe('AutomationRunService', () => {
 
       expect(total).toBe(1);
       expect(data[0]).toMatchObject({ title: 'Heat', mediaItemId: null, deleted: true });
+    });
+  });
+
+  describe('a run outlives its automation', () => {
+    async function runWithAnItem() {
+      const fixtures = await seedFixtures();
+      const run = await service.createRun({
+        automationId: fixtures.automation.id,
+        status: 'success',
+        targets: await movies(catalogMovie(fixtures.provider.id, 1, 'Heat')),
+      });
+      return { ...fixtures, run };
+    }
+
+    it('keeps a run, with its run items, when its automation is deleted', async () => {
+      const { automation, automationService, run } = await runWithAnItem();
+
+      await automationService.delete(automation.id);
+
+      expect(await service.countRuns()).toBe(1);
+      expect((await service.listRunItems(run.id)).total).toBe(1);
+    });
+
+    it("lists a deleted automation's run, named as the automation was named", async () => {
+      const { automation, automationService, run } = await runWithAnItem();
+
+      await automationService.delete(automation.id);
+
+      const runs = await service.listRuns();
+      expect(runs.map((r) => [r.id, r.automationName])).toEqual([[run.id, 'Nightly Cleanup']]);
+    });
+
+    it("lists a deleted automation's run among the runs that targeted a title", async () => {
+      const { automation, automationService, run } = await runWithAnItem();
+      const [heat] = (await service.listRunItems(run.id)).data;
+
+      await automationService.delete(automation.id);
+
+      const runs = await service.listItemRuns(heat.mediaItemId as number);
+      expect(runs.map((r) => r.id)).toEqual([run.id]);
+    });
+
+    it('keeps a run, with its run items, when its provider is deleted', async () => {
+      const { provider, providerService, run } = await runWithAnItem();
+
+      await providerService.delete(provider.id);
+
+      expect(await service.countRuns()).toBe(1);
+      expect((await service.listRunItems(run.id)).total).toBe(1);
     });
   });
 
