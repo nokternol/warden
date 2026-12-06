@@ -28,16 +28,6 @@ export type QualifierScope = ContentType;
 
 const SORT_DEFAULT = 'title_asc';
 
-const EMPTY_FILTER_STATE: FilterState = {
-  shared: { title: '' },
-  movie: {},
-  series: {},
-  movieQualifiers: {},
-  seriesQualifiers: {},
-  movieSort: SORT_DEFAULT,
-  seriesSort: SORT_DEFAULT,
-};
-
 export function scopeOf(rule: MediaRuleDescriptor): ContentScope {
   if (rule.contentTypes.length === 2) return 'shared';
   return rule.contentTypes[0] === 'movie' ? 'movie' : 'series';
@@ -182,23 +172,6 @@ export function buildQuery(
   return q;
 }
 
-function isBucketActive(bucket: Record<string, FilterValue>, skipEmptyTitle = false): boolean {
-  return Object.entries(bucket).some(([key, value]) => {
-    if (skipEmptyTitle && key === 'title') return value !== '';
-    if (value === undefined) return false;
-    if (typeof value === 'object') return value.min !== undefined || value.max !== undefined;
-    return true;
-  });
-}
-
-function isAnyFilterActive(state: FilterState): boolean {
-  return (
-    isBucketActive(state.shared, true) ||
-    isBucketActive(state.movie) ||
-    isBucketActive(state.series)
-  );
-}
-
 export function useMediaFilters() {
   const router = useRouter();
   const routerRef = useRef(router);
@@ -301,7 +274,15 @@ export function useMediaFilters() {
   const setMovieSort = (v: string) => setFilterState((s) => ({ ...s, movieSort: v }));
   const setSeriesSort = (v: string) => setFilterState((s) => ({ ...s, seriesSort: v }));
 
-  const clearAll = () => setFilterState(EMPTY_FILTER_STATE);
+  /** Removes every filter applying to one content type: its own and those shared with the other.
+   *  The other content type's own filters and every sort stay. */
+  const clearFilters = (contentType: ContentType) =>
+    setFilterState((s) => ({
+      ...s,
+      shared: { title: '' },
+      [contentType]: {},
+      [contentType === 'movie' ? 'movieQualifiers' : 'seriesQualifiers']: {},
+    }));
 
   return {
     filterState,
@@ -310,8 +291,7 @@ export function useMediaFilters() {
     setQualifier,
     setMovieSort,
     setSeriesSort,
-    clearAll,
-    isActive: isAnyFilterActive(filterState),
+    clearFilters,
     isLoading: rulesLoading,
   };
 }

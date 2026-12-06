@@ -208,13 +208,13 @@ describe('useMediaFilters — URL sync', () => {
     expect(query.yearMax).toBe('2020');
   });
 
-  it('clears URL params on clearAll', async () => {
+  it('clears URL params on clearFilters', async () => {
     const { result } = await renderReady();
     act(() => result.current.setValue('movie', 'hasFile', true));
     await waitFor(() => expect(mockReplace).toHaveBeenCalled());
     mockReplace.mockClear();
 
-    act(() => result.current.clearAll());
+    act(() => result.current.clearFilters('movie'));
     await waitFor(() =>
       expect(mockReplace).toHaveBeenCalledWith(expect.objectContaining({ query: {} }), undefined, {
         shallow: true,
@@ -236,20 +236,14 @@ describe('useMediaFilters — sort keys are not rules', () => {
     expect(result.current.debouncedFilters).not.toHaveProperty('seriesSort');
   });
 
-  it('sort is excluded from isActive', async () => {
-    const { result } = await renderReady();
-    act(() => result.current.setMovieSort('year_desc'));
-    expect(result.current.isActive).toBe(false);
-  });
-
-  it('sort state survives clearAll', async () => {
+  it('sort state survives clearFilters', async () => {
     const { result } = await renderReady();
     act(() => {
       result.current.setMovieSort('year_desc');
       result.current.setValue('movie', 'hasFile', true);
     });
-    act(() => result.current.clearAll());
-    expect(result.current.filterState.movieSort).toBe('title_asc');
+    act(() => result.current.clearFilters('movie'));
+    expect(result.current.filterState.movieSort).toBe('year_desc');
     expect(result.current.filterState.movie.hasFile).toBeUndefined();
   });
 });
@@ -297,31 +291,5 @@ describe('useMediaFilters — instance qualifiers', () => {
     mockRouterQuery = { movieTagIds: '1,2', movieTagIdsProviderId: '5' };
     const { result } = await renderReady();
     expect(result.current.filterState.movieQualifiers.tagIds).toBe(5);
-  });
-});
-
-describe('useMediaFilters — isActive', () => {
-  it('is false with nothing set', async () => {
-    const { result } = await renderReady();
-    expect(result.current.isActive).toBe(false);
-  });
-
-  it('is true when a shared value is set', async () => {
-    const { result } = await renderReady();
-    act(() => result.current.setValue('shared', 'title', 'batman'));
-    expect(result.current.isActive).toBe(true);
-  });
-
-  it('is true when only a series-scoped value is set', async () => {
-    const { result } = await renderReady();
-    act(() => result.current.setValue('series', 'tagIds', '3,4'));
-    expect(result.current.isActive).toBe(true);
-  });
-
-  it('returns to false after clearAll', async () => {
-    const { result } = await renderReady();
-    act(() => result.current.setValue('shared', 'title', 'matrix'));
-    act(() => result.current.clearAll());
-    expect(result.current.isActive).toBe(false);
   });
 });

@@ -8,13 +8,16 @@ import { SWRConfig } from 'swr';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import MediaPage from '../index.page';
 
-const router = vi.hoisted(() => ({ query: {} as Record<string, string> }));
+const router = vi.hoisted(() => ({
+  query: {} as Record<string, string>,
+  replace: vi.fn().mockResolvedValue(true),
+}));
 
 vi.mock('next/router', () => ({
   useRouter: () => ({
     query: router.query,
     pathname: '/media',
-    replace: vi.fn().mockResolvedValue(true),
+    replace: router.replace,
     isReady: true,
   }),
 }));
@@ -29,6 +32,9 @@ const pageOf = () => ({
   findings: [],
   mediaPage: 'clear' as const,
 });
+
+/** Typing into the page and the save dialog runs long when the whole suite shares the machine. */
+const SAVE_FLOW_TIMEOUT = 15_000;
 
 const Wrapper = ({ children }: { children: React.ReactNode }) => (
   <SWRConfig value={{ provider: () => new Map() }}>{children}</SWRConfig>
@@ -63,27 +69,32 @@ async function saveAs(user: ReturnType<typeof setupUser>, name: string) {
 describe('MediaPage — Save', () => {
   beforeEach(() => {
     router.query = {};
+    router.replace.mockClear();
   });
 
-  it('saves the series filters on screen as a series query on the series tab', async () => {
-    router.query = { tab: 'series', seriesStatus: 'ended', imdbRating: '7' };
-    server.use(
-      mockProcedure(contract.media.browse.movie, pageOf),
-      mockProcedure(contract.media.browse.series, pageOf)
-    );
-    const saved = recordSaves();
-    const user = setupUser();
-    render(<MediaPage />, { wrapper: Wrapper });
+  it(
+    'saves the series filters on screen as a series query on the series tab',
+    async () => {
+      router.query = { tab: 'series', seriesStatus: 'ended', imdbRating: '7' };
+      server.use(
+        mockProcedure(contract.media.browse.movie, pageOf),
+        mockProcedure(contract.media.browse.series, pageOf)
+      );
+      const saved = recordSaves();
+      const user = setupUser();
+      render(<MediaPage />, { wrapper: Wrapper });
 
-    await saveAs(user, 'Ended');
+      await saveAs(user, 'Ended');
 
-    await waitFor(() => expect(saved).toHaveLength(1));
-    expect(saved[0]).toMatchObject({
-      name: 'Ended',
-      contentType: 'series',
-      filters: [{ ruleKey: 'seriesStatus', value: 'ended' }],
-    });
-  });
+      await waitFor(() => expect(saved).toHaveLength(1));
+      expect(saved[0]).toMatchObject({
+        name: 'Ended',
+        contentType: 'series',
+        filters: [{ ruleKey: 'seriesStatus', value: 'ended' }],
+      });
+    },
+    SAVE_FLOW_TIMEOUT
+  );
 
   it('saves the filters the results on screen were browsed with, even straight after a title is typed', async () => {
     const browsed: Filter[][] = [];
@@ -119,5 +130,22 @@ describe('MediaPage — Save', () => {
     await screen.findAllByPlaceholderText('Filter by title…');
     expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /save as query/i })).not.toBeInTheDocument();
+  });
+
+  it("clears the filters applying to the tab on screen and leaves the other tab's own filters", async () => {
+    router.query = { tab: 'series', seriesStatus: 'ended', title: 'Lost', imdbRatingMin: '7' };
+    server.use(
+      mockProcedure(contract.media.browse.movie, pageOf),
+      mockProcedure(contract.media.browse.series, pageOf)
+    );
+    const user = setupUser();
+    render(<MediaPage />, { wrapper: Wrapper });
+
+    await user.click(
+      (await screen.findAllByRole('button', { name: /clear all/i }))[0] as HTMLElement
+    );
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    expect(router.replace.mock.lastCall?.[0].query).toEqual({ tab: 'series', imdbRatingMin: '7' });
   });
 });

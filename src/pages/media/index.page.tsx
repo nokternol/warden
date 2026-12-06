@@ -739,8 +739,7 @@ export default function MediaPage() {
     setQualifier: onQualifierChange,
     setMovieSort,
     setSeriesSort,
-    clearAll,
-    isActive,
+    clearFilters,
   } = useMediaFilters();
   const { rules = [], error: rulesError, refresh: refreshRules } = useMediaRules();
 
@@ -780,6 +779,7 @@ export default function MediaPage() {
 
   const activeFilterCount = countActiveFilters(values, activeTab);
   const tabFiltered = activeFilterCount > 0;
+  const clearAll = () => clearFilters(activeTab === 'movies' ? 'movie' : 'series');
 
   const loadFailures = [
     { what: 'media sources', error: sourcesError, onRetry: refreshSources },
@@ -857,7 +857,7 @@ export default function MediaPage() {
           onQualifierChange={onQualifierChange}
           clearAll={clearAll}
           onSaveQuery={tabFiltered ? () => setSaveDialogOpen(true) : undefined}
-          isActive={isActive}
+          isActive={tabFiltered}
           activeFilterCount={activeFilterCount}
           movieSort={values.movieSort}
           seriesSort={values.seriesSort}

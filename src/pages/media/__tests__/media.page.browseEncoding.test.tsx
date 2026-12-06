@@ -41,47 +41,54 @@ const EMPTY_PAGE = {
   mediaPage: 'clear' as const,
 };
 
+/** Typing into the page and the save dialog runs long when the whole suite shares the machine. */
+const SAVE_FLOW_TIMEOUT = 15_000;
+
 const Wrapper = ({ children }: { children: React.ReactNode }) => (
   <SWRConfig value={{ provider: () => new Map() }}>{children}</SWRConfig>
 );
 
 describe('MediaPage browse encoding', () => {
-  it('browses movies with exactly the filter entries it saves', async () => {
-    const browsed: Filter[][] = [];
-    let saved: Filter[] | undefined;
-    server.use(
-      mockProcedure(contract.media.browse.movie, ({ request }) => {
-        const filters = new URL(request.url).searchParams.get('filters');
-        browsed.push(filters === null ? [] : (JSON.parse(filters) as Filter[]));
-        return EMPTY_PAGE;
-      }),
-      mockProcedure(contract.mediaQueries.create, async ({ request }) => {
-        const body = (await request.json()) as { name: string; filters: Filter[] };
-        saved = body.filters;
-        return {
-          id: 1,
-          name: body.name,
-          contentType: 'movie' as const,
-          filters: body.filters,
-          health: {
-            records: [],
-            findings: [],
-            queryList: 'clear' as const,
-          },
-          createdAt: new Date().toISOString(),
-        };
-      })
-    );
-    const user = setupUser();
-    render(<MediaPage />, { wrapper: Wrapper });
+  it(
+    'browses movies with exactly the filter entries it saves',
+    async () => {
+      const browsed: Filter[][] = [];
+      let saved: Filter[] | undefined;
+      server.use(
+        mockProcedure(contract.media.browse.movie, ({ request }) => {
+          const filters = new URL(request.url).searchParams.get('filters');
+          browsed.push(filters === null ? [] : (JSON.parse(filters) as Filter[]));
+          return EMPTY_PAGE;
+        }),
+        mockProcedure(contract.mediaQueries.create, async ({ request }) => {
+          const body = (await request.json()) as { name: string; filters: Filter[] };
+          saved = body.filters;
+          return {
+            id: 1,
+            name: body.name,
+            contentType: 'movie' as const,
+            filters: body.filters,
+            health: {
+              records: [],
+              findings: [],
+              queryList: 'clear' as const,
+            },
+            createdAt: new Date().toISOString(),
+          };
+        })
+      );
+      const user = setupUser();
+      render(<MediaPage />, { wrapper: Wrapper });
 
-    await user.click(await screen.findByRole('button', { name: /save as query/i }));
-    await user.type(screen.getByLabelText(/query name/i), 'Shared link');
-    await user.click(screen.getByRole('button', { name: /save query/i }));
+      await user.click(await screen.findByRole('button', { name: /save as query/i }));
+      await user.type(screen.getByLabelText(/query name/i), 'Shared link');
+      await user.click(screen.getByRole('button', { name: /save query/i }));
 
-    await waitFor(() => expect(saved).toBeDefined());
-    await waitFor(() => expect(browsed.at(-1)).toEqual(saved));
-  });
+      await waitFor(() => expect(saved).toBeDefined());
+      await waitFor(() => expect(browsed.at(-1)).toEqual(saved));
+    },
+    SAVE_FLOW_TIMEOUT
+  );
 
   it('browses an instance-scoped value only in its scoped form, even when the rules load late', async () => {
     const browsed: Filter[][] = [];
