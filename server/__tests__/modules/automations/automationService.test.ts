@@ -652,5 +652,14 @@ describe('AutomationService', () => {
 
       expect(schedule.onSchedule.has(automation.id)).toBe(false);
     });
+
+    it('enabling a disabled automation puts it back on the schedule', async () => {
+      const automation = await saveAutomation('0 3 * * *');
+      await scheduled.updateStatus(automation.id, 'disabled');
+
+      await scheduled.updateStatus(automation.id, 'active');
+
+      expect(schedule.onSchedule.get(automation.id)).toBe('0 3 * * *');
+    });
   });
 });

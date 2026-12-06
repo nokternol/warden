@@ -348,8 +348,10 @@ export class AutomationService {
       .update(automations)
       .set({ status, updatedAt: new Date() })
       .where(eq(automations.id, id));
-    if (status === 'disabled') this.automationScheduler.unschedule(id);
-    return this.getById(id);
+    const updated = await this.getById(id);
+    if (status === 'active') this.automationScheduler.schedule(updated);
+    else this.automationScheduler.unschedule(id);
+    return updated;
   }
 
   async delete(id: number): Promise<void> {
