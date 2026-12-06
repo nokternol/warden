@@ -669,5 +669,20 @@ describe('AutomationService', () => {
 
       expect(schedule.onSchedule.has(automation.id)).toBe(false);
     });
+
+    it('starting Warden puts exactly its active automations on the schedule', async () => {
+      const [active, disabled] = await getDb()
+        .insert(automations)
+        .values([
+          { name: 'Nightly', taskId: 'unmonitorMovie', schedule: '0 3 * * *', status: 'active' },
+          { name: 'Weekly', taskId: 'unmonitorMovie', schedule: '0 4 * * 0', status: 'disabled' },
+        ])
+        .returning();
+
+      await scheduled.start();
+
+      expect(schedule.onSchedule).toEqual(new Map([[active.id, '0 3 * * *']]));
+      expect(schedule.onSchedule.has(disabled.id)).toBe(false);
+    });
   });
 });

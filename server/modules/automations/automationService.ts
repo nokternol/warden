@@ -360,6 +360,13 @@ export class AutomationService {
     this.automationScheduler.unschedule(id);
   }
 
+  /** Puts every active automation on the schedule, as Warden starts. */
+  async start(): Promise<void> {
+    const active = await this.listActive();
+    for (const automation of active) this.automationScheduler.schedule(automation);
+    log.info('Automation scheduler seeded', { count: active.length });
+  }
+
   async listActive(): Promise<{ id: number; name: string; schedule: string }[]> {
     return this.db
       .select({ id: automations.id, name: automations.name, schedule: automations.schedule })
