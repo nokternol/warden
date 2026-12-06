@@ -107,4 +107,17 @@ describe('MediaPage — Save', () => {
     await waitFor(() => expect(saved).toHaveLength(1));
     expect(saved[0]?.filters).toEqual(saved[0]?.onScreen);
   });
+
+  it('offers Save and counts the badge only for the filters applying to the tab on screen', async () => {
+    router.query = { tab: 'series', imdbRatingMin: '7' };
+    server.use(
+      mockProcedure(contract.media.browse.movie, pageOf),
+      mockProcedure(contract.media.browse.series, pageOf)
+    );
+    render(<MediaPage />, { wrapper: Wrapper });
+
+    await screen.findAllByPlaceholderText('Filter by title…');
+    expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /save as query/i })).not.toBeInTheDocument();
+  });
 });

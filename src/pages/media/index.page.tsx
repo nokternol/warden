@@ -779,6 +779,7 @@ export default function MediaPage() {
   };
 
   const activeFilterCount = countActiveFilters(values, activeTab);
+  const tabFiltered = activeFilterCount > 0;
 
   const loadFailures = [
     { what: 'media sources', error: sourcesError, onRetry: refreshSources },
@@ -818,7 +819,7 @@ export default function MediaPage() {
                   type="button"
                   className={cn(
                     'md:hidden flex items-center gap-2 px-3 py-1.5 max-sm:min-h-[44px] rounded-sm text-sm font-medium border transition-colors',
-                    isActive
+                    tabFiltered
                       ? 'bg-primary text-on-primary border-primary'
                       : 'bg-transparent text-text-primary border-border hover:bg-surface-hover'
                   )}
@@ -826,7 +827,7 @@ export default function MediaPage() {
                 >
                   <Filter size={16} strokeWidth={2} aria-hidden="true" />
                   Filters
-                  {isActive && (
+                  {tabFiltered && (
                     <span className="bg-on-primary/20 rounded-full w-5 h-5 flex items-center justify-center text-xs leading-none">
                       {activeFilterCount}
                     </span>
@@ -855,7 +856,7 @@ export default function MediaPage() {
           onRuleChange={onRuleChange}
           onQualifierChange={onQualifierChange}
           clearAll={clearAll}
-          onSaveQuery={isActive ? () => setSaveDialogOpen(true) : undefined}
+          onSaveQuery={tabFiltered ? () => setSaveDialogOpen(true) : undefined}
           isActive={isActive}
           activeFilterCount={activeFilterCount}
           movieSort={values.movieSort}
