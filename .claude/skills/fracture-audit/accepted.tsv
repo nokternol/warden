@@ -14,3 +14,4 @@ pair:EmptyState()@src/components/EmptyState/index.tsx|TopBar()@src/components/To
 pair:RunsPage()@src/pages/runs/index.page.tsx|SystemPage()@src/pages/system/index.page.tsx	Two pages built from the same shared components: Runs lists run history; System lists system jobs and resets the copy.
 pair:src/hooks/useMediaRules.ts|src/hooks/useMediaSources.ts	Different data (rules versus source descriptors), each a thin wrapper over the shared data-fetching hook.
 pair:src/components/EmptyState/index.tsx|src/components/SaveQueryDialog/index.tsx	An empty-list placeholder and a save-query dialog; they share only Button and cn.
+pair:AddProviderForm()@src/components/AddProviderForm/index.tsx|ProviderCard()@src/components/ProviderCard/index.tsx	Different jobs: AddProviderForm creates a provider; ProviderCard shows, edits, removes and sets tasks for an existing one. They share the address fields and the one connection-test endpoint, so a test is answered one way.
