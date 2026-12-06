@@ -863,11 +863,9 @@ Earlier entries in this ledger use the names that were current when they healed 
 
 - **Departure:** north-star belief 8 says "Each idea in Warden has one name and one way of working … in
   how Warden is built. Two ways of answering one question is a defect, however well each works." The
-  scope declaration (what Warden offers) reaches its server readers three ways: injected from the
-  container (`providers.procedures.ts`, `media.rules.procedures.ts`), a constructor default that falls
-  back to the module constant
-  ([`server/modules/automations/automationService.ts`](ref:path:server/modules/automations/automationService.ts)),
-  and a direct import of the constant
+  scope declaration (what Warden offers) reaches its server readers two ways: injected from the
+  container (`providers.procedures.ts`, `media.rules.procedures.ts`, `automationService.ts`,
+  `automationExecutor.ts`), and a direct import of the constant
   ([`server/modules/media/filterReadiness.ts`](ref:path:server/modules/media/filterReadiness.ts),
   [`server/modules/mediaQueries/mediaQueryService.ts`](ref:path:server/modules/mediaQueries/mediaQueryService.ts)).
   A test or configuration that injects a different scope is obeyed by some readers and ignored by others.

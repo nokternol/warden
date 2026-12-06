@@ -56,7 +56,7 @@ describe('AutomationExecutor writes to automation_runs', () => {
   beforeEach(async () => {
     await initializeDatabase(testConfig);
     const db = getDb();
-    automationService = new AutomationService({ ...automationServiceCollaborators(), db });
+    automationService = new AutomationService({ ...automationServiceCollaborators(db), db });
     automationRunService = new AutomationRunService({ db });
     providerSettingsService = new ProviderSettingsService({
       ...providerSettingsCollaborators(),

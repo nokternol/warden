@@ -1,8 +1,10 @@
 import { scope } from '@contract/scope';
 import type { MetadataProviderType } from '@server/database/schema';
+import type { DrizzleDb } from '@server/kernel/db';
 import { DomainEventBus } from '@server/kernel/eventBus';
 import { MediaQueryEngine } from '@server/modules/media/mediaQueryEngine';
 import { ProviderFactory } from '@server/modules/providers/providerFactory';
+import { ProviderSettingsService } from '@server/modules/providers/providerSettingsService';
 
 /**
  * The collaborators an `AutomationExecutor` needs beyond the services a test builds itself: a real
@@ -21,11 +23,20 @@ export function executorCollaborators() {
 }
 
 /**
- * The collaborators an `AutomationService` needs beside its database: a real provider factory, so
- * a saved task is checked against what the provider instance declares.
+ * The collaborators an `AutomationService` needs beside its database: the provider settings and a
+ * real provider factory over `db`, so a saved task is checked against the instance it names, and
+ * the scope declaration as shipped. A test that defers a task passes its own `scope` after the
+ * spread.
  */
-export function automationServiceCollaborators() {
-  return { providerFactory: new ProviderFactory() };
+export function automationServiceCollaborators(db: DrizzleDb) {
+  return {
+    providerSettingsService: new ProviderSettingsService({
+      ...providerSettingsCollaborators(),
+      db,
+    }),
+    providerFactory: new ProviderFactory(),
+    scope,
+  };
 }
 
 /**

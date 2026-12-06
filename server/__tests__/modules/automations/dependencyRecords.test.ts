@@ -58,7 +58,7 @@ describe('runs and the refresh records they depend on', () => {
       ...providerSettingsCollaborators(),
       db,
     });
-    automationService = new AutomationService({ ...automationServiceCollaborators(), db });
+    automationService = new AutomationService({ ...automationServiceCollaborators(db), db });
     mediaQueryService = new MediaQueryService({ db, filterReadiness: filterReadinessOver(db) });
     const tasks = { enabledTasks: ['deleteMovieWithFiles', 'triggerSearch'] };
     ({ id: radarrA } = await providerSettingsService.create({

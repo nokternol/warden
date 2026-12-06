@@ -49,7 +49,7 @@ describe('API shape contracts — real server responses', () => {
       db,
       filterReadiness: filterReadinessOver(db),
     });
-    const automationService = new AutomationService({ ...automationServiceCollaborators(), db });
+    const automationService = new AutomationService({ ...automationServiceCollaborators(db), db });
 
     const provider = await providerService.create({
       type: MetadataProviderType.RADARR,

@@ -149,7 +149,7 @@ describe('POST /api/automations/:id/run — Phase 3', () => {
       filters: [],
     });
     const automation = await new AutomationService({
-      ...automationServiceCollaborators(),
+      ...automationServiceCollaborators(db),
       db,
     }).create({
       name: 'Invalid',

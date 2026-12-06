@@ -11,7 +11,7 @@ import { addressOf } from './providerInput';
 import type { ProviderListsReader } from './providerListsReader';
 import type { ProvidersCradle } from './providers.registrations';
 import { type MediaActuator, isMediaActuator } from './roles';
-import { readEnabledTaskIds } from './taskEnablement';
+import { offeredTasks, readEnabledTaskIds } from './taskEnablement';
 
 const log = getChildLogger('ProvidersProcedures');
 
@@ -157,20 +157,7 @@ export function createProvidersProcedures(
         const instance = providerFactory.create(p, log);
         if (!isMediaActuator(instance)) return [];
 
-        const enabled = readEnabledTaskIds(p.settings);
-        return [
-          {
-            providerId: p.id,
-            type: p.type,
-            tasks: instance
-              .tasks()
-              .filter((task) => isOfferedTask(scope, p.type, task.id))
-              .map(({ run: _run, ...descriptor }) => ({
-                ...descriptor,
-                enabled: enabled.includes(descriptor.id),
-              })),
-          },
-        ];
+        return [{ providerId: p.id, type: p.type, tasks: offeredTasks(instance, p, scope) }];
       });
     }),
 

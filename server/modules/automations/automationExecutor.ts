@@ -6,9 +6,8 @@ import {
   type ContentType,
   isInstanceScopedValue,
 } from '@contract/schemas';
-import { type Scope, isOfferedTask } from '@contract/scope';
+import type { Scope } from '@contract/scope';
 import type { MetadataProvider, MetadataProviderType } from '../../database/schema';
-import { ValidationError } from '../../kernel/errors';
 import type { DomainEventBus } from '../../kernel/eventBus';
 import { getChildLogger } from '../../kernel/logger';
 import {
@@ -34,11 +33,10 @@ import {
   type IProviderFactory,
   type ProviderSettingsService,
   SOURCE_OWNER,
-  isMediaActuator,
   isMediaSourceType,
   mediaServerOfColumn,
   providerTypeLabel,
-  readEnabledTaskIds,
+  runnableTask,
 } from '../providers';
 import type { AutomationBlockService } from './automationBlockService';
 import type { AutomationRunService, RunTargets } from './automationRunService';
@@ -527,20 +525,7 @@ export class AutomationExecutor {
     const contentType = automationQueries[0].record.contentType;
 
     const provider = this.providerFactory.create(providerSettings, log);
-    if (!isMediaActuator(provider)) {
-      throw new Error(`Provider instance ${providerSettings.id} declares no actuator tasks`);
-    }
-    const task = provider.tasks().find((t) => t.id === taskId);
-    if (!task) throw new Error(`Task "${taskId}" is not yet implemented`);
-
-    if (!isOfferedTask(this.scope, providerSettings.type, taskId)) {
-      throw new ValidationError(`Task "${taskId}" is not offered for ${providerSettings.type}`);
-    }
-    if (!readEnabledTaskIds(providerSettings.settings).includes(taskId)) {
-      throw new ValidationError(
-        `Task "${taskId}" is not enabled on provider instance ${providerSettings.id}`
-      );
-    }
+    const task = runnableTask(provider, providerSettings, this.scope, taskId);
 
     const { library, copies, records } = await this.libraryCache.contentOf(contentType);
     const unrefreshed = unrefreshedDependencies(

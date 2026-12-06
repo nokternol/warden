@@ -73,7 +73,7 @@ describe('serveApi — the contract served over HTTP', () => {
       contentType: 'movie',
       filters: [],
     });
-    await new AutomationService({ ...automationServiceCollaborators(), db }).create({
+    await new AutomationService({ ...automationServiceCollaborators(db), db }).create({
       name: 'Nightly unmonitor',
       queries: [{ queryId: query.id, role: 'include' }],
       providerId: provider.id,

@@ -207,7 +207,7 @@ describe('AutomationExecutor', () => {
   beforeEach(async () => {
     await initializeDatabase(testConfig);
     const db = getDb();
-    automationService = new AutomationService({ ...automationServiceCollaborators(), db });
+    automationService = new AutomationService({ ...automationServiceCollaborators(db), db });
     providerSettingsService = new ProviderSettingsService({
       ...providerSettingsCollaborators(),
       db,
@@ -1823,7 +1823,7 @@ describe('non-source actuators — id translation through the identity graph', (
   beforeEach(async () => {
     await initializeDatabase(testConfig);
     const db = getDb();
-    automationService = new AutomationService({ ...automationServiceCollaborators(), db });
+    automationService = new AutomationService({ ...automationServiceCollaborators(db), db });
     providerSettingsService = new ProviderSettingsService({
       ...providerSettingsCollaborators(),
       db,
@@ -2245,7 +2245,7 @@ describe('task parameters — stored on the automation, threaded into run', () =
   beforeEach(async () => {
     await initializeDatabase(testConfig);
     const db = getDb();
-    automationService = new AutomationService({ ...automationServiceCollaborators(), db });
+    automationService = new AutomationService({ ...automationServiceCollaborators(db), db });
     providerSettingsService = new ProviderSettingsService({
       ...providerSettingsCollaborators(),
       db,

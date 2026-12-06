@@ -49,7 +49,7 @@ async function seedFixtures() {
   const db = getDb();
   const providerService = new ProviderSettingsService({ ...providerSettingsCollaborators(), db });
   const mediaQueryService = new MediaQueryService({ db, filterReadiness: filterReadinessOver(db) });
-  const automationService = new AutomationService({ ...automationServiceCollaborators(), db });
+  const automationService = new AutomationService({ ...automationServiceCollaborators(db), db });
 
   const provider = await providerService.create({
     type: MetadataProviderType.RADARR,
@@ -224,7 +224,10 @@ describe('AutomationRunService', () => {
         db,
         filterReadiness: filterReadinessOver(db),
       });
-      const automationService = new AutomationService({ ...automationServiceCollaborators(), db });
+      const automationService = new AutomationService({
+        ...automationServiceCollaborators(db),
+        db,
+      });
 
       const provider = await providerService.create({
         type: MetadataProviderType.RADARR,

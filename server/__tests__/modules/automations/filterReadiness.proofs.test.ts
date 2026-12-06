@@ -75,7 +75,7 @@ describe('filter readiness, as automations see it', () => {
   beforeEach(async () => {
     await initializeDatabase(testConfig);
     const db = getDb();
-    automationService = new AutomationService({ ...automationServiceCollaborators(), db });
+    automationService = new AutomationService({ ...automationServiceCollaborators(db), db });
     providerSettingsService = new ProviderSettingsService({
       ...providerSettingsCollaborators(),
       db,
@@ -303,7 +303,7 @@ describe('a non-source actuator whose query names a source instance', () => {
       ...providerSettingsCollaborators(),
       db,
     });
-    const automationService = new AutomationService({ ...automationServiceCollaborators(), db });
+    const automationService = new AutomationService({ ...automationServiceCollaborators(db), db });
     const mediaQueryService = new MediaQueryService({
       db,
       filterReadiness: filterReadinessOver(db),

@@ -61,7 +61,7 @@ describe('exclude protection', () => {
       ...providerSettingsCollaborators(),
       db,
     });
-    automationService = new AutomationService({ ...automationServiceCollaborators(), db });
+    automationService = new AutomationService({ ...automationServiceCollaborators(db), db });
     mediaQueryService = new MediaQueryService({ db, filterReadiness: filterReadinessOver(db) });
     automationRunService = new AutomationRunService({ db });
   });

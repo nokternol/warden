@@ -363,7 +363,7 @@ describe('MediaQueryService', () => {
       })
       .returning();
     const query = await service.create({ name: 'Q', contentType: 'movie', filters: [] });
-    const automations = new AutomationService({ ...automationServiceCollaborators(), db });
+    const automations = new AutomationService({ ...automationServiceCollaborators(db), db });
     const automation = await automations.create({
       name: 'A',
       providerId: radarr.id,

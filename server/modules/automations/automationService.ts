@@ -1,6 +1,6 @@
 import type { AutomationStatus } from '@contract/schemas';
 import type { ContentType } from '@contract/schemas';
-import { type Scope, isOfferedTask, scope } from '@contract/scope';
+import type { Scope } from '@contract/scope';
 import { Cron } from 'croner';
 import { type SQL, eq, inArray } from 'drizzle-orm';
 import {
@@ -18,9 +18,9 @@ import { getChildLogger } from '../../kernel/logger';
 import {
   ADDRESS_COLUMN_BY_TYPE,
   type IProviderFactory,
+  type ProviderSettingsService,
   contentTypeOfSourceType,
-  isMediaActuator,
-  readEnabledTaskIds,
+  runnableTask,
 } from '../providers';
 
 const log = getChildLogger('AutomationService');
@@ -133,18 +133,21 @@ function rowToDto(
 
 export class AutomationService {
   private readonly db: DrizzleDb;
-  private readonly scope: Scope;
+  private readonly providerSettingsService: ProviderSettingsService;
   private readonly providerFactory: IProviderFactory;
+  private readonly scope: Scope;
 
-  /** `scope` is the scope declaration create() checks a task against; the cradle supplies it. */
-  constructor({
-    db,
-    providerFactory,
-    scope: declared = scope,
-  }: { db: DrizzleDb; providerFactory: IProviderFactory; scope?: Scope }) {
-    this.db = db;
-    this.providerFactory = providerFactory;
-    this.scope = declared;
+  /** `scope` is the scope declaration a saved task is checked against. */
+  constructor(deps: {
+    db: DrizzleDb;
+    providerSettingsService: ProviderSettingsService;
+    providerFactory: IProviderFactory;
+    scope: Scope;
+  }) {
+    this.db = deps.db;
+    this.providerSettingsService = deps.providerSettingsService;
+    this.providerFactory = deps.providerFactory;
+    this.scope = deps.scope;
   }
 
   async getById(id: number): Promise<AutomationDto> {
@@ -279,40 +282,8 @@ export class AutomationService {
       }
     }
 
-    const [providerRow] = await this.db
-      .select({
-        type: metadataProviders.type,
-        name: metadataProviders.name,
-        url: metadataProviders.url,
-        apiKey: metadataProviders.apiKey,
-        settings: metadataProviders.settings,
-      })
-      .from(metadataProviders)
-      .where(eq(metadataProviders.id, draft.providerId));
-    if (!providerRow) throw new NotFoundError(`Provider with id ${draft.providerId} not found`);
-    const providerType = providerRow.type as MetadataProviderType;
-
-    if (!isOfferedTask(this.scope, providerType, draft.taskId)) {
-      throw new ValidationError(`Task "${draft.taskId}" is not offered for ${providerType}`);
-    }
-
-    const settings = providerRow.settings
-      ? (JSON.parse(providerRow.settings) as Record<string, unknown>)
-      : null;
-    const instance = this.providerFactory.create(
-      { ...providerRow, type: providerType, settings },
-      log
-    );
-    if (!isMediaActuator(instance) || !instance.tasks().some((t) => t.id === draft.taskId)) {
-      throw new ValidationError(
-        `Provider instance ${draft.providerId} does not declare task "${draft.taskId}"`
-      );
-    }
-    if (!readEnabledTaskIds(settings).includes(draft.taskId)) {
-      throw new ValidationError(
-        `Task "${draft.taskId}" is not enabled on provider instance ${draft.providerId}`
-      );
-    }
+    const provider = await this.providerSettingsService.findById(draft.providerId);
+    runnableTask(this.providerFactory.create(provider, log), provider, this.scope, draft.taskId);
 
     const includeQueries = draft.queries.filter((s) => s.role === 'include');
     if (includeQueries.length > 0) {
@@ -323,9 +294,9 @@ export class AutomationService {
 
       if (queryRow) {
         const contentType = queryRow.contentType as ContentType;
-        if (!addressesContentType(providerType, contentType)) {
+        if (!addressesContentType(provider.type, contentType)) {
           throw new ValidationError(
-            `Provider type "${providerType}" is not compatible with contentType "${contentType}"`
+            `Provider type "${provider.type}" is not compatible with contentType "${contentType}"`
           );
         }
       }

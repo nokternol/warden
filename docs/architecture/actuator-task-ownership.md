@@ -94,12 +94,19 @@ Jellyfin collection ids — each provider parses its own).
 Discovery and enforcement are **instance-keyed**, not type-keyed, because two instances of one type can
 legitimately differ — a 4K Radarr may enable `deleteMovieWithFiles` while a 1080p Radarr withholds it.
 
-- **Enablement is per instance**, held in `provider.settings.enabledTasks` and read by the single pure
-  authority `readEnabledTaskIds(settings)` ([`server/modules/providers/taskEnablement.ts`](ref:path:server/modules/providers/taskEnablement.ts)).
+- **Task availability has one owner**,
+  [`server/modules/providers/taskEnablement.ts`](ref:path:server/modules/providers/taskEnablement.ts).
+  A task may run on a provider instance when Warden offers it (the scope declaration does not defer it
+  for the instance's type), the instance declares it (its `tasks()` lists it) and the instance has it
+  enabled. `runnableTask(instance, provider, scope, taskId)` returns the task or refuses with a
+  `ValidationError` naming which of the three fails; `offeredTasks(instance, provider, scope)` lists the
+  instance's declared, offered tasks, each tagged `enabled`.
+- **Enablement is per instance**, held in `provider.settings.enabledTasks` (`readEnabledTaskIds`).
 - **Default disabled.** A newly configured instance enables no tasks until chosen.
-- **Enforced at two boundaries, not the UI:** `automationService.create` rejects a `taskId` not enabled on
-  *that instance*; `AutomationExecutor` refuses (before any provider HTTP call) a task not enabled on the
-  instance at run time. Disabled ⇒ neither creatable nor executable.
+- **Asked at save and at run, not the UI:** `AutomationService.create` reads the provider (an unknown id
+  is refused as not found) and asks `runnableTask` before saving; `AutomationExecutor` asks it when
+  planning a run, readiness check or preview, before any provider HTTP call. A refused run is recorded as
+  a run with status error and the reason. Both receive the scope declaration from the container.
 
 One shape serves both consumers: the settings surface lists all of an instance's tasks with their `enabled`
 state to toggle; the builder offers the enabled subset.
@@ -115,20 +122,19 @@ Array<{ providerId: number; type: MetadataProviderType; tasks: Array<ActuatorTas
 ```
 
 It lists configured providers, constructs each via `ProviderFactory`, keeps those for which
-`isMediaActuator(instance)` holds, and projects each instance's `tasks()` to descriptors tagged `enabled`,
-leaving out any task the scope declaration defers (`isOfferedTask`, in
-[`contract/scope.ts`](ref:path:contract/scope.ts)). A deferred task names its provider type, because
-task ids are unique only within a type. A deferred task is refused on write as well: a provider update whose
-`settings.enabledTasks` names one answers 400, and `AutomationService.create` rejects one even if it
-was enabled before it was deferred.
+`isMediaActuator(instance)` holds, and lists each instance's `offeredTasks`: its declared tasks less any
+the scope declaration defers (`isOfferedTask`, in [`contract/scope.ts`](ref:path:contract/scope.ts)),
+tagged `enabled`. A deferred task names its provider type, because task ids are unique only within a
+type. A deferred task is refused where enablement enters as well: a provider update whose
+`settings.enabledTasks` names one answers 400. A saved automation whose task is deferred later is
+refused at its next run.
 Non-actuators emit nothing (every provider type is constructable from the factory's class map) — the
 surface advertises only what some configured instance can actually do.
 
 ## The executor dispatches through the instance
 
-`AutomationExecutor` binds the specific provider instance by `automation.provider.id`, resolves the task by
-`provider.tasks().find(t => t.id === taskId)`, enforces enablement via
-`readEnabledTaskIds(providerSettings.settings)`, evaluates the query, and calls
+`AutomationExecutor` binds the specific provider instance by `automation.provider.id`, takes the task from
+`runnableTask` (offered, declared and enabled), evaluates the query, and calls
 `task.run(ids, automation.taskParameter)` — the runner already bound to the instance. A user run sends
 no `media:changed`: the library copy changes only on the scheduled catalog refresh and enrichment, so
 what a run changed shows after the next refresh. `ActuatorTaskDescriptor.affects` ([`roles.ts`](ref:path:server/modules/providers/roles.ts))
@@ -203,11 +209,11 @@ and clears links the server no longer lists.
 - `PlexProvider`, `JellyfinProvider`, `TautulliProvider` — `implements MediaActuator`, every task bound
   to its provider's real API.
 - [`server/modules/media/actuatorIdResolver.ts`](ref:path:server/modules/media/actuatorIdResolver.ts) — non-source id translation through the identity graph.
-- [`server/modules/providers/taskEnablement.ts`](ref:path:server/modules/providers/taskEnablement.ts) — `readEnabledTaskIds`, the one authority both create and the
-  executor consult.
+- [`server/modules/providers/taskEnablement.ts`](ref:path:server/modules/providers/taskEnablement.ts) — task availability: `runnableTask`, which save and run
+  ask, and `offeredTasks`, which discovery lists.
 - [`server/modules/providers/providerFactory.ts`](ref:path:server/modules/providers/providerFactory.ts) — constructs every configured type from the class map so
   discovery can ask any instance for its role.
-- [`server/modules/automations/automationService.ts`](ref:path:server/modules/automations/automationService.ts), [`automationExecutor.ts`](ref:path:server/modules/automations/automationExecutor.ts) — create-time and run-time enablement.
+- [`server/modules/automations/automationService.ts`](ref:path:server/modules/automations/automationService.ts), [`automationExecutor.ts`](ref:path:server/modules/automations/automationExecutor.ts) — ask task availability at save and at run.
 - [`server/modules/providers/providers.procedures.ts`](ref:path:server/modules/providers/providers.procedures.ts) — instance-keyed discovery of tasks and of each task's
   parameter choices.
 

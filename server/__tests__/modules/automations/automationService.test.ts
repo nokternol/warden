@@ -55,7 +55,7 @@ describe('AutomationService', () => {
   beforeEach(async () => {
     await initializeDatabase(testConfig);
     const db = getDb();
-    automationService = new AutomationService({ ...automationServiceCollaborators(), db });
+    automationService = new AutomationService({ ...automationServiceCollaborators(db), db });
     providerSettingsService = new ProviderSettingsService({
       ...providerSettingsCollaborators(),
       db,
@@ -201,7 +201,7 @@ describe('AutomationService', () => {
         },
       };
       const scoped = new AutomationService({
-        ...automationServiceCollaborators(),
+        ...automationServiceCollaborators(getDb()),
         db: getDb(),
         scope: deferringRadarrSearch,
       });
