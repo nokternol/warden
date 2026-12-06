@@ -79,8 +79,8 @@ view of them.
 [`recordsFor`](ref:path:server/modules/media/libraryCache.ts) picks the refresh records a view of a
 content type answers from: the `catalog` and `lists` records of each active instance owning it, and
 the `links` and `facts` records of every active media server and fact reporter (`reportsFacts`). A kind that never refreshed
-appears with neither time, as not refreshed yet. Browse, query counts, automation previews and
-readiness carry these records.
+appears with neither time, as not refreshed yet. Browse, query counts, an automation's matches and
+its check (readiness) carry these records.
 
 [`reporterReliability`](ref:path:server/modules/media/libraryCache.ts) is the one answer to whether a
 reported fact's reporters can be relied on: for a rule and content type it gives, per active reporter

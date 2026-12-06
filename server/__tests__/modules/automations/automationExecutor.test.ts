@@ -1589,6 +1589,18 @@ describe('AutomationExecutor', () => {
       expect(first.data).toHaveLength(2);
       expect([first.total, second.total]).toEqual([3, 3]);
     });
+
+    it('say how current the copy they come from is', async () => {
+      const { executor, automation } = await matchingAutomation([
+        createRadarrMovie({ id: 1, tmdbId: 101, title: 'Heat' }),
+      ]);
+
+      const matches = await executor.matches(automation.id, {});
+
+      expect(matches.records).toContainEqual(
+        expect.objectContaining({ kind: 'catalog', refreshedAt: expect.any(Number) })
+      );
+    });
   });
 
   // ─── Provider creation hoist ─────────────────────────────────────────────

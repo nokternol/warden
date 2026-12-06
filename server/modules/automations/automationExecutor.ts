@@ -474,7 +474,11 @@ export class AutomationExecutor {
   ): Promise<AutomationMatches> {
     const plan = await (await this.loadSaved(automationId)).plan();
     const inOrder = [...plan.titles].sort(byTitleAsRunItems);
-    return { data: inOrder.slice(offset, offset + limit), total: plan.matchedCount };
+    return {
+      data: inOrder.slice(offset, offset + limit),
+      total: plan.matchedCount,
+      records: plan.records,
+    };
   }
 
   /**

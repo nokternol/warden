@@ -78,10 +78,15 @@ const AutomationMatchSchema = z.object({
   year: z.number().nullable(),
 });
 
-/** What an automation would act on now: a page of its matches and how many there are in all. */
+/**
+ * What an automation would act on now: a page of its matches, how many there are in all, and how
+ * current the copy they come from is.
+ */
 const AutomationMatchesSchema = z.object({
   data: z.array(AutomationMatchSchema),
   total: z.number(),
+  /** The refresh records of the copy the matches come from. */
+  records: z.array(RefreshRecordSchema),
 });
 
 export type AutomationMatch = z.infer<typeof AutomationMatchSchema>;
