@@ -405,6 +405,16 @@ describe('AutomationExecutor — invalid automations', () => {
       expect(readiness).toMatchObject({ largeShare: { of: 40 }, count: 40, problems: [] });
     });
 
+    it('never flags a non-destructive automation for review, however much it would act on', async () => {
+      server.use(http.get(`${RADARR_URL}/api/v3/movie`, () => HttpResponse.json(movies(40))));
+      const radarr = await seedRadarr('Radarr');
+      const automation = await seedAutomationOver(radarr.id, []);
+
+      const readiness = await executor.readiness(automation.id);
+
+      expect(readiness.largeShare).toBeUndefined();
+    });
+
     it('tells Run Now how current the copy it counted from is', async () => {
       const automation = await destructiveAutomation();
 
