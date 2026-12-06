@@ -209,26 +209,14 @@ function instanceFindings(
 
 /** What the screens that show a filter list on its own do with its findings. */
 export interface FilterAnswer {
-  queryList: 'clear' | 'checkData' | 'broken';
+  queryList: 'clear' | 'broken';
   mediaPage: 'clear' | 'warns';
-}
-
-/**
- * Whether a user can accept a finding as known risk. Only "no title holds a value" can be: the
- * system cannot tell an empty field from a failed load, and only the user knows the field is
- * empty on purpose. Every other finding names something that cannot work until it is fixed.
- */
-function canBeSignedOff(finding: ReadinessFinding): boolean {
-  return finding.kind === 'no-data';
 }
 
 export function filterAnswer(all: readonly ReadinessFinding[]): FilterAnswer {
   const findings = all.filter((f) => !isInformational(f));
   if (findings.length === 0) return { queryList: 'clear', mediaPage: 'clear' };
-  return {
-    queryList: findings.every(canBeSignedOff) ? 'checkData' : 'broken',
-    mediaPage: 'warns',
-  };
+  return { queryList: 'broken', mediaPage: 'warns' };
 }
 
 /**

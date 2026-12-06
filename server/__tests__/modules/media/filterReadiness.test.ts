@@ -244,16 +244,9 @@ describe('filterAnswer', () => {
     expect(filterAnswer([])).toEqual({ queryList: 'clear', mediaPage: 'clear' });
   });
 
-  it('marks the query list broken and the Media page warning for a finding no one can sign off', () => {
-    expect(filterAnswer([findingOf('no-data'), findingOf('inactive-instance')])).toEqual({
+  it('marks the query list broken and the Media page warning for a finding that needs a fix', () => {
+    expect(filterAnswer([findingOf('inactive-instance')])).toEqual({
       queryList: 'broken',
-      mediaPage: 'warns',
-    });
-  });
-
-  it('asks the query list to check data when every finding can be signed off', () => {
-    expect(filterAnswer([findingOf('no-data')])).toEqual({
-      queryList: 'checkData',
       mediaPage: 'warns',
     });
   });

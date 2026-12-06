@@ -78,7 +78,7 @@ export const QueryHealthSchema = z
     /** Every reason the query's filters cannot be trusted, from filter readiness. */
     findings: z.array(ReadinessFindingSchema),
     /** How the query list shows them. */
-    queryList: z.enum(['clear', 'checkData', 'broken']),
+    queryList: z.enum(['clear', 'broken']),
   })
   .strict();
 

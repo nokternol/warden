@@ -37,17 +37,18 @@ describe('ReadinessNotice', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('says what clears each finding, which for missing data includes signing it off', () => {
+  it('says what clears each finding', () => {
     const worded = describeFinding({
-      kind: 'no-data',
-      ruleLabel: 'Request status',
-      contentType: 'movie',
+      kind: 'no-provider',
+      ruleLabel: 'Watched',
+      supplierLabels: ['Plex', 'Tautulli'],
+      offered: true,
     });
     render(
-      <ReadinessNotice findings={[{ id: 'a', kind: 'no-data', providerIds: [], ...worded }]} />
+      <ReadinessNotice findings={[{ id: 'a', kind: 'no-provider', providerIds: [], ...worded }]} />
     );
     expect(screen.getByRole('status', { name: 'Filter warnings' })).toHaveTextContent(
-      /an automation relying on this filter needs it signed off on the Automations page/i
+      'Activate a Plex or Tautulli provider.'
     );
   });
 });
