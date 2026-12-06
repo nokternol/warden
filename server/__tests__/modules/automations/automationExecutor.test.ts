@@ -141,7 +141,9 @@ async function markEnrichmentLoaded(
       schedule: '0 * * * *',
     })
     .returning();
-  await db.insert(automationRuns).values({ automationId: job.id, status, kind: 'system' });
+  await db
+    .insert(automationRuns)
+    .values({ automationId: job.id, automationName: job.name, status, kind: 'system' });
 }
 
 async function seedRadarrProvider(providerSettingsService: ProviderSettingsService) {

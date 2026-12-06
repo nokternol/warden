@@ -77,7 +77,8 @@ tables (`server/database/schema.ts:153,204`).
 
 The verb model today is Run Now / Disable / Enable / Delete, and an automation's status is `active` or `disabled` (`AutomationStatusSchema` in [`contract/schemas.ts`](ref:path:contract/schemas.ts)). A disabled automation is unscheduled but can still be run with Run Now. Delete is permanent — there is no archive
 or restore path. A deleted automation's runs, and their run items, are kept: a run's `automationId` empties
-rather than the run being deleted (north-star belief 7).
+rather than the run being deleted, and each run is listed under the automation's name it stored when it
+was recorded (north-star belief 7).
 
 ## Run Now feedback
 

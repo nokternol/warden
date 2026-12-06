@@ -100,11 +100,11 @@ function rowToDto(row: {
   };
 }
 
-/** A run row with its automation's name — the columns every run listing reads. */
+/** The columns every run listing reads. */
 const RUN_COLUMNS = {
   id: automationRuns.id,
   automationId: automationRuns.automationId,
-  automationName: automations.name,
+  automationName: automationRuns.automationName,
   ranAt: automationRuns.ranAt,
   status: automationRuns.status,
   itemCount: automationRuns.itemCount,
@@ -131,6 +131,7 @@ export class AutomationRunService {
       .insert(automationRuns)
       .values({
         automationId: data.automationId,
+        automationName: sql<string>`(SELECT ${automations.name} FROM ${automations} WHERE ${automations.id} = ${data.automationId})`,
         ranAt: new Date(),
         status: data.status,
         itemCount: data.itemCount ?? null,
@@ -147,23 +148,7 @@ export class AutomationRunService {
         ? await this.db.batch([insertRun, this.linkToLatestRun(mediaItemIds)])
         : [await insertRun];
 
-    const [automationRow] = await this.db
-      .select({ name: automations.name })
-      .from(automations)
-      .where(eq(automations.id, data.automationId));
-
-    return rowToDto({
-      id: row.id,
-      automationId: row.automationId,
-      automationName: automationRow?.name ?? '',
-      ranAt: row.ranAt,
-      status: row.status,
-      itemCount: row.itemCount ?? null,
-      error: row.error ?? null,
-      freshnessAsOf: row.freshnessAsOf,
-      freshnessStale: row.freshnessStale,
-      createdAt: row.createdAt,
-    });
+    return rowToDto(row);
   }
 
   /** Records that a run has started, with its targets, before anything is acted on. */
@@ -186,7 +171,6 @@ export class AutomationRunService {
     const [row] = await this.db
       .select(RUN_COLUMNS)
       .from(automationRuns)
-      .innerJoin(automations, eq(automationRuns.automationId, automations.id))
       .where(eq(automationRuns.id, runId));
     return rowToDto(row);
   }
@@ -258,7 +242,6 @@ export class AutomationRunService {
     let query = this.db
       .select(RUN_COLUMNS)
       .from(automationRuns)
-      .innerJoin(automations, eq(automationRuns.automationId, automations.id))
       .orderBy(desc(automationRuns.ranAt), desc(automationRuns.id))
       .limit(limit)
       .offset(offset)

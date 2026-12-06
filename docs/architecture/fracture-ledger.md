@@ -952,7 +952,9 @@ Earlier entries in this ledger use the names that were current when they healed 
 - **Healed by:** a run's `automationId` empties when its automation is deleted (`ON DELETE SET NULL`,
   migration 0044, in [`server/database/schema.ts`](ref:path:server/database/schema.ts)), the pattern a run
   item's `mediaItemId` already follows, so the run and its run items are kept whichever of the two is
-  deleted.
+  deleted. Each run stores its automation's name from when it was recorded (`automationName`, migration
+  0045), and every run listing reads that, so a deleted automation's runs stay on the Runs page under the
+  name they ran with.
 
 ## Open
 

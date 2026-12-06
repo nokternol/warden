@@ -226,6 +226,8 @@ export const automationRuns = sqliteTable(
     automationId: integer('automationId').references(() => automations.id, {
       onDelete: 'set null',
     }),
+    /** The automation's name when the run was recorded, so the run still names it once deleted. */
+    automationName: text('automationName').notNull(),
     ranAt: createdAt('ranAt'),
     status: text('status').notNull(), // 'success' | 'error' | 'skipped'
     itemCount: integer('itemCount'),

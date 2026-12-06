@@ -196,7 +196,8 @@ copy and a run never writes to the identity tables. A link keeps the title and y
 targeted the copy, so a run's history outlives the media rows: removing copies through a provider's
 deletion or a media reset empties `mediaItemId`, and the run still lists those titles as removed. The run
 itself outlives its automation the same way: deleting the automation, or the provider it acted in, empties
-the run's `automationId` and keeps the run and its links. Each run
+the run's `automationId` and keeps the run and its links, and the run names the automation by the name it
+stored when it was recorded. Each run
 also records how current the copy it acted on was (`freshnessAsOf`, `freshnessStale`). `createRun` writes the run row
 and its links in one `db.batch`, a single SQLite transaction. A user run's `itemCount` is the number of
 copies it targeted.
