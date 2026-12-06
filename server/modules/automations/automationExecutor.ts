@@ -92,21 +92,31 @@ interface RunPlan {
   records: RefreshRecord[];
 }
 
-/** Below this many targets a destructive run is small enough to be its own limit. */
-const REACH_CHECK_MIN_ITEMS = 20;
+/** Below this many titles a destructive run is small enough to be its own limit. */
+const LARGE_SHARE_MIN_TITLES = 20;
 
 /**
- * Whether a destructive run would act on a large share of what its actuator can act on, as a
- * sentence for the check. It never stops a run: how much a run affects is the owner's decision.
+ * Whether a destructive run would act on a large share of what its actuator can act on: at least
+ * 20 titles and more than half. It answers what the share is of, for the owner to review; it never
+ * stops a run, since how much a run affects is the owner's decision.
  */
-export function excessiveReach({
+export function largeShare({
   task,
   matchedCount,
   poolSize,
-}: Pick<RunPlan, 'task' | 'matchedCount' | 'poolSize'>): string | undefined {
-  if (!task.destructive || matchedCount < REACH_CHECK_MIN_ITEMS) return undefined;
+}: Pick<RunPlan, 'task' | 'matchedCount' | 'poolSize'>): { of: number } | undefined {
+  if (!task.destructive || matchedCount < LARGE_SHARE_MIN_TITLES) return undefined;
   if (matchedCount * 2 <= poolSize) return undefined;
-  return `Not run: this would act on ${matchedCount} of ${poolSize} titles, more than half the library. Narrow its queries if that is intended.`;
+  return { of: poolSize };
+}
+
+/** A large share as a sentence for the check. */
+export function excessiveReach(
+  plan: Pick<RunPlan, 'task' | 'matchedCount' | 'poolSize'>
+): string | undefined {
+  const share = largeShare(plan);
+  if (!share) return undefined;
+  return `Not run: this would act on ${plan.matchedCount} of ${share.of} titles, more than half the library. Narrow its queries if that is intended.`;
 }
 
 /** Why a planned run will not act, one line per reason; empty when it will. */

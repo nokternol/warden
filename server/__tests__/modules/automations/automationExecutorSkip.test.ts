@@ -8,7 +8,11 @@ import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { DomainEventBus, type DomainEvents } from '@server/kernel/eventBus';
 import logger from '@server/kernel/logger';
-import { AutomationExecutor, excessiveReach } from '@server/modules/automations/automationExecutor';
+import {
+  AutomationExecutor,
+  excessiveReach,
+  largeShare,
+} from '@server/modules/automations/automationExecutor';
 import { AutomationRunService } from '@server/modules/automations/automationRunService';
 import { AutomationService } from '@server/modules/automations/automationService';
 import type { Filter } from '@server/modules/media/ruleRegistry';
@@ -474,6 +478,13 @@ describe('AutomationExecutor — invalid automations', () => {
       expect(mostAtOnce).toBe(1);
       const runs = await getDb().select().from(automationRuns);
       expect(runs.map((r) => r.status)).toEqual(['success', 'success']);
+    });
+
+    it('takes a large share as at least 20 titles and more than half of what the provider can act on', () => {
+      const task = { destructive: true } as never;
+      expect(largeShare({ task, matchedCount: 80, poolSize: 80 })).toEqual({ of: 80 });
+      expect(largeShare({ task, matchedCount: 40, poolSize: 80 })).toBeUndefined();
+      expect(largeShare({ task, matchedCount: 10, poolSize: 10 })).toBeUndefined();
     });
 
     it('judges reach on what the run would act on, against what it could', () => {
