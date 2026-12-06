@@ -99,6 +99,14 @@ describe('SystemTaskRunner', () => {
     expect(await runner.run('system:identity-resolution')).toBe(14);
   });
 
+  it('fails an enrichment run that could not refresh a fact reporter, naming it', async () => {
+    const enrichmentJob = makeEnrichmentJob(3);
+    vi.mocked(enrichmentJob.failedProviders).mockReturnValue(['Tautulli']);
+    const { runner } = makeRunner({ enrichmentJob });
+
+    await expect(runner.run('system:enrichment')).rejects.toThrow(/Could not refresh Tautulli/);
+  });
+
   it('throws for an unknown task id', async () => {
     const { runner } = makeRunner();
 
