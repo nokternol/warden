@@ -92,6 +92,15 @@ const AutomationMatchesSchema = z.object({
 export type AutomationMatch = z.infer<typeof AutomationMatchSchema>;
 export type AutomationMatches = z.infer<typeof AutomationMatchesSchema>;
 
+/** The largest page a listing answers. */
+const MAX_PAGE_SIZE = 100;
+
+/** A window onto a listing: `limit` is capped at `MAX_PAGE_SIZE`; unset fields take the first page. */
+const pageInput = {
+  limit: emptyToUndefined(QueryIntSchema.transform((v) => Math.min(v, MAX_PAGE_SIZE))),
+  offset: emptyToUndefined(QueryIntSchema),
+};
+
 export const automations = {
   list: base
     .route({ method: 'GET', path: '/api/automations' })
@@ -125,14 +134,24 @@ export const automations = {
     .input(z.object({ id: IdSchema }))
     .output(AutomationReadinessSchema),
 
+  /** What the automation would act on now, by title; `limit` is capped at 100. */
+  matches: base
+    .route({ method: 'GET', path: '/api/automations/{id}/matches' })
+    .input(
+      z.object({
+        id: IdSchema,
+        ...pageInput,
+      })
+    )
+    .output(AutomationMatchesSchema),
+
   /** Run history, newest first; `limit` is capped at 100. */
   runs: base
     .route({ method: 'GET', path: '/api/automations/runs' })
     .input(
       z.object({
         automationId: emptyToUndefined(QueryIntSchema),
-        limit: emptyToUndefined(QueryIntSchema.transform((v) => Math.min(v, 100))),
-        offset: emptyToUndefined(QueryIntSchema),
+        ...pageInput,
       })
     )
     .output(z.object({ data: z.array(AutomationRunSchema), total: z.number() })),
@@ -143,8 +162,7 @@ export const automations = {
     .input(
       z.object({
         runId: IdSchema,
-        limit: emptyToUndefined(QueryIntSchema.transform((v) => Math.min(v, 100))),
-        offset: emptyToUndefined(QueryIntSchema),
+        ...pageInput,
       })
     )
     .output(z.object({ data: z.array(RunItemSchema), total: z.number() })),

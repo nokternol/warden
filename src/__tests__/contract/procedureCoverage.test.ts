@@ -12,6 +12,7 @@ const UNCALLED_BY_CLIENT: Record<string, string> = {
   'system.health': 'server-only: the container health check probes it',
   'appSettings.get': 'deferred, no client consumer yet (plan L2)',
   'appSettings.update': 'deferred, no client consumer yet (plan L2)',
+  'automations.matches': 'no client consumer yet: the automation row will list them (C13)',
 };
 
 /** Every procedure's dotted path in the contract, e.g. `automations.list`. */

@@ -44,6 +44,10 @@ export function createAutomationProcedures(
       automationExecutor.readiness(input.id)
     ),
 
+    matches: api.automations.matches.handler(async ({ input }) =>
+      automationExecutor.matches(input.id, input)
+    ),
+
     runs: api.automations.runs.handler(async ({ input }) => {
       const [data, total] = await Promise.all([
         automationRunService.listRuns(input),
