@@ -1,7 +1,7 @@
 import type { Filter } from '@app/hooks/useMediaQueries';
 import { contract } from '@contract/index';
 import '@testing-library/jest-dom/vitest';
-import { render, screen, setupUser, waitFor } from '@tests/helpers/component';
+import { fireEvent, render, screen, setupUser, waitFor } from '@tests/helpers/component';
 import { mockProcedure } from '@tests/mocks/contract';
 import { server } from '@tests/mocks/server';
 import { SWRConfig } from 'swr';
@@ -83,5 +83,28 @@ describe('MediaPage — Save', () => {
       contentType: 'series',
       filters: [{ ruleKey: 'seriesStatus', value: 'ended' }],
     });
+  });
+
+  it('saves the filters the results on screen were browsed with, even straight after a title is typed', async () => {
+    const browsed: Filter[][] = [];
+    server.use(
+      mockProcedure(contract.media.browse.movie, ({ request }) => {
+        browsed.push(JSON.parse(new URL(request.url).searchParams.get('filters') ?? '[]'));
+        return pageOf();
+      })
+    );
+    const saved = recordSaves(browsed);
+    render(<MediaPage />, { wrapper: Wrapper });
+    await waitFor(() => expect(browsed).not.toHaveLength(0));
+    const [title] = await screen.findAllByPlaceholderText('Filter by title…');
+
+    // Typed and saved in one go, before typing could pause.
+    fireEvent.change(title as HTMLElement, { target: { value: 'Heat' } });
+    fireEvent.click(screen.getByRole('button', { name: /save as query/i }));
+    fireEvent.change(screen.getByLabelText(/query name/i), { target: { value: 'H' } });
+    fireEvent.click(screen.getByRole('button', { name: /save query/i }));
+
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]?.filters).toEqual(saved[0]?.onScreen);
   });
 });

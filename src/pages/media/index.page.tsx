@@ -878,7 +878,7 @@ export default function MediaPage() {
         onClose={() => setSaveDialogOpen(false)}
         onSave={async (name) => {
           const contentType = activeTab === 'movies' ? 'movie' : 'series';
-          await saveQuery(name, contentType, toFilters(values, contentType, rules));
+          await saveQuery(name, contentType, toFilters(debouncedFilters, contentType, rules));
           setSaved({ name, values });
         }}
       />
