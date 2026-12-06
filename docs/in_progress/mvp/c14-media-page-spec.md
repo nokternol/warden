@@ -1740,3 +1740,11 @@ None.
 ## Outcome
 
 Unconverged by the loop's rule: round 5, its last, still had two in-scope majors, and the count rose from round 3 to round 4. No finding returned across rounds; each round's majors were new, proven and given a contained fix, and both closure checks found the problem statement closed and nothing moving away from the north star once their gaps were applied. **Draft 8 is the spec.** Rounds 2–5 and the closure checks are logged as summaries with verbatim severities, not verbatim reports. Nits left standing: test layout (one table per data type, builder's choice).
+
+## Scope change
+
+Owner decision (2026-12-06): split by root. Draft 8 holds two roots that meet at one point: the page keeping its own copy of the owner's choice, and filters not carrying what the page needs to show them. Fixes to one kept raising findings on the other at their meeting point: the reader deciding what to keep from a served rule list that changed with connected providers and library contents.
+
+- **C14 keeps:** the meeting point (every offered rule is served whatever is connected, each naming the content types it is supplied for; parameter names pinned; a filter on an unsupplied rule is kept and readiness warns), the URL as the only holder (Decisions 1–6, 8 of Draft 8), and the page structure (Decision 9).
+- **Moves to C22 (#274):** Decision 7's options, option sources, empty options, stale selections, bounds and `valueOf`, the lookup deletions, and `filterSummary` labelling; Behaviours 11, 13, 15, 16 and 21. C22 runs its own diagnosis and spec loop from Draft 8's text.
+- Until C22, multi-value controls keep today's lookup procedures for their options, and the year control keeps its browse-fed bounds.

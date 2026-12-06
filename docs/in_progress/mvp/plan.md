@@ -744,6 +744,30 @@ names, so nothing is renamed twice.
 - **Done when:** the fracture-ledger entry moves to Healed, and the glossary's **System job** entry
   says the owner sets its schedule.
 
+**C22 · A filter carries what the page needs to show it** (after C14; split out of C14)
+- **Model:** Opus 5.5 (the rule descriptor contract, the server's option sources and the filter bar).
+- **Why:** north-star belief 9: "Adding a service adds facts and actions, and changes nothing else.
+  It needs no new kinds of condition or automation and no special cases." The owner's reading for
+  the Media page: a filter carries what the page needs to show it, so a new provider's filter
+  appears with no page change. Today each filter's options come from one of 13 named lookup
+  procedures, two of them split by service, and the client declares a `Lookups` type twice and a
+  switch per lookup; the year control's bounds come from the browse response and the filter bar
+  finds title and year by key. C14 makes the server serve every offered rule whatever is connected,
+  so this slice builds on a stable rule list. Split out of C14: its diagnosis found this a separate
+  root from the page holding its own copy of the URL.
+- **Behaviours** (from the C14 spec log's Draft 8, `docs/in_progress/mvp/c14-media-page-spec.md`,
+  hardened again in this slice's own spec loop):
+  - A multi-value rule is served with its options; with two instances, each option names its instance.
+  - A saved query's summary names its tags from its own content type's instance.
+  - A filter whose rule holds no values in the library still shows its control, saying there are none.
+  - A selected value no longer among a filter's options still shows and can be cleared.
+  - The year control's bounds come from the year rule; the filter bar finds no rule by key.
+- **Deletes:** the 13 lookup procedures, `useMediaLookups`, `useFilterSummaryLookups`, both `Lookups`
+  declarations, `bySource`, `hasChoices`, the descriptor's `lookup` field, `yearRange` in the browse
+  response.
+- **Done when:** the filter bar renders every rule from its descriptor alone, and
+  `docs/architecture/media-page.md` says so.
+
 ### Track D — Finish the in-scope features
 
 **D1 · Destructive tasks state their blast radius** (after C0; story first)
