@@ -44,7 +44,7 @@ the default of an injectable `scope` parameter. The client has no cradle, so it 
   serves every rule the declaration does not defer, whatever providers are connected, so the rules a
   client reads (and the Media page's parameter names built from them) do not change when a provider is
   added. Each names its `suppliedFor`: the content types for which it has a *live supplier*, one of its
-  suppliers (`suppliersOf`, derived from what the rule reads) that is active, as the library cache holds
+  suppliers (`suppliersOf`, derived from what the rule reads, narrowed to offered types by `offeredSuppliersOf`, which filter readiness's no-provider finding asks too) that is active, as the library cache holds
   them, and of an offered type. A deferred type is never a supplier.
 - **Tasks.** `GET /api/providers/tasks` leaves out deferred tasks. That projection is the only source
   the provider card's task toggles and the automation builder read. A deferred task is also refused on

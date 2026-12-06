@@ -2,6 +2,7 @@ import type { MediaLookup, MediaRuleDescriptor } from '@contract/media';
 import { MediaRuleDescriptorSchema } from '@contract/media';
 import type { ContentType, FilterValue, InstanceScopedValue, RangeValue } from '@contract/schemas';
 import { isInstanceScopedValue } from '@contract/schemas';
+import { type Scope, isOfferedProviderType } from '@contract/scope';
 import type { MetadataProviderType } from '../../database/schema';
 import { type ReportedFactKey, type ReportedFacts, SOURCE_OWNER, reportersOf } from '../providers';
 import type { NormalizedMovie } from './movie';
@@ -807,6 +808,18 @@ export function suppliersOf(rule: MediaRule, contentType?: ContentType): Metadat
   if (rule.reads !== 'catalog') return reportersOf(rule.reads);
   const contentTypes = contentType ? [contentType] : rule.contentTypes;
   return [...new Set(contentTypes.map((c) => SOURCE_OWNER[c]))];
+}
+
+/**
+ * The suppliers of what `rule` reads for one content type whose provider type is offered. Whether
+ * one is active is the caller's question, asked of its own copy of the library.
+ */
+export function offeredSuppliersOf(
+  rule: MediaRule,
+  contentType: ContentType,
+  declared: Scope
+): MetadataProviderType[] {
+  return suppliersOf(rule, contentType).filter((type) => isOfferedProviderType(declared, type));
 }
 
 // ─── Lookup ───────────────────────────────────────────────────────────────────

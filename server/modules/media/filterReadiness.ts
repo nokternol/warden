@@ -5,7 +5,7 @@ import {
   isInformational,
 } from '@contract/readiness';
 import { type ContentType, isInstanceScopedValue } from '@contract/schemas';
-import { isOfferedProviderType, scope } from '@contract/scope';
+import { scope } from '@contract/scope';
 import type { MetadataProviderType } from '../../database/schema';
 import { SOURCE_OWNER, providerTypeLabel } from '../providers';
 import { type Library, type LibraryCache, reporterReliability } from './libraryCache';
@@ -14,6 +14,7 @@ import {
   type FilterValue,
   type MediaRule,
   getRule,
+  offeredSuppliersOf,
   suppliersOf,
 } from './ruleRegistry';
 
@@ -168,7 +169,7 @@ function reportedFactFindings(judging: Judging, rule: MediaRule): ReadinessFindi
 function supplyFindings(judging: Judging, rule: MediaRule): ReadinessFinding[] {
   const { list, hasActive } = judging;
   const suppliers = suppliersOf(rule, list.contentType);
-  const offered = suppliers.filter((type) => isOfferedProviderType(scope, type));
+  const offered = offeredSuppliersOf(rule, list.contentType, scope);
   // A catalog rule depends on the source alone, whose absence the no-library finding says once.
   if (rule.reads === 'catalog' || offered.some(hasActive)) return [];
   return [
