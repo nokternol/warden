@@ -53,7 +53,6 @@ export function createAutomationProcedures(
     }),
 
     delete: api.automations.delete.handler(async ({ input }) => {
-      automationScheduler.unschedule(input.id);
       await automationService.delete(input.id);
       return null;
     }),
