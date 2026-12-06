@@ -107,8 +107,8 @@ function ChipX() {
 //
 // Each rule renders under its descriptor's `group` heading, in the order the
 // headings first appear in `rules`. Rules with no group ('title', 'year') are
-// the universal controls rendered outside every section. The active tab hides
-// rules scoped to the other content type; shared rules show on both tabs.
+// the universal controls rendered outside every section. The active tab shows
+// only the rules an active provider supplies for its content type.
 
 interface ScopedRule {
   rule: MediaRuleDescriptor;
@@ -117,9 +117,14 @@ interface ScopedRule {
 
 type RuleSection = [heading: string, entries: ScopedRule[]];
 
-function tabShows(scope: ContentScope, activeTab: MediaFilterBarProps['activeTab']): boolean {
-  if (activeTab === undefined || scope === 'shared') return true;
-  return activeTab === (scope === 'movie' ? 'movies' : 'series');
+/** Whether the tab on screen shows a control for the rule: an active provider supplies it for the
+ *  tab's content type (any content type when no tab is given). */
+function suppliedOnTab(
+  rule: MediaRuleDescriptor,
+  activeTab: MediaFilterBarProps['activeTab']
+): boolean {
+  if (activeTab === undefined) return rule.suppliedFor.length > 0;
+  return rule.suppliedFor.includes(activeTab === 'movies' ? 'movie' : 'series');
 }
 
 function sectionsOf(
@@ -129,7 +134,7 @@ function sectionsOf(
   const sections = new Map<string, ScopedRule[]>();
   for (const rule of rules) {
     const scope = scopeOf(rule);
-    if (!rule.group || !tabShows(scope, activeTab)) continue;
+    if (!rule.group || !suppliedOnTab(rule, activeTab)) continue;
     if (!sections.has(rule.group)) sections.set(rule.group, []);
     sections.get(rule.group)!.push({ rule, scope });
   }
@@ -445,8 +450,9 @@ export function MediaFilterBar({
   const globalMin = dataMin ?? 1888;
   const globalMax = dataMax ?? new Date().getFullYear();
 
-  const titleRule = rules.find((r) => r.key === 'title');
-  const yearRule = rules.find((r) => r.key === 'year');
+  const shownRules = rules.filter((r) => suppliedOnTab(r, activeTab));
+  const titleRule = shownRules.find((r) => r.key === 'title');
+  const yearRule = shownRules.find((r) => r.key === 'year');
 
   const sections = useMemo(() => sectionsOf(rules, activeTab), [rules, activeTab]);
 

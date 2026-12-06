@@ -8,10 +8,10 @@ import type { MediaFilterBarProps } from '../index';
 
 // ─── Fixtures ─────────────────────────────────────────────────────────────────
 
-// Mirrors MEDIA_RULES (server/modules/media/ruleRegistry.ts). `rulesFor()` filters
-// it the same way GET /api/rules provider-gates its projection.
-/** A descriptor plus the providers that produce it — only so `rulesFor` can
- *  gate the fixture the way `/api/rules` gates the registry. Never on the wire. */
+// Mirrors MEDIA_RULES (server/modules/media/ruleRegistry.ts). `rulesFor()` serves
+// every rule, naming it supplied the way GET /api/rules does for the configured types.
+/** A descriptor plus the providers that produce it — only so `rulesFor` can say
+ *  which content types the fixture is supplied for. Never on the wire. */
 type GatedRule = MediaRuleDescriptor & { providers: readonly string[] };
 
 const ALL_RULES: GatedRule[] = [
@@ -479,9 +479,10 @@ const ALL_RULES: GatedRule[] = [
 ];
 
 function rulesFor(configuredTypes: Set<string>): MediaRuleDescriptor[] {
-  return ALL_RULES.filter((rule) => rule.providers.some((sp) => configuredTypes.has(sp))).map(
-    ({ providers: _providers, ...descriptor }) => descriptor
-  );
+  return ALL_RULES.map(({ providers, ...descriptor }) => ({
+    ...descriptor,
+    suppliedFor: providers.some((sp) => configuredTypes.has(sp)) ? descriptor.contentTypes : [],
+  }));
 }
 
 const DEFAULT_VALUES: FilterState = {
@@ -693,6 +694,30 @@ describe('MediaFilterBar — provider gating', () => {
     );
     await addFilter(user, 'Labels');
     expect(screen.getByRole('button', { name: 'Labels' })).toBeInTheDocument();
+  });
+});
+
+describe('MediaFilterBar — supplied rules', () => {
+  it('shows a control only for rules supplied for the tab on screen', async () => {
+    const watched = ALL_RULES.find((r) => r.key === 'watched')!;
+    const hasFile = ALL_RULES.find((r) => r.key === 'hasFile')!;
+    const rules: MediaRuleDescriptor[] = [
+      { ...watched, suppliedFor: ['series'] },
+      { ...hasFile, suppliedFor: ['movie', 'series'] },
+    ];
+    const user = setupUser();
+    const { rerender } = render(
+      <MediaFilterBar {...makeProps({ rules, activeTab: 'movies', lookups: EMPTY_LOOKUPS })} />
+    );
+
+    await user.click(screen.getByRole('button', { name: /add filter/i }));
+    expect(screen.queryByRole('option', { name: 'Watched' })).not.toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /has file/i })).toBeInTheDocument();
+
+    rerender(
+      <MediaFilterBar {...makeProps({ rules, activeTab: 'series', lookups: EMPTY_LOOKUPS })} />
+    );
+    expect(screen.getByRole('option', { name: 'Watched' })).toBeInTheDocument();
   });
 });
 
