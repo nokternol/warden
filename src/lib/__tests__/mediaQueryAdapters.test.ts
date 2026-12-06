@@ -9,6 +9,7 @@ describe('toFilters', () => {
       key,
       label: key,
       contentTypes: ['movie'],
+      suppliedFor: ['movie'],
       dataType: instanceScoped ? 'instance-ids' : 'boolean',
       ...(instanceScoped ? { instanceScoped } : {}),
     }) as MediaRuleDescriptor;

@@ -1,4 +1,3 @@
-import type { ContentType } from '@contract/schemas';
 import { isOfferedProviderType, isOfferedRule } from '@contract/scope';
 import { api } from '@server/kernel/api';
 import type { KernelCradle } from '@server/kernel/container';
@@ -18,23 +17,22 @@ export function createRulesProcedures(
 ) {
   const { libraryCache, scope } = cradle;
 
-  async function gatedDescriptors(contentType?: ContentType): Promise<MediaRuleDescriptor[]> {
+  async function servedDescriptors(): Promise<MediaRuleDescriptor[]> {
     const activeTypes = new Set((await libraryCache.read()).providers.map((p) => p.type));
-    // A live supplier of what the rule reads is active, and of a type that is offered.
-    const hasLiveSupplier = (rule: MediaRule) =>
-      suppliersOf(rule, contentType).some(
-        (type) => activeTypes.has(type) && isOfferedProviderType(scope, type)
+    // The content types a live supplier of what the rule reads serves: active, and of an offered type.
+    const suppliedFor = (rule: MediaRule) =>
+      rule.contentTypes.filter((c) =>
+        suppliersOf(rule, c).some(
+          (type) => activeTypes.has(type) && isOfferedProviderType(scope, type)
+        )
       );
 
-    return RULES.filter(
-      (rule) => contentType === undefined || rule.contentTypes.includes(contentType)
-    )
-      .filter((rule) => isOfferedRule(scope, rule.key))
-      .filter(hasLiveSupplier)
-      .flatMap((rule) => toDescriptor(rule) ?? []);
+    return RULES.filter((rule) => isOfferedRule(scope, rule.key)).flatMap(
+      (rule) => toDescriptor(rule, suppliedFor(rule)) ?? []
+    );
   }
 
   return {
-    rules: api.media.rules.handler(async ({ input }) => gatedDescriptors(input.contentType)),
+    rules: api.media.rules.handler(async () => servedDescriptors()),
   };
 }

@@ -964,6 +964,21 @@ Earlier entries in this ledger use the names that were current when they healed 
 
 ## Open
 
+### The Media page — its own copy of the owner's choice (recorded 2026-12-06, MVP slice C14)
+
+- **Departure:** north-star belief 8 says "Two ways of answering one question is a defect, however well
+  each works", and system design §7 says "filters and sort in the address bar … nothing duplicated
+  between them" and "Save saves the filters behind the results on screen". The Media page holds a React
+  copy of its filters, sort and tab, read from the address bar once
+  ([`src/hooks/useMediaFilters.ts`](ref:path:src/hooks/useMediaFilters.ts),
+  [`src/pages/media/index.page.tsx`](ref:path:src/pages/media/index.page.tsx)), plus a delayed copy of
+  the title for browsing. Save sends the live copy while the results show the delayed one; "is anything
+  filtered" has two answers (any content type for Save, this tab for the badge); a change to the
+  address bar while the page is open is ignored; the sort vocabulary and the filter value types are
+  declared again on the client.
+- **Heals by:** MVP slice C14 (#249): the address bar as the only holder, one filter list per content
+  type read by results and Save, the contract's sort and filter vocabulary.
+
 ### A large-share warning only on the Automations page (recorded 2026-12-06, MVP slice C13)
 
 - **Departure:** north-star belief 7 says Warden "warns well before the schedule reaches it when one

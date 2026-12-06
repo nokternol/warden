@@ -46,7 +46,7 @@ interface Lookups {
 }
 
 export interface MediaFilterBarProps {
-  /** Provider- and content-type-gated rule descriptors from `useMediaRules()` — the single source of what controls exist. */
+  /** Every offered rule's descriptor from `useMediaRules()` — the single source of what controls exist. */
   rules: MediaRuleDescriptor[];
   values: FilterState;
   onRuleChange: (scope: ContentScope, key: string, value: FilterValue | undefined) => void;

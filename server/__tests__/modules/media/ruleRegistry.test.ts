@@ -793,7 +793,7 @@ describe('MSW media.rules mock', () => {
 describe('toDescriptor', () => {
   it('describes every rule that has a control — only certification, with no lookup, has none', () => {
     const undescribed = (MEDIA_RULES as readonly MediaRule[])
-      .filter((rule) => toDescriptor(rule) === undefined)
+      .filter((rule) => toDescriptor(rule, []) === undefined)
       .map((rule) => rule.key);
     expect(undescribed).toEqual(['certification']);
   });

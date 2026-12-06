@@ -44,13 +44,56 @@ describe('GET /api/rules', () => {
     await _resetDatabase();
   });
 
-  it('returns 200 with an empty array when no providers are configured', async () => {
-    const res = await supertest(app).get('/api/rules');
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual({ status: 'ok', data: [] });
+  it('serves the same rules whichever providers are connected, each naming the content types it is supplied for', async () => {
+    const served = async () =>
+      (await supertest(app).get('/api/rules')).body.data as Array<{
+        key: string;
+        contentTypes: string[];
+        suppliedFor: string[];
+      }>;
+    const shapeOf = (rules: Awaited<ReturnType<typeof served>>) =>
+      rules.map(({ key, contentTypes }) => ({ key, contentTypes }));
+    const suppliedFor = (rules: Awaited<ReturnType<typeof served>>, key: string) =>
+      rules.find((r) => r.key === key)?.suppliedFor;
+
+    await providerSettingsService.create({
+      type: MetadataProviderType.RADARR,
+      name: 'Test Radarr',
+      ...serviceAt('http://localhost:7878'),
+      apiKey: 'test-api-key',
+    });
+    const withRadarr = await served();
+    await providerSettingsService.create({
+      type: MetadataProviderType.SONARR,
+      name: 'Test Sonarr',
+      ...serviceAt('http://localhost:8989'),
+      apiKey: 'test-api-key',
+    });
+    const withBoth = await served();
+
+    expect(shapeOf(withBoth)).toEqual(shapeOf(withRadarr));
+    expect(suppliedFor(withRadarr, 'monitored')).toEqual(['movie']);
+    expect(suppliedFor(withBoth, 'monitored')).toEqual(['movie', 'series']);
+    expect(suppliedFor(withRadarr, 'seriesStatus')).toEqual([]);
   });
 
-  it('returns only rules gated by a configured, active provider', async () => {
+  const suppliedForOf = async (key: string) => {
+    const res = await supertest(app).get('/api/rules');
+    expect(res.status).toBe(200);
+    return (res.body.data as Array<{ key: string; suppliedFor: string[] }>).find(
+      (r) => r.key === key
+    )?.suppliedFor;
+  };
+
+  it('serves every offered rule, supplied for nothing, when no providers are configured', async () => {
+    const res = await supertest(app).get('/api/rules');
+    expect(res.status).toBe(200);
+    const rules = res.body.data as Array<{ key: string; suppliedFor: string[] }>;
+    expect(rules.map((r) => r.key)).toContain('title');
+    expect(rules.every((r) => r.suppliedFor.length === 0)).toBe(true);
+  });
+
+  it('names a content type as supplied while its source is configured and active', async () => {
     await providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Test Radarr',
@@ -58,17 +101,11 @@ describe('GET /api/rules', () => {
       apiKey: 'test-api-key',
     });
 
-    const res = await supertest(app).get('/api/rules');
-    expect(res.status).toBe(200);
-    const keys: string[] = res.body.data.map((f: { key: string }) => f.key);
-    // Radarr-sourced rule present
-    expect(keys).toContain('title');
-    expect(keys).toContain('tagIds');
-    // monitored is also Radarr-sourced now (movie+series rule) — present with only Radarr active
-    expect(keys).toContain('monitored');
+    expect(await suppliedForOf('title')).toEqual(['movie']);
+    expect(await suppliedForOf('monitored')).toEqual(['movie']);
   });
 
-  it('excludes rules whose only provider is configured but inactive', async () => {
+  it('names no content type for a rule whose only provider is configured but inactive', async () => {
     await providerSettingsService.create({
       type: MetadataProviderType.SONARR,
       name: 'Inactive Sonarr',
@@ -77,13 +114,11 @@ describe('GET /api/rules', () => {
       isActive: false,
     });
 
-    const res = await supertest(app).get('/api/rules');
-    const keys: string[] = res.body.data.map((f: { key: string }) => f.key);
-    expect(keys).not.toContain('monitored');
+    expect(await suppliedForOf('seriesStatus')).toEqual([]);
   });
 
-  it('serves no rule whose only configured suppliers are types that are not offered', async () => {
-    // A TMDB row can exist from before TMDB was deferred; it produces nothing offered.
+  it('names no content type for a rule whose only configured suppliers are types that are not offered', async () => {
+    // A TMDB row can exist from before TMDB was deferred; it supplies nothing offered.
     await providerSettingsService.create({
       type: MetadataProviderType.TMDB,
       name: 'Legacy TMDB',
@@ -91,87 +126,27 @@ describe('GET /api/rules', () => {
     });
 
     const res = await supertest(app).get('/api/rules');
-    expect(res.status).toBe(200);
-    expect(res.body.data.map((r: { key: string }) => r.key)).toEqual([]);
+    const rules = res.body.data as Array<{ suppliedFor: string[] }>;
+    expect(rules.every((r) => r.suppliedFor.length === 0)).toBe(true);
   });
 
-  it('offers a rule only while a supplier of what it reads is active and offered', async () => {
-    const keysWith = async (type: MetadataProviderType) => {
+  it('names a content type only while a supplier of what the rule reads is active and offered', async () => {
+    const suppliedWith = async (type: MetadataProviderType, key: string) => {
       const created = await providerSettingsService.create({
         type,
         name: `Test ${type}`,
         ...serviceAt('http://localhost:1234/api'),
         apiKey: 'test-api-key',
       });
-      const res = await supertest(app).get('/api/rules');
+      const supplied = await suppliedForOf(key);
       await providerSettingsService.delete(created.id);
-      return res.body.data.map((r: { key: string }) => r.key) as string[];
+      return supplied;
     };
 
-    const withPlex = await keysWith(MetadataProviderType.PLEX);
-    expect(withPlex).toContain('studio');
-    expect(withPlex).not.toContain('title');
-    expect(withPlex).not.toContain('year');
-    expect(withPlex).not.toContain('hasFile');
-
-    const withSonarr = await keysWith(MetadataProviderType.SONARR);
-    expect(withSonarr).toContain('year');
-    expect(withSonarr).not.toContain('studio');
-  });
-
-  it('returns only movie-compatible fields when contentType=movie', async () => {
-    await providerSettingsService.create({
-      type: MetadataProviderType.RADARR,
-      name: 'Test Radarr',
-      ...serviceAt('http://localhost:7878'),
-      apiKey: 'test-api-key',
-    });
-    await providerSettingsService.create({
-      type: MetadataProviderType.SONARR,
-      name: 'Test Sonarr',
-      ...serviceAt('http://localhost:8989'),
-      apiKey: 'test-api-key',
-    });
-
-    const res = await supertest(app).get('/api/rules?contentType=movie');
-    expect(res.status).toBe(200);
-    const keys: string[] = res.body.data.map((f: { key: string }) => f.key);
-    // shared fields present
-    expect(keys).toContain('title');
-    expect(keys).toContain('hasFile');
-    // movie-only present
-    expect(keys).toContain('imdbRating');
-    // monitored now applies to movies too (bug fix — NormalizedMovie.monitored is populated)
-    expect(keys).toContain('monitored');
-    // series-only absent
-    expect(keys).not.toContain('seriesStatus');
-  });
-
-  it('returns only series-compatible fields when contentType=series', async () => {
-    await providerSettingsService.create({
-      type: MetadataProviderType.RADARR,
-      name: 'Test Radarr',
-      ...serviceAt('http://localhost:7878'),
-      apiKey: 'test-api-key',
-    });
-    await providerSettingsService.create({
-      type: MetadataProviderType.SONARR,
-      name: 'Test Sonarr',
-      ...serviceAt('http://localhost:8989'),
-      apiKey: 'test-api-key',
-    });
-
-    const res = await supertest(app).get('/api/rules?contentType=series');
-    expect(res.status).toBe(200);
-    const keys: string[] = res.body.data.map((f: { key: string }) => f.key);
-    // shared fields present
-    expect(keys).toContain('title');
-    expect(keys).toContain('hasFile');
-    // series-only present
-    expect(keys).toContain('monitored');
-    expect(keys).toContain('seriesStatus');
-    // movie-only absent
-    expect(keys).not.toContain('imdbRating');
+    expect(await suppliedWith(MetadataProviderType.PLEX, 'studio')).toEqual(['movie']);
+    expect(await suppliedWith(MetadataProviderType.PLEX, 'year')).toEqual([]);
+    expect(await suppliedWith(MetadataProviderType.SONARR, 'year')).toEqual(['series']);
+    expect(await suppliedWith(MetadataProviderType.SONARR, 'studio')).toEqual([]);
   });
 
   it('each rule has a key, label, data type and content types', async () => {
@@ -182,7 +157,7 @@ describe('GET /api/rules', () => {
       apiKey: 'test-api-key',
     });
 
-    const res = await supertest(app).get('/api/rules?contentType=movie');
+    const res = await supertest(app).get('/api/rules');
     expect(res.status).toBe(200);
     for (const field of res.body.data) {
       expect(field.key).toBeTruthy();
@@ -194,15 +169,8 @@ describe('GET /api/rules', () => {
     }
   });
 
-  it('returns 400 for invalid contentType', async () => {
-    const res = await supertest(app).get('/api/rules?contentType=invalid');
-    expect(res.status).toBe(400);
-    expect(res.body.error.type).toBe('VALIDATION_ERROR');
-  });
-
   it('reflects a provider created between two requests — cache invalidates on provider:changed', async () => {
-    const before = await supertest(app).get('/api/rules');
-    expect(before.body.data.map((f: { key: string }) => f.key)).not.toContain('monitored');
+    expect(await suppliedForOf('monitored')).toEqual([]);
 
     await providerSettingsService.create({
       type: MetadataProviderType.SONARR,
@@ -211,8 +179,7 @@ describe('GET /api/rules', () => {
       apiKey: 'test-api-key',
     });
 
-    const after = await supertest(app).get('/api/rules');
-    expect(after.body.data.map((f: { key: string }) => f.key)).toContain('monitored');
+    expect(await suppliedForOf('monitored')).toEqual(['series']);
   });
 
   describe('rule presentation', () => {
@@ -277,6 +244,7 @@ describe('GET /api/rules', () => {
         'key',
         'label',
         'contentTypes',
+        'suppliedFor',
         'dataType',
         'instanceScoped',
         'valueLabels',

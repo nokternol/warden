@@ -70,13 +70,16 @@ export interface MediaRule<
 export type { MediaRuleDescriptor };
 
 /**
- * A rule as the client sees it, or `undefined` when the rule has no control to
+ * A rule as the client sees it, with the content types it is supplied for, or `undefined` when the rule has no control to
  * offer (a multi-value rule naming no lookup, a number rule with no options).
  * Projects through the contract's `MediaRuleDescriptorSchema`, an allowlist that
  * drops every engine concern: the predicate and what it reads.
  */
-export function toDescriptor(rule: MediaRule): MediaRuleDescriptor | undefined {
-  const described = MediaRuleDescriptorSchema.safeParse(rule);
+export function toDescriptor(
+  rule: MediaRule,
+  suppliedFor: readonly ContentType[]
+): MediaRuleDescriptor | undefined {
+  const described = MediaRuleDescriptorSchema.safeParse({ ...rule, suppliedFor });
   return described.success ? described.data : undefined;
 }
 

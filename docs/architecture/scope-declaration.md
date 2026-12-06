@@ -41,8 +41,10 @@ the default of an injectable `scope` parameter. The client has no cradle, so it 
   connection is attempted. A row of a deferred type stored earlier still lists, but nothing in the API
   creates one.
 - **Rules.** [`media.rules.procedures.ts`](ref:path:server/modules/media/media.rules.procedures.ts)
-  serves a rule only if the declaration does not defer it *and* it has a *live supplier*: one of its
-  suppliers (`suppliersOf`, derived from what the rule reads) is active, as the library cache holds
+  serves every rule the declaration does not defer, whatever providers are connected, so the rules a
+  client reads (and the Media page's parameter names built from them) do not change when a provider is
+  added. Each names its `suppliedFor`: the content types for which it has a *live supplier*, one of its
+  suppliers (`suppliersOf`, derived from what the rule reads) that is active, as the library cache holds
   them, and of an offered type. A deferred type is never a supplier.
 - **Tasks.** `GET /api/providers/tasks` leaves out deferred tasks. That projection is the only source
   the provider card's task toggles and the automation builder read. A deferred task is also refused on
@@ -66,8 +68,7 @@ the default of an injectable `scope` parameter. The client has no cradle, so it 
   while `mediaRatingsPanel` is offered. While it is deferred, cards get no click handler, so
   [`MediaCard`](ref:path:src/components/MediaCard/index.tsx) renders them non-interactive.
 
-The `rules` list decides: a listed rule is not served, and removing its entry serves it once it has a
-live supplier. [`ruleScope.test.ts`](ref:path:server/__tests__/modules/media/ruleScope.test.ts) keeps
+The `rules` list decides: a listed rule is not served, and removing its entry serves it. [`ruleScope.test.ts`](ref:path:server/__tests__/modules/media/ruleScope.test.ts) keeps
 the list complete, equal to exactly the set of rules with no control or no offered supplier
 (`suppliersOf`), so it is a checked inventory too: un-deferring TMDB fails that test until
 `productionStatus` is removed from the list.

@@ -19,19 +19,21 @@ const EMPTY_FILTER_STATE: FilterState = {
   seriesSort: 'title_asc',
 };
 
-// Mirrors GET /api/rules' provider-gated MediaRuleDescriptor projection
+// Mirrors GET /api/rules' MediaRuleDescriptor projection
 // for a RADARR + SONARR + TAUTULLI library.
 const FIXTURE_RULES: MediaRuleDescriptor[] = [
   {
     key: 'title',
     label: 'Title',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'string',
   },
   {
     key: 'year',
     label: 'Year',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'range',
   },
   {
@@ -39,6 +41,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Watched',
     group: 'Play History',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'boolean',
     valueLabels: { true: 'Watched', false: 'Unwatched' },
   },
@@ -47,6 +50,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Added (days ago)',
     group: 'Library',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'range',
   },
   {
@@ -54,6 +58,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Size on disk (GB)',
     group: 'Library',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'range',
   },
   {
@@ -61,6 +66,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Has file',
     group: 'Library',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'boolean',
     valueLabels: { true: 'Downloaded', false: 'Missing' },
   },
@@ -69,6 +75,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Tags',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'instance-ids',
     lookup: 'tags',
   },
@@ -77,6 +84,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Quality profile',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'instance-ids',
     lookup: 'qualityProfiles',
   },
@@ -85,6 +93,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Genres',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'csv-strings',
     lookup: 'genres',
   },
@@ -93,6 +102,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'IMDB rating',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'range',
   },
   {
@@ -100,6 +110,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Monitored',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'boolean',
     valueLabels: { true: 'Monitored', false: 'Unmonitored' },
   },
@@ -108,6 +119,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Series status',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'string',
     options: [
       { value: 'continuing', label: 'Continuing' },
@@ -120,6 +132,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Tags',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'instance-ids',
     lookup: 'tags',
   },
@@ -128,6 +141,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Quality profile',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'instance-ids',
     lookup: 'qualityProfiles',
   },
@@ -136,6 +150,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Genres',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'csv-strings',
     lookup: 'genres',
   },
@@ -144,6 +159,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Series type',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'string',
     options: [
       { value: 'standard', label: 'Standard' },
@@ -157,6 +173,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Network',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'csv-strings',
     lookup: 'networks',
   },
@@ -165,6 +182,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Community rating',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'range',
   },
   {
@@ -172,6 +190,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Ended',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'boolean',
     valueLabels: { true: 'Finished', false: 'Running' },
   },
@@ -180,6 +199,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Last aired (days ago)',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'range',
   },
   {
@@ -187,6 +207,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Episode completion (%)',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'range',
   },
   {
@@ -194,6 +215,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Last watched (days ago)',
     group: 'Play History',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'range',
   },
 ];

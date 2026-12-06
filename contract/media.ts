@@ -160,6 +160,9 @@ const ruleDescriptorBase = {
   key: z.string(),
   label: z.string(),
   contentTypes: z.array(ContentTypeSchema).readonly(),
+  /** The content types an active, offered provider supplies what the rule reads for; a rule
+   *  is served whether or not anything supplies it, so this may be empty. */
+  suppliedFor: z.array(ContentTypeSchema).readonly(),
   /** True for rules whose values are a provider-defined id space (quality profiles, tags) —
    *  the client must qualify these per instance when more than one is active. */
   instanceScoped: z.boolean().optional(),
@@ -229,10 +232,9 @@ const lookup = (path: string) =>
   base.route({ method: 'GET', path: `/api/media/${path}` }).output(z.array(z.string()));
 
 export const media = {
-  /** The rules a configured, active provider can produce, optionally for one content type. */
+  /** Every offered rule, whatever is connected, each naming the content types it is supplied for. */
   rules: base
     .route({ method: 'GET', path: '/api/rules' })
-    .input(z.object({ contentType: ContentTypeSchema.optional() }))
     .output(z.array(MediaRuleDescriptorSchema)),
 
   /** Browse, per content type: `GET /api/media/{movie|series}`. Movies group by TMDB id, series by TVDB id. */

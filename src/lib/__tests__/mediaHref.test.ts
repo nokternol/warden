@@ -3,8 +3,20 @@ import type { MediaRuleDescriptor } from '@contract/media';
 import { describe, expect, it } from 'vitest';
 
 const RULES: MediaRuleDescriptor[] = [
-  { key: 'year', label: 'Year', dataType: 'range', contentTypes: ['movie', 'series'] },
-  { key: 'watched', label: 'W', dataType: 'boolean', contentTypes: ['movie'] },
+  {
+    key: 'year',
+    label: 'Year',
+    dataType: 'range',
+    contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
+  },
+  {
+    key: 'watched',
+    label: 'W',
+    dataType: 'boolean',
+    contentTypes: ['movie'],
+    suppliedFor: ['movie'],
+  },
   {
     key: 'tagIds',
     label: 'Tags',
@@ -12,6 +24,7 @@ const RULES: MediaRuleDescriptor[] = [
     lookup: 'tags',
     instanceScoped: true,
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
   },
   {
     key: 'tagIds',
@@ -20,6 +33,7 @@ const RULES: MediaRuleDescriptor[] = [
     lookup: 'tags',
     instanceScoped: true,
     contentTypes: ['series'],
+    suppliedFor: ['series'],
   },
 ];
 
