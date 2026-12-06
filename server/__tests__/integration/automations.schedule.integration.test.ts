@@ -96,4 +96,13 @@ describe('automation routes and the schedule', () => {
     expect(res.status).toBe(403);
     expect(schedule.onSchedule.get(job.id)).toBe('0 * * * *');
   });
+
+  it('a refused disable of a system automation leaves its schedule running', async () => {
+    const job = await scheduledSystemJob();
+
+    const res = await client.patch(`/api/automations/${job.id}/status`, { status: 'disabled' });
+
+    expect(res.status).toBe(403);
+    expect(schedule.onSchedule.get(job.id)).toBe('0 * * * *');
+  });
 });
