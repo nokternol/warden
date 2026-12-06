@@ -638,5 +638,11 @@ describe('AutomationService', () => {
 
       expect(schedule.onSchedule.get(automation.id)).toBe('0 3 * * *');
     });
+
+    it('an automation refused at save is never put on the schedule', async () => {
+      await expect(saveAutomation('not a cron')).rejects.toThrow('Invalid cron expression');
+
+      expect(schedule.onSchedule.size).toBe(0);
+    });
   });
 });
