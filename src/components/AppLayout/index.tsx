@@ -9,12 +9,15 @@ export interface ScrollArea {
   element(): HTMLElement | null;
   /** Everything it scrolls: the top bar and the page's content. */
   content(): HTMLElement | null;
+  /** Where the owner's view of the content begins on screen, in px: below a pinned top bar. */
+  visibleTop(): number;
 }
 
 /** Outside an AppLayout, the browser window scrolls the whole document. */
 const windowScrollArea: ScrollArea = {
   element: () => (typeof document === 'undefined' ? null : document.documentElement),
   content: () => (typeof document === 'undefined' ? null : document.body),
+  visibleTop: () => 0,
 };
 
 export const ScrollAreaContext = createContext<ScrollArea>(windowScrollArea);
@@ -34,9 +37,16 @@ export default function AppLayout({
 }: AppLayoutProps) {
   const mainRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const topBarSlotRef = useRef<HTMLDivElement>(null);
   const [scrollArea] = useState<ScrollArea>(() => ({
     element: () => mainRef.current,
     content: () => contentRef.current,
+    visibleTop: () => {
+      const areaTop = mainRef.current?.getBoundingClientRect().top ?? 0;
+      const topBar = topBarSlotRef.current?.firstElementChild;
+      // A top bar scrolled away ends above the area; a pinned one covers its top.
+      return Math.max(areaTop, topBar?.getBoundingClientRect().bottom ?? areaTop);
+    },
   }));
 
   return (
@@ -55,7 +65,11 @@ export default function AppLayout({
         {/* Main Content */}
         <main ref={mainRef} id="main-content" tabIndex={-1} className={styles.mainContent}>
           <div ref={contentRef} className={styles.content}>
-            {topBar}
+            {topBar && (
+              <div ref={topBarSlotRef} className={styles.topBarSlot}>
+                {topBar}
+              </div>
+            )}
             {children}
           </div>
         </main>

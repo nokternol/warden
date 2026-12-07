@@ -16,3 +16,8 @@
 .content {
   @apply flex grow shrink-0 flex-col;
 }
+
+/* Draws no box, so the top bar is laid out in the content box and a sticky one stays pinned. */
+.topBarSlot {
+  display: contents;
+}

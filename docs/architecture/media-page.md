@@ -106,7 +106,7 @@ together when the filters or sort change or the page goes.
   from an older one are ignored.
 - A hidden tab's grid draws nothing and reports nothing, so its list loads only its first page. The
   grid is the only owner of the shared scroll: switching to a tab, or a new request while the list's
-  first row is above the screen, opens at the page top.
+  first row is above the owner's view (under the pinned top bar), opens at the page top.
 
 Convention: only the sight window decides what the owner is about to see; no grid, list or image
 watches its own visibility. Posters still do (`MediaPoster`'s own watcher and dwell timer): a

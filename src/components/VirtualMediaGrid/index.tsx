@@ -129,8 +129,8 @@ export function VirtualMediaGrid<T>({
   }, [shown, report]);
 
   // The grid alone decides where the shared scroll area stands. When the list is shown, or its
-  // request changes while its first row is above the screen, it opens at the page top: filters and
-  // toolbar in view. Its rows mount only after that, so they never report a range from before.
+  // request changes while its first row is above the owner's view (under a pinned top bar), it opens
+  // at the page top: filters and toolbar in view. Its rows mount only after that, so they never report a range from before.
   const scrollArea = useContext(ScrollAreaContext);
   const [openedFor, setOpenedFor] = useState<string | null>(null);
   const opened = shown && openedFor === requestKey;
@@ -144,9 +144,7 @@ export function VirtualMediaGrid<T>({
     const area = scrollArea.element();
     const grid = measureRef.current;
     const firstRowAbove =
-      area !== null &&
-      grid !== null &&
-      grid.getBoundingClientRect().top < area.getBoundingClientRect().top;
+      grid !== null && grid.getBoundingClientRect().top < scrollArea.visibleTop();
     if (area && (openedFor === null ? area.scrollTop !== 0 : firstRowAbove)) area.scrollTop = 0;
     setOpenedFor(requestKey);
   }, [shown, requestKey, openedFor, scrollArea]);

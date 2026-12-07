@@ -206,6 +206,27 @@ describe('VirtualMediaGrid', () => {
     expect(reports.at(-1)?.first).toBe((topRow - 1) * columns);
   });
 
+  it('a new request opens at the page top when the first row is under the pinned top bar', () => {
+    const props = { total: 2000, at: loadedUpTo(48), shown: true, report: () => {}, renderItem };
+    const layout = (requestKey: string) => (
+      <AppLayout topBar={<div data-testid="top-bar" />}>
+        <VirtualMediaGrid {...props} requestKey={requestKey} />
+      </AppLayout>
+    );
+    const { container, rerender } = render(layout('movie|[]|title'));
+    const area = screen.getByRole('main');
+    const grid = container.querySelector('[data-testid="grid-length"]')?.parentElement
+      ?.parentElement as HTMLElement;
+    screen.getByTestId('top-bar').getBoundingClientRect = () =>
+      DOMRect.fromRect({ x: 0, y: 0, width: 1200, height: 56 });
+    placeBelowTheTop(grid, 530, area);
+    area.scrollTop = 500;
+
+    rerender(layout('movie|[]|year'));
+
+    expect(area.scrollTop).toBe(0);
+  });
+
   it('switching to a tab opens it at the page top', () => {
     const props = {
       total: 2000,
