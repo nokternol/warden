@@ -22,8 +22,14 @@ loading.
 The view also gives the tab (`tab`, `showTab`), so a tab named in a link shows, also when the URL
 changes while the page is open.
 
-A departure still open, recorded in the fracture ledger: the view keeps a delayed copy of the title
-for browsing.
+## Typed inputs hold a draft
+
+What the owner types into the title box is a draft, held by the filter bar
+([`MediaFilterBar`](ref:path:src/components/MediaFilterBar/index.tsx)), one per rule key and shared by
+the desktop and mobile inputs. It is written to the URL once typing pauses, so the URL, the results and
+Save never see a half-typed title, and are always the same list. The draft is forgotten once the view
+shows what it wrote. Short-lived UI state (a menu open, the selected card, card density) stays in the
+component that shows it.
 
 ## The server holds what can be chosen
 

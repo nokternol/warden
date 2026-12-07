@@ -2,10 +2,9 @@ import { type MediaChoice, mediaUrlFor, readMediaUrl } from '@app/lib/mediaUrl';
 import type { MediaRuleDescriptor } from '@contract/media';
 import type { ContentType, Filter, FilterValue } from '@contract/schemas';
 import { useRouter } from 'next/router';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useMediaRules } from './useMediaRules';
 
-const TITLE_DELAY_MS = 300;
 const NO_RULES: MediaRuleDescriptor[] = [];
 
 /** The filters of `filters` without `ruleKey`'s, plus `value` for it when given. */
@@ -49,22 +48,10 @@ export function useMediaView() {
     show({ filters: { [contentType]: [], [other]: otherOwn } as MediaChoice['filters'] });
   };
 
-  const title = choice.filters.movie.find((f) => f.ruleKey === 'title')?.value;
-  const [delayedTitle, setDelayedTitle] = useState(title);
-  useEffect(() => {
-    const timer = setTimeout(() => setDelayedTitle(title), TITLE_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [title]);
-
-  /** A content type's filters with the title as it stood once typing paused: what is browsed and saved. */
-  const delayedFiltersOf = (contentType: ContentType) =>
-    withFilter(choice.filters[contentType], 'title', delayedTitle);
-
   return {
     tab: choice.tab,
     showTab: (tab: ContentType) => show({ tab }),
     filtersOf: (contentType: ContentType) => choice.filters[contentType],
-    delayedFiltersOf,
     sortOf: (contentType: ContentType) => choice.sort[contentType],
     changeFilter,
     changeSort,

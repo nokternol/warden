@@ -83,6 +83,7 @@ describe('MediaPage — Save', () => {
   );
 
   it('saves the filters the results on screen were browsed with, even straight after a title is typed', async () => {
+    setRouterAddress({ hasFile: 'true' });
     const browsed: Filter[][] = [];
     server.use(
       mockProcedure(contract.media.browse.movie, ({ request }) => {

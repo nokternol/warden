@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import type { MediaRuleDescriptor } from '@contract/media';
 import type { ContentType, Filter, FilterValue } from '@contract/schemas';
-import { fireEvent, render, screen, setupUser, within } from '@tests/helpers/component';
+import { fireEvent, render, screen, setupUser, waitFor, within } from '@tests/helpers/component';
 import { describe, expect, it, vi } from 'vitest';
 import { MediaFilterBar } from '../index';
 import type { MediaFilterBarProps } from '../index';
@@ -1081,13 +1081,13 @@ describe('MediaFilterBar — title input', () => {
     expect(screen.getByRole('searchbox', { name: /filter by title/i })).toHaveValue('batman');
   });
 
-  it('calls onFilterChange on input change', () => {
+  it('calls onFilterChange on input change', async () => {
     const onFilterChange = vi.fn();
     render(<MediaFilterBar {...makeProps({ onFilterChange })} />);
     fireEvent.change(screen.getByRole('searchbox', { name: /filter by title/i }), {
       target: { value: 'matrix' },
     });
-    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('title'), 'matrix');
+    await waitFor(() => expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('title'), 'matrix'));
   });
 });
 

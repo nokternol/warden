@@ -141,4 +141,21 @@ describe('MediaPage — the address bar', () => {
       expect(movies.at(-1)?.filters).toContainEqual({ ruleKey: 'hasFile', value: 'true' })
     );
   });
+
+  it('searches by a title once typing pauses, not on every key', async () => {
+    setRouterAddress({}, '/media');
+    recordBrowses('movie');
+    recordBrowses('series');
+    const user = setupUser();
+    render(<MediaPage />, { wrapper: Wrapper });
+    const [title] = await screen.findAllByPlaceholderText('Filter by title…');
+
+    await user.type(title as HTMLElement, 'Heat');
+
+    await waitFor(() => expect(lastWrittenQuery()).toMatchObject({ title: 'Heat' }));
+    const titleWrites = routerWrites().filter(
+      (write) => typeof write === 'object' && write.query?.title !== undefined
+    );
+    expect(titleWrites).toHaveLength(1);
+  });
 });

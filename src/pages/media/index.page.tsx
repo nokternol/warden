@@ -576,9 +576,7 @@ export default function MediaPage() {
   const { rules = [], error: rulesError, refresh: refreshRules } = useMediaRules();
 
   const browseOf = (contentType: ContentType) =>
-    view.ready
-      ? { filters: view.delayedFiltersOf(contentType), sort: view.sortOf(contentType) }
-      : null;
+    view.ready ? { filters: view.filtersOf(contentType), sort: view.sortOf(contentType) } : null;
   const movies = useMovies(browseOf('movie'));
   const series = useSeries(browseOf('series'));
   const lookups = useMediaLookups();
@@ -694,7 +692,7 @@ export default function MediaPage() {
         open={saveDialogOpen}
         onClose={() => setSaveDialogOpen(false)}
         onSave={async (name) => {
-          await saveQuery(name, activeTab, view.delayedFiltersOf(activeTab));
+          await saveQuery(name, activeTab, view.filtersOf(activeTab));
           setSaved({ name, shown });
         }}
       />

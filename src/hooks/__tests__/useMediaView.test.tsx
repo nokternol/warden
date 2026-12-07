@@ -6,7 +6,7 @@ import { routerWrites, setRouterAddress } from '@tests/mocks/next/router';
 import { server } from '@tests/mocks/server';
 import React from 'react';
 import { SWRConfig } from 'swr';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { useMediaView } from '../useMediaView';
 
 const TITLE: MediaRuleDescriptor = {
@@ -52,10 +52,6 @@ const wrapper = ({ children }: { children: React.ReactNode }) =>
 beforeEach(() => {
   setRouterAddress({}, '/media');
   server.use(mockProcedure(contract.media.rules, () => RULES));
-});
-
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 async function renderReady() {
@@ -120,27 +116,6 @@ describe('useMediaView — changing filters', () => {
     const { result } = await renderReady();
     act(() => result.current.changeFilter(TITLE, 'batman'));
     expect(routerWrites().at(-1)).toMatchObject({ query: { title: 'batman', tab: 'series' } });
-  });
-});
-
-describe('useMediaView — the browsed title', () => {
-  it('browses a typed title only once typing has paused', async () => {
-    const { result } = await renderReady();
-    vi.useFakeTimers();
-    act(() => result.current.changeFilter(TITLE, 'batman'));
-    expect(result.current.delayedFiltersOf('movie')).toEqual([]);
-    act(() => vi.advanceTimersByTime(300));
-    expect(result.current.delayedFiltersOf('movie')).toEqual([
-      { ruleKey: 'title', value: 'batman' },
-    ]);
-  });
-
-  it('browses every other filter at once', async () => {
-    const { result } = await renderReady();
-    act(() => result.current.changeFilter(HAS_FILE, 'true'));
-    expect(result.current.delayedFiltersOf('movie')).toEqual([
-      { ruleKey: 'hasFile', value: 'true' },
-    ]);
   });
 });
 
