@@ -1,11 +1,12 @@
+import type { MediaSlice } from '@app/components/BrowseResults';
 import { useStoryFilters } from '@app/components/MediaFilterBar/storyFilters';
 import type { ManagedMovie } from '@app/hooks/useMovies';
 import type { ManagedSeries } from '@app/hooks/useSeries';
 import type { MediaRuleDescriptor } from '@contract/media';
+import type { ContentType } from '@contract/schemas';
 import type { Story } from '@ladle/react';
 import { useState } from 'react';
 import { MediaContent } from './index.page';
-import type { ActiveTab, MediaSlice } from './index.page';
 
 // ─── Fixture data ─────────────────────────────────────────────────────────────
 
@@ -274,13 +275,13 @@ const FIXTURE_MOVIES = [
 function Controlled({
   filtersOpen,
   onFiltersClose,
-  activeTab = 'movies',
+  activeTab = 'movie',
   movies = emptySlice<ManagedMovie>(),
 }: {
   movies?: MediaSlice<ManagedMovie>;
   filtersOpen: boolean;
   onFiltersClose: () => void;
-  activeTab?: ActiveTab;
+  activeTab?: ContentType;
 }) {
   const { filters, onFilterChange, clear, isActive } = useStoryFilters();
   const [sort, setSort] = useState({ movie: 'title_asc', series: 'title_asc' });

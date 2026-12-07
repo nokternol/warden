@@ -62,7 +62,7 @@ export interface MediaFilterBarProps {
    *  as it did before this existed. */
   sources?: Record<ContentType, MediaSourceDescriptor>;
   /** Scopes visible filter groups to the active tab. Omit to show all. */
-  activeTab?: 'movies' | 'series';
+  activeTab?: ContentType;
   /** Mobile bottom sheet open state */
   mobileOpen?: boolean;
   /** Callback to close the mobile bottom sheet */
@@ -122,7 +122,7 @@ function suppliedOnTab(
   activeTab: MediaFilterBarProps['activeTab']
 ): boolean {
   if (activeTab === undefined) return rule.suppliedFor.length > 0;
-  return rule.suppliedFor.includes(activeTab === 'movies' ? 'movie' : 'series');
+  return rule.suppliedFor.includes(activeTab);
 }
 
 function sectionsOf(

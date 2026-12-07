@@ -1,16 +1,13 @@
 import AppLayout from '@app/components/AppLayout';
-import AsOfLine from '@app/components/AsOfLine';
 import { LoadError } from '@app/components/AsyncBoundary';
-import EmptyState from '@app/components/EmptyState';
+import { BrowseResults, type MediaSlice } from '@app/components/BrowseResults';
 import MediaCard from '@app/components/MediaCard';
 import { MediaFilterBar } from '@app/components/MediaFilterBar';
 import RatingsPanel from '@app/components/RatingsPanel';
-import ReadinessNotice from '@app/components/ReadinessNotice';
 import { SaveQueryDialog } from '@app/components/SaveQueryDialog';
 import SidebarNav from '@app/components/SidebarNav';
 import { Tabs } from '@app/components/Tabs';
 import TopBar from '@app/components/TopBar';
-import { VirtualMediaGrid } from '@app/components/VirtualMediaGrid';
 import type { CardDensity } from '@app/hooks/useCardDensity';
 import { useCardDensity } from '@app/hooks/useCardDensity';
 import { useMediaLookups } from '@app/hooks/useMediaLookups';
@@ -27,25 +24,14 @@ import type { ManagedSeries } from '@app/hooks/useSeries';
 import { useSeries } from '@app/hooks/useSeries';
 import { cn } from '@app/lib/utils/cn';
 import { guardPage } from '@app/lib/utils/guardPage';
-import type { MediaRuleDescriptor, RefreshRecord } from '@contract/media';
+import type { MediaRuleDescriptor } from '@contract/media';
 import type { ProviderType } from '@contract/providers';
 import { type TitleRating, ratingsOf } from '@contract/ratings';
-import type { ReadinessFinding } from '@contract/readiness';
 import type { ContentType, Filter as FilterEntry, FilterValue } from '@contract/schemas';
 import { isOfferedSection, scope } from '@contract/scope';
-import {
-  ArrowDown,
-  ArrowUp,
-  ChevronDown,
-  Film,
-  Filter,
-  SearchX,
-  ServerOff,
-  Tv2,
-} from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, Filter } from 'lucide-react';
 import type { GetServerSideProps } from 'next';
-import { useRouter } from 'next/router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const RATINGS_PANEL_OFFERED = isOfferedSection(scope, 'mediaRatingsPanel');
 
@@ -270,7 +256,7 @@ function SortBar({
   sortValue: string;
   onSortChange: (v: string) => void;
   count: number;
-  tab: ActiveTab;
+  tab: ContentType;
   isLoading: boolean;
   failed: boolean;
   density: CardDensity;
@@ -350,7 +336,7 @@ function SortBar({
           ) : failed ? null : (
             <span className="text-xs text-text-muted tabular-nums">
               <span className="text-text-secondary font-medium">{count.toLocaleString()}</span>{' '}
-              {tab === 'movies' ? 'movies' : 'series'}
+              {tab === 'movie' ? 'movies' : 'series'}
             </span>
           )}
         </div>
@@ -365,50 +351,12 @@ function getPosterUrl(images?: { coverType: string; remoteUrl: string }[]): stri
   return images?.find((img) => img.coverType === 'poster')?.remoteUrl;
 }
 
-function useSentinel(onIntersect: () => void) {
-  const onIntersectRef = useRef(onIntersect);
-  useEffect(() => {
-    onIntersectRef.current = onIntersect;
-  }, [onIntersect]);
-  const observerRef = useRef<IntersectionObserver | null>(null);
-  return useCallback((el: HTMLDivElement | null) => {
-    observerRef.current?.disconnect();
-    observerRef.current = null;
-    if (!el) return;
-    observerRef.current = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) onIntersectRef.current();
-      },
-      { rootMargin: '200px' }
-    );
-    observerRef.current.observe(el);
-  }, []);
-}
-
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface SelectedMedia {
   title: string;
   year?: number;
   ratings: TitleRating[];
-}
-
-export type ActiveTab = 'movies' | 'series';
-
-export interface MediaSlice<T> {
-  items: T[];
-  totalCount: number;
-  yearRange: { min: number | null; max: number | null } | null;
-  isLoading: boolean;
-  isFetchingMore: boolean;
-  hasMore: boolean;
-  fetchMore: () => void;
-  error?: Error;
-  refresh?: () => unknown;
-  /** The refresh records of the copy the page answers from; undefined until it answers. */
-  records?: RefreshRecord[];
-  /** Why the filters may not select what they describe, from filter readiness. */
-  findings?: ReadinessFinding[];
 }
 
 interface Lookups {
@@ -441,7 +389,7 @@ export interface MediaContentProps {
   setMovieSort: (v: string) => void;
   setSeriesSort: (v: string) => void;
   // tab
-  activeTab: ActiveTab;
+  activeTab: ContentType;
   // save query
   onSaveQuery?: () => void;
   // mobile filter overlay
@@ -455,16 +403,6 @@ export interface MediaContentProps {
   // card density
   density: CardDensity;
   onDensityChange: (d: CardDensity) => void;
-}
-
-/** How current the page's titles are, once the first page has answered from some provider. */
-function PageAsOf({ records }: { records?: RefreshRecord[] }) {
-  if (!records || records.length === 0) return null;
-  return (
-    <div className="mb-4">
-      <AsOfLine records={records} />
-    </div>
-  );
 }
 
 // ─── MediaContent ─────────────────────────────────────────────────────────────
@@ -495,8 +433,6 @@ export function MediaContent({
   const providerLabel = (type: ProviderType) => descriptorFor(types, type)?.label ?? type;
   const [selected, setSelected] = useState<SelectedMedia | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const movieSentinelRef = useSentinel(movies.fetchMore);
-  const seriesSentinelRef = useSentinel(series.fetchMore);
 
   return (
     <>
@@ -517,168 +453,96 @@ export function MediaContent({
       />
 
       <SortBar
-        sortValue={activeTab === 'movies' ? movieSort : seriesSort}
-        onSortChange={activeTab === 'movies' ? setMovieSort : setSeriesSort}
-        count={activeTab === 'movies' ? movies.totalCount : series.totalCount}
+        sortValue={activeTab === 'movie' ? movieSort : seriesSort}
+        onSortChange={activeTab === 'movie' ? setMovieSort : setSeriesSort}
+        count={activeTab === 'movie' ? movies.totalCount : series.totalCount}
         tab={activeTab}
-        isLoading={activeTab === 'movies' ? movies.isLoading : series.isLoading}
-        failed={Boolean(activeTab === 'movies' ? movies.error : series.error)}
+        isLoading={activeTab === 'movie' ? movies.isLoading : series.isLoading}
+        failed={Boolean(activeTab === 'movie' ? movies.error : series.error)}
         density={density}
         onDensityChange={onDensityChange}
       />
 
       <div className="p-3 sm:p-6 space-y-6">
-        {/* Movies section — always in DOM for tests, hidden when tab is series */}
-        <section
-          role="tabpanel"
-          id="tabpanel-movies"
-          aria-labelledby="tab-movies"
-          tabIndex={activeTab === 'movies' ? 0 : undefined}
-          className={cn(activeTab !== 'movies' && 'hidden')}
-        >
-          <h2 className="sr-only">Movies</h2>
-          <PageAsOf records={movies.records} />
-          <ReadinessNotice findings={movies.findings ?? []} />
-          <VirtualMediaGrid
-            items={movies.items}
-            isLoading={movies.isLoading}
-            isFetchingMore={movies.isFetchingMore}
-            density={density}
-            renderItem={(movie: ManagedMovie) => (
-              <MediaCard
-                key={`movie-${movie.id}`}
-                id={`movie-${movie.id}`}
-                data-testid={`media-card-movie-${movie.id}`}
-                className={
-                  selectedId === `movie-${movie.id}` ? 'ring-2 ring-primary rounded-lg' : undefined
-                }
-                onClick={
-                  RATINGS_PANEL_OFFERED
-                    ? (id) => {
-                        setSelected({
-                          title: movie.title,
-                          year: movie.year,
-                          ratings: ratingsOf('movie', movie.ratings),
-                        });
-                        setSelectedId(id);
-                      }
-                    : undefined
-                }
-              >
-                <MediaCard.Poster src={getPosterUrl(movie.images)} alt={movie.title} />
-                <MediaCard.Content>
-                  <MediaCard.Title>{movie.title}</MediaCard.Title>
-                  <MediaCard.Year>{movie.year}</MediaCard.Year>
-                  <MediaCard.StatusBadge status={movie.hasFile ? 'downloaded' : 'missing'} />
-                </MediaCard.Content>
-              </MediaCard>
-            )}
-          />
-          {movies.hasMore && !movies.isFetchingMore && !movies.error && (
-            <div ref={movieSentinelRef} style={{ height: 1 }} />
+        <BrowseResults
+          contentType="movie"
+          results={movies}
+          shown={activeTab === 'movie'}
+          density={density}
+          source={sources?.movie}
+          sourceLabel={sources ? providerLabel(sources.movie.ownerType) : ''}
+          filtered={activeFilterCount > 0}
+          onClearFilters={clearAll}
+          renderItem={(movie: ManagedMovie) => (
+            <MediaCard
+              key={`movie-${movie.id}`}
+              id={`movie-${movie.id}`}
+              data-testid={`media-card-movie-${movie.id}`}
+              className={
+                selectedId === `movie-${movie.id}` ? 'ring-2 ring-primary rounded-lg' : undefined
+              }
+              onClick={
+                RATINGS_PANEL_OFFERED
+                  ? (id) => {
+                      setSelected({
+                        title: movie.title,
+                        year: movie.year,
+                        ratings: ratingsOf('movie', movie.ratings),
+                      });
+                      setSelectedId(id);
+                    }
+                  : undefined
+              }
+            >
+              <MediaCard.Poster src={getPosterUrl(movie.images)} alt={movie.title} />
+              <MediaCard.Content>
+                <MediaCard.Title>{movie.title}</MediaCard.Title>
+                <MediaCard.Year>{movie.year}</MediaCard.Year>
+                <MediaCard.StatusBadge status={movie.hasFile ? 'downloaded' : 'missing'} />
+              </MediaCard.Content>
+            </MediaCard>
           )}
-          {movies.error && <LoadError what="movies" onRetry={() => movies.refresh?.()} />}
-          {!movies.isLoading &&
-            !movies.error &&
-            movies.items.length === 0 &&
-            sources &&
-            (!sources.movie.configured ? (
-              <EmptyState
-                icon={<ServerOff size={28} strokeWidth={1.25} aria-hidden="true" />}
-                title={`No ${providerLabel(sources.movie.ownerType)} connection configured`}
-                description={`Add a ${providerLabel(sources.movie.ownerType)} provider to manage your movie library.`}
-                action={{ label: 'Go to Providers', href: '/settings' }}
-              />
-            ) : activeFilterCount > 0 ? (
-              <EmptyState
-                icon={<SearchX size={28} strokeWidth={1.25} aria-hidden="true" />}
-                title="No movies match your current filters"
-                action={{ label: 'Clear filters', onClick: clearAll }}
-              />
-            ) : (
-              <EmptyState
-                icon={<Film size={28} strokeWidth={1.25} aria-hidden="true" />}
-                title="Your movie library is empty"
-                description={`Movies synced from ${providerLabel(sources.movie.ownerType)} will appear here.`}
-              />
-            ))}
-        </section>
+        />
 
-        {/* Series section — always in DOM for tests, hidden when tab is movies */}
-        <section
-          role="tabpanel"
-          id="tabpanel-series"
-          aria-labelledby="tab-series"
-          tabIndex={activeTab === 'series' ? 0 : undefined}
-          className={cn(activeTab !== 'series' && 'hidden')}
-        >
-          <h2 className="sr-only">Series</h2>
-          <PageAsOf records={series.records} />
-          <ReadinessNotice findings={series.findings ?? []} />
-          <VirtualMediaGrid
-            items={series.items}
-            isLoading={series.isLoading}
-            isFetchingMore={series.isFetchingMore}
-            density={density}
-            renderItem={(item: ManagedSeries) => (
-              <MediaCard
-                key={`series-${item.id}`}
-                id={`series-${item.id}`}
-                data-testid={`media-card-series-${item.id}`}
-                className={
-                  selectedId === `series-${item.id}` ? 'ring-2 ring-primary rounded-lg' : undefined
-                }
-                onClick={
-                  RATINGS_PANEL_OFFERED
-                    ? (id) => {
-                        setSelected({
-                          title: item.title,
-                          year: item.year,
-                          ratings: ratingsOf('series', item.ratings),
-                        });
-                        setSelectedId(id);
-                      }
-                    : undefined
-                }
-              >
-                <MediaCard.Poster src={getPosterUrl(item.images)} alt={item.title} />
-                <MediaCard.Content>
-                  <MediaCard.Title>{item.title}</MediaCard.Title>
-                  <MediaCard.Year>{item.year}</MediaCard.Year>
-                  <MediaCard.StatusBadge status={item.monitored ? 'monitored' : undefined} />
-                </MediaCard.Content>
-              </MediaCard>
-            )}
-          />
-          {series.hasMore && !series.isFetchingMore && !series.error && (
-            <div ref={seriesSentinelRef} style={{ height: 1 }} />
+        <BrowseResults
+          contentType="series"
+          results={series}
+          shown={activeTab === 'series'}
+          density={density}
+          source={sources?.series}
+          sourceLabel={sources ? providerLabel(sources.series.ownerType) : ''}
+          filtered={activeFilterCount > 0}
+          onClearFilters={clearAll}
+          renderItem={(item: ManagedSeries) => (
+            <MediaCard
+              key={`series-${item.id}`}
+              id={`series-${item.id}`}
+              data-testid={`media-card-series-${item.id}`}
+              className={
+                selectedId === `series-${item.id}` ? 'ring-2 ring-primary rounded-lg' : undefined
+              }
+              onClick={
+                RATINGS_PANEL_OFFERED
+                  ? (id) => {
+                      setSelected({
+                        title: item.title,
+                        year: item.year,
+                        ratings: ratingsOf('series', item.ratings),
+                      });
+                      setSelectedId(id);
+                    }
+                  : undefined
+              }
+            >
+              <MediaCard.Poster src={getPosterUrl(item.images)} alt={item.title} />
+              <MediaCard.Content>
+                <MediaCard.Title>{item.title}</MediaCard.Title>
+                <MediaCard.Year>{item.year}</MediaCard.Year>
+                <MediaCard.StatusBadge status={item.monitored ? 'monitored' : undefined} />
+              </MediaCard.Content>
+            </MediaCard>
           )}
-          {series.error && <LoadError what="series" onRetry={() => series.refresh?.()} />}
-          {!series.isLoading &&
-            !series.error &&
-            series.items.length === 0 &&
-            sources &&
-            (!sources.series.configured ? (
-              <EmptyState
-                icon={<ServerOff size={28} strokeWidth={1.25} aria-hidden="true" />}
-                title={`No ${providerLabel(sources.series.ownerType)} connection configured`}
-                description={`Add a ${providerLabel(sources.series.ownerType)} provider to manage your series library.`}
-                action={{ label: 'Go to Providers', href: '/settings' }}
-              />
-            ) : activeFilterCount > 0 ? (
-              <EmptyState
-                icon={<SearchX size={28} strokeWidth={1.25} aria-hidden="true" />}
-                title="No series match your current filters"
-                action={{ label: 'Clear filters', onClick: clearAll }}
-              />
-            ) : (
-              <EmptyState
-                icon={<Tv2 size={28} strokeWidth={1.25} aria-hidden="true" />}
-                title="Your series library is empty"
-                description={`Series synced from ${providerLabel(sources.series.ownerType)} will appear here.`}
-              />
-            ))}
-        </section>
+        />
       </div>
 
       {RATINGS_PANEL_OFFERED && (
@@ -723,31 +587,15 @@ export default function MediaPage() {
   const [density, setDensity] = useCardDensity();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
-  const router = useRouter();
-  const routeQuery = router.query;
-  const [activeTab, setActiveTab] = useState<ActiveTab>(
-    routeQuery.tab === 'series' ? 'series' : 'movies'
-  );
+  const activeTab = view.tab;
   const filters = { movie: view.filtersOf('movie'), series: view.filtersOf('series') };
   // The confirmation describes the filters and sorts that were saved; it ends when they change.
   const shown = JSON.stringify({ filters, sort: [view.sortOf('movie'), view.sortOf('series')] });
   const [saved, setSaved] = useState<{ name: string; shown: string } | null>(null);
 
-  /** The tab lives in the URL so a reload stays on it. Movies is the default and has no param. */
-  const changeTab = (tab: ActiveTab) => {
-    setActiveTab(tab);
-    const { tab: _previous, ...rest } = router.query;
-    void router.replace(
-      { pathname: router.pathname, query: tab === 'series' ? { ...rest, tab } : rest },
-      undefined,
-      { shallow: true }
-    );
-  };
-
-  const tabContentType: ContentType = activeTab === 'movies' ? 'movie' : 'series';
-  const activeFilterCount = view.filtersOf(tabContentType).length;
+  const activeFilterCount = view.filtersOf(activeTab).length;
   const tabFiltered = activeFilterCount > 0;
-  const clearAll = () => view.clearFilters(tabContentType);
+  const clearAll = () => view.clearFilters(activeTab);
 
   const loadFailures = [
     { what: 'media sources', error: sourcesError, onRetry: refreshSources },
@@ -768,7 +616,7 @@ export default function MediaPage() {
                 <Tabs
                   tabs={[
                     {
-                      value: 'movies',
+                      value: 'movie',
                       label: 'Movies',
                       count: movies.totalCount,
                       loading: movies.isLoading || Boolean(movies.error),
@@ -781,7 +629,7 @@ export default function MediaPage() {
                     },
                   ]}
                   active={activeTab}
-                  onChange={changeTab}
+                  onChange={view.showTab}
                 />
                 <button
                   type="button"
@@ -845,7 +693,7 @@ export default function MediaPage() {
         open={saveDialogOpen}
         onClose={() => setSaveDialogOpen(false)}
         onSave={async (name) => {
-          await saveQuery(name, tabContentType, view.delayedFiltersOf(tabContentType));
+          await saveQuery(name, activeTab, view.delayedFiltersOf(activeTab));
           setSaved({ name, shown });
         }}
       />

@@ -16,7 +16,7 @@ function withFilter(filters: Filter[], ruleKey: string, value: FilterValue | und
 }
 
 /**
- * The Media view: the page's tab, filters and sort per content type, as the Media URL holds them.
+ * The Media view: the page's tab, and filters and sort per content type, as the Media URL holds them.
  * It holds no copy: it reads the router and the served rules on every render, and every verb writes
  * the URL.
  */
@@ -25,10 +25,8 @@ export function useMediaView() {
   const { rules = NO_RULES, isLoading } = useMediaRules();
   const choice = useMemo(() => readMediaUrl(router.query, rules), [router.query, rules]);
 
-  const show = (next: Pick<MediaChoice, 'filters' | 'sort'>) =>
-    void router.replace(mediaUrlFor({ tab: choice.tab, ...next }, rules), undefined, {
-      shallow: true,
-    });
+  const show = (next: Partial<MediaChoice>) =>
+    void router.replace(mediaUrlFor({ ...choice, ...next }, rules), undefined, { shallow: true });
 
   /** Changes a filter on every content type its rule covers. */
   const changeFilter = (rule: MediaRuleDescriptor, value: FilterValue | undefined) => {
@@ -36,21 +34,18 @@ export function useMediaView() {
     for (const contentType of rule.contentTypes) {
       filters[contentType] = withFilter(filters[contentType], rule.key, value);
     }
-    show({ filters, sort: choice.sort });
+    show({ filters });
   };
 
   const changeSort = (contentType: ContentType, sort: string) =>
-    show({ filters: choice.filters, sort: { ...choice.sort, [contentType]: sort } });
+    show({ sort: { ...choice.sort, [contentType]: sort } });
 
   /** Removes every filter applying to one content type: its own and those shared with the other.
    *  The other content type's own filters and every sort stay. */
   const clearFilters = (contentType: ContentType) => {
     const other: ContentType = contentType === 'movie' ? 'series' : 'movie';
     const otherOwn = choice.filters[other].filter(({ ruleKey }) => !isShared(rules, ruleKey));
-    show({
-      filters: { [contentType]: [], [other]: otherOwn } as MediaChoice['filters'],
-      sort: choice.sort,
-    });
+    show({ filters: { [contentType]: [], [other]: otherOwn } as MediaChoice['filters'] });
   };
 
   const title = choice.filters.movie.find((f) => f.ruleKey === 'title')?.value;
@@ -65,6 +60,8 @@ export function useMediaView() {
     withFilter(choice.filters[contentType], 'title', delayedTitle);
 
   return {
+    tab: choice.tab,
+    showTab: (tab: ContentType) => show({ tab }),
     filtersOf: (contentType: ContentType) => choice.filters[contentType],
     delayedFiltersOf,
     sortOf: (contentType: ContentType) => choice.sort[contentType],

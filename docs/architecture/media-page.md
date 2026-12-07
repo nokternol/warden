@@ -17,8 +17,11 @@ rules on every render and keeps no copy of either. It gives each content type's 
 (`changeFilter`, `changeSort`, `clearFilters`) is one write of the whole URL. A filter whose rule
 covers both content types changes on both.
 
-Departures still open, recorded in the fracture ledger: the view keeps a delayed copy of the title for
-browsing, and the page keeps its own copy of the tab.
+The view also gives the tab (`tab`, `showTab`), so a tab named in a link shows, also when the URL
+changes while the page is open.
+
+A departure still open, recorded in the fracture ledger: the view keeps a delayed copy of the title
+for browsing.
 
 ## The server holds what can be chosen
 
@@ -26,6 +29,13 @@ The rules procedure serves every offered rule whatever is connected, each naming
 is supplied for (`suppliedFor`). The filter bar
 ([`MediaFilterBar`](ref:path:src/components/MediaFilterBar/index.tsx)) shows a control only for a
 rule supplied for the tab on screen. Which services supply a rule stays on the server.
+
+## Page structure
+
+The page composes the tabs, the filter bar, the sort bar and one
+[`BrowseResults`](ref:path:src/components/BrowseResults/index.tsx) per content type: that content
+type's As-of line, readiness notice, grid, paging, load error and empty states. It owns no data; the
+page gives it the results and how to draw a card.
 
 ## Parameter names
 

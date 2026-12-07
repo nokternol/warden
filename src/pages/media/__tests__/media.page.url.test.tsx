@@ -97,4 +97,21 @@ describe('MediaPage — the address bar', () => {
       )
     );
   });
+
+  it('shows the tab the address bar names, also when it changes while the page is open', async () => {
+    setRouterAddress({ tab: 'series' }, '/media');
+    recordBrowses('movie');
+    recordBrowses('series');
+    render(<MediaPage />, { wrapper: Wrapper });
+    expect(await screen.findByRole('tab', { name: /series/i })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
+
+    act(() => setRouterAddress({}, '/media'));
+
+    await waitFor(() =>
+      expect(screen.getByRole('tab', { name: /movies/i })).toHaveAttribute('aria-selected', 'true')
+    );
+  });
 });

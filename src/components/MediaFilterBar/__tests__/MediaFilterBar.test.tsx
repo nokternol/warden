@@ -701,7 +701,7 @@ describe('MediaFilterBar — supplied rules', () => {
     ];
     const user = setupUser();
     const { rerender } = render(
-      <MediaFilterBar {...makeProps({ rules, activeTab: 'movies', lookups: EMPTY_LOOKUPS })} />
+      <MediaFilterBar {...makeProps({ rules, activeTab: 'movie', lookups: EMPTY_LOOKUPS })} />
     );
 
     await user.click(screen.getByRole('button', { name: /add filter/i }));
@@ -724,7 +724,7 @@ describe('MediaFilterBar — activeTab prop', () => {
       <MediaFilterBar
         {...makeProps({
           ...propsFor(['RADARR', 'SONARR']),
-          activeTab: 'movies',
+          activeTab: 'movie',
           lookups: EMPTY_LOOKUPS,
         })}
       />
