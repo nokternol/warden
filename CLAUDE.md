@@ -1,5 +1,13 @@
 # Claude Instructions
 
+## How every change is made
+
+- Every proposed change runs `design-diagnosis` first.
+- Every spec serves one root and is hardened by `spec-loop`.
+- Every code change follows `tdd`.
+- Every UI change is followed by `impeccable`.
+- Every PR has `/code-review` run. Every finding the PR introduced, or that blocks the problem it fixes, is resolved before merge.
+
 ## Process hygiene
 
 Always stop any server or dev process you start before ending your response. This includes:
