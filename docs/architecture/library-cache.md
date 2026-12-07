@@ -5,8 +5,9 @@ each title, stored in Warden's database by the scheduled refreshes. Features nev
 Sonarr, Plex, Jellyfin or the other fact reporters live. They read
 [`LibraryCache`](ref:path:server/modules/media/libraryCache.ts), a singleton in the media module
 (registered in [`media.registrations.ts`](ref:path:server/modules/media/media.registrations.ts)): the
-in-memory copy of the library as last refreshed, loaded from the database. It holds nothing the
-database does not.
+in-memory copy of the library as last refreshed, loaded from the database. It adds nothing to what the
+database holds except the library version: a rising number naming each load, stamped when the load
+starts.
 
 ## Why one copy
 
@@ -99,8 +100,10 @@ There is no time-based expiry: the copy changes only when a refresh writes it. T
 `media:changed`, which the catalog refresh and the enrichment job send whenever they finish (success
 or failure) and a media reset sends after deleting the copy. It also clears on `provider:changed`,
 since a provider joining, changing or leaving changes which copies are active. The next read loads
-again. A load in flight when the cache clears is never kept: `read` stores the promise of the load it
-starts, and a clear drops it, so the next read starts a new load. A failed load is not kept either.
+again. A load in flight when the cache clears is not kept for later reads: `read` stores the promise of the
+load it starts, and a clear drops it, so the next read starts a new load. A reader already awaiting
+the older load still receives the older copy; its library version, lower than the newer load's, is
+how a client tells the two apart. A failed load is not kept either.
 
 User runs do not clear it. A run acts on the services, not on the copy, and the copy changes only
 when a refresh reads the services again.

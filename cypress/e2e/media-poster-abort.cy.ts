@@ -52,6 +52,7 @@ const MOVIES_RESPONSE = {
   data: {
     items: MOCK_MOVIES,
     totalCount: MOCK_MOVIES.length,
+    libraryVersion: 1,
     page: 1,
     pageSize: 48,
     yearRange: { min: 2020, max: 2024 },
@@ -64,6 +65,7 @@ const SERIES_RESPONSE = {
   data: {
     items: [],
     totalCount: 0,
+    libraryVersion: 1,
     page: 1,
     pageSize: 48,
     yearRange: { min: null, max: null },

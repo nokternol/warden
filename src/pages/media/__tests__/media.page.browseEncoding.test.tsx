@@ -24,6 +24,7 @@ beforeEach(() => setRouterAddress(PAGE_QUERY, '/media'));
 const EMPTY_PAGE = {
   items: [],
   totalCount: 0,
+  libraryVersion: 1,
   page: 1,
   pageSize: 48,
   yearRange: { min: null, max: null },

@@ -25,6 +25,7 @@ function pageOf<T>(items: T[]) {
   return {
     items,
     totalCount: items.length,
+    libraryVersion: 1,
     page: 1,
     pageSize: 48,
     yearRange: { min: 1999, max: 1999 },

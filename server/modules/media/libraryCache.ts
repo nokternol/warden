@@ -74,6 +74,11 @@ export interface Library {
   records: StoredRefreshRecord[];
   /** Each active provider's stored setup lists, by provider id. */
   lists: Map<number, ProviderListsData>;
+  /**
+   * The library version: names this load, and rises with every load, stamped when the load starts.
+   * A reader still awaiting an older load gets the older copy, and this tells the two apart.
+   */
+  version: number;
 }
 
 /**
@@ -166,14 +171,15 @@ export function recordsFor(library: Library, contentType: ContentType): RefreshR
 }
 
 /**
- * The in-memory copy of the library as last refreshed, loaded from the database; it holds nothing
- * the database does not. It is loaded on the first read after a clear, and clears on
+ * The in-memory copy of the library as last refreshed, loaded from the database; it adds nothing to
+ * what the database holds except the library version that names each load. It is loaded on the first read after a clear, and clears on
  * `media:changed` (a refresh or a media reset changed the copy) and `provider:changed` (a provider
  * joined, changed or left). It has no time-based expiry: the copy changes only when the catalog
  * refresh or the enrichment job writes it.
  */
 export class LibraryCache implements ProviderListsReader {
   private loading: Promise<Library> | null = null;
+  private lastVersion = 0;
 
   constructor(private readonly deps: { db: DrizzleDb; eventBus: DomainEventBus }) {
     deps.eventBus.on('media:changed', () => this.clear());
@@ -188,7 +194,9 @@ export class LibraryCache implements ProviderListsReader {
   /** The library as the database holds it now, loaded once and shared until the next clear. */
   read(): Promise<Library> {
     if (!this.loading) {
-      const loading = this.load();
+      const version = Math.max(Date.now(), this.lastVersion + 1);
+      this.lastVersion = version;
+      const loading = this.load(version);
       this.loading = loading;
       // A failed load is not kept, so the next read tries again.
       loading.catch(() => {
@@ -214,7 +222,7 @@ export class LibraryCache implements ProviderListsReader {
     return (await this.read()).lists.get(providerId);
   }
 
-  private async load(): Promise<Library> {
+  private async load(version: number): Promise<Library> {
     const { db } = this.deps;
     const [rows, factRows, providers, records, lists] = await Promise.all([
       db
@@ -259,6 +267,7 @@ export class LibraryCache implements ProviderListsReader {
       providers: providers.map((p) => ({ ...p, type: p.type as MetadataProviderType })),
       records,
       lists,
+      version,
     };
     for (const row of rows) {
       const record = JSON.parse(row.data);

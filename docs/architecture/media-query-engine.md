@@ -66,7 +66,8 @@ normalised record and its title's facts from the library cache.
 | Run planning ([`automationExecutor.ts`](ref:path:server/modules/automations/automationExecutor.ts)) | the automation's included and excluded queries, over every active instance's copies | what the actuator acts on (below); the automation's check counts the same titles, and its matches list them |
 
 Each caller keeps the `records` of the `contentOf` read it evaluated, so every answer says how current
-the copy was (belief 6).
+the copy was (belief 6). The read also carries the library version of its load, which every browse
+answer passes on so the client can tell answers from two loads apart.
 
 ## What a run acts on
 

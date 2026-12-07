@@ -57,6 +57,7 @@ describe('SystemPage', () => {
     const page = (records: RefreshRecord[]) => ({
       items: [],
       totalCount: 3,
+      libraryVersion: 1,
       page: 1,
       pageSize: 1,
       yearRange: { min: null, max: null },

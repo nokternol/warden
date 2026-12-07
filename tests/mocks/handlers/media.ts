@@ -45,6 +45,7 @@ function browsePage<T>(items: T[], request: Request, yearRange: { min: number; m
   return {
     items: items.slice(start, start + pageSize),
     totalCount: items.length,
+    libraryVersion: 1,
     page,
     pageSize,
     yearRange,

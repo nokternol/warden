@@ -20,6 +20,7 @@ import MediaPage from '../index.page';
 const pageOf = () => ({
   items: [],
   totalCount: 0,
+  libraryVersion: 1,
   page: 1,
   pageSize: 48,
   yearRange: { min: null, max: null },

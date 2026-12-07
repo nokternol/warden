@@ -151,7 +151,7 @@ export function createMediaProcedures(
     filters: Filter[],
     view: BrowseView
   ) {
-    const { copies, records } = await cradle.libraryCache.contentOf(contentType);
+    const { library, copies, records } = await cradle.libraryCache.contentOf(contentType);
     const yearRange = computeYearRange(copies.map((c) => c.record));
     const selected = mediaQueryEngine.select(copies, {
       contentType,
@@ -163,6 +163,7 @@ export function createMediaProcedures(
       ...paginateItems(rows, { page: view.page, pageSize: view.pageSize }),
       yearRange,
       records,
+      libraryVersion: library.version,
       ...(await readiness(filters, contentType)),
     };
   }

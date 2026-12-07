@@ -83,7 +83,8 @@ time-based expiry: the library copy changes only when a refresh writes it.
 | `provider:changed` | `ProviderSettingsService` create, update or delete | Which providers' copies are active, and so which rules can be offered |
 
 The cache guards against an in-flight load: `LibraryCache` stores the promise of the load it starts and a
-clear drops it, so a load that started before an invalidation is never kept.
+clear drops it, so a load that started before an invalidation is not kept for later reads. A reader
+already awaiting that load still receives it; the library version each load carries tells it apart.
 
 ### When something sends `provider:changed`
 
