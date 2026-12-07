@@ -15,7 +15,7 @@ Use `pkill -f "<process pattern>"` or track the PID at start and kill it explici
 
 - A commit runs Biome on the staged files and refuses `biome-ignore`.
 - After a commit or a branch switch, `.claude/skills/plan-with-graph/graph_refresh.sh` runs in the background: it rebuilds the graph, relinks every doc to the code it cites, and writes the fracture candidates report.
-- A push checks only what the branch changed since main: the typecheck of each project whose files changed, the tests that import a changed file (`vitest run --changed`), and dependency-cruiser on the changed modules.
+- A push checks only what it adds (commits since the branch's last push, or since main for a first push): both typechecks when TypeScript, typings or dependencies changed (incremental, seconds), the tests that import a changed file (`vitest run --changed`, every test after a deletion), and dependency-cruiser on the whole repo (seconds).
 - CI runs every check on the whole repo.
 - Don't run these yourself before committing or pushing: the hooks run them, so a manual run only spends tokens. During a cycle, run the test you are working on.
 - When a hook fails, fix the cause and commit or push again. Never skip a hook with `--no-verify`.

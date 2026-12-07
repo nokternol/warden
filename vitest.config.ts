@@ -6,12 +6,13 @@ export default defineConfig({
   plugins: [react()],
   test: {
     globals: true,
-    // Under `--changed`, a change to one of these runs every test: this config, and the mocks the
-    // setup files load for every test, which no test imports itself. Vitest adds the setup files;
-    // its own `**/vitest.config.*/**` default matches no file.
+    // Under `--changed`, a change to one of these runs every test: this config (Vitest's own
+    // `**/vitest.config.*/**` default matches no file), and the setup files and the mocks they load
+    // for every test, which no test imports.
     forceRerunTriggers: [
       ...configDefaults.forceRerunTriggers,
       '**/vitest.config.*',
+      '**/tests/setup/**',
       '**/tests/mocks/**',
     ],
     coverage: {

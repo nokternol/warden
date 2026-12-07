@@ -1,14 +1,43 @@
-# Checks only what this branch changes since it left main; CI checks the whole repo.
-base=$(git merge-base HEAD origin/main)
-changed=$(git diff --name-only --diff-filter=ACMR "$base" HEAD)
+# Checks only what the push adds: the commits since this branch's last push, or since it left main
+# when it has not been pushed. CI checks the whole repo.
+# Git passes one line per pushed ref: <local ref> <local sha> <remote ref> <remote sha>.
+zero=0000000000000000000000000000000000000000
+head=$(git rev-parse HEAD)
+base=""
+while read -r _ local_sha _ remote_sha; do
+  [ "$local_sha" = "$zero" ] && continue # deleting a remote branch pushes no code
+  if [ "$local_sha" != "$head" ]; then
+    echo "pre-push: the checks run on the working tree, so check out the branch you push." >&2
+    exit 1
+  fi
+  # The last push was checked, unless it is not in this history (a rebase or a force push).
+  if [ "$remote_sha" != "$zero" ] && git merge-base --is-ancestor "$remote_sha" HEAD 2>/dev/null; then
+    base=$remote_sha
+  fi
+done
+[ -z "$base" ] && base=$(git merge-base HEAD origin/main 2>/dev/null)
+if [ -z "$base" ]; then
+  echo "pre-push: no last push or origin/main to compare with; running every check." >&2
+  yarn typecheck && yarn test:run && yarn depcruise:ci
+  exit $?
+fi
+changed=$(git diff --name-only "$base" HEAD)
+deleted=$(git diff --name-only --diff-filter=D "$base" HEAD)
 
-# A type error can surface in any file of a project, so each project whose files changed is checked whole.
-if echo "$changed" | grep -qE '^(server|contract)/.*\.ts$'; then yarn typecheck:server || exit 1; fi
-if echo "$changed" | grep -qE '^(src/.*\.tsx?|contract/.*\.ts|global\.d\.ts)$'; then yarn typecheck:client || exit 1; fi
+# A type error can surface in any file of either project (server tests import client code), and
+# shared config, typings and dependencies feed both. Both are incremental, so a check is seconds.
+if echo "$changed" | grep -qE '^(src|server|contract|tests)/.*\.tsx?$|(^|/)tsconfig.*\.json$|\.d\.ts$|^package\.json$|^yarn\.lock$'; then
+  yarn typecheck || exit 1
+fi
 
-# The tests that import a changed file, directly or through others.
-yarn vitest run --changed "$base" || exit 1
+# The tests that import a changed file, directly or through others. A deleted file has no importers
+# left to follow, so a deletion runs every test.
+if echo "$deleted" | grep -qE '^(src|server|contract|tests)/'; then
+  yarn test:run || exit 1
+else
+  yarn vitest run --changed "$base" || exit 1
+fi
 
-# Dependency rules for the changed modules and everything they import.
-modules=$(echo "$changed" | grep -E '^(src|server|contract)/.*\.(ts|tsx)$' || true)
-if [ -n "$modules" ]; then echo "$modules" | xargs yarn depcruise --output-type err || exit 1; fi
+# The whole dependency graph takes seconds, and a rule change or a deletion can break modules that
+# did not change.
+yarn depcruise:ci
