@@ -35,12 +35,14 @@ export function useMediaView() {
 
   const latestRules = useRef(rules);
   latestRules.current = rules;
+  const latestServed = useRef(served);
+  latestServed.current = served;
 
   /** A rewrite of the address that applies `change` to the choice it holds when written. */
   const rewriting =
     (change: (base: MediaChoice) => Partial<MediaChoice>) => (params: AddressParams) => {
       const base = readMediaUrl(params, latestRules.current);
-      return mediaUrlOver(params, { ...base, ...change(base) }, latestRules.current);
+      return mediaUrlOver(params, { ...base, ...change(base) }, latestServed.current);
     };
 
   /** Sets a filter on every content type its rule covers. */

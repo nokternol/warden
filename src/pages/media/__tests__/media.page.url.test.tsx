@@ -457,6 +457,21 @@ describe('MediaPage — the address bar', () => {
     expect(titleWrites).toHaveLength(0);
   });
 
+  it('drops a parameter naming no offered rule from the address bar on the next change once the rules have loaded', async () => {
+    setRouterAddress({ hasFile: 'true', retired: 'yes' }, '/media');
+    recordBrowses('movie');
+    recordBrowses('series');
+    const user = setupUser();
+    render(<MediaPage />, { wrapper: Wrapper });
+
+    await user.click(
+      (await screen.findAllByRole('button', { name: /clear all/i }))[0] as HTMLElement
+    );
+
+    await waitFor(() => expect(lastWrittenQuery()).not.toHaveProperty('hasFile'));
+    expect(lastWrittenQuery()).not.toHaveProperty('retired');
+  });
+
   it('shows titles in the default order when the address bar names an unknown sort', async () => {
     setRouterAddress({ movieSort: 'rating_desc' }, '/media');
     const movies = recordBrowses('movie');

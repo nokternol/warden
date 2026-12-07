@@ -12,8 +12,8 @@ import { z } from 'zod';
 /**
  * The Media URL: the address bar of the Media page, the only holder of the owner's choice of tab,
  * filters and sort. This module is its one reader (`readMediaUrl`) and its writer: `mediaUrlFor`
- * builds an address for a choice, and `mediaUrlOver` writes a choice over an address, keeping the
- * parameters the offered rules do not read. The router owns the data.
+ * builds an address for a choice, and `mediaUrlOver` writes a choice over an address, keeping its
+ * filters until the rules have loaded. The router owns the data.
  *
  * A filter's parameter is its rule's key, prefixed with the content type (`movieTagIds`) only when
  * the key is used by rules of different content types among the offered rules; a range rule writes
@@ -208,27 +208,23 @@ export function mediaUrlFor(
   return { pathname: '/media', query };
 }
 
-/** Whether the parameter is one the Media URL reads with these rules: the tab, a sort, or a filter's. */
-function isMediaParameter(param: string, index: FieldIndex): boolean {
-  if (param === 'tab' || param === 'movieSort' || param === 'seriesSort') return true;
-  const base = param.endsWith(QUALIFIER_SUFFIX) ? param.slice(0, -QUALIFIER_SUFFIX.length) : param;
-  return index.reverse.has(base);
-}
+const CHOICE_PARAMETERS = new Set(['tab', 'movieSort', 'seriesSort']);
 
 /**
- * The Media URL for `choice`, written over `params`: every parameter the offered rules do not read
- * stays as written, so a change made before the rules load, or while a rule is not offered, keeps it.
+ * The Media URL for `choice`, written over `params`. Until the rules have loaded no filter can be
+ * read, so every parameter but the tab and sorts stays as written; once they have, the URL holds only
+ * what the offered rules read.
  */
 export function mediaUrlOver(
   params: Query,
   choice: Parameters<typeof mediaUrlFor>[0],
-  rules: MediaRuleDescriptor[]
+  rules: MediaRuleDescriptor[] | undefined
 ): Query {
-  const index = computeFieldIndex(rules);
+  if (rules) return mediaUrlFor(choice, rules).query;
   const unread = Object.fromEntries(
-    Object.entries(params).filter(([param]) => !isMediaParameter(param, index))
+    Object.entries(params).filter(([param]) => !CHOICE_PARAMETERS.has(param))
   );
-  return { ...unread, ...mediaUrlFor(choice, rules).query };
+  return { ...unread, ...mediaUrlFor(choice, []).query };
 }
 
 /**

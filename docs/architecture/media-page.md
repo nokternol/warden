@@ -92,8 +92,8 @@ cannot rename an existing parameter without failing the build.
 Reading drops, where the parameter enters, one that names no offered rule for its content type and a
 value its rule cannot take: each value is parsed with a schema for its rule's data type (a number or
 range bound is non-empty numeric text, a yes/no is `true` or `false`, ids hold at least one positive
-whole number, an instance is a positive whole number). Writing keeps what reading cannot take:
+whole number, an instance is a positive whole number). Writing drops the same parameters,
+so the address always holds what the page shows. Until the rules have loaded nothing can be read, so
 the view's changes write through [`mediaUrlOver`](ref:label:mediaUrlOver()), which keeps every
-parameter the offered rules do not read as written, so a tab or sort change made before the rules load
-keeps the filters. A saved query opens in Media only when every filter has an offered rule
+parameter but the tab and sorts as written: a tab or sort change made then keeps the filters. A saved query opens in Media only when every filter has an offered rule
 for its content type ([`canOpenInMedia`](ref:path:src/lib/mediaUrl.ts)), the same test reading uses.
