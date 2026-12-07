@@ -1124,6 +1124,19 @@ describe('MediaFilterBar — active conditions summary', () => {
     expect(screen.getByText(/filtering by 2 conditions/i)).toBeInTheDocument();
   });
 
+  it('lists only the filters that apply to the tab on screen', () => {
+    render(
+      <MediaFilterBar
+        {...makeProps({
+          isActive: true,
+          activeTab: 'movie',
+          filters: filtersWith({ movie: { hasFile: 'true' }, series: { monitored: 'true' } }),
+        })}
+      />
+    );
+    expect(screen.getByText(/filtering by 1 condition$/i)).toBeInTheDocument();
+  });
+
   it('uses the singular noun for a single condition', () => {
     render(
       <MediaFilterBar

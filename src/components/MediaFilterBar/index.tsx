@@ -693,6 +693,7 @@ export function MediaFilterBar({
 
   const seenKeys = new Set<string>();
   for (const rule of rules) {
+    if (activeTab !== undefined && !rule.contentTypes.includes(activeTab)) continue;
     if (rule.key === 'title' || seenKeys.has(`${scopeOf(rule)}:${rule.key}`)) continue;
     seenKeys.add(`${scopeOf(rule)}:${rule.key}`);
     const scope = scopeOf(rule);

@@ -54,9 +54,9 @@ function browsePage<T>(items: T[], request: Request, yearRange: { min: number; m
   };
 }
 
-/** Mirrors media.rules' provider-gated MediaRuleDescriptor projection
- * (server/modules/media/ruleRegistry.ts) — the default set every RADARR+SONARR test
- * fixture implies is configured, per providers.ts's default handler. */
+/** Mirrors media.rules' MediaRuleDescriptor projection (server/modules/media/ruleRegistry.ts) with
+ * RADARR and SONARR configured, as providers.ts's default handler implies: each rule names the
+ * content types it is supplied for. */
 export const MOCK_RULES: MediaRuleDescriptor[] = [
   {
     key: 'title',

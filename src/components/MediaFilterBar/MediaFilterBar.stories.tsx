@@ -153,10 +153,9 @@ const MULTI_INSTANCE_LOOKUPS = {
   languageProfiles: LANGUAGE_PROFILES,
 };
 
-// The full rule set, unfiltered — mirrors `MEDIA_RULES` (server/modules/media/ruleRegistry.ts).
-// `rulesFor()` below applies the same provider-gating `GET /api/rules` does.
-/** A descriptor plus the providers that produce it — only so `rulesFor` can
- *  gate the fixture the way `/api/rules` gates the registry. Never on the wire. */
+// The full rule set — mirrors `MEDIA_RULES` (server/modules/media/ruleRegistry.ts).
+/** A descriptor plus the providers that supply it, only so `rulesFor` can name the content types
+ *  each rule is supplied for, as `/api/rules` does. Never on the wire. */
 type GatedRule = MediaRuleDescriptor & { providers: readonly string[] };
 
 const ALL_RULES: GatedRule[] = [
@@ -593,10 +592,13 @@ const ALL_RULES: GatedRule[] = [
   },
 ];
 
+/** Every offered rule, as `/api/rules` serves it: supplied for its content types when one of
+ *  its providers is configured, otherwise for none. */
 function rulesFor(configuredTypes: Set<string>): MediaRuleDescriptor[] {
-  return ALL_RULES.filter((rule) => rule.providers.some((sp) => configuredTypes.has(sp))).map(
-    ({ providers: _providers, ...descriptor }) => descriptor
-  );
+  return ALL_RULES.map(({ providers, ...descriptor }) => ({
+    ...descriptor,
+    suppliedFor: providers.some((sp) => configuredTypes.has(sp)) ? descriptor.contentTypes : [],
+  }));
 }
 
 // ─── Wrapper ──────────────────────────────────────────────────────────────────
