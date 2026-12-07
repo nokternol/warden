@@ -15,7 +15,10 @@ The Media view, [`useMediaView`](ref:path:src/hooks/useMediaView.ts), reads the 
 rules on every render and keeps no copy of either. It gives each content type's filters
 (`filtersOf`) and sort (`sortOf`) as the contract's `Filter` and sort values, and each control change
 (`changeFilter`, `changeSort`, `clearFilters`) is one write of the whole URL. A filter whose rule
-covers both content types changes on both. Until the served rules have loaded the view is not
+covers both content types changes on both. A router can report a write late, so each write is built
+on the newest URL the view has asked for: it keeps the one write it has asked for and not yet seen
+land, and drops it once the router reports it. That is a queue of one write, not a copy of the choice;
+a change made before an earlier write lands keeps that write. Until the served rules have loaded the view is not
 `ready`: the URL's filters cannot be read yet, so the page browses nothing and shows its results as
 loading.
 

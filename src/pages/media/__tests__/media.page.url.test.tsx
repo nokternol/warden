@@ -4,7 +4,12 @@ import '@testing-library/jest-dom/vitest';
 import { act, render, screen, setupUser, userEvent, waitFor } from '@tests/helpers/component';
 import { mockProcedure } from '@tests/mocks/contract';
 import { MOCK_RULES } from '@tests/mocks/handlers/media';
-import { routerWrites, setLateRouterWrites, setRouterAddress } from '@tests/mocks/next/router';
+import {
+  holdRouterWrites,
+  routerWrites,
+  setLateRouterWrites,
+  setRouterAddress,
+} from '@tests/mocks/next/router';
 import { server } from '@tests/mocks/server';
 import { SWRConfig } from 'swr';
 import { describe, expect, it } from 'vitest';
@@ -175,5 +180,29 @@ describe('MediaPage — the address bar', () => {
 
     await waitFor(() => expect(lastWrittenQuery()).toMatchObject({ title: 'The Matrix' }));
     await waitFor(() => expect(title).toHaveValue('The Matrix'));
+  });
+
+  it('keeps both a typed title and a filter clicked before the title reached the address bar', async () => {
+    setRouterAddress({}, '/media');
+    recordBrowses('movie');
+    recordBrowses('series');
+    const user = setupUser();
+    render(<MediaPage />, { wrapper: Wrapper });
+    await user.click(
+      (await screen.findAllByRole('button', { name: /add filter/i }))[0] as HTMLElement
+    );
+    await user.click(screen.getByRole('option', { name: /has file/i }));
+    const [title] = screen.getAllByPlaceholderText('Filter by title…');
+
+    const release = holdRouterWrites();
+    await user.type(title as HTMLElement, 'Heat');
+    await waitFor(() => expect(routerWrites().at(-1)).toMatchObject({ query: { title: 'Heat' } }));
+    await user.click(screen.getByRole('button', { name: /downloaded/i }));
+    act(release);
+
+    await waitFor(() =>
+      expect(lastWrittenQuery()).toMatchObject({ title: 'Heat', hasFile: 'true' })
+    );
+    expect(title).toHaveValue('Heat');
   });
 });

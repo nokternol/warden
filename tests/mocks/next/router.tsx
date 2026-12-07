@@ -6,10 +6,12 @@ type Url = string | { pathname?: string; query?: Query };
 /**
  * The router the tests share. It keeps its address: `replace` and `push` change the query and
  * pathname every `useRouter` reader sees, so a page proves a control change by what it reads
- * back. With late writes on, a write lands on a later tick, as a real router's can.
+ * back. With late writes on, a write lands on a later tick, as a real router's can; held writes
+ * land only when the test releases them.
  */
 let address: { pathname: string; query: Query } = { pathname: '/', query: {} };
 let lateWrites = false;
+let held: Url[] | null = null;
 let listeners: Array<() => void> = [];
 const writes: Url[] = [];
 
@@ -25,6 +27,10 @@ function land(url: Url) {
 
 function write(url: Url): Promise<boolean> {
   writes.push(url);
+  if (held) {
+    held.push(url);
+    return Promise.resolve(true);
+  }
   if (!lateWrites) {
     land(url);
     return Promise.resolve(true);
@@ -47,6 +53,16 @@ export function setLateRouterWrites(late: boolean) {
   lateWrites = late;
 }
 
+/** Holds every later write until the returned release lands them, in the order they were asked. */
+export function holdRouterWrites(): () => void {
+  held = [];
+  return () => {
+    const queued = held ?? [];
+    held = null;
+    for (const url of queued) land(url);
+  };
+}
+
 /** Every write asked of the router since the last reset, in order. */
 export function routerWrites(): readonly Url[] {
   return writes;
@@ -55,6 +71,7 @@ export function routerWrites(): readonly Url[] {
 export function resetRouter() {
   address = { pathname: '/', query: {} };
   lateWrites = false;
+  held = null;
   writes.length = 0;
 }
 
