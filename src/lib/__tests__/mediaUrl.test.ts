@@ -77,6 +77,24 @@ describe('readMediaUrl', () => {
     expect(filters).toEqual({ movie: [], series: [] });
   });
 
+  it.each([
+    [
+      'an empty instance',
+      { movieTagIds: '3', movieTagIdsProviderId: '' },
+      [{ ruleKey: 'tagIds', value: { ids: [3] } }],
+    ],
+    ['ids that are not numbers', { movieTagIds: 'abc' }, []],
+    [
+      'an empty year bound',
+      { yearMin: '', yearMax: '2020' },
+      [{ ruleKey: 'year', value: { max: 2020 } }],
+    ],
+    ['a year bound that is not a number', { yearMin: 'abc' }, []],
+    ['a yes/no value that is neither', { watched: 'maybe' }, []],
+  ])('ignores %s, a value its rule cannot take', (_, query, movieFilters) => {
+    expect(readMediaUrl(query, RULES).filters.movie).toEqual(movieFilters);
+  });
+
   it('reads each content type’s sort and the tab', () => {
     const choice = readMediaUrl({ seriesSort: 'year_desc', tab: 'series' }, RULES);
     expect(choice.sort).toEqual({ movie: 'title_asc', series: 'year_desc' });

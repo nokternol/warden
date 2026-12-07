@@ -7,6 +7,7 @@ import {
   type RangeValue,
   isInstanceScopedValue,
 } from '@contract/schemas';
+import { z } from 'zod';
 
 /**
  * The Media URL: the address bar of the Media page, the only holder of the owner's choice of tab,
@@ -20,6 +21,15 @@ import {
  */
 
 const QUALIFIER_SUFFIX = 'ProviderId';
+
+// What a parameter's text must be for its rule to take it. A value that fails is not a filter.
+const UrlNumber = z.string().trim().min(1).pipe(z.coerce.number<string>());
+const UrlInstance = z.string().trim().min(1).pipe(z.coerce.number<string>().int().positive());
+const URL_VALUE: Partial<Record<MediaRuleDescriptor['dataType'], z.ZodType<FilterValue>>> = {
+  number: UrlNumber,
+  boolean: z.enum(['true', 'false']),
+  'instance-ids': z.string().refine((csv) => parseIds(csv).length > 0),
+};
 const CONTENT_TYPES: readonly ContentType[] = ['movie', 'series'];
 
 export type ContentScope = 'shared' | ContentType;
@@ -106,8 +116,10 @@ export function readMediaUrl(query: Query, rules: MediaRuleDescriptor[]): MediaC
       if (known.success) sort[param === 'movieSort' ? 'movie' : 'series'] = known.data;
     } else if (param.endsWith(QUALIFIER_SUFFIX)) {
       const meta = index.reverse.get(param.slice(0, -QUALIFIER_SUFFIX.length));
-      const n = Number(raw);
-      if (meta && scopeOf(meta.rule) !== 'shared' && !Number.isNaN(n)) qualifiers.set(meta.rule, n);
+      const instance = UrlInstance.safeParse(raw);
+      if (meta && scopeOf(meta.rule) !== 'shared' && instance.success) {
+        qualifiers.set(meta.rule, instance.data);
+      }
     } else {
       const meta = index.reverse.get(param);
       if (!meta) continue;
@@ -133,15 +145,11 @@ function readValue(
   existing: FilterValue | undefined
 ): FilterValue | undefined {
   if (bound) {
-    const n = Number(raw);
-    if (Number.isNaN(n)) return existing;
-    return { ...(existing as RangeValue | undefined), [bound]: n };
+    const n = UrlNumber.safeParse(raw);
+    return n.success ? { ...(existing as RangeValue | undefined), [bound]: n.data } : existing;
   }
-  if (rule.dataType === 'number') {
-    const n = Number(raw);
-    return Number.isNaN(n) ? undefined : n;
-  }
-  return raw;
+  const read = URL_VALUE[rule.dataType]?.safeParse(raw) ?? { success: true, data: raw };
+  return read.success ? read.data : undefined;
 }
 
 /** An instance-scoped rule's comma-separated ids become `{ ids }`, qualified by the instance the URL names. */

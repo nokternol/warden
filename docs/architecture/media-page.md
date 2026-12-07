@@ -73,5 +73,7 @@ connected, the names are stable. A test pins every offered rule's parameter name
 cannot rename an existing parameter without failing the build.
 
 Reading drops, where the parameter enters, one that names no offered rule for its content type and a
-value its rule cannot read. A saved query opens in Media only when every filter has an offered rule
+value its rule cannot take: each value is parsed with a schema for its rule's data type (a number or
+range bound is non-empty numeric text, a yes/no is `true` or `false`, ids hold at least one positive
+whole number, an instance is a positive whole number). A saved query opens in Media only when every filter has an offered rule
 for its content type ([`canOpenInMedia`](ref:path:src/lib/mediaUrl.ts)), the same test reading uses.
