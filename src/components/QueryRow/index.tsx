@@ -29,7 +29,9 @@ export default function QueryRow({
   const { rules } = useMediaRules();
   const lookups = useFilterSummaryLookups();
   const parts = summarizeFilters(query.filters, rules, lookups);
-  const openable = !rules || canOpenInMedia(query, rules);
+  // Until the served rules have loaded, whether Media can show the query is not known.
+  const openable = rules !== undefined && canOpenInMedia(query, rules);
+  const filterLost = rules !== undefined && !openable;
   const date = new Date(query.createdAt).toLocaleDateString(undefined, {
     month: 'short',
     day: 'numeric',
@@ -81,7 +83,7 @@ export default function QueryRow({
               Couldn't load filter names, so some filters show a count instead.
             </p>
           )}
-          {!openable && (
+          {filterLost && (
             <p className="text-xs text-text-secondary mt-1.5">
               Uses a filter that is no longer available, so it can't open in Media.
             </p>
@@ -125,7 +127,7 @@ export default function QueryRow({
                 variant="secondary"
                 size="sm"
                 aria-label={`Load ${query.name} in Media`}
-                disabled={!rules || !openable}
+                disabled={!openable}
                 onClick={onLoad}
                 className="gap-1.5"
               >
