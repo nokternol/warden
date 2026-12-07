@@ -24,10 +24,40 @@ const paginationQuerySchema = z.object({
   pageSize: z.coerce.number().int().positive().optional().default(48),
 });
 
-const sortField = z
-  .enum(['title_asc', 'title_desc', 'year_asc', 'year_desc', 'status_asc', 'status_desc'])
-  .optional()
-  .default('title_asc');
+// ─── Sort ───────────────────────────────────────────────────────────────────────
+
+/** What titles can be ordered by, each with the label the owner reads, in the order offered. */
+export const SORT_FIELDS = [
+  { field: 'title', label: 'Title' },
+  { field: 'year', label: 'Year' },
+  { field: 'status', label: 'Status' },
+] as const;
+export type SortField = (typeof SORT_FIELDS)[number]['field'];
+export type SortDirection = 'asc' | 'desc';
+
+/** An order for titles: a field and a direction, written `<field>_<asc|desc>`. */
+export const SortSchema = z.enum([
+  'title_asc',
+  'title_desc',
+  'year_asc',
+  'year_desc',
+  'status_asc',
+  'status_desc',
+]);
+export type Sort = z.infer<typeof SortSchema> & `${SortField}_${SortDirection}`;
+
+export const SORT_DEFAULT: Sort = 'title_asc';
+
+export function sortFor(field: SortField, direction: SortDirection): Sort {
+  return `${field}_${direction}`;
+}
+
+export function sortParts(sort: Sort): { field: SortField; direction: SortDirection } {
+  const direction: SortDirection = sort.endsWith('_desc') ? 'desc' : 'asc';
+  return { field: sort.slice(0, -`_${direction}`.length) as SortField, direction };
+}
+
+const sortField = SortSchema.optional().default(SORT_DEFAULT);
 
 /**
  * A query-string value holding JSON, parsed and then validated by `schema`.
@@ -160,6 +190,9 @@ const ruleDescriptorBase = {
   key: z.string(),
   label: z.string(),
   contentTypes: z.array(ContentTypeSchema).readonly(),
+  /** The content types an active, offered provider supplies what the rule reads for; a rule
+   *  is served whether or not anything supplies it, so this may be empty. */
+  suppliedFor: z.array(ContentTypeSchema).readonly(),
   /** True for rules whose values are a provider-defined id space (quality profiles, tags) —
    *  the client must qualify these per instance when more than one is active. */
   instanceScoped: z.boolean().optional(),
@@ -229,10 +262,9 @@ const lookup = (path: string) =>
   base.route({ method: 'GET', path: `/api/media/${path}` }).output(z.array(z.string()));
 
 export const media = {
-  /** The rules a configured, active provider can produce, optionally for one content type. */
+  /** Every offered rule, whatever is connected, each naming the content types it is supplied for. */
   rules: base
     .route({ method: 'GET', path: '/api/rules' })
-    .input(z.object({ contentType: ContentTypeSchema.optional() }))
     .output(z.array(MediaRuleDescriptorSchema)),
 
   /** Browse, per content type: `GET /api/media/{movie|series}`. Movies group by TMDB id, series by TVDB id. */

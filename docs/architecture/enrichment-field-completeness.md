@@ -53,7 +53,7 @@ back an object shaped like `ReportedFacts` and the cache applies it with one gen
 values to be literal types rather than widened to `'catalog' | ReportedFactKey`; a widened array would
 read every fact and the check would pass vacuously. `MediaRule.contentTypes` is a `readonly` array
 type for the same reason: a `readonly` tuple from `as const` isn't assignable to a mutable array type.
-`getRule` and `media.rules.procedures.ts`'s `gatedDescriptors` both widen back to
+`getRule` and `media.rules.procedures.ts`'s `servedDescriptors` both widen back to
 `readonly MediaRule[]` before calling `.find`/`.filter`, because iterating the literal-narrowed union
 directly breaks `Array.prototype.includes`' overload resolution.
 

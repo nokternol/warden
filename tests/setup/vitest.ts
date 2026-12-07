@@ -34,6 +34,9 @@ Object.defineProperty(window, 'innerHeight', { value: 10000, configurable: true,
 // Server tests run in Node and use supertest — MSW would intercept those requests.
 if (typeof window !== 'undefined') {
   const { server } = await import('../mocks/server');
+  const { resetRouter } = await import('../mocks/next/router');
+
+  afterEach(() => resetRouter());
 
   beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
   afterEach(() => server.resetHandlers());

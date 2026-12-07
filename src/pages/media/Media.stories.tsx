@@ -1,37 +1,30 @@
-import type { ContentScope, FilterState, FilterValue } from '@app/hooks/useMediaFilters';
+import type { MediaSlice } from '@app/components/BrowseResults';
+import { useStoryFilters } from '@app/components/MediaFilterBar/storyFilters';
 import type { ManagedMovie } from '@app/hooks/useMovies';
 import type { ManagedSeries } from '@app/hooks/useSeries';
-import type { MediaRuleDescriptor } from '@contract/media';
+import { type MediaRuleDescriptor, SORT_DEFAULT, type Sort } from '@contract/media';
+import type { ContentType } from '@contract/schemas';
 import type { Story } from '@ladle/react';
 import { useState } from 'react';
 import { MediaContent } from './index.page';
-import type { ActiveTab, MediaSlice } from './index.page';
 
 // ─── Fixture data ─────────────────────────────────────────────────────────────
 
-const EMPTY_FILTER_STATE: FilterState = {
-  shared: { title: '' },
-  movie: {},
-  series: {},
-  movieQualifiers: {},
-  seriesQualifiers: {},
-  movieSort: 'title_asc',
-  seriesSort: 'title_asc',
-};
-
-// Mirrors GET /api/rules' provider-gated MediaRuleDescriptor projection
+// Mirrors GET /api/rules' MediaRuleDescriptor projection
 // for a RADARR + SONARR + TAUTULLI library.
 const FIXTURE_RULES: MediaRuleDescriptor[] = [
   {
     key: 'title',
     label: 'Title',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'string',
   },
   {
     key: 'year',
     label: 'Year',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'range',
   },
   {
@@ -39,6 +32,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Watched',
     group: 'Play History',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'boolean',
     valueLabels: { true: 'Watched', false: 'Unwatched' },
   },
@@ -47,6 +41,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Added (days ago)',
     group: 'Library',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'range',
   },
   {
@@ -54,6 +49,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Size on disk (GB)',
     group: 'Library',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'range',
   },
   {
@@ -61,6 +57,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Has file',
     group: 'Library',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'boolean',
     valueLabels: { true: 'Downloaded', false: 'Missing' },
   },
@@ -69,6 +66,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Tags',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'instance-ids',
     lookup: 'tags',
   },
@@ -77,6 +75,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Quality profile',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'instance-ids',
     lookup: 'qualityProfiles',
   },
@@ -85,6 +84,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Genres',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'csv-strings',
     lookup: 'genres',
   },
@@ -93,6 +93,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'IMDB rating',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'range',
   },
   {
@@ -100,6 +101,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Monitored',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'boolean',
     valueLabels: { true: 'Monitored', false: 'Unmonitored' },
   },
@@ -108,6 +110,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Series status',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'string',
     options: [
       { value: 'continuing', label: 'Continuing' },
@@ -120,6 +123,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Tags',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'instance-ids',
     lookup: 'tags',
   },
@@ -128,6 +132,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Quality profile',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'instance-ids',
     lookup: 'qualityProfiles',
   },
@@ -136,6 +141,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Genres',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'csv-strings',
     lookup: 'genres',
   },
@@ -144,6 +150,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Series type',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'string',
     options: [
       { value: 'standard', label: 'Standard' },
@@ -157,6 +164,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Network',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'csv-strings',
     lookup: 'networks',
   },
@@ -165,6 +173,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Community rating',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'range',
   },
   {
@@ -172,6 +181,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Ended',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'boolean',
     valueLabels: { true: 'Finished', false: 'Running' },
   },
@@ -180,6 +190,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Last aired (days ago)',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'range',
   },
   {
@@ -187,6 +198,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Episode completion (%)',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'range',
   },
   {
@@ -194,6 +206,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     label: 'Last watched (days ago)',
     group: 'Play History',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'range',
   },
 ];
@@ -253,15 +266,6 @@ const LOOKUPS = {
 
 // ─── Controlled wrapper ───────────────────────────────────────────────────────
 
-function isBucketActive(bucket: Record<string, FilterValue>, skipEmptyTitle = false): boolean {
-  return Object.entries(bucket).some(([key, value]) => {
-    if (skipEmptyTitle && key === 'title') return value !== '';
-    if (value === undefined) return false;
-    if (typeof value === 'object') return value.min !== undefined || value.max !== undefined;
-    return true;
-  });
-}
-
 const FIXTURE_MOVIES = [
   { id: 1, title: 'Heat', year: 1995, hasFile: true },
   { id: 2, title: 'Arrival', year: 2016, hasFile: true },
@@ -271,41 +275,27 @@ const FIXTURE_MOVIES = [
 function Controlled({
   filtersOpen,
   onFiltersClose,
-  activeTab = 'movies',
+  activeTab = 'movie',
   movies = emptySlice<ManagedMovie>(),
 }: {
   movies?: MediaSlice<ManagedMovie>;
   filtersOpen: boolean;
   onFiltersClose: () => void;
-  activeTab?: ActiveTab;
+  activeTab?: ContentType;
 }) {
-  const [values, setValues] = useState<FilterState>(EMPTY_FILTER_STATE);
-  const onRuleChange = (scope: ContentScope, key: string, value: FilterValue | undefined) =>
-    setValues((s) => {
-      const bucket = { ...s[scope] };
-      if (value === undefined) delete bucket[key];
-      else bucket[key] = value;
-      return { ...s, [scope]: bucket };
-    });
-  const onQualifierChange = () => {};
-  const isActive =
-    isBucketActive(values.shared, true) ||
-    isBucketActive(values.movie) ||
-    isBucketActive(values.series);
+  const { filters, onFilterChange, clear, isActive } = useStoryFilters();
+  const [sort, setSort] = useState<Sort>(SORT_DEFAULT);
 
   return (
     <MediaContent
       rules={FIXTURE_RULES}
-      values={values}
-      onRuleChange={onRuleChange}
-      onQualifierChange={onQualifierChange}
-      clearAll={() => setValues(EMPTY_FILTER_STATE)}
+      filters={filters}
+      onFilterChange={onFilterChange}
+      clearAll={clear}
       isActive={isActive}
       activeFilterCount={0}
-      movieSort={values.movieSort}
-      seriesSort={values.seriesSort}
-      setMovieSort={(v) => setValues((s) => ({ ...s, movieSort: v }))}
-      setSeriesSort={(v) => setValues((s) => ({ ...s, seriesSort: v }))}
+      sort={sort}
+      onSortChange={setSort}
       activeTab={activeTab}
       filtersOpen={filtersOpen}
       onFiltersClose={onFiltersClose}

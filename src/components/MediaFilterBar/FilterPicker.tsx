@@ -1,4 +1,4 @@
-import type { ContentScope } from '@app/hooks/useMediaFilters';
+import type { ContentScope } from '@app/lib/mediaUrl';
 import { cn } from '@app/lib/utils/cn';
 import type { MediaRuleDescriptor } from '@contract/media';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';

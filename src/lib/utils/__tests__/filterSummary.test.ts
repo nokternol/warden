@@ -2,7 +2,7 @@ import { summarizeFilters } from '@app/lib/utils/filterSummary';
 import type { MediaRuleDescriptor } from '@contract/media';
 import { describe, expect, it } from 'vitest';
 
-const base = { contentTypes: ['movie'] as const };
+const base = { contentTypes: ['movie'] as const, suppliedFor: ['movie'] as const };
 const RULES: MediaRuleDescriptor[] = [
   { ...base, key: 'year', label: 'Year', dataType: 'range' },
   { ...base, key: 'addedDaysAgo', label: 'Added (days ago)', dataType: 'range' },

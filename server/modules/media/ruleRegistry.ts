@@ -2,6 +2,7 @@ import type { MediaLookup, MediaRuleDescriptor } from '@contract/media';
 import { MediaRuleDescriptorSchema } from '@contract/media';
 import type { ContentType, FilterValue, InstanceScopedValue, RangeValue } from '@contract/schemas';
 import { isInstanceScopedValue } from '@contract/schemas';
+import { type Scope, isOfferedProviderType } from '@contract/scope';
 import type { MetadataProviderType } from '../../database/schema';
 import { type ReportedFactKey, type ReportedFacts, SOURCE_OWNER, reportersOf } from '../providers';
 import type { NormalizedMovie } from './movie';
@@ -70,13 +71,16 @@ export interface MediaRule<
 export type { MediaRuleDescriptor };
 
 /**
- * A rule as the client sees it, or `undefined` when the rule has no control to
+ * A rule as the client sees it, with the content types it is supplied for, or `undefined` when the rule has no control to
  * offer (a multi-value rule naming no lookup, a number rule with no options).
  * Projects through the contract's `MediaRuleDescriptorSchema`, an allowlist that
  * drops every engine concern: the predicate and what it reads.
  */
-export function toDescriptor(rule: MediaRule): MediaRuleDescriptor | undefined {
-  const described = MediaRuleDescriptorSchema.safeParse(rule);
+export function toDescriptor(
+  rule: MediaRule,
+  suppliedFor: readonly ContentType[]
+): MediaRuleDescriptor | undefined {
+  const described = MediaRuleDescriptorSchema.safeParse({ ...rule, suppliedFor });
   return described.success ? described.data : undefined;
 }
 
@@ -804,6 +808,18 @@ export function suppliersOf(rule: MediaRule, contentType?: ContentType): Metadat
   if (rule.reads !== 'catalog') return reportersOf(rule.reads);
   const contentTypes = contentType ? [contentType] : rule.contentTypes;
   return [...new Set(contentTypes.map((c) => SOURCE_OWNER[c]))];
+}
+
+/**
+ * The suppliers of what `rule` reads for one content type whose provider type is offered. Whether
+ * one is active is the caller's question, asked of its own copy of the library.
+ */
+export function offeredSuppliersOf(
+  rule: MediaRule,
+  contentType: ContentType,
+  declared: Scope
+): MetadataProviderType[] {
+  return suppliersOf(rule, contentType).filter((type) => isOfferedProviderType(declared, type));
 }
 
 // ─── Lookup ───────────────────────────────────────────────────────────────────

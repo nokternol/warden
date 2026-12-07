@@ -4,5 +4,5 @@ import { type BrowseRequest, usePaginatedMedia } from './usePaginatedMedia';
 
 export type { BrowseRequest, ManagedSeries };
 
-export const useSeries = (request?: BrowseRequest) =>
+export const useSeries = (request?: BrowseRequest | null) =>
   usePaginatedMedia(api.media.browse.series, request);

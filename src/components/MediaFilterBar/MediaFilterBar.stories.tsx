@@ -1,15 +1,10 @@
-import type {
-  ContentScope,
-  FilterState,
-  FilterValue,
-  QualifierScope,
-} from '@app/hooks/useMediaFilters';
 import type { MediaSourceDescriptor } from '@app/hooks/useMediaSources';
 import type { MediaRuleDescriptor } from '@contract/media';
 import type { ContentType } from '@contract/schemas';
 import type { Story } from '@ladle/react';
 import { useState } from 'react';
 import { MediaFilterBar } from './index';
+import { storyFilters, useStoryFilters } from './storyFilters';
 
 // ─── Mock data ────────────────────────────────────────────────────────────────
 
@@ -158,10 +153,9 @@ const MULTI_INSTANCE_LOOKUPS = {
   languageProfiles: LANGUAGE_PROFILES,
 };
 
-// The full rule set, unfiltered — mirrors `MEDIA_RULES` (server/modules/media/ruleRegistry.ts).
-// `rulesFor()` below applies the same provider-gating `GET /api/rules` does.
-/** A descriptor plus the providers that produce it — only so `rulesFor` can
- *  gate the fixture the way `/api/rules` gates the registry. Never on the wire. */
+// The full rule set — mirrors `MEDIA_RULES` (server/modules/media/ruleRegistry.ts).
+/** A descriptor plus the providers that supply it, only so `rulesFor` can name the content types
+ *  each rule is supplied for, as `/api/rules` does. Never on the wire. */
 type GatedRule = MediaRuleDescriptor & { providers: readonly string[] };
 
 const ALL_RULES: GatedRule[] = [
@@ -169,6 +163,7 @@ const ALL_RULES: GatedRule[] = [
     key: 'title',
     label: 'Title',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'string',
     providers: ['RADARR', 'SONARR'],
   },
@@ -176,6 +171,7 @@ const ALL_RULES: GatedRule[] = [
     key: 'year',
     label: 'Year',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'range',
     providers: ['RADARR', 'SONARR'],
   },
@@ -184,6 +180,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Watched',
     group: 'Play History',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'boolean',
     valueLabels: { true: 'Watched', false: 'Unwatched' },
     providers: ['TAUTULLI'],
@@ -193,6 +190,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Added (days ago)',
     group: 'Library',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'range',
     providers: ['RADARR', 'SONARR'],
   },
@@ -201,6 +199,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Size on disk (GB)',
     group: 'Library',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'range',
     providers: ['RADARR', 'SONARR'],
   },
@@ -209,6 +208,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Has file',
     group: 'Library',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'boolean',
     valueLabels: { true: 'Downloaded', false: 'Missing' },
     providers: ['RADARR', 'SONARR'],
@@ -218,6 +218,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Tags',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'instance-ids',
     lookup: 'tags',
     providers: ['RADARR'],
@@ -228,6 +229,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Quality profile',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'instance-ids',
     lookup: 'qualityProfiles',
     providers: ['RADARR'],
@@ -238,6 +240,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Genres',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'csv-strings',
     lookup: 'genres',
     providers: ['RADARR'],
@@ -247,6 +250,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'IMDB rating',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'range',
     providers: ['RADARR'],
   },
@@ -255,6 +259,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Movie file count',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'range',
     providers: ['RADARR'],
   },
@@ -263,6 +268,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Release group',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'csv-strings',
     lookup: 'releaseGroups',
     providers: ['RADARR'],
@@ -272,6 +278,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'In cinemas (days ago)',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'range',
     providers: ['RADARR'],
   },
@@ -280,6 +287,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Physical release (days ago)',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'range',
     providers: ['RADARR'],
   },
@@ -288,6 +296,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Digital release (days ago)',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'range',
     providers: ['RADARR'],
   },
@@ -296,6 +305,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Collection',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'csv-strings',
     lookup: 'collectionNames',
     providers: ['RADARR'],
@@ -305,6 +315,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Available',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'boolean',
     valueLabels: { true: 'Available', false: 'Unavailable' },
     providers: ['RADARR'],
@@ -314,6 +325,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Radarr status',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'string',
     options: [
       { value: 'tba', label: 'TBA' },
@@ -329,6 +341,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Studio',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'csv-strings',
     lookup: 'studio',
     providers: ['PLEX', 'JELLYFIN'],
@@ -338,6 +351,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Monitored',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'boolean',
     valueLabels: { true: 'Monitored', false: 'Unmonitored' },
     providers: ['SONARR'],
@@ -347,6 +361,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Series status',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'string',
     options: [
       { value: 'continuing', label: 'Continuing' },
@@ -360,6 +375,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Tags',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'instance-ids',
     lookup: 'tags',
     providers: ['SONARR'],
@@ -370,6 +386,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Quality profile',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'instance-ids',
     lookup: 'qualityProfiles',
     providers: ['SONARR'],
@@ -380,6 +397,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Genres',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'csv-strings',
     lookup: 'genres',
     providers: ['SONARR'],
@@ -389,6 +407,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Language profile',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'instance-ids',
     lookup: 'languageProfiles',
     providers: ['SONARR'],
@@ -399,6 +418,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Series type',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'string',
     options: [
       { value: 'standard', label: 'Standard' },
@@ -413,6 +433,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Network',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'csv-strings',
     lookup: 'networks',
     providers: ['SONARR'],
@@ -422,6 +443,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Studio',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'csv-strings',
     lookup: 'studio',
     providers: ['PLEX', 'JELLYFIN'],
@@ -431,6 +453,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Community rating',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'range',
     providers: ['SONARR'],
   },
@@ -439,6 +462,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Ended',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'boolean',
     valueLabels: { true: 'Finished', false: 'Running' },
     providers: ['SONARR'],
@@ -448,6 +472,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Last aired (days ago)',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'range',
     providers: ['SONARR'],
   },
@@ -456,6 +481,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Episode completion (%)',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'range',
     providers: ['SONARR'],
   },
@@ -464,6 +490,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Last watched (days ago)',
     group: 'Play History',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'range',
     providers: ['TAUTULLI', 'PLEX', 'JELLYFIN'],
   },
@@ -472,6 +499,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Runtime (minutes)',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'range',
     providers: ['PLEX', 'JELLYFIN'],
   },
@@ -480,6 +508,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'File size (bytes)',
     group: 'Media server',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'range',
     providers: ['PLEX', 'JELLYFIN'],
   },
@@ -488,6 +517,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Release date (days ago)',
     group: 'Media server',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'range',
     providers: ['PLEX', 'JELLYFIN'],
   },
@@ -496,6 +526,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'File container',
     group: 'Media server',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'csv-strings',
     lookup: 'fileContainers',
     providers: ['PLEX', 'JELLYFIN'],
@@ -505,6 +536,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Video codec',
     group: 'Media server',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'csv-strings',
     lookup: 'videoCodecs',
     providers: ['PLEX', 'JELLYFIN'],
@@ -514,6 +546,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Audio codec',
     group: 'Media server',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'csv-strings',
     lookup: 'audioCodecs',
     providers: ['PLEX', 'JELLYFIN'],
@@ -523,6 +556,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'File resolution',
     group: 'Media server',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'csv-strings',
     lookup: 'fileResolutions',
     providers: ['PLEX', 'JELLYFIN'],
@@ -532,6 +566,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Labels',
     group: 'Media server',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'csv-strings',
     lookup: 'labels',
     providers: ['PLEX', 'JELLYFIN'],
@@ -541,6 +576,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Added to media server (days ago)',
     group: 'Media server',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'range',
     providers: ['JELLYFIN'],
   },
@@ -549,35 +585,20 @@ const ALL_RULES: GatedRule[] = [
     label: 'Favorite',
     group: 'Media server',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'boolean',
     valueLabels: { true: 'Favorited', false: 'Not Favorited' },
     providers: ['JELLYFIN'],
   },
 ];
 
+/** Every offered rule, as `/api/rules` serves it: supplied for its content types when one of
+ *  its providers is configured, otherwise for none. */
 function rulesFor(configuredTypes: Set<string>): MediaRuleDescriptor[] {
-  return ALL_RULES.filter((rule) => rule.providers.some((sp) => configuredTypes.has(sp))).map(
-    ({ providers: _providers, ...descriptor }) => descriptor
-  );
-}
-
-const EMPTY_FILTER_STATE: FilterState = {
-  shared: { title: '' },
-  movie: {},
-  series: {},
-  movieQualifiers: {},
-  seriesQualifiers: {},
-  movieSort: 'title_asc',
-  seriesSort: 'title_asc',
-};
-
-function isBucketActive(bucket: Record<string, FilterValue>, skipEmptyTitle = false): boolean {
-  return Object.entries(bucket).some(([key, value]) => {
-    if (skipEmptyTitle && key === 'title') return value !== '';
-    if (value === undefined) return false;
-    if (typeof value === 'object') return value.min !== undefined || value.max !== undefined;
-    return true;
-  });
+  return ALL_RULES.map(({ providers, ...descriptor }) => ({
+    ...descriptor,
+    suppliedFor: providers.some((sp) => configuredTypes.has(sp)) ? descriptor.contentTypes : [],
+  }));
 }
 
 // ─── Wrapper ──────────────────────────────────────────────────────────────────
@@ -605,30 +626,8 @@ function FilterBarWrapper({
   mobileOpen: initialMobileOpen = false,
   multiInstance = false,
 }: WrapperArgs) {
-  const [values, setValues] = useState<FilterState>(EMPTY_FILTER_STATE);
+  const { filters, onFilterChange, clear, isActive } = useStoryFilters();
   const [mobileOpen, setMobileOpen] = useState(initialMobileOpen);
-
-  const isActive =
-    isBucketActive(values.shared, true) ||
-    isBucketActive(values.movie) ||
-    isBucketActive(values.series);
-
-  const onRuleChange = (scope: ContentScope, key: string, value: FilterValue | undefined) =>
-    setValues((s) => {
-      const bucket = { ...s[scope] };
-      if (value === undefined) delete bucket[key];
-      else bucket[key] = value;
-      return { ...s, [scope]: bucket };
-    });
-
-  const onQualifierChange = (scope: QualifierScope, key: string, providerId: number | undefined) =>
-    setValues((s) => {
-      const qualifiersKey = scope === 'movie' ? 'movieQualifiers' : 'seriesQualifiers';
-      const qualifiers = { ...s[qualifiersKey] };
-      if (providerId === undefined) delete qualifiers[key];
-      else qualifiers[key] = providerId;
-      return { ...s, [qualifiersKey]: qualifiers };
-    });
 
   const types =
     CONFIGURED_TYPE_OPTIONS[configuredTypes] ?? CONFIGURED_TYPE_OPTIONS['All providers'];
@@ -639,7 +638,12 @@ function FilterBarWrapper({
       : EMPTY_LOOKUPS;
   const sources = multiInstance ? MULTI_INSTANCE_SOURCES : SINGLE_INSTANCE_SOURCES;
 
-  const activeQualifier = values.movieQualifiers.tagIds ?? values.movieQualifiers.qualityProfileIds;
+  const activeQualifier = filters.movie
+    .map(({ value }) =>
+      typeof value === 'object' && 'ids' in value ? value.providerId : undefined
+    )
+    .find((providerId) => providerId !== undefined);
+  const title = filters.movie.find((f) => f.ruleKey === 'title')?.value;
   const activeInstanceName = activeQualifier
     ? MULTI_INSTANCE_SOURCES.movie.instances.find((i) => i.id === activeQualifier)?.name
     : undefined;
@@ -652,9 +656,7 @@ function FilterBarWrapper({
           <span className={isActive ? 'text-primary-text' : 'text-text-muted'}>
             {isActive ? 'active' : 'default'}
           </span>
-          {values.shared.title && (
-            <span className="ml-2 text-text-secondary">title="{String(values.shared.title)}"</span>
-          )}
+          {title && <span className="ml-2 text-text-secondary">title="{String(title)}"</span>}
           {activeInstanceName && (
             <span className="ml-2 text-text-secondary">qualified to: {activeInstanceName}</span>
           )}
@@ -663,11 +665,10 @@ function FilterBarWrapper({
 
       <MediaFilterBar
         rules={rulesFor(types)}
-        values={values}
-        onQualifierChange={onQualifierChange}
+        filters={filters}
         sources={sources}
-        onRuleChange={onRuleChange}
-        clearAll={() => setValues(EMPTY_FILTER_STATE)}
+        onFilterChange={onFilterChange}
+        clearAll={clear}
         isActive={isActive}
         movieYearRange={YEAR_RANGE}
         seriesYearRange={YEAR_RANGE}
@@ -739,23 +740,19 @@ MultiInstance.args = {
 MultiInstance.argTypes = sharedArgTypes;
 
 export const WithActiveFilters: Story = () => {
-  const [values, setValues] = useState<FilterState>({
-    shared: { title: '', watched: 'false', year: { min: 2010 }, hasFile: 'true' },
-    movie: {},
-    series: { seriesStatus: 'continuing', seriesType: 'anime' },
-    movieQualifiers: {},
-    seriesQualifiers: {},
-    movieSort: 'title_asc',
-    seriesSort: 'title_asc',
-  });
-  const onRuleChange = (scope: ContentScope, key: string, value: FilterValue | undefined) =>
-    setValues((s) => {
-      const bucket = { ...s[scope] };
-      if (value === undefined) delete bucket[key];
-      else bucket[key] = value;
-      return { ...s, [scope]: bucket };
-    });
-  const onQualifierChange = () => {};
+  const { filters, onFilterChange, clear } = useStoryFilters(
+    storyFilters({
+      shared: [
+        { ruleKey: 'watched', value: 'false' },
+        { ruleKey: 'year', value: { min: 2010 } },
+        { ruleKey: 'hasFile', value: 'true' },
+      ],
+      series: [
+        { ruleKey: 'seriesStatus', value: 'continuing' },
+        { ruleKey: 'seriesType', value: 'anime' },
+      ],
+    })
+  );
 
   return (
     <div className="bg-surface-bg min-h-screen">
@@ -769,10 +766,9 @@ export const WithActiveFilters: Story = () => {
       </div>
       <MediaFilterBar
         rules={ALL_RULES}
-        values={values}
-        onRuleChange={onRuleChange}
-        onQualifierChange={onQualifierChange}
-        clearAll={() => setValues(EMPTY_FILTER_STATE)}
+        filters={filters}
+        onFilterChange={onFilterChange}
+        clearAll={clear}
         isActive={true}
         movieYearRange={YEAR_RANGE}
         seriesYearRange={YEAR_RANGE}
@@ -796,6 +792,7 @@ const DESCRIPTOR_ONLY_RULES: MediaRuleDescriptor[] = [
     key: 'title',
     label: 'Title',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'string',
   },
   {
@@ -803,6 +800,7 @@ const DESCRIPTOR_ONLY_RULES: MediaRuleDescriptor[] = [
     label: 'Dolby Atmos',
     group: 'Audio',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'boolean',
     valueLabels: { true: 'Atmos', false: 'No Atmos' },
   },
@@ -811,6 +809,7 @@ const DESCRIPTOR_ONLY_RULES: MediaRuleDescriptor[] = [
     label: 'HDR format',
     group: 'Video',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'string',
     options: [
       { value: 'dolbyVision', label: 'Dolby Vision' },
@@ -824,6 +823,7 @@ const DESCRIPTOR_ONLY_RULES: MediaRuleDescriptor[] = [
     label: 'Codec family',
     group: 'Video',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'csv-strings',
     lookup: 'videoCodecs',
   },
@@ -832,32 +832,30 @@ const DESCRIPTOR_ONLY_RULES: MediaRuleDescriptor[] = [
     label: 'Edition',
     group: 'Release',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'string',
   },
 ];
 
 export const DescriptorOnlyRules: Story = () => {
-  const [values, setValues] = useState<FilterState>({
-    ...EMPTY_FILTER_STATE,
-    shared: { title: '', dolbyAtmos: 'true' },
-    movie: { hdrFormat: 'dolbyVision', codecFamily: 'hevc', edition: "Director's Cut" },
-  });
-  const onRuleChange = (scope: ContentScope, key: string, value: FilterValue | undefined) =>
-    setValues((s) => {
-      const bucket = { ...s[scope] };
-      if (value === undefined) delete bucket[key];
-      else bucket[key] = value;
-      return { ...s, [scope]: bucket };
-    });
+  const { filters, onFilterChange, clear } = useStoryFilters(
+    storyFilters({
+      shared: [{ ruleKey: 'dolbyAtmos', value: 'true' }],
+      movie: [
+        { ruleKey: 'hdrFormat', value: 'dolbyVision' },
+        { ruleKey: 'codecFamily', value: 'hevc' },
+        { ruleKey: 'edition', value: "Director's Cut" },
+      ],
+    })
+  );
 
   return (
     <div className="bg-surface-bg min-h-screen">
       <MediaFilterBar
         rules={DESCRIPTOR_ONLY_RULES}
-        values={values}
-        onRuleChange={onRuleChange}
-        onQualifierChange={() => {}}
-        clearAll={() => setValues(EMPTY_FILTER_STATE)}
+        filters={filters}
+        onFilterChange={onFilterChange}
+        clearAll={clear}
         isActive={true}
         movieYearRange={YEAR_RANGE}
         seriesYearRange={YEAR_RANGE}

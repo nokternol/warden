@@ -1,0 +1,165 @@
+import { canOpenInMedia, mediaUrlFor, readMediaUrl } from '@app/lib/mediaUrl';
+import type { MediaRuleDescriptor } from '@contract/media';
+import { describe, expect, it } from 'vitest';
+
+const RULES: MediaRuleDescriptor[] = [
+  {
+    key: 'title',
+    label: 'Title',
+    dataType: 'string',
+    contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
+  },
+  {
+    key: 'year',
+    label: 'Year',
+    dataType: 'range',
+    contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
+  },
+  {
+    key: 'watched',
+    label: 'W',
+    dataType: 'boolean',
+    contentTypes: ['movie'],
+    suppliedFor: ['movie'],
+  },
+  {
+    key: 'tagIds',
+    label: 'Tags',
+    dataType: 'instance-ids',
+    lookup: 'tags',
+    instanceScoped: true,
+    contentTypes: ['movie'],
+    suppliedFor: ['movie'],
+  },
+  {
+    key: 'tagIds',
+    label: 'Tags',
+    dataType: 'instance-ids',
+    lookup: 'tags',
+    instanceScoped: true,
+    contentTypes: ['series'],
+    suppliedFor: ['series'],
+  },
+];
+
+describe('readMediaUrl', () => {
+  it('puts the qualifying instance inside an instance-scoped value', () => {
+    const { filters } = readMediaUrl({ movieTagIds: '1,2', movieTagIdsProviderId: '3' }, RULES);
+    expect(filters.movie).toEqual([{ ruleKey: 'tagIds', value: { providerId: 3, ids: [1, 2] } }]);
+  });
+
+  it('leaves an unqualified instance-scoped value as just its ids', () => {
+    const { filters } = readMediaUrl({ movieTagIds: '5' }, RULES);
+    expect(filters.movie).toEqual([{ ruleKey: 'tagIds', value: { ids: [5] } }]);
+  });
+
+  it('keeps the two content types of a key both rules use apart', () => {
+    const { filters } = readMediaUrl({ movieTagIds: '1,2', seriesTagIds: '3,4' }, RULES);
+    expect(filters.movie).toEqual([{ ruleKey: 'tagIds', value: { ids: [1, 2] } }]);
+    expect(filters.series).toEqual([{ ruleKey: 'tagIds', value: { ids: [3, 4] } }]);
+  });
+
+  it('gives a filter covering both content types to both', () => {
+    const { filters } = readMediaUrl({ yearMin: '2000', yearMax: '2020' }, RULES);
+    expect(filters.movie).toEqual([{ ruleKey: 'year', value: { min: 2000, max: 2020 } }]);
+    expect(filters.series).toEqual(filters.movie);
+  });
+
+  it('leaves out an empty title search, so a saved query does not carry it', () => {
+    const { filters } = readMediaUrl({ title: '', watched: 'true' }, RULES);
+    expect(filters.movie).toEqual([{ ruleKey: 'watched', value: 'true' }]);
+  });
+
+  it('drops a parameter naming no offered rule', () => {
+    const { filters } = readMediaUrl({ seriesWatched: 'true', imdbRating: '7' }, RULES);
+    expect(filters).toEqual({ movie: [], series: [] });
+  });
+
+  it.each([
+    [
+      'an empty instance',
+      { movieTagIds: '3', movieTagIdsProviderId: '' },
+      [{ ruleKey: 'tagIds', value: { ids: [3] } }],
+    ],
+    ['ids that are not numbers', { movieTagIds: 'abc' }, []],
+    [
+      'an empty year bound',
+      { yearMin: '', yearMax: '2020' },
+      [{ ruleKey: 'year', value: { max: 2020 } }],
+    ],
+    ['a year bound that is not a number', { yearMin: 'abc' }, []],
+    ['a yes/no value that is neither', { watched: 'maybe' }, []],
+  ])('ignores %s, a value its rule cannot take', (_, query, movieFilters) => {
+    expect(readMediaUrl(query, RULES).filters.movie).toEqual(movieFilters);
+  });
+
+  it('reads each content type’s sort and the tab', () => {
+    const choice = readMediaUrl({ seriesSort: 'year_desc', tab: 'series' }, RULES);
+    expect(choice.sort).toEqual({ movie: 'title_asc', series: 'year_desc' });
+    expect(choice.tab).toBe('series');
+  });
+});
+
+describe('mediaUrlFor', () => {
+  it('turns a query into the URL Media reads its filters from', () => {
+    const url = mediaUrlFor(
+      {
+        tab: 'movie',
+        filters: {
+          movie: [
+            { ruleKey: 'year', value: { min: 1990 } },
+            { ruleKey: 'watched', value: false },
+            { ruleKey: 'tagIds', value: { providerId: 3, ids: [1, 2] } },
+          ],
+        },
+      },
+      RULES
+    );
+    expect(url).toEqual({
+      pathname: '/media',
+      query: { yearMin: '1990', watched: 'false', movieTagIds: '1,2', movieTagIdsProviderId: '3' },
+    });
+  });
+
+  it('opens the series tab for a series query', () => {
+    expect(mediaUrlFor({ tab: 'series', filters: {} }, RULES).query).toEqual({ tab: 'series' });
+  });
+
+  it('names a sort only when it is not the default', () => {
+    const url = mediaUrlFor(
+      { tab: 'movie', filters: {}, sort: { movie: 'title_asc', series: 'year_desc' } },
+      RULES
+    );
+    expect(url.query).toEqual({ seriesSort: 'year_desc' });
+  });
+
+  it('reads back as the choice it was written from', () => {
+    const choice = readMediaUrl(
+      { title: 'Heat', movieTagIds: '1', movieTagIdsProviderId: '2', seriesTagIds: '4' },
+      RULES
+    );
+    expect(readMediaUrl(mediaUrlFor(choice, RULES).query, RULES)).toEqual(choice);
+  });
+});
+
+describe('canOpenInMedia', () => {
+  it('is true when every filter has an offered rule for the content type', () => {
+    expect(
+      canOpenInMedia(
+        { contentType: 'movie', filters: [{ ruleKey: 'watched', value: false }] },
+        RULES
+      )
+    ).toBe(true);
+  });
+
+  it('is false when a filter would be lost, since Media would show a wider set', () => {
+    expect(
+      canOpenInMedia(
+        { contentType: 'series', filters: [{ ruleKey: 'watched', value: false }] },
+        RULES
+      )
+    ).toBe(false);
+  });
+});

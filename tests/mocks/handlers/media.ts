@@ -54,20 +54,22 @@ function browsePage<T>(items: T[], request: Request, yearRange: { min: number; m
   };
 }
 
-/** Mirrors media.rules' provider-gated MediaRuleDescriptor projection
- * (server/modules/media/ruleRegistry.ts) — the default set every RADARR+SONARR test
- * fixture implies is configured, per providers.ts's default handler. */
+/** Mirrors media.rules' MediaRuleDescriptor projection (server/modules/media/ruleRegistry.ts) with
+ * RADARR and SONARR configured, as providers.ts's default handler implies: each rule names the
+ * content types it is supplied for. */
 export const MOCK_RULES: MediaRuleDescriptor[] = [
   {
     key: 'title',
     label: 'Title',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'string',
   },
   {
     key: 'year',
     label: 'Year',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'range',
   },
   {
@@ -75,6 +77,7 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     label: 'Watched',
     group: 'Play History',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'boolean',
     valueLabels: { true: 'Watched', false: 'Unwatched' },
   },
@@ -83,6 +86,7 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     label: 'Added (days ago)',
     group: 'Library',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'range',
   },
   {
@@ -90,6 +94,7 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     label: 'Size on disk (GB)',
     group: 'Library',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'range',
   },
   {
@@ -97,6 +102,7 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     label: 'Has file',
     group: 'Library',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'boolean',
     valueLabels: { true: 'Downloaded', false: 'Missing' },
   },
@@ -105,6 +111,7 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     label: 'Tags',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'instance-ids',
     lookup: 'tags',
     instanceScoped: true,
@@ -114,6 +121,7 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     label: 'Quality profile',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'instance-ids',
     lookup: 'qualityProfiles',
     instanceScoped: true,
@@ -123,6 +131,7 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     label: 'Genres',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'csv-strings',
     lookup: 'genres',
   },
@@ -131,6 +140,7 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     label: 'IMDB rating',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'range',
   },
   {
@@ -138,6 +148,7 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     label: 'Monitored',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'boolean',
     valueLabels: { true: 'Monitored', false: 'Unmonitored' },
   },
@@ -146,6 +157,7 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     label: 'Series status',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'string',
     options: [
       { value: 'continuing', label: 'Continuing' },
@@ -158,6 +170,7 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     label: 'Tags',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'instance-ids',
     lookup: 'tags',
     instanceScoped: true,
@@ -167,6 +180,7 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     label: 'Quality profile',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'instance-ids',
     lookup: 'qualityProfiles',
     instanceScoped: true,
@@ -176,6 +190,7 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     label: 'Genres',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'csv-strings',
     lookup: 'genres',
   },
@@ -184,6 +199,7 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     label: 'Series type',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'string',
     options: [
       { value: 'standard', label: 'Standard' },
@@ -197,6 +213,7 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     label: 'Network',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'csv-strings',
     lookup: 'networks',
   },
@@ -205,6 +222,7 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     label: 'Community rating',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'range',
   },
   {
@@ -212,6 +230,7 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     label: 'Ended',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'boolean',
     valueLabels: { true: 'Finished', false: 'Running' },
   },
@@ -220,6 +239,7 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     label: 'Last aired (days ago)',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'range',
   },
   {
@@ -227,6 +247,7 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     label: 'Episode completion (%)',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'range',
   },
   {
@@ -234,6 +255,7 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     label: 'Production status',
     group: 'Metadata',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'string',
     options: [
       { value: 'Released', label: 'Released' },
@@ -249,6 +271,7 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     label: 'Request status',
     group: 'Requests',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'number',
     options: [
       { value: '1', label: 'Pending' },
@@ -263,6 +286,7 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     label: 'Has issue',
     group: 'Requests',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'boolean',
     valueLabels: { true: 'Has Issue', false: 'No Issue' },
   },
@@ -271,6 +295,7 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     label: 'Last watched (days ago)',
     group: 'Play History',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'range',
   },
 ];

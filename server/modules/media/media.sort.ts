@@ -1,3 +1,5 @@
+import { type Sort, sortParts } from '@contract/media';
+
 /**
  * Orders a media list by the `<field>_<asc|desc>` sort param shared by the movie
  * and series browse routes. `statusOf` supplies the boolean "availability" key —
@@ -8,11 +10,11 @@
  */
 export function sortMedia<T extends { title: string; sortTitle?: string; year?: number }>(
   items: T[],
-  sort: string,
+  sort: Sort,
   statusOf: (item: T) => boolean
 ): T[] {
-  const dir = sort.endsWith('_desc') ? -1 : 1;
-  const field = sort.replace(/_(?:asc|desc)$/, '');
+  const { field, direction } = sortParts(sort);
+  const dir = direction === 'desc' ? -1 : 1;
   return items.slice().sort((a, b) => {
     if (field === 'year') return dir * ((a.year ?? 0) - (b.year ?? 0));
     if (field === 'status') return dir * (Number(statusOf(a)) - Number(statusOf(b)));

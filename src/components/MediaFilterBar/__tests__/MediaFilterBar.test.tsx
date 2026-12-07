@@ -1,17 +1,17 @@
 import '@testing-library/jest-dom/vitest';
-import type { ContentScope, FilterState, FilterValue } from '@app/hooks/useMediaFilters';
 import type { MediaRuleDescriptor } from '@contract/media';
-import { fireEvent, render, screen, setupUser, within } from '@tests/helpers/component';
+import type { ContentType, Filter, FilterValue } from '@contract/schemas';
+import { fireEvent, render, screen, setupUser, waitFor, within } from '@tests/helpers/component';
 import { describe, expect, it, vi } from 'vitest';
 import { MediaFilterBar } from '../index';
 import type { MediaFilterBarProps } from '../index';
 
 // ─── Fixtures ─────────────────────────────────────────────────────────────────
 
-// Mirrors MEDIA_RULES (server/modules/media/ruleRegistry.ts). `rulesFor()` filters
-// it the same way GET /api/rules provider-gates its projection.
-/** A descriptor plus the providers that produce it — only so `rulesFor` can
- *  gate the fixture the way `/api/rules` gates the registry. Never on the wire. */
+// Mirrors MEDIA_RULES (server/modules/media/ruleRegistry.ts). `rulesFor()` serves
+// every rule, naming it supplied the way GET /api/rules does for the configured types.
+/** A descriptor plus the providers that produce it — only so `rulesFor` can say
+ *  which content types the fixture is supplied for. Never on the wire. */
 type GatedRule = MediaRuleDescriptor & { providers: readonly string[] };
 
 const ALL_RULES: GatedRule[] = [
@@ -19,6 +19,7 @@ const ALL_RULES: GatedRule[] = [
     key: 'title',
     label: 'Title',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'string',
     providers: ['RADARR', 'SONARR'],
   },
@@ -26,6 +27,7 @@ const ALL_RULES: GatedRule[] = [
     key: 'year',
     label: 'Year',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'range',
     providers: ['RADARR', 'SONARR'],
   },
@@ -34,6 +36,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Watched',
     group: 'Play History',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'boolean',
     valueLabels: { true: 'Watched', false: 'Unwatched' },
     providers: ['TAUTULLI', 'PLEX'],
@@ -43,6 +46,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Added',
     group: 'Library',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'range',
     providers: ['RADARR', 'SONARR'],
   },
@@ -51,6 +55,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Size (GB)',
     group: 'Library',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'range',
     providers: ['RADARR', 'SONARR'],
   },
@@ -59,6 +64,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Has file',
     group: 'Library',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'boolean',
     valueLabels: { true: 'Downloaded', false: 'Missing' },
     providers: ['RADARR'],
@@ -68,6 +74,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Movie Tags',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'instance-ids',
     lookup: 'tags',
     providers: ['RADARR'],
@@ -77,6 +84,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Movie Quality',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'instance-ids',
     lookup: 'qualityProfiles',
     providers: ['RADARR'],
@@ -86,6 +94,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Movie Genres',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'csv-strings',
     lookup: 'genres',
     providers: ['RADARR'],
@@ -95,6 +104,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'IMDB Rating',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'range',
     providers: ['RADARR'],
   },
@@ -103,6 +113,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Movie Studio',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'csv-strings',
     lookup: 'studio',
     providers: ['PLEX'],
@@ -112,6 +123,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Monitored',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'boolean',
     valueLabels: { true: 'Monitored', false: 'Unmonitored' },
     providers: ['SONARR'],
@@ -121,6 +133,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Status',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'string',
     options: [
       { value: 'continuing', label: 'Continuing' },
@@ -134,6 +147,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Series Tags',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'instance-ids',
     lookup: 'tags',
     providers: ['SONARR'],
@@ -143,6 +157,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Series Quality',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'instance-ids',
     lookup: 'qualityProfiles',
     providers: ['SONARR'],
@@ -152,6 +167,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Series Genres',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'csv-strings',
     lookup: 'genres',
     providers: ['SONARR'],
@@ -161,6 +177,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Type',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'string',
     options: [
       { value: 'standard', label: 'Standard' },
@@ -175,6 +192,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Network',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'csv-strings',
     lookup: 'networks',
     providers: ['SONARR'],
@@ -184,6 +202,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Series Studio',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'csv-strings',
     lookup: 'studio',
     providers: ['PLEX'],
@@ -193,6 +212,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Sonarr Rating',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'range',
     providers: ['SONARR'],
   },
@@ -201,6 +221,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Ended',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'boolean',
     valueLabels: { true: 'Finished', false: 'Running' },
     providers: ['SONARR'],
@@ -210,6 +231,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Last Aired',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'range',
     providers: ['SONARR'],
   },
@@ -218,6 +240,7 @@ const ALL_RULES: GatedRule[] = [
     label: '% Episodes',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'range',
     providers: ['SONARR'],
   },
@@ -226,6 +249,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Production status',
     group: 'Metadata',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'string',
     options: [
       { value: 'Released', label: 'Released' },
@@ -242,6 +266,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Status',
     group: 'Requests',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'number',
     options: [
       { value: '1', label: 'Pending' },
@@ -257,6 +282,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Has Issue',
     group: 'Requests',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'boolean',
     valueLabels: { true: 'Has Issue', false: 'No Issue' },
     providers: ['SEERR'],
@@ -266,6 +292,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Last Watched',
     group: 'Play History',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'range',
     providers: ['TAUTULLI', 'PLEX'],
   },
@@ -274,6 +301,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'File container',
     group: 'Media server',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'csv-strings',
     lookup: 'fileContainers',
     providers: ['PLEX'],
@@ -283,6 +311,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Video codec',
     group: 'Media server',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'csv-strings',
     lookup: 'videoCodecs',
     providers: ['PLEX'],
@@ -292,6 +321,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Audio codec',
     group: 'Media server',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'csv-strings',
     lookup: 'audioCodecs',
     providers: ['PLEX'],
@@ -301,6 +331,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'File resolution',
     group: 'Media server',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'csv-strings',
     lookup: 'fileResolutions',
     providers: ['PLEX'],
@@ -310,6 +341,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Labels',
     group: 'Media server',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'csv-strings',
     lookup: 'labels',
     providers: ['PLEX', 'JELLYFIN'],
@@ -319,6 +351,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'File size (bytes)',
     group: 'Media server',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'range',
     providers: ['PLEX'],
   },
@@ -327,6 +360,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Release date (days ago)',
     group: 'Media server',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'range',
     providers: ['PLEX'],
   },
@@ -335,6 +369,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Runtime (minutes)',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'range',
     providers: ['PLEX'],
   },
@@ -343,6 +378,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Movie file count',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'range',
     providers: ['RADARR'],
   },
@@ -351,6 +387,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Release group',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'csv-strings',
     lookup: 'releaseGroups',
     providers: ['RADARR'],
@@ -360,6 +397,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'In cinemas (days ago)',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'range',
     providers: ['RADARR'],
   },
@@ -368,6 +406,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Physical release (days ago)',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'range',
     providers: ['RADARR'],
   },
@@ -376,6 +415,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Digital release (days ago)',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'range',
     providers: ['RADARR'],
   },
@@ -384,6 +424,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Collection',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'csv-strings',
     lookup: 'collectionNames',
     providers: ['RADARR'],
@@ -393,6 +434,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Available',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'boolean',
     valueLabels: { true: 'Available', false: 'Unavailable' },
     providers: ['RADARR'],
@@ -402,6 +444,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Radarr status',
     group: 'Movies',
     contentTypes: ['movie'],
+    suppliedFor: ['movie'],
     dataType: 'string',
     options: [
       { value: 'tba', label: 'TBA' },
@@ -417,6 +460,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Favorite',
     group: 'Media server',
     contentTypes: ['movie', 'series'],
+    suppliedFor: ['movie', 'series'],
     dataType: 'boolean',
     valueLabels: { true: 'Favorited', false: 'Not Favorited' },
     providers: ['JELLYFIN'],
@@ -426,6 +470,7 @@ const ALL_RULES: GatedRule[] = [
     label: 'Language profile',
     group: 'Series',
     contentTypes: ['series'],
+    suppliedFor: ['series'],
     dataType: 'instance-ids',
     lookup: 'languageProfiles',
     providers: ['SONARR'],
@@ -434,20 +479,13 @@ const ALL_RULES: GatedRule[] = [
 ];
 
 function rulesFor(configuredTypes: Set<string>): MediaRuleDescriptor[] {
-  return ALL_RULES.filter((rule) => rule.providers.some((sp) => configuredTypes.has(sp))).map(
-    ({ providers: _providers, ...descriptor }) => descriptor
-  );
+  return ALL_RULES.map(({ providers, ...descriptor }) => ({
+    ...descriptor,
+    suppliedFor: providers.some((sp) => configuredTypes.has(sp)) ? descriptor.contentTypes : [],
+  }));
 }
 
-const DEFAULT_VALUES: FilterState = {
-  shared: { title: '' },
-  movie: {},
-  series: {},
-  movieQualifiers: {},
-  seriesQualifiers: {},
-  movieSort: 'title_asc',
-  seriesSort: 'title_asc',
-};
+const NO_FILTERS: Record<ContentType, Filter[]> = { movie: [], series: [] };
 
 const RICH_LOOKUPS: MediaFilterBarProps['lookups'] = {
   tags: {
@@ -508,9 +546,8 @@ const EMPTY_LOOKUPS: MediaFilterBarProps['lookups'] = {
 function makeProps(overrides: Partial<MediaFilterBarProps> = {}): MediaFilterBarProps {
   return {
     rules: rulesFor(new Set(['RADARR', 'SONARR', 'TAUTULLI'])),
-    values: DEFAULT_VALUES,
-    onRuleChange: vi.fn(),
-    onQualifierChange: vi.fn(),
+    filters: NO_FILTERS,
+    onFilterChange: vi.fn(),
     clearAll: vi.fn(),
     isActive: false,
     movieYearRange: { min: 1990, max: 2024 },
@@ -522,19 +559,22 @@ function makeProps(overrides: Partial<MediaFilterBarProps> = {}): MediaFilterBar
   };
 }
 
-/** Builds `values` with one scoped field set, on top of `DEFAULT_VALUES`. */
-function valuesWith(patch: {
+/** Each content type's filters: `shared` values apply to both, `movie` and `series` to their own. */
+function filtersWith(patch: {
   shared?: Record<string, FilterValue>;
   movie?: Record<string, FilterValue>;
   series?: Record<string, FilterValue>;
-}): FilterState {
+}): Record<ContentType, Filter[]> {
+  const entries = (values: Record<string, FilterValue> = {}) =>
+    Object.entries(values).map(([ruleKey, value]) => ({ ruleKey, value }));
   return {
-    ...DEFAULT_VALUES,
-    shared: { ...DEFAULT_VALUES.shared, ...patch.shared },
-    movie: { ...DEFAULT_VALUES.movie, ...patch.movie },
-    series: { ...DEFAULT_VALUES.series, ...patch.series },
+    movie: [...entries(patch.shared), ...entries(patch.movie)],
+    series: [...entries(patch.shared), ...entries(patch.series)],
   };
 }
+
+/** Matches the descriptor of the rule a change was made to. */
+const ruleKeyed = (key: string) => expect.objectContaining({ key });
 
 function propsFor(configuredTypes: string[]): Partial<MediaFilterBarProps> {
   const types = new Set(configuredTypes);
@@ -651,6 +691,30 @@ describe('MediaFilterBar — provider gating', () => {
   });
 });
 
+describe('MediaFilterBar — supplied rules', () => {
+  it('shows a control only for rules supplied for the tab on screen', async () => {
+    const watched = ALL_RULES.find((r) => r.key === 'watched')!;
+    const hasFile = ALL_RULES.find((r) => r.key === 'hasFile')!;
+    const rules: MediaRuleDescriptor[] = [
+      { ...watched, suppliedFor: ['series'] },
+      { ...hasFile, suppliedFor: ['movie', 'series'] },
+    ];
+    const user = setupUser();
+    const { rerender } = render(
+      <MediaFilterBar {...makeProps({ rules, activeTab: 'movie', lookups: EMPTY_LOOKUPS })} />
+    );
+
+    await user.click(screen.getByRole('button', { name: /add filter/i }));
+    expect(screen.queryByRole('option', { name: 'Watched' })).not.toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /has file/i })).toBeInTheDocument();
+
+    rerender(
+      <MediaFilterBar {...makeProps({ rules, activeTab: 'series', lookups: EMPTY_LOOKUPS })} />
+    );
+    expect(screen.getByRole('option', { name: 'Watched' })).toBeInTheDocument();
+  });
+});
+
 // ─── activeTab gating ─────────────────────────────────────────────────────────
 
 describe('MediaFilterBar — activeTab prop', () => {
@@ -660,7 +724,7 @@ describe('MediaFilterBar — activeTab prop', () => {
       <MediaFilterBar
         {...makeProps({
           ...propsFor(['RADARR', 'SONARR']),
-          activeTab: 'movies',
+          activeTab: 'movie',
           lookups: EMPTY_LOOKUPS,
         })}
       />
@@ -807,52 +871,52 @@ describe('MediaFilterBar — multi-value controls', () => {
   });
 
   it('keeps a range filter that was opened and closed with nothing entered', async () => {
-    const onRuleChange = vi.fn();
+    const onFilterChange = vi.fn();
     const user = setupUser();
-    render(<MediaFilterBar {...makeProps({ onRuleChange })} />);
+    render(<MediaFilterBar {...makeProps({ onFilterChange })} />);
     await user.click(screen.getByRole('button', { name: 'Year filter' }));
     await user.click(document.body);
-    expect(onRuleChange).not.toHaveBeenCalled();
+    expect(onFilterChange).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Year filter' })).toBeInTheDocument();
   });
 
   it('applies both ends of a range together, keeping the minimum', async () => {
-    const onRuleChange = vi.fn();
+    const onFilterChange = vi.fn();
     const user = setupUser();
-    render(<MediaFilterBar {...makeProps({ onRuleChange })} />);
+    render(<MediaFilterBar {...makeProps({ onFilterChange })} />);
     await user.click(screen.getByRole('button', { name: 'Year filter' }));
     await user.type(screen.getByLabelText('From'), '2');
     await user.type(screen.getByLabelText('To'), '7');
     await user.click(screen.getByRole('button', { name: 'Apply' }));
-    expect(onRuleChange).toHaveBeenCalledTimes(1);
-    expect(onRuleChange).toHaveBeenCalledWith('shared', 'year', { min: 2, max: 7 });
+    expect(onFilterChange).toHaveBeenCalledTimes(1);
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('year'), { min: 2, max: 7 });
   });
 
-  it('calls onRuleChange when a tag is selected', async () => {
-    const onRuleChange = vi.fn();
+  it('calls onFilterChange when a tag is selected', async () => {
+    const onFilterChange = vi.fn();
     const user = setupUser();
-    render(<MediaFilterBar {...makeProps({ lookups: RICH_LOOKUPS, onRuleChange })} />);
+    render(<MediaFilterBar {...makeProps({ lookups: RICH_LOOKUPS, onFilterChange })} />);
     await addFilter(user, /movie tags/i);
     await user.click(screen.getByRole('button', { name: /movie tags/i }));
     await user.click(screen.getByRole('menuitemcheckbox', { name: /4k/i }));
-    expect(onRuleChange).toHaveBeenCalledWith('movie', 'tagIds', '1');
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('tagIds'), { ids: [1] });
   });
 
   it('deselects a tag by clicking it again', async () => {
-    const onRuleChange = vi.fn();
+    const onFilterChange = vi.fn();
     const user = setupUser();
     render(
       <MediaFilterBar
         {...makeProps({
           lookups: RICH_LOOKUPS,
-          onRuleChange,
-          values: valuesWith({ movie: { tagIds: '1' } }),
+          onFilterChange,
+          filters: filtersWith({ movie: { tagIds: { ids: [1] } } }),
         })}
       />
     );
     await user.click(screen.getByRole('button', { name: /movie tags, 1 selected/i }));
     await user.click(screen.getByRole('menuitemcheckbox', { name: /4k/i }));
-    expect(onRuleChange).toHaveBeenCalledWith('movie', 'tagIds', undefined);
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('tagIds'), undefined);
   });
 });
 
@@ -904,55 +968,55 @@ describe('MediaFilterBar — multi-value rules across several instances', () => 
     });
 
   it('lists options under their instance and qualifies a single-instance selection', async () => {
-    const onRuleChange = vi.fn();
-    const onQualifierChange = vi.fn();
+    const onFilterChange = vi.fn();
     const user = setupUser();
-    render(<MediaFilterBar {...twoRadarrProps({ onRuleChange, onQualifierChange })} />);
+    render(<MediaFilterBar {...twoRadarrProps({ onFilterChange })} />);
     await addFilter(user, /movie tags/i);
     await user.click(screen.getByRole('button', { name: /movie tags/i }));
     const menu = screen.getByRole('menu', { name: /movie tags/i });
     expect(within(menu).getByText('Radarr 4K')).toBeInTheDocument();
     expect(within(menu).getByText('Radarr Standard')).toBeInTheDocument();
     await user.click(within(menu).getByRole('menuitemcheckbox', { name: /kids/i }));
-    expect(onRuleChange).toHaveBeenCalledWith('movie', 'tagIds', '20');
-    expect(onQualifierChange).toHaveBeenCalledWith('movie', 'tagIds', 3);
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('tagIds'), { providerId: 3, ids: [20] });
   });
 
   it('leaves a selection spanning instances unqualified and says so', async () => {
-    const onQualifierChange = vi.fn();
+    const onFilterChange = vi.fn();
     const user = setupUser();
     render(
       <MediaFilterBar
         {...twoRadarrProps({
-          onQualifierChange,
-          values: valuesWith({ movie: { tagIds: '10' } }),
+          onFilterChange,
+          filters: filtersWith({ movie: { tagIds: { ids: [10] } } }),
         })}
       />
     );
     await user.click(screen.getByRole('button', { name: /movie tags, 1 selected/i }));
     expect(screen.queryByRole('note')).not.toBeInTheDocument();
     await user.click(screen.getByRole('menuitemcheckbox', { name: /kids/i }));
-    expect(onQualifierChange).toHaveBeenCalledWith('movie', 'tagIds', undefined);
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('tagIds'), { ids: [10, 20] });
   });
 
   it('shows the spans-instances note when the current selection crosses instances', async () => {
     const user = setupUser();
     render(
-      <MediaFilterBar {...twoRadarrProps({ values: valuesWith({ movie: { tagIds: '10,20' } }) })} />
+      <MediaFilterBar
+        {...twoRadarrProps({ filters: filtersWith({ movie: { tagIds: { ids: [10, 20] } } }) })}
+      />
     );
     await user.click(screen.getByRole('button', { name: /movie tags, 2 selected/i }));
     expect(screen.getByRole('note')).toHaveTextContent(/spans multiple instances/i);
   });
 
   it('does not group or qualify with a single instance', async () => {
-    const onQualifierChange = vi.fn();
+    const onFilterChange = vi.fn();
     const user = setupUser();
     render(
       <MediaFilterBar
         {...makeProps({
           rules: instanceScoped(makeProps().rules),
           lookups: RICH_LOOKUPS,
-          onQualifierChange,
+          onFilterChange,
         })}
       />
     );
@@ -960,30 +1024,33 @@ describe('MediaFilterBar — multi-value rules across several instances', () => 
     await user.click(screen.getByRole('button', { name: /movie tags/i }));
     expect(screen.queryByText('Radarr')).not.toBeInTheDocument();
     await user.click(screen.getByRole('menuitemcheckbox', { name: /4k/i }));
-    expect(onQualifierChange).toHaveBeenCalledWith('movie', 'tagIds', undefined);
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('tagIds'), { ids: [1] });
   });
 
   it('emits comma-separated strings for a string multi-value rule and undefined when emptied', async () => {
-    const onRuleChange = vi.fn();
+    const onFilterChange = vi.fn();
     const user = setupUser();
-    const { rerender } = render(<MediaFilterBar {...twoRadarrProps({ onRuleChange })} />);
+    const { rerender } = render(<MediaFilterBar {...twoRadarrProps({ onFilterChange })} />);
     await addFilter(user, /movie genres/i);
     await user.click(screen.getByRole('button', { name: /movie genres/i }));
     await user.click(screen.getByRole('menuitemcheckbox', { name: /comedy/i }));
-    expect(onRuleChange).toHaveBeenLastCalledWith('movie', 'genres', 'Comedy');
+    expect(onFilterChange).toHaveBeenLastCalledWith(ruleKeyed('genres'), 'Comedy');
     rerender(
       <MediaFilterBar
-        {...twoRadarrProps({ onRuleChange, values: valuesWith({ movie: { genres: 'Comedy' } }) })}
+        {...twoRadarrProps({
+          onFilterChange,
+          filters: filtersWith({ movie: { genres: 'Comedy' } }),
+        })}
       />
     );
     await user.click(screen.getByRole('menuitemcheckbox', { name: /comedy/i }));
-    expect(onRuleChange).toHaveBeenLastCalledWith('movie', 'genres', undefined);
+    expect(onFilterChange).toHaveBeenLastCalledWith(ruleKeyed('genres'), undefined);
   });
 
   it('is operable from the keyboard', async () => {
-    const onRuleChange = vi.fn();
+    const onFilterChange = vi.fn();
     const user = setupUser();
-    render(<MediaFilterBar {...twoRadarrProps({ onRuleChange })} />);
+    render(<MediaFilterBar {...twoRadarrProps({ onFilterChange })} />);
     await addFilter(user, /movie tags/i);
     const trigger = screen.getByRole('button', { name: /movie tags/i });
     trigger.focus();
@@ -992,7 +1059,10 @@ describe('MediaFilterBar — multi-value rules across several instances', () => 
     await user.keyboard('{ArrowDown}{ArrowDown}');
     expect(screen.getByRole('menuitemcheckbox', { name: /kids/i })).toHaveFocus();
     await user.keyboard('{Enter}');
-    expect(onRuleChange).toHaveBeenLastCalledWith('movie', 'tagIds', '20');
+    expect(onFilterChange).toHaveBeenLastCalledWith(ruleKeyed('tagIds'), {
+      providerId: 3,
+      ids: [20],
+    });
     await user.keyboard('{ArrowUp}{ArrowUp}{ArrowUp}');
     expect(trigger).toHaveFocus();
     await user.keyboard('{ArrowDown}{Escape}');
@@ -1006,18 +1076,18 @@ describe('MediaFilterBar — multi-value rules across several instances', () => 
 describe('MediaFilterBar — title input', () => {
   it('shows the current title value', () => {
     render(
-      <MediaFilterBar {...makeProps({ values: valuesWith({ shared: { title: 'batman' } }) })} />
+      <MediaFilterBar {...makeProps({ filters: filtersWith({ shared: { title: 'batman' } }) })} />
     );
     expect(screen.getByRole('searchbox', { name: /filter by title/i })).toHaveValue('batman');
   });
 
-  it('calls onRuleChange on input change', () => {
-    const onRuleChange = vi.fn();
-    render(<MediaFilterBar {...makeProps({ onRuleChange })} />);
+  it('calls onFilterChange on input change', async () => {
+    const onFilterChange = vi.fn();
+    render(<MediaFilterBar {...makeProps({ onFilterChange })} />);
     fireEvent.change(screen.getByRole('searchbox', { name: /filter by title/i }), {
       target: { value: 'matrix' },
     });
-    expect(onRuleChange).toHaveBeenCalledWith('shared', 'title', 'matrix');
+    await waitFor(() => expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('title'), 'matrix'));
   });
 });
 
@@ -1046,7 +1116,7 @@ describe('MediaFilterBar — active conditions summary', () => {
       <MediaFilterBar
         {...makeProps({
           isActive: true,
-          values: valuesWith({ shared: { title: '', hasFile: 'true', year: { min: 2010 } } }),
+          filters: filtersWith({ shared: { hasFile: 'true', year: { min: 2010 } } }),
         })}
       />
     );
@@ -1054,55 +1124,68 @@ describe('MediaFilterBar — active conditions summary', () => {
     expect(screen.getByText(/filtering by 2 conditions/i)).toBeInTheDocument();
   });
 
+  it('lists only the filters that apply to the tab on screen', () => {
+    render(
+      <MediaFilterBar
+        {...makeProps({
+          isActive: true,
+          activeTab: 'movie',
+          filters: filtersWith({ movie: { hasFile: 'true' }, series: { monitored: 'true' } }),
+        })}
+      />
+    );
+    expect(screen.getByText(/filtering by 1 condition$/i)).toBeInTheDocument();
+  });
+
   it('uses the singular noun for a single condition', () => {
     render(
       <MediaFilterBar
-        {...makeProps({ isActive: true, values: valuesWith({ shared: { hasFile: 'true' } }) })}
+        {...makeProps({ isActive: true, filters: filtersWith({ shared: { hasFile: 'true' } }) })}
       />
     );
     expect(screen.getByText(/filtering by 1 condition$/i)).toBeInTheDocument();
   });
 
   it('renders a removable chip per active condition that clears just that filter', async () => {
-    const onRuleChange = vi.fn();
+    const onFilterChange = vi.fn();
     const user = setupUser();
     render(
       <MediaFilterBar
         {...makeProps({
           isActive: true,
-          values: valuesWith({ shared: { title: '', hasFile: 'true', year: { min: 2010 } } }),
-          onRuleChange,
+          filters: filtersWith({ shared: { hasFile: 'true', year: { min: 2010 } } }),
+          onFilterChange,
         })}
       />
     );
 
     await user.click(screen.getByRole('button', { name: /remove filter: downloaded/i }));
-    expect(onRuleChange).toHaveBeenCalledWith('shared', 'hasFile', undefined);
-    expect(onRuleChange).not.toHaveBeenCalledWith('shared', 'year', undefined);
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('hasFile'), undefined);
+    expect(onFilterChange).not.toHaveBeenCalledWith(ruleKeyed('year'), undefined);
   });
 
   it('clears both ends of a range filter from its chip', async () => {
-    const onRuleChange = vi.fn();
+    const onFilterChange = vi.fn();
     const user = setupUser();
     render(
       <MediaFilterBar
         {...makeProps({
           isActive: true,
-          values: valuesWith({ shared: { title: '', year: { min: 2010, max: 2020 } } }),
-          onRuleChange,
+          filters: filtersWith({ shared: { year: { min: 2010, max: 2020 } } }),
+          onFilterChange,
         })}
       />
     );
 
     await user.click(screen.getByRole('button', { name: /remove filter: year/i }));
-    expect(onRuleChange).toHaveBeenCalledWith('shared', 'year', undefined);
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('year'), undefined);
   });
 
   it('shows the Save as query action only when onSaveQuery is provided', () => {
     const onSaveQuery = vi.fn();
     const { rerender } = render(
       <MediaFilterBar
-        {...makeProps({ isActive: true, values: valuesWith({ shared: { hasFile: 'true' } }) })}
+        {...makeProps({ isActive: true, filters: filtersWith({ shared: { hasFile: 'true' } }) })}
       />
     );
     expect(screen.queryByRole('button', { name: /save as query/i })).not.toBeInTheDocument();
@@ -1111,7 +1194,7 @@ describe('MediaFilterBar — active conditions summary', () => {
       <MediaFilterBar
         {...makeProps({
           isActive: true,
-          values: valuesWith({ shared: { hasFile: 'true' } }),
+          filters: filtersWith({ shared: { hasFile: 'true' } }),
           onSaveQuery,
         })}
       />
@@ -1193,60 +1276,60 @@ describe('MediaFilterBar — mobile sheet', () => {
 // ─── OptionFilter integration ─────────────────────────────────────────────────
 
 describe('MediaFilterBar — OptionFilter interactions', () => {
-  it('calls onRuleChange when a movie file-status option is clicked', async () => {
-    const onRuleChange = vi.fn();
+  it('calls onFilterChange when a movie file-status option is clicked', async () => {
+    const onFilterChange = vi.fn();
     const user = setupUser();
     render(
       <MediaFilterBar
-        {...makeProps({ ...propsFor(['RADARR']), lookups: EMPTY_LOOKUPS, onRuleChange })}
+        {...makeProps({ ...propsFor(['RADARR']), lookups: EMPTY_LOOKUPS, onFilterChange })}
       />
     );
     await addFilter(user, /has file/i);
     await user.click(screen.getByRole('button', { name: /downloaded/i }));
-    expect(onRuleChange).toHaveBeenCalledWith('shared', 'hasFile', 'true');
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('hasFile'), 'true');
   });
 
   it('clears hasFile when clicking the active option again', async () => {
-    const onRuleChange = vi.fn();
+    const onFilterChange = vi.fn();
     const user = setupUser();
     render(
       <MediaFilterBar
         {...makeProps({
           ...propsFor(['RADARR']),
           lookups: EMPTY_LOOKUPS,
-          onRuleChange,
-          values: valuesWith({ shared: { hasFile: 'true' } }),
+          onFilterChange,
+          filters: filtersWith({ shared: { hasFile: 'true' } }),
         })}
       />
     );
     await user.click(screen.getByRole('button', { name: /downloaded/i }));
-    expect(onRuleChange).toHaveBeenCalledWith('shared', 'hasFile', undefined);
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('hasFile'), undefined);
   });
 
-  it('calls onRuleChange when a series status option is clicked', async () => {
-    const onRuleChange = vi.fn();
+  it('calls onFilterChange when a series status option is clicked', async () => {
+    const onFilterChange = vi.fn();
     const user = setupUser();
     render(
       <MediaFilterBar
-        {...makeProps({ ...propsFor(['SONARR']), lookups: EMPTY_LOOKUPS, onRuleChange })}
+        {...makeProps({ ...propsFor(['SONARR']), lookups: EMPTY_LOOKUPS, onFilterChange })}
       />
     );
     await addFilter(user, 'Status');
     await user.click(screen.getByRole('button', { name: /continuing/i }));
-    expect(onRuleChange).toHaveBeenCalledWith('series', 'seriesStatus', 'continuing');
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('seriesStatus'), 'continuing');
   });
 
-  it('calls onRuleChange when a watched option is clicked', async () => {
-    const onRuleChange = vi.fn();
+  it('calls onFilterChange when a watched option is clicked', async () => {
+    const onFilterChange = vi.fn();
     const user = setupUser();
     render(
       <MediaFilterBar
-        {...makeProps({ ...propsFor(['TAUTULLI']), lookups: EMPTY_LOOKUPS, onRuleChange })}
+        {...makeProps({ ...propsFor(['TAUTULLI']), lookups: EMPTY_LOOKUPS, onFilterChange })}
       />
     );
     await addFilter(user, 'Watched');
     await user.click(screen.getByRole('button', { name: /unwatched/i }));
-    expect(onRuleChange).toHaveBeenCalledWith('shared', 'watched', 'false');
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('watched'), 'false');
   });
 });
 
@@ -1331,17 +1414,17 @@ describe('MediaFilterBar — Radarr new-field controls', () => {
     expect(screen.getByRole('button', { name: 'Unavailable' })).toBeInTheDocument();
   });
 
-  it('calls onRuleChange when an isAvailable option is clicked', async () => {
-    const onRuleChange = vi.fn();
+  it('calls onFilterChange when an isAvailable option is clicked', async () => {
+    const onFilterChange = vi.fn();
     const user = setupUser();
     render(
       <MediaFilterBar
-        {...makeProps({ ...propsFor(['RADARR']), lookups: EMPTY_LOOKUPS, onRuleChange })}
+        {...makeProps({ ...propsFor(['RADARR']), lookups: EMPTY_LOOKUPS, onFilterChange })}
       />
     );
     await addFilter(user, 'Available');
     await user.click(screen.getByRole('button', { name: 'Available' }));
-    expect(onRuleChange).toHaveBeenCalledWith('movie', 'isAvailable', 'true');
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('isAvailable'), 'true');
   });
 
   it('renders radarrStatus enum options', async () => {
@@ -1353,17 +1436,17 @@ describe('MediaFilterBar — Radarr new-field controls', () => {
     expect(screen.getByRole('button', { name: 'Deleted' })).toBeInTheDocument();
   });
 
-  it('calls onRuleChange when a radarrStatus option is clicked', async () => {
-    const onRuleChange = vi.fn();
+  it('calls onFilterChange when a radarrStatus option is clicked', async () => {
+    const onFilterChange = vi.fn();
     const user = setupUser();
     render(
       <MediaFilterBar
-        {...makeProps({ ...propsFor(['RADARR']), lookups: EMPTY_LOOKUPS, onRuleChange })}
+        {...makeProps({ ...propsFor(['RADARR']), lookups: EMPTY_LOOKUPS, onFilterChange })}
       />
     );
     await addFilter(user, /radarr status/i);
     await user.click(screen.getByRole('button', { name: 'Released' }));
-    expect(onRuleChange).toHaveBeenCalledWith('movie', 'radarrStatus', 'released');
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('radarrStatus'), 'released');
   });
 });
 
@@ -1481,6 +1564,7 @@ describe('MediaFilterBar — renders a rule it has never seen', () => {
       label: 'Remaster',
       group: 'Movies',
       contentTypes: ['movie'],
+      suppliedFor: ['movie'],
       dataType: 'boolean',
       valueLabels: { true: 'Remastered', false: 'Original cut' },
     };
@@ -1497,6 +1581,7 @@ describe('MediaFilterBar — renders a rule it has never seen', () => {
       label: 'HDR format',
       group: 'Movies',
       contentTypes: ['movie'],
+      suppliedFor: ['movie'],
       dataType: 'string',
       options: [
         { value: 'dolbyVision', label: 'Dolby Vision' },
@@ -1504,12 +1589,12 @@ describe('MediaFilterBar — renders a rule it has never seen', () => {
       ],
       shortLabel: 'HDR',
     };
-    const onRuleChange = vi.fn();
-    render(<MediaFilterBar {...makeProps({ rules: [hdrFormat], onRuleChange })} />);
+    const onFilterChange = vi.fn();
+    render(<MediaFilterBar {...makeProps({ rules: [hdrFormat], onFilterChange })} />);
     await addFilter(user, 'HDR format');
     expect(screen.getByText('HDR')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Dolby Vision' }));
-    expect(onRuleChange).toHaveBeenCalledWith('movie', 'hdrFormat', 'dolbyVision');
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('hdrFormat'), 'dolbyVision');
   });
 
   it("offers a multi-value rule's options from the lookup its descriptor names", async () => {
@@ -1519,6 +1604,7 @@ describe('MediaFilterBar — renders a rule it has never seen', () => {
       label: 'Codec family',
       group: 'Movies',
       contentTypes: ['movie'],
+      suppliedFor: ['movie'],
       dataType: 'csv-strings',
       lookup: 'videoCodecs',
     };
@@ -1527,6 +1613,7 @@ describe('MediaFilterBar — renders a rule it has never seen', () => {
       label: 'Preferred profile',
       group: 'Movies',
       contentTypes: ['movie'],
+      suppliedFor: ['movie'],
       dataType: 'instance-ids',
       instanceScoped: true,
       lookup: 'qualityProfiles',
@@ -1552,15 +1639,16 @@ describe('MediaFilterBar — renders a rule it has never seen', () => {
       label: 'Edition',
       group: 'Movies',
       contentTypes: ['movie'],
+      suppliedFor: ['movie'],
       dataType: 'string',
     };
-    const onRuleChange = vi.fn();
-    render(<MediaFilterBar {...makeProps({ rules: [edition], onRuleChange })} />);
+    const onFilterChange = vi.fn();
+    render(<MediaFilterBar {...makeProps({ rules: [edition], onFilterChange })} />);
     await addFilter(user, 'Edition');
     fireEvent.change(screen.getByRole('textbox', { name: 'Edition' }), {
       target: { value: "Director's Cut" },
     });
-    expect(onRuleChange).toHaveBeenCalledWith('movie', 'edition', "Director's Cut");
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('edition'), "Director's Cut");
   });
 
   it('shows a rule under the section heading its descriptor names, on desktop and mobile', async () => {
@@ -1569,6 +1657,7 @@ describe('MediaFilterBar — renders a rule it has never seen', () => {
       key: 'dolbyAtmos',
       label: 'Dolby Atmos',
       contentTypes: ['movie', 'series'],
+      suppliedFor: ['movie', 'series'],
       dataType: 'boolean',
       valueLabels: { true: 'Atmos', false: 'No Atmos' },
       group: 'Audio',

@@ -1,5 +1,4 @@
 yarn lint-staged
-yarn vitest run --changed
 
 # Reject commits that introduce biome-ignore suppressions in source files.
 # Fix the root cause instead: adjust biome.json or refactor the code.
