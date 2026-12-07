@@ -37,7 +37,11 @@ const MOCK_SERIES: ManagedSeries[] = Array.from({ length: 10 }, (_, i) => ({
 }));
 
 /** One browse page of `items`, as the browse procedures answer it. */
-function browsePage<T>(items: T[], request: Request, yearRange: { min: number; max: number }) {
+export function browsePage<T>(
+  items: T[],
+  request: Request,
+  yearRange: { min: number; max: number }
+) {
   const url = new URL(request.url);
   const page = Number(url.searchParams.get('page') ?? '1');
   const pageSize = Number(url.searchParams.get('pageSize') ?? '48');

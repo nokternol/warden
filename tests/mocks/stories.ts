@@ -1,8 +1,42 @@
 import type { AutomationReadiness } from '@contract/automations';
 import { contract } from '@contract/index';
-import type { RequestHandler } from 'msw';
+import type { ManagedMovie, ManagedSeries } from '@contract/media';
+import { type RequestHandler, delay } from 'msw';
 import { worker } from './browser';
 import { mockProcedure } from './contract';
+import { browsePage } from './handlers/media';
+
+/** `count` titles with no artwork, so only page requests reach the network. */
+function library<T>(count: number, title: (i: number) => T): T[] {
+  return Array.from({ length: count }, (_, i) => title(i));
+}
+
+const LARGE_MOVIES = library<ManagedMovie>(2000, (i) => ({
+  id: i + 1,
+  title: `Movie ${i + 1}`,
+  year: 1950 + (i % 75),
+  hasFile: true,
+  monitored: true,
+  tmdbId: 1000 + i,
+  images: [],
+  sourceCount: 1,
+  sourceProviderIds: [1],
+}));
+
+const LARGE_SERIES = library<ManagedSeries>(1500, (i) => ({
+  id: i + 1,
+  title: `Series ${i + 1}`,
+  year: 1950 + (i % 75),
+  status: 'ended',
+  monitored: true,
+  tvdbId: 80000 + i,
+  images: [],
+  sourceCount: 1,
+  sourceProviderIds: [2],
+}));
+
+/** Each page answers after a short wait, as a real library copy does. */
+const PAGE_WAIT_MS = 300;
 
 /** Radarr instance 1 offers one destructive task. */
 const destructiveRadarrTask = mockProcedure(contract.providers.tasks, () => [
@@ -27,6 +61,17 @@ const destructiveRadarrTask = mockProcedure(contract.providers.tasks, () => [
  * `tests/`, so a story names its mocks rather than importing them.
  */
 const storyMocks: Record<string, RequestHandler[]> = {
+  /** 2,000 movies and 1,500 series, each page answering after a short wait. */
+  largeLibrary: [
+    mockProcedure(contract.media.browse.movie, async ({ request }) => {
+      await delay(PAGE_WAIT_MS);
+      return browsePage(LARGE_MOVIES, request, { min: 1950, max: 2024 });
+    }),
+    mockProcedure(contract.media.browse.series, async ({ request }) => {
+      await delay(PAGE_WAIT_MS);
+      return browsePage(LARGE_SERIES, request, { min: 1950, max: 2024 });
+    }),
+  ],
   /** A destructive Radarr task is offered, so Run Now asks for confirmation. */
   runNowDestructive: [
     destructiveRadarrTask,
