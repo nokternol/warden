@@ -17,6 +17,8 @@
 .fallback {
   @apply flex items-center justify-center border text-sm p-4 text-center cursor-default;
   @apply border-border text-text-muted;
+  /* A column never widens for its text, so a long single word breaks inside the poster. */
+  overflow-wrap: anywhere;
 }
 
 .image {

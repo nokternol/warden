@@ -44,6 +44,8 @@
 
 .title {
   @apply text-sm font-medium line-clamp-2 text-text-primary;
+  /* A column never widens for its title, so a long single word breaks within the two lines. */
+  overflow-wrap: anywhere;
 }
 
 .year {
