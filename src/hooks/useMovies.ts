@@ -4,5 +4,5 @@ import { type BrowseRequest, usePaginatedMedia } from './usePaginatedMedia';
 
 export type { BrowseRequest, ManagedMovie };
 
-export const useMovies = (request?: BrowseRequest) =>
+export const useMovies = (request?: BrowseRequest | null) =>
   usePaginatedMedia(api.media.browse.movie, request);

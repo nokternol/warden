@@ -1,17 +1,16 @@
-import type {
-  ContentScope,
-  FilterState,
-  FilterValue,
-  QualifierScope,
-  RangeValue,
-} from '@app/hooks/useMediaFilters';
-import { scopeOf } from '@app/hooks/useMediaFilters';
 import type { MediaQualityProfile, MediaTag } from '@app/hooks/useMediaLookups';
 import type { MediaSourceDescriptor } from '@app/hooks/useMediaSources';
-import { parseIds, parseStrings, toCsv } from '@app/lib/multiValueFilter';
+import { type ContentScope, scopeOf } from '@app/lib/mediaUrl';
+import { parseStrings, toCsv } from '@app/lib/multiValueFilter';
 import { cn } from '@app/lib/utils/cn';
 import type { InstanceIdLookup, MediaRuleDescriptor, StringLookup } from '@contract/media';
-import type { ContentType } from '@contract/schemas';
+import {
+  type ContentType,
+  type Filter,
+  type FilterValue,
+  type RangeValue,
+  isInstanceScopedValue,
+} from '@contract/schemas';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { MobileYearInputs } from '../filters/MobileYearInputs';
 import { MultiSelectFilter } from '../filters/MultiSelectFilter';
@@ -46,13 +45,12 @@ interface Lookups {
 }
 
 export interface MediaFilterBarProps {
-  /** Provider- and content-type-gated rule descriptors from `useMediaRules()` — the single source of what controls exist. */
+  /** Every offered rule's descriptor from `useMediaRules()` — the single source of what controls exist. */
   rules: MediaRuleDescriptor[];
-  values: FilterState;
-  onRuleChange: (scope: ContentScope, key: string, value: FilterValue | undefined) => void;
-  /** Sets the instance qualification for an `instanceScoped` rule's current value (§10) —
-   *  called alongside `onRuleChange` whenever a grouped, per-instance control changes. */
-  onQualifierChange: (scope: QualifierScope, key: string, providerId: number | undefined) => void;
+  /** Each content type's filters, as the Media view reads them. */
+  filters: Record<ContentType, Filter[]>;
+  /** Changes one rule's filter to a whole value; `undefined` removes it. */
+  onFilterChange: (rule: MediaRuleDescriptor, value: FilterValue | undefined) => void;
   clearAll: () => void;
   onSaveQuery?: () => void;
   isActive: boolean;
@@ -64,7 +62,7 @@ export interface MediaFilterBarProps {
    *  as it did before this existed. */
   sources?: Record<ContentType, MediaSourceDescriptor>;
   /** Scopes visible filter groups to the active tab. Omit to show all. */
-  activeTab?: 'movies' | 'series';
+  activeTab?: ContentType;
   /** Mobile bottom sheet open state */
   mobileOpen?: boolean;
   /** Callback to close the mobile bottom sheet */
@@ -107,8 +105,8 @@ function ChipX() {
 //
 // Each rule renders under its descriptor's `group` heading, in the order the
 // headings first appear in `rules`. Rules with no group ('title', 'year') are
-// the universal controls rendered outside every section. The active tab hides
-// rules scoped to the other content type; shared rules show on both tabs.
+// the universal controls rendered outside every section. The active tab shows
+// only the rules an active provider supplies for its content type.
 
 interface ScopedRule {
   rule: MediaRuleDescriptor;
@@ -117,9 +115,14 @@ interface ScopedRule {
 
 type RuleSection = [heading: string, entries: ScopedRule[]];
 
-function tabShows(scope: ContentScope, activeTab: MediaFilterBarProps['activeTab']): boolean {
-  if (activeTab === undefined || scope === 'shared') return true;
-  return activeTab === (scope === 'movie' ? 'movies' : 'series');
+/** Whether the tab on screen shows a control for the rule: an active provider supplies it for the
+ *  tab's content type (any content type when no tab is given). */
+function suppliedOnTab(
+  rule: MediaRuleDescriptor,
+  activeTab: MediaFilterBarProps['activeTab']
+): boolean {
+  if (activeTab === undefined) return rule.suppliedFor.length > 0;
+  return rule.suppliedFor.includes(activeTab);
 }
 
 function sectionsOf(
@@ -129,7 +132,7 @@ function sectionsOf(
   const sections = new Map<string, ScopedRule[]>();
   for (const rule of rules) {
     const scope = scopeOf(rule);
-    if (!rule.group || !tabShows(scope, activeTab)) continue;
+    if (!rule.group || !suppliedOnTab(rule, activeTab)) continue;
     if (!sections.has(rule.group)) sections.set(rule.group, []);
     sections.get(rule.group)!.push({ rule, scope });
   }
@@ -210,13 +213,17 @@ function hasChoices(rule: MediaRuleDescriptor, scope: ContentScope, lookups: Loo
 
 // ─── Value access + range collapse ────────────────────────────────────────────
 
-function readRangeBound(
-  values: FilterState,
-  scope: ContentScope,
-  key: string,
-  bound: 'min' | 'max'
-) {
-  return (values[scope][key] as RangeValue | undefined)?.[bound];
+/** The rule's filter value, if the view holds one. */
+function filterValueOf(
+  filters: Record<ContentType, Filter[]>,
+  rule: MediaRuleDescriptor
+): FilterValue | undefined {
+  const contentType = rule.contentTypes[0] as ContentType;
+  return filters[contentType]?.find((f) => f.ruleKey === rule.key)?.value;
+}
+
+function readRangeBound(value: FilterValue | undefined, bound: 'min' | 'max') {
+  return (value as RangeValue | undefined)?.[bound];
 }
 
 /** Collapses `{min: undefined, max: undefined}` back to `undefined` — the server rejects a range value with no bound set, so "clear both" must remove the key, not persist an empty object. */
@@ -252,10 +259,9 @@ function conditionLabel(rule: MediaRuleDescriptor, value: FilterValue): string |
     }
     case 'instance-ids':
     case 'csv-strings': {
-      const count = String(value)
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean).length;
+      const count = isInstanceScopedValue(value)
+        ? value.ids.length
+        : parseStrings(String(value)).length;
       return count > 0 ? `${rule.label} · ${count}` : null;
     }
     default:
@@ -265,6 +271,7 @@ function conditionLabel(rule: MediaRuleDescriptor, value: FilterValue): string |
 
 function isValueActive(value: FilterValue | undefined): boolean {
   if (value === undefined) return false;
+  if (isInstanceScopedValue(value)) return value.ids.length > 0;
   if (typeof value === 'object') return value.min !== undefined || value.max !== undefined;
   return true;
 }
@@ -278,9 +285,8 @@ function isValueActive(value: FilterValue | undefined): boolean {
 function RuleControl({
   rule,
   scope,
-  values,
-  onRuleChange,
-  onQualifierChange,
+  value,
+  onChange,
   lookups,
   sources,
   variant = 'segment',
@@ -289,32 +295,25 @@ function RuleControl({
 }: {
   rule: MediaRuleDescriptor;
   scope: ContentScope;
-  values: FilterState;
-  onRuleChange: MediaFilterBarProps['onRuleChange'];
-  onQualifierChange: MediaFilterBarProps['onQualifierChange'];
+  value: FilterValue | undefined;
+  onChange: (value: FilterValue | undefined) => void;
   lookups: Lookups;
   sources: MediaFilterBarProps['sources'];
   variant?: 'segment' | 'chips';
   dataMin?: number | null;
   dataMax?: number | null;
 }) {
-  const value = values[scope][rule.key];
-
   switch (rule.dataType) {
     case 'range':
       return (
         <NumberRangeFilter
           label={rule.label}
-          min={readRangeBound(values, scope, rule.key, 'min')}
-          max={readRangeBound(values, scope, rule.key, 'max')}
+          min={readRangeBound(value, 'min')}
+          max={readRangeBound(value, 'max')}
           dataMin={dataMin}
           dataMax={dataMax}
           onChange={({ min, max }) =>
-            onRuleChange(
-              scope,
-              rule.key,
-              min === undefined && max === undefined ? undefined : { min, max }
-            )
+            onChange(min === undefined && max === undefined ? undefined : { min, max })
           }
         />
       );
@@ -325,7 +324,7 @@ function RuleControl({
           variant={variant}
           options={booleanOptions(rule)}
           value={value as 'true' | 'false' | undefined}
-          onChange={(v) => onRuleChange(scope, rule.key, v)}
+          onChange={onChange}
         />
       );
 
@@ -337,7 +336,7 @@ function RuleControl({
           <TextFilter
             label={rule.label}
             value={value !== undefined ? String(value) : undefined}
-            onChange={(v) => onRuleChange(scope, rule.key, v)}
+            onChange={onChange}
           />
         );
       }
@@ -350,11 +349,7 @@ function RuleControl({
           options={options}
           value={value !== undefined ? String(value) : undefined}
           onChange={(v) =>
-            onRuleChange(
-              scope,
-              rule.key,
-              v === undefined ? undefined : rule.dataType === 'number' ? Number(v) : v
-            )
+            onChange(v === undefined ? undefined : rule.dataType === 'number' ? Number(v) : v)
           }
         />
       );
@@ -373,13 +368,8 @@ function RuleControl({
     case 'instance-ids': {
       const options = idOptions(rule.lookup, scope, lookups);
       const grouped = rule.instanceScoped === true && hasMultipleInstances(scope, sources);
-      const qualifier =
-        scope === 'movie'
-          ? values.movieQualifiers[rule.key]
-          : scope === 'series'
-            ? values.seriesQualifiers[rule.key]
-            : undefined;
-      const selected = selectedKeys(options, parseIds(value as string | undefined), qualifier);
+      const stored = value !== undefined && isInstanceScopedValue(value) ? value : undefined;
+      const selected = selectedKeys(options, stored?.ids ?? [], stored?.providerId);
       return (
         <MultiSelectFilter
           label={rule.label}
@@ -392,10 +382,8 @@ function RuleControl({
           spanNote={grouped ? SPANS_INSTANCES_NOTE : undefined}
           onChange={(next) => {
             const { ids, providerId } = storedSelection(options, selected, next);
-            onRuleChange(scope, rule.key, toCsv(ids));
-            if (rule.instanceScoped && (scope === 'movie' || scope === 'series')) {
-              onQualifierChange(scope, rule.key, grouped ? providerId : undefined);
-            }
+            if (ids.length === 0) onChange(undefined);
+            else onChange(grouped && providerId !== undefined ? { providerId, ids } : { ids });
           }}
         />
       );
@@ -407,7 +395,7 @@ function RuleControl({
           label={rule.label}
           options={stringOptions(rule.lookup, scope, lookups).map((v) => ({ value: v, label: v }))}
           selected={parseStrings(value as string | undefined)}
-          onChange={(v) => onRuleChange(scope, rule.key, toCsv(v))}
+          onChange={(v) => onChange(toCsv(v))}
         />
       );
 
@@ -416,13 +404,70 @@ function RuleControl({
   }
 }
 
+// ─── Typed drafts ─────────────────────────────────────────────────────────────
+
+const TYPING_PAUSE_MS = 300;
+
+/**
+ * What the owner is typing into a typed input, held until typing pauses and then written as the
+ * rule's filter. One draft per rule key, shared by every input for the rule. A draft is forgotten
+ * once the view shows what it wrote.
+ */
+function useTypedDrafts(
+  filters: Record<ContentType, Filter[]>,
+  onFilterChange: MediaFilterBarProps['onFilterChange']
+) {
+  const [drafts, setDrafts] = useState<Record<string, { rule: MediaRuleDescriptor; text: string }>>(
+    {}
+  );
+  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const onFilterChangeRef = useRef(onFilterChange);
+  onFilterChangeRef.current = onFilterChange;
+
+  useEffect(() => {
+    const pending = timers.current;
+    return () => {
+      for (const timer of Array.from(pending.values())) clearTimeout(timer);
+    };
+  }, []);
+
+  useEffect(() => {
+    const shown = Object.entries(drafts).filter(
+      ([key, { rule, text }]) =>
+        !timers.current.has(key) && String(filterValueOf(filters, rule) ?? '') === text
+    );
+    if (shown.length === 0) return;
+    setDrafts((current) => {
+      const next = { ...current };
+      for (const [key] of shown) delete next[key];
+      return next;
+    });
+  }, [drafts, filters]);
+
+  const type = (rule: MediaRuleDescriptor, text: string) => {
+    setDrafts((current) => ({ ...current, [rule.key]: { rule, text } }));
+    clearTimeout(timers.current.get(rule.key));
+    timers.current.set(
+      rule.key,
+      setTimeout(() => {
+        timers.current.delete(rule.key);
+        onFilterChangeRef.current(rule, text);
+      }, TYPING_PAUSE_MS)
+    );
+  };
+
+  const textOf = (rule: MediaRuleDescriptor) =>
+    drafts[rule.key]?.text ?? String(filterValueOf(filters, rule) ?? '');
+
+  return { type, textOf };
+}
+
 // ─── Main component ────────────────────────────────────────────────────────────
 
 export function MediaFilterBar({
   rules,
-  values,
-  onRuleChange,
-  onQualifierChange,
+  filters,
+  onFilterChange,
   clearAll,
   onSaveQuery,
   isActive,
@@ -445,8 +490,9 @@ export function MediaFilterBar({
   const globalMin = dataMin ?? 1888;
   const globalMax = dataMax ?? new Date().getFullYear();
 
-  const titleRule = rules.find((r) => r.key === 'title');
-  const yearRule = rules.find((r) => r.key === 'year');
+  const shownRules = rules.filter((r) => suppliedOnTab(r, activeTab));
+  const titleRule = shownRules.find((r) => r.key === 'title');
+  const yearRule = shownRules.find((r) => r.key === 'year');
 
   const sections = useMemo(() => sectionsOf(rules, activeTab), [rules, activeTab]);
 
@@ -458,12 +504,13 @@ export function MediaFilterBar({
   // the user explicitly added it via FilterPicker. Clearing a filter's value
   // through its own control returns an explicitly-added rule to the pool.
   const [visibleKeys, setVisibleKeys] = useState<Set<string>>(() => new Set());
+  const drafts = useTypedDrafts(filters, onFilterChange);
 
-  const handleRuleChange = (scope: ContentScope, key: string, value: FilterValue | undefined) => {
-    onRuleChange(scope, key, value);
+  const handleRuleChange = (rule: MediaRuleDescriptor, value: FilterValue | undefined) => {
+    onFilterChange(rule, value);
     if (value === undefined) {
       setVisibleKeys((prev) => {
-        const id = `${scope}:${key}`;
+        const id = `${scopeOf(rule)}:${rule.key}`;
         if (!prev.has(id)) return prev;
         const next = new Set(prev);
         next.delete(id);
@@ -474,8 +521,8 @@ export function MediaFilterBar({
 
   const isRuleVisible = useCallback(
     (rule: MediaRuleDescriptor, scope: ContentScope): boolean =>
-      isValueActive(values[scope][rule.key]) || visibleKeys.has(`${scope}:${rule.key}`),
-    [values, visibleKeys]
+      isValueActive(filterValueOf(filters, rule)) || visibleKeys.has(`${scope}:${rule.key}`),
+    [filters, visibleKeys]
   );
 
   const visibleSections = useMemo(
@@ -590,8 +637,8 @@ export function MediaFilterBar({
         type="search"
         placeholder="Filter by title…"
         aria-label="Filter by title"
-        value={(values.shared.title as string) ?? ''}
-        onChange={(e) => onRuleChange('shared', 'title', e.target.value)}
+        value={drafts.textOf(titleRule)}
+        onChange={(e) => drafts.type(titleRule, e.target.value)}
         className="pl-8 pr-3 py-1.5 rounded-md text-xs max-sm:text-base max-sm:min-h-[44px] bg-surface-bg border border-border-input text-text-primary placeholder:text-text-muted w-44"
       />
     </div>
@@ -601,9 +648,8 @@ export function MediaFilterBar({
     <RuleControl
       rule={yearRule}
       scope="shared"
-      values={values}
-      onRuleChange={onRuleChange}
-      onQualifierChange={onQualifierChange}
+      value={filterValueOf(filters, yearRule)}
+      onChange={(value) => onFilterChange(yearRule, value)}
       sources={sources}
       lookups={lookups}
       dataMin={dataMin}
@@ -618,9 +664,8 @@ export function MediaFilterBar({
           key={`${scope}:${rule.key}`}
           rule={rule}
           scope={scope}
-          values={values}
-          onRuleChange={handleRuleChange}
-          onQualifierChange={onQualifierChange}
+          value={filterValueOf(filters, rule)}
+          onChange={(value) => handleRuleChange(rule, value)}
           sources={sources}
           lookups={lookups}
         />
@@ -637,28 +682,29 @@ export function MediaFilterBar({
   type Condition = { key: string; label: string; onClear: () => void };
   const activeConditions: Condition[] = [];
 
-  const titleValue = values.shared.title as string;
-  if (titleValue) {
+  const titleValue = titleRule && filterValueOf(filters, titleRule);
+  if (titleRule && titleValue) {
     activeConditions.push({
       key: 'title',
-      label: `“${titleValue}”`,
-      onClear: () => onRuleChange('shared', 'title', ''),
+      label: `“${String(titleValue)}”`,
+      onClear: () => onFilterChange(titleRule, undefined),
     });
   }
 
   const seenKeys = new Set<string>();
   for (const rule of rules) {
+    if (activeTab !== undefined && !rule.contentTypes.includes(activeTab)) continue;
     if (rule.key === 'title' || seenKeys.has(`${scopeOf(rule)}:${rule.key}`)) continue;
     seenKeys.add(`${scopeOf(rule)}:${rule.key}`);
     const scope = scopeOf(rule);
-    const value = values[scope][rule.key];
+    const value = filterValueOf(filters, rule);
     if (!isValueActive(value)) continue;
     const label = conditionLabel(rule, value as FilterValue);
     if (!label) continue;
     activeConditions.push({
       key: `${scope}:${rule.key}`,
       label,
-      onClear: () => onRuleChange(scope, rule.key, undefined),
+      onClear: () => onFilterChange(rule, undefined),
     });
   }
 
@@ -796,8 +842,8 @@ export function MediaFilterBar({
                     type="search"
                     placeholder="Filter by title…"
                     aria-label="Filter by title"
-                    value={(values.shared.title as string) ?? ''}
-                    onChange={(e) => onRuleChange('shared', 'title', e.target.value)}
+                    value={drafts.textOf(titleRule)}
+                    onChange={(e) => drafts.type(titleRule, e.target.value)}
                     className="w-full pl-10 pr-3 py-3 rounded-lg text-sm max-sm:text-base max-sm:min-h-[44px] bg-surface-bg border border-border-input text-text-primary placeholder:text-text-muted"
                   />
                 </div>
@@ -813,9 +859,8 @@ export function MediaFilterBar({
                       key={`${scope}:${rule.key}`}
                       rule={rule}
                       scope={scope}
-                      values={values}
-                      onRuleChange={handleRuleChange}
-                      onQualifierChange={onQualifierChange}
+                      value={filterValueOf(filters, rule)}
+                      onChange={(value) => handleRuleChange(rule, value)}
                       sources={sources}
                       lookups={lookups}
                       variant={
@@ -839,22 +884,28 @@ export function MediaFilterBar({
               <div>
                 <h3 className="text-sm font-semibold text-text-secondary mb-3">Year Range</h3>
                 <MobileYearInputs
-                  yearMin={readRangeBound(values, 'shared', 'year', 'min')}
-                  yearMax={readRangeBound(values, 'shared', 'year', 'max')}
+                  yearMin={readRangeBound(filterValueOf(filters, yearRule), 'min')}
+                  yearMax={readRangeBound(filterValueOf(filters, yearRule), 'max')}
                   globalMin={globalMin}
                   globalMax={globalMax}
                   setYearMin={(v) =>
-                    onRuleChange(
-                      'shared',
-                      'year',
-                      rangePatch(values.shared.year as RangeValue | undefined, 'min', v)
+                    onFilterChange(
+                      yearRule,
+                      rangePatch(
+                        filterValueOf(filters, yearRule) as RangeValue | undefined,
+                        'min',
+                        v
+                      )
                     )
                   }
                   setYearMax={(v) =>
-                    onRuleChange(
-                      'shared',
-                      'year',
-                      rangePatch(values.shared.year as RangeValue | undefined, 'max', v)
+                    onFilterChange(
+                      yearRule,
+                      rangePatch(
+                        filterValueOf(filters, yearRule) as RangeValue | undefined,
+                        'max',
+                        v
+                      )
                     )
                   }
                 />

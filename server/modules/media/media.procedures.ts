@@ -1,3 +1,4 @@
+import type { Sort } from '@contract/media';
 import type { ContentType } from '@contract/schemas';
 import type { MetadataProviderType } from '@server/database/schema';
 import { api } from '@server/kernel/api';
@@ -38,7 +39,7 @@ function computeYearRange(items: Array<{ year?: number }>): {
 
 /** How a browse page is ordered and which slice of the matches it holds. */
 interface BrowseView {
-  sort: string;
+  sort: Sort;
   page: number;
   pageSize: number;
 }
@@ -53,7 +54,7 @@ type FromInstance<T> = T & { providerId: number; providerName: string };
  */
 function titleRows<C extends ContentType>(
   selected: SelectedTitle[],
-  sort: string,
+  sort: Sort,
   contentType: C
 ): Array<CopyRecord[C] & { sourceCount: number; sourceProviderIds: number[] }> {
   const representable = selected.flatMap((title) =>

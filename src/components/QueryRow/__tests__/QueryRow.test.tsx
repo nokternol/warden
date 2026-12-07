@@ -2,7 +2,8 @@ import type { MediaQueryRecord } from '@app/hooks/useMediaQueries';
 import { contract } from '@contract/index';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { mockProcedureFailure } from '@tests/mocks/contract';
+import { mockProcedure, mockProcedureFailure } from '@tests/mocks/contract';
+import { MOCK_RULES } from '@tests/mocks/handlers/media';
 import { server } from '@tests/mocks/server';
 import { SWRConfig } from 'swr';
 import { describe, expect, it, vi } from 'vitest';
@@ -41,6 +42,30 @@ describe('QueryRow', () => {
     render(<QueryRow query={query} onLoad={vi.fn()} onDelete={vi.fn()} />);
     expect(await screen.findByText(/no longer available/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /load/i })).toBeDisabled();
+  });
+
+  it('offers no way to open in Media until the served rules have loaded', async () => {
+    let serveRules = () => {};
+    const rulesServed = new Promise<void>((resolve) => {
+      serveRules = resolve;
+    });
+    server.use(
+      mockProcedure(contract.media.rules, async () => {
+        await rulesServed;
+        return MOCK_RULES;
+      })
+    );
+    render(
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <QueryRow query={mockQuery} onLoad={vi.fn()} onDelete={vi.fn()} />
+      </SWRConfig>
+    );
+    const load = screen.getByRole('button', { name: /load/i });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(load).toBeDisabled();
+
+    serveRules();
+    await waitFor(() => expect(load).toBeEnabled());
   });
 
   it('says so when filter names fail to load', async () => {

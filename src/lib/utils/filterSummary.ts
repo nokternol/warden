@@ -1,6 +1,10 @@
-import type { Filter } from '@app/hooks/useMediaQueries';
 import type { MediaProfile, MediaRuleDescriptor, MediaTag } from '@contract/media';
-import { type RangeValue, isInstanceScopedValue, isRangeValue } from '@contract/schemas';
+import {
+  type Filter,
+  type RangeValue,
+  isInstanceScopedValue,
+  isRangeValue,
+} from '@contract/schemas';
 
 /** The named instance data a filter's ids are shown through. */
 export interface FilterSummaryLookups {

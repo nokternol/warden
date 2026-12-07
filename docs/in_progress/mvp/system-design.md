@@ -110,6 +110,7 @@ page, the client mutation pattern, per-row fetching, and the refresh's write per
 | #247 Reading the catalog | Section 6: one evaluation for the Media page, counts, the matches view and runs. | #252 |
 | #248 Automation running | Section 5. | #247 |
 | #249 Media page | Section 7, and the page's structure. | #247 |
+| #274 A filter carries what the page needs to show it | Belief 9 on the Media page: each served rule carries its options and bounds; split out of #249. | #249 |
 | #243 Small fixes | One container convention, one time helper, the scope declaration read one way, stale docs and narrating comments, unused code. | this design |
 | #272 Owner-settable refresh schedules (C21) | Belief 6's "the owner can see and set how fresh Warden is" for the refresh schedules, split out of #248: a schedule-edit verb. | #248 |
 | #250 Remaining duplication | Whatever duplicates are left after the slices above. | all above |

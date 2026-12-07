@@ -1,7 +1,7 @@
-import type { Filter } from '@app/hooks/useMediaQueries';
 import { apiKey } from '@app/lib/api/useApi';
-import type { BrowseQuery, RefreshRecord } from '@contract/media';
+import type { BrowseQuery, RefreshRecord, Sort } from '@contract/media';
 import type { ReadinessFinding } from '@contract/readiness';
+import type { Filter } from '@contract/schemas';
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import useSWRInfinite from 'swr/infinite';
 
@@ -18,7 +18,7 @@ interface PaginatedPage<T> {
 /** What to browse: the saved-query `Filter` entries and the sort order. */
 export interface BrowseRequest {
   filters: Filter[];
-  sort?: string;
+  sort?: Sort;
 }
 
 const PAGE_SIZE = 48;
@@ -26,16 +26,18 @@ const PAGE_SIZE = 48;
 /**
  * Pages through a browse procedure (`api.media.browse.movie` or
  * `api.media.browse.series`), sending the request's filters as the JSON
- * `filters` param the browse input schema parses.
+ * `filters` param the browse input schema parses. A `null` request browses nothing.
  */
 export function usePaginatedMedia<T>(
   browse: (input: BrowseQuery) => Promise<PaginatedPage<T>>,
-  { filters, sort }: BrowseRequest = { filters: [] }
+  request: BrowseRequest | null = { filters: [] }
 ) {
+  const { filters, sort } = request ?? { filters: [] };
   const encodedFilters = JSON.stringify(filters);
   const requestKey = `${encodedFilters}|${sort ?? ''}`;
 
   const getKey = (pageIndex: number, prev: PaginatedPage<T> | null) => {
+    if (request === null) return null;
     // Do not key page N until page N-1 has loaded. When filters change, the
     // cache for the new keys is empty, so `prev` is null for all pages > 0.
     // This stops SWR from queuing N concurrent fetches on filter change
@@ -46,8 +48,7 @@ export function usePaginatedMedia<T>(
 
     return apiKey(browse, {
       filters: encodedFilters,
-      // Sort state is held as a free string client-side; the server validates it.
-      sort: sort as BrowseQuery['sort'],
+      sort,
       page: pageIndex + 1,
       pageSize: PAGE_SIZE,
     });
@@ -103,7 +104,8 @@ export function usePaginatedMedia<T>(
     items,
     totalCount,
     yearRange,
-    isLoading,
+    // A request still waiting to be made is loading, not an empty answer.
+    isLoading: isLoading || request === null,
     isFetchingMore: isValidating && !isLoading,
     hasMore: items.length < totalCount,
     fetchMore: useCallback(() => {

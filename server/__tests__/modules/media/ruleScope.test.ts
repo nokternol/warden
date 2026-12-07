@@ -8,7 +8,7 @@ const RULES: readonly MediaRule[] = MEDIA_RULES;
 /** A rule the server can never serve: it has no control, or no supplier of an offered type. */
 function cannotBeOffered(rule: MediaRule): boolean {
   return (
-    toDescriptor(rule) === undefined ||
+    toDescriptor(rule, []) === undefined ||
     !suppliersOf(rule).some((type) => isOfferedProviderType(scope, type))
   );
 }
