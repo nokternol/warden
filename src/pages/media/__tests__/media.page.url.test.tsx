@@ -205,4 +205,23 @@ describe('MediaPage — the address bar', () => {
     );
     expect(title).toHaveValue('Heat');
   });
+
+  it('shows the title again in the title box after Clear, then Back', async () => {
+    setRouterAddress({}, '/media');
+    recordBrowses('movie');
+    recordBrowses('series');
+    const user = setupUser();
+    render(<MediaPage />, { wrapper: Wrapper });
+    const [title] = await screen.findAllByPlaceholderText('Filter by title…');
+    await user.type(title as HTMLElement, 'Lost');
+    await waitFor(() => expect(lastWrittenQuery()).toMatchObject({ title: 'Lost' }));
+
+    await user.click(
+      (await screen.findAllByRole('button', { name: /clear all/i }))[0] as HTMLElement
+    );
+    await waitFor(() => expect(title).toHaveValue(''));
+    act(() => setRouterAddress({ title: 'Lost' }, '/media'));
+
+    await waitFor(() => expect(title).toHaveValue('Lost'));
+  });
 });
