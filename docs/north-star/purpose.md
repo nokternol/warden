@@ -39,6 +39,7 @@ Warden lets the owner state a condition over what any of their services know, an
 - Self-hosted for one owner, who claims Warden on first sign-in.
 - Warden reads freely but changes a service only through an action the owner set up.
 - Warden coordinates services; it never replaces their own jobs of finding, downloading, playing or requesting.
+- Warden stays fast and light at any library size. Libraries run to thousands of titles, each with artwork, and Warden runs in a small container beside the owner's other services, so neither the owner's browser nor the server carries more work or memory than what the owner is looking at needs. The owner always sees what is still on its way.
 
 ## Using this document
 
