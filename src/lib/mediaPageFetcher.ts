@@ -25,10 +25,26 @@ export interface BrowseAbout {
   yearRange: { min: number | null; max: number | null };
 }
 
-interface BrowsedItem {
+export interface BrowsedItem {
   movie: ManagedMovie;
   series: ManagedSeries;
 }
+
+/** One browse page of a content type's titles, as the browse procedures answer it. */
+type BrowsePage<C extends ContentType> = Omit<
+  Awaited<ReturnType<typeof api.media.browse.movie>>,
+  'items'
+> & {
+  items: BrowsedItem[C][];
+};
+
+/** Each content type's browse procedure, so a content type picks its own answer's item type. */
+const browseOf: {
+  [C in ContentType]: (input: BrowseQuery, signal: AbortSignal) => Promise<BrowsePage<C>>;
+} = {
+  movie: (input, signal) => api.media.browse.movie(input, { signal }),
+  series: (input, signal) => api.media.browse.series(input, { signal }),
+};
 
 const PAGE_SIZE = 48;
 
@@ -44,17 +60,14 @@ export function mediaPageFetcher<C extends ContentType>(
   if (request === null) return null;
   const filters = JSON.stringify(request.filters);
   const sort = request.sort;
-  const browse = (input: BrowseQuery, signal: AbortSignal) =>
-    contentType === 'movie'
-      ? api.media.browse.movie(input, { signal })
-      : api.media.browse.series(input, { signal });
+  const browse = browseOf[contentType];
   return {
     requestKey: `${contentType}|${filters}|${sort ?? ''}`,
     pageSize: PAGE_SIZE,
     fetchPage: async (page, signal) => {
       const answer = await browse({ filters, sort, page, pageSize: PAGE_SIZE }, signal);
       return {
-        items: answer.items as BrowsedItem[C][],
+        items: answer.items,
         total: answer.totalCount,
         about: { records: answer.records, findings: answer.findings, yearRange: answer.yearRange },
         version: answer.libraryVersion,

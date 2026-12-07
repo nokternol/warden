@@ -4,5 +4,4 @@ import { useMediaResults } from './useMediaResults';
 
 export type { BrowseRequest, ManagedMovie };
 
-export const useMovies = (request?: BrowseRequest | null) =>
-  useMediaResults<'movie', ManagedMovie>('movie', request);
+export const useMovies = (request?: BrowseRequest | null) => useMediaResults('movie', request);

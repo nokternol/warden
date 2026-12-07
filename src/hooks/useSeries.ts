@@ -4,5 +4,4 @@ import { useMediaResults } from './useMediaResults';
 
 export type { BrowseRequest, ManagedSeries };
 
-export const useSeries = (request?: BrowseRequest | null) =>
-  useMediaResults<'series', ManagedSeries>('series', request);
+export const useSeries = (request?: BrowseRequest | null) => useMediaResults('series', request);
