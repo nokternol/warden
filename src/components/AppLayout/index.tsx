@@ -1,11 +1,23 @@
 import MobileNav from '@app/components/MobileNav';
 import { cn } from '@app/lib/utils/cn';
-import { type HTMLAttributes, createContext, useRef } from 'react';
+import { type HTMLAttributes, createContext, useRef, useState } from 'react';
 import styles from './AppLayout.module.css';
 
-export const ScrollContainerContext = createContext<React.RefObject<HTMLElement | null>>({
-  current: null,
-});
+/** The part of the page that scrolls, as the content inside it sees it. */
+export interface ScrollArea {
+  /** The element that scrolls. */
+  element(): HTMLElement | null;
+  /** Everything it scrolls: the top bar and the page's content. */
+  content(): HTMLElement | null;
+}
+
+/** Outside an AppLayout, the browser window scrolls the whole document. */
+const windowScrollArea: ScrollArea = {
+  element: () => (typeof document === 'undefined' ? null : document.documentElement),
+  content: () => (typeof document === 'undefined' ? null : document.body),
+};
+
+export const ScrollAreaContext = createContext<ScrollArea>(windowScrollArea);
 
 interface AppLayoutProps extends HTMLAttributes<HTMLDivElement> {
   children: React.ReactNode;
@@ -21,9 +33,14 @@ export default function AppLayout({
   ...props
 }: AppLayoutProps) {
   const mainRef = useRef<HTMLElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [scrollArea] = useState<ScrollArea>(() => ({
+    element: () => mainRef.current,
+    content: () => contentRef.current,
+  }));
 
   return (
-    <ScrollContainerContext.Provider value={mainRef}>
+    <ScrollAreaContext.Provider value={scrollArea}>
       <div className={cn(styles.container, className)} {...props}>
         <a
           href="#main-content"
@@ -37,12 +54,14 @@ export default function AppLayout({
 
         {/* Main Content */}
         <main ref={mainRef} id="main-content" tabIndex={-1} className={styles.mainContent}>
-          {topBar}
-          {children}
+          <div ref={contentRef} className={styles.content}>
+            {topBar}
+            {children}
+          </div>
         </main>
 
         <MobileNav />
       </div>
-    </ScrollContainerContext.Provider>
+    </ScrollAreaContext.Provider>
   );
 }

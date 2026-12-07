@@ -93,7 +93,10 @@ together when the filters or sort change or the page goes.
   length from the first answer. Every row has one fixed height
   ([`cardRow.ts`](ref:path:src/components/MediaCard/cardRow.ts)), and each position not loaded yet
   draws a placeholder marked as loading. A page arriving changes neither the height nor the scroll.
-- The grid reports the rows on screen, plus one either side, to the sight window. A position is
+- The grid reports the rows on screen, plus one either side, to the sight window, measured from where
+  it starts in the scrolled content: [`AppLayout`](ref:path:src/components/AppLayout/index.tsx)
+  gives it the scroll area (the scrolling element and the content inside it), and the grid places
+  itself again whenever that content changes height. A position is
   wanted once it has stayed on screen for the dwell time (75ms), so titles scrolled past faster ask
   for nothing.
 - The paged result asks for the pages holding wanted positions, by number, cancels requests the owner

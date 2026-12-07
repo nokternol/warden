@@ -5,7 +5,7 @@ import { cn } from '@app/lib/utils/cn';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import type React from 'react';
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ScrollContainerContext } from '../AppLayout';
+import { ScrollAreaContext } from '../AppLayout';
 import { MediaCard } from '../MediaCard';
 import { CARD_ROW, columnGapRem, rowHeightPx } from '../MediaCard/cardRow';
 
@@ -55,6 +55,12 @@ function getColumnCount(width: number, density: CardDensity = 'normal'): number 
 function remPx(): number {
   if (typeof document === 'undefined') return 16;
   return Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+}
+
+/** How far down the scrolled content `grid` starts. */
+function offsetInScrollArea(grid: HTMLElement | null, area: HTMLElement | null): number {
+  if (!grid || !area) return 0;
+  return grid.getBoundingClientRect().top - area.getBoundingClientRect().top + area.scrollTop;
 }
 
 // ─── Props ────────────────────────────────────────────────────────────────────
@@ -125,7 +131,7 @@ export function VirtualMediaGrid<T>({
   // The grid alone decides where the shared scroll area stands. When the list is shown, or its
   // request changes while its first row is above the screen, it opens at the page top: filters and
   // toolbar in view. Its rows mount only after that, so they never report a range from before.
-  const scrollElement = useContext(ScrollContainerContext);
+  const scrollArea = useContext(ScrollAreaContext);
   const [openedFor, setOpenedFor] = useState<string | null>(null);
   const opened = shown && openedFor === requestKey;
   useLayoutEffect(() => {
@@ -134,13 +140,16 @@ export function VirtualMediaGrid<T>({
       return;
     }
     if (openedFor === requestKey) return;
-    const area = scrollElement.current ?? document.documentElement;
+    // Mounting with the page, the area is not attached yet, and a new area starts at the top.
+    const area = scrollArea.element();
     const grid = measureRef.current;
     const firstRowAbove =
-      grid !== null && grid.getBoundingClientRect().top < area.getBoundingClientRect().top;
-    if (openedFor === null ? area.scrollTop !== 0 : firstRowAbove) area.scrollTop = 0;
+      area !== null &&
+      grid !== null &&
+      grid.getBoundingClientRect().top < area.getBoundingClientRect().top;
+    if (area && (openedFor === null ? area.scrollTop !== 0 : firstRowAbove)) area.scrollTop = 0;
     setOpenedFor(requestKey);
-  }, [shown, requestKey, openedFor, scrollElement]);
+  }, [shown, requestKey, openedFor, scrollArea]);
 
   if (!shown) return <div ref={measureRef} className={className} />;
 
@@ -169,6 +178,7 @@ export function VirtualMediaGrid<T>({
           rowHeight={rowHeightPx(columnWidth, rem)}
           gridStyle={gridStyle}
           report={report}
+          gridRef={measureRef}
         />
       )}
     </div>
@@ -185,6 +195,7 @@ interface VirtualRowsProps<T> {
   rowHeight: number;
   gridStyle: React.CSSProperties;
   report: (range: PositionRange | null) => void;
+  gridRef: React.RefObject<HTMLDivElement | null>;
 }
 
 function VirtualRows<T>({
@@ -195,19 +206,33 @@ function VirtualRows<T>({
   rowHeight,
   gridStyle,
   report,
+  gridRef,
 }: VirtualRowsProps<T>) {
-  const scrollElement = useContext(ScrollContainerContext);
-  const getScrollElement = () =>
-    scrollElement.current ?? (typeof document !== 'undefined' ? document.documentElement : null);
+  const scrollArea = useContext(ScrollAreaContext);
   const rowCount = Math.ceil(total / columnCount);
+  // How far down the scrolled content the grid starts, below the top bar, filters and toolbar.
+  // Rows are placed by the virtualizer from the content's top, and drawn from the grid's.
+  const [scrollMargin, setScrollMargin] = useState(0);
+
+  // Content above the grid changing height (filters, notices) moves the grid: placed again at once.
+  useEffect(() => {
+    const content = scrollArea.content();
+    if (!content) return;
+    const observer = new ResizeObserver(() =>
+      setScrollMargin(offsetInScrollArea(gridRef.current, scrollArea.element()))
+    );
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [scrollArea, gridRef]);
 
   const rowVirtualizer = useVirtualizer({
     count: rowCount,
     estimateSize: () => rowHeight,
     overscan: 2,
-    getScrollElement,
+    scrollMargin,
+    getScrollElement: scrollArea.element,
     // Attaching never scrolls: the grid alone decides where the shared scroll area stands.
-    initialOffset: () => getScrollElement()?.scrollTop ?? 0,
+    initialOffset: () => scrollArea.element()?.scrollTop ?? 0,
   });
 
   // Fixed rows: a new height (width, density, font size) is told to the virtualizer at once, since
@@ -221,16 +246,24 @@ function VirtualRows<T>({
 
   // The rows on screen, plus one either side, as positions in the result: reported after every
   // render that changes them, since the virtualizer does not notify when only the columns change.
+  // The rows are worked out first: the virtualizer updates its range only while doing so.
+  const rows = rowVirtualizer.getVirtualItems();
   const visible = rowVirtualizer.range;
   const firstRow = visible ? Math.max(0, visible.startIndex - 1) : null;
   const lastRow = visible ? Math.min(rowCount - 1, visible.endIndex + 1) : null;
   useEffect(() => {
     if (firstRow === null || lastRow === null || total === 0) return;
+    // A grid that has moved down the content is placed again first; its rows are reported after.
+    const margin = offsetInScrollArea(gridRef.current, scrollArea.element());
+    if (margin !== scrollMargin) {
+      setScrollMargin(margin);
+      return;
+    }
     report({
       first: firstRow * columnCount,
       last: Math.min(total - 1, (lastRow + 1) * columnCount - 1),
     });
-  }, [report, firstRow, lastRow, columnCount, total]);
+  }, [report, firstRow, lastRow, columnCount, total, gridRef, scrollArea, scrollMargin]);
 
   return (
     <div className="relative">
@@ -238,7 +271,7 @@ function VirtualRows<T>({
         data-testid="grid-length"
         style={{ height: `${rowVirtualizer.getTotalSize()}px`, position: 'relative' }}
       >
-        {rowVirtualizer.getVirtualItems().map((virtualRow) => {
+        {rows.map((virtualRow) => {
           const first = virtualRow.index * columnCount;
           const positions = Array.from({ length: columnCount }, (_, i) => first + i).filter(
             (position) => position < total
@@ -253,7 +286,7 @@ function VirtualRows<T>({
                 position: 'absolute',
                 top: 0,
                 height: `${rowHeight}px`,
-                transform: `translateY(${virtualRow.start}px)`,
+                transform: `translateY(${virtualRow.start - scrollMargin}px)`,
                 paddingBottom: `${CARD_ROW.rowGapRem}rem`,
               }}
             >

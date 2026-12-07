@@ -1,7 +1,8 @@
 import type { PositionState } from '@app/lib/pagedResult';
 import type { PositionRange } from '@app/lib/sightWindow';
-import { render, screen } from '@tests/helpers/component';
-import { describe, expect, it } from 'vitest';
+import { act, render, screen } from '@tests/helpers/component';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import AppLayout from '../../AppLayout';
 import { MediaCard } from '../../MediaCard';
 import { VirtualMediaGrid } from '../index';
 
@@ -12,6 +13,60 @@ function loadedUpTo(loaded: number) {
 }
 
 const renderItem = (title: string) => <div key={title}>{title}</div>;
+
+/**
+ * Places an element `offset` px down the scrolled content, which the test DOM cannot lay out: its
+ * top on screen moves up as `scroller` scrolls.
+ */
+function placeBelowTheTop(
+  element: HTMLElement,
+  offset: number,
+  scroller: HTMLElement = document.documentElement
+) {
+  element.getBoundingClientRect = () => {
+    const top = offset - scroller.scrollTop;
+    return DOMRect.fromRect({ x: 0, y: top, width: 1200, height: 0 });
+  };
+}
+
+/**
+ * Elements measured as 1200x800, as the test setup does, that can be told they changed size: the
+ * test DOM never resizes anything on its own.
+ */
+function resizableElements() {
+  const watched: { target: Element; callback: ResizeObserverCallback }[] = [];
+  const measure = (target: Element) =>
+    [
+      {
+        target,
+        contentRect: { width: 1200, height: 800 },
+        borderBoxSize: [{ inlineSize: 1200, blockSize: 800 }],
+      },
+    ] as unknown as ResizeObserverEntry[];
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(private callback: ResizeObserverCallback) {}
+      observe(target: Element) {
+        watched.push({ target, callback: this.callback });
+        this.callback(measure(target), this as unknown as ResizeObserver);
+      }
+      unobserve() {}
+      disconnect() {}
+    }
+  );
+  return {
+    resizeAll: () => {
+      for (const { target, callback } of watched) {
+        callback(measure(target), {} as ResizeObserver);
+      }
+    },
+  };
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('MediaCard.Skeleton', () => {
   it('renders without props', () => {
@@ -92,6 +147,63 @@ describe('VirtualMediaGrid', () => {
       reports.at(-1),
       document.documentElement.scrollTop,
     ]).toEqual([0, 0, null, 500]);
+  });
+
+  it('with content above the grid, the top row the owner sees counts as on screen', () => {
+    const reports: (PositionRange | null)[] = [];
+    const { container } = render(
+      <VirtualMediaGrid
+        total={2000}
+        at={loadedUpTo(48)}
+        shown
+        requestKey="movie|[]|title"
+        report={(range) => reports.push(range)}
+        renderItem={renderItem}
+      />
+    );
+    const area = document.documentElement;
+    placeBelowTheTop(container.firstElementChild as HTMLElement, 3000);
+
+    act(() => {
+      area.scrollTop = 3000;
+      area.dispatchEvent(new Event('scroll'));
+    });
+
+    expect(reports.at(-1)?.first).toBe(0);
+  });
+
+  it('when content above the grid changes height, the rows on screen are measured again', () => {
+    const elements = resizableElements();
+    const reports: (PositionRange | null)[] = [];
+    const { container } = render(
+      <AppLayout>
+        <VirtualMediaGrid
+          total={2000}
+          at={loadedUpTo(48)}
+          shown
+          requestKey="movie|[]|title"
+          report={(range) => reports.push(range)}
+          renderItem={renderItem}
+        />
+      </AppLayout>
+    );
+    const area = screen.getByRole('main');
+    const grid = container.querySelector('[data-testid="grid-length"]')?.parentElement
+      ?.parentElement as HTMLElement;
+    placeBelowTheTop(grid, 3000, area);
+    act(() => {
+      area.scrollTop = 3000;
+      area.dispatchEvent(new Event('scroll'));
+    });
+    const firstRow = screen.getAllByTestId('grid-row')[0];
+    const columns = firstRow.children.length;
+    const rowHeight = Number.parseFloat(firstRow.style.height);
+
+    placeBelowTheTop(grid, 1000, area);
+    act(() => elements.resizeAll());
+
+    const topRow = Math.floor(2000 / rowHeight);
+    expect(reports.at(-1)?.first).toBe((topRow - 1) * columns);
   });
 
   it('switching to a tab opens it at the page top', () => {
