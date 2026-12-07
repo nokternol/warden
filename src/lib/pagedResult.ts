@@ -125,7 +125,7 @@ export class PagedResult<Item, About> {
     if (this.answered) {
       this.follow(this.lastSight);
     } else {
-      this.ask(1);
+      if (this.mayAsk(1)) this.ask(1);
       this.changed();
     }
   }

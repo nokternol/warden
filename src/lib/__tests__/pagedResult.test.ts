@@ -134,6 +134,19 @@ describe('PagedResult', () => {
     expect(asked.map((a) => a.page)).toEqual([1, 1]);
   });
 
+  it('Retry while the first page is still being asked for sends no second request', async () => {
+    const { fetcher, asked } = recordingFetcher();
+    const result = new PagedResult(fetcher);
+    result.start();
+    asked[0].fail(new Error('timeout'));
+    await settled();
+    result.retry();
+
+    result.retry();
+
+    expect(asked.map((a) => a.page)).toEqual([1, 1]);
+  });
+
   it('an answer from a newer library version reloads the pages on screen from it', async () => {
     const { fetcher, asked } = recordingFetcher(10);
     const result = new PagedResult(fetcher);
