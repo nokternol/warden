@@ -209,7 +209,7 @@ restate them. It adds, per slice:
   scope is a note in the PR description and does not become an issue.
 - **Docs:** `docs-lifecycle` triggers for every moved, renamed or behaviour-changed file. Each heal
   gets a fracture-ledger entry, Open when the slice starts and Healed when it merges. The post-commit
-  hook refreshes the graph and its doc links.
+  hook rebuilds the graph from the code's AST and relinks the docs; no LLM extraction pass.
 
 ## Tracking and sign-off
 
@@ -971,7 +971,7 @@ names, so nothing is renamed twice.
      change on its next load without waiting for the cache to expire.
 - Docs: move every fracture-ledger entry this plan opened to Healed. Update `GLOSSARY.md` and the
   core model. Re-sequence the provider e2e implementation map under Post-MVP. The post-commit
-  hook refreshes the graph and its doc links.
+  hook rebuilds the graph from the code's AST and relinks the docs; no LLM extraction pass.
 
 ## Decisions
 
