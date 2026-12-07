@@ -224,4 +224,14 @@ describe('MediaPage — the address bar', () => {
 
     await waitFor(() => expect(title).toHaveValue('Lost'));
   });
+
+  it('shows titles in the default order when the address bar names an unknown sort', async () => {
+    setRouterAddress({ movieSort: 'rating_desc' }, '/media');
+    const movies = recordBrowses('movie');
+    recordBrowses('series');
+    render(<MediaPage />, { wrapper: Wrapper });
+
+    await waitFor(() => expect(movies.at(-1)?.sort).toBe('title_asc'));
+    expect(screen.getAllByRole('button', { name: 'Sort by' })[0]).toHaveTextContent('Title');
+  });
 });

@@ -24,10 +24,40 @@ const paginationQuerySchema = z.object({
   pageSize: z.coerce.number().int().positive().optional().default(48),
 });
 
-const sortField = z
-  .enum(['title_asc', 'title_desc', 'year_asc', 'year_desc', 'status_asc', 'status_desc'])
-  .optional()
-  .default('title_asc');
+// ─── Sort ───────────────────────────────────────────────────────────────────────
+
+/** What titles can be ordered by, each with the label the owner reads, in the order offered. */
+export const SORT_FIELDS = [
+  { field: 'title', label: 'Title' },
+  { field: 'year', label: 'Year' },
+  { field: 'status', label: 'Status' },
+] as const;
+export type SortField = (typeof SORT_FIELDS)[number]['field'];
+export type SortDirection = 'asc' | 'desc';
+
+/** An order for titles: a field and a direction, written `<field>_<asc|desc>`. */
+export const SortSchema = z.enum([
+  'title_asc',
+  'title_desc',
+  'year_asc',
+  'year_desc',
+  'status_asc',
+  'status_desc',
+]);
+export type Sort = z.infer<typeof SortSchema> & `${SortField}_${SortDirection}`;
+
+export const SORT_DEFAULT: Sort = 'title_asc';
+
+export function sortFor(field: SortField, direction: SortDirection): Sort {
+  return `${field}_${direction}`;
+}
+
+export function sortParts(sort: Sort): { field: SortField; direction: SortDirection } {
+  const direction: SortDirection = sort.endsWith('_desc') ? 'desc' : 'asc';
+  return { field: sort.slice(0, -`_${direction}`.length) as SortField, direction };
+}
+
+const sortField = SortSchema.optional().default(SORT_DEFAULT);
 
 /**
  * A query-string value holding JSON, parsed and then validated by `schema`.

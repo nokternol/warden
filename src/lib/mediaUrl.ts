@@ -1,5 +1,5 @@
 import { parseIds, toCsv } from '@app/lib/multiValueFilter';
-import type { MediaRuleDescriptor } from '@contract/media';
+import { type MediaRuleDescriptor, SORT_DEFAULT, type Sort, SortSchema } from '@contract/media';
 import {
   type ContentType,
   type Filter,
@@ -19,7 +19,6 @@ import {
  * live in `tests/fixtures/mediaUrlParameters.ts`.
  */
 
-const SORT_DEFAULT = 'title_asc';
 const QUALIFIER_SUFFIX = 'ProviderId';
 const CONTENT_TYPES: readonly ContentType[] = ['movie', 'series'];
 
@@ -29,7 +28,7 @@ export type ContentScope = 'shared' | ContentType;
 export interface MediaChoice {
   tab: ContentType;
   filters: Record<ContentType, Filter[]>;
-  sort: Record<ContentType, string>;
+  sort: Record<ContentType, Sort>;
 }
 
 type Query = Record<string, string | string[] | undefined>;
@@ -97,13 +96,15 @@ export function readMediaUrl(query: Query, rules: MediaRuleDescriptor[]): MediaC
   const index = computeFieldIndex(rules);
   const values = new Map<MediaRuleDescriptor, FilterValue>();
   const qualifiers = new Map<MediaRuleDescriptor, number>();
-  const sort: Record<ContentType, string> = { movie: SORT_DEFAULT, series: SORT_DEFAULT };
+  const sort: Record<ContentType, Sort> = { movie: SORT_DEFAULT, series: SORT_DEFAULT };
 
   for (const [param, raw] of Object.entries(query)) {
     if (typeof raw !== 'string') continue;
-    if (param === 'movieSort') sort.movie = raw;
-    else if (param === 'seriesSort') sort.series = raw;
-    else if (param.endsWith(QUALIFIER_SUFFIX)) {
+    if (param === 'movieSort' || param === 'seriesSort') {
+      // An unknown sort shows titles in the default order.
+      const known = SortSchema.safeParse(raw);
+      if (known.success) sort[param === 'movieSort' ? 'movie' : 'series'] = known.data;
+    } else if (param.endsWith(QUALIFIER_SUFFIX)) {
       const meta = index.reverse.get(param.slice(0, -QUALIFIER_SUFFIX.length));
       const n = Number(raw);
       if (meta && scopeOf(meta.rule) !== 'shared' && !Number.isNaN(n)) qualifiers.set(meta.rule, n);
@@ -162,7 +163,7 @@ export function mediaUrlFor(
   choice: {
     tab: ContentType;
     filters: Partial<Record<ContentType, Filter[]>>;
-    sort?: Partial<Record<ContentType, string>>;
+    sort?: Partial<Record<ContentType, Sort>>;
   },
   rules: MediaRuleDescriptor[]
 ): { pathname: string; query: Record<string, string> } {

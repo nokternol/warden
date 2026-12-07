@@ -41,12 +41,27 @@ is supplied for (`suppliedFor`). The filter bar
 ([`MediaFilterBar`](ref:path:src/components/MediaFilterBar/index.tsx)) shows a control only for a
 rule supplied for the tab on screen. Which services supply a rule stays on the server.
 
+## The contract owns the sort vocabulary
+
+What titles can be ordered by, with each label the owner reads, the directions, `Sort` and the default
+are declared once, in [`contract/media.ts`](ref:path:contract/media.ts). The URL reader keeps only a
+sort the contract knows, so an unknown one shows titles in the default order; the toolbar draws its
+choices from it; the server's [`sortMedia`](ref:path:server/modules/media/media.sort.ts) orders by it.
+
 ## Page structure
 
-The page composes the tabs, the filter bar, the sort bar and one
-[`BrowseResults`](ref:path:src/components/BrowseResults/index.tsx) per content type: that content
-type's As-of line, readiness notice, grid, paging, load error and empty states. It owns no data; the
-page gives it the results and how to draw a card.
+The page file composes and holds no primitives:
+
+- the tabs and the [`MediaFilterBar`](ref:path:src/components/MediaFilterBar/index.tsx);
+- [`ResultsToolbar`](ref:path:src/components/ResultsToolbar/index.tsx): the sort picker, direction
+  toggle, result count and card size;
+- one [`BrowseResults`](ref:path:src/components/BrowseResults/index.tsx) per content type: that content
+  type's As-of line, readiness notice, grid, paging (through
+  [`useSentinel`](ref:path:src/hooks/useSentinel.ts)), load error and empty states. It owns no data;
+  the page gives it the results and how to draw a card;
+- Save, which saves the filters of the tab on screen, the same list the results were browsed with.
+
+Each component has a Ladle story.
 
 ## Parameter names
 

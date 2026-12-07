@@ -1,5 +1,5 @@
 import { type MediaChoice, mediaUrlFor, readMediaUrl } from '@app/lib/mediaUrl';
-import type { MediaRuleDescriptor } from '@contract/media';
+import type { MediaRuleDescriptor, Sort } from '@contract/media';
 import type { ContentType, Filter, FilterValue } from '@contract/schemas';
 import { useRouter } from 'next/router';
 import { useMemo, useRef } from 'react';
@@ -64,7 +64,7 @@ export function useMediaView() {
       return { filters };
     });
 
-  const changeSort = (contentType: ContentType, sort: string) =>
+  const changeSort = (contentType: ContentType, sort: Sort) =>
     show((base) => ({ sort: { ...base.sort, [contentType]: sort } }));
 
   /** Removes every filter applying to one content type: its own and those shared with the other.

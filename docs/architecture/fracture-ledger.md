@@ -30,6 +30,23 @@ is graphed, dated, and verified against code, not inferred from a plan.
 
 ## Healed
 
+### The Media page — its own copy of the owner's choice (recorded 2026-12-06 — healed 2026-12-07, MVP slice C14)
+
+- **Fracture:** against north-star belief 8 ("Two ways of answering one question is a defect") and system
+  design §7 (filters and sort in the address bar, nothing duplicated; Save saves the filters behind the
+  results on screen), the Media page held a React copy of its filters, sort and tab, read from the
+  address bar once (`useMediaFilters`), plus a delayed copy of the title for browsing. Save sent the live
+  copy while the results showed the delayed one; "is anything filtered" had two answers; a change to the
+  address bar while the page was open was ignored; the sort vocabulary and filter value types were
+  declared again on the client.
+- **Healed by:** the address bar is the only holder. `src/lib/mediaUrl.ts` reads and writes it;
+  `useMediaView` reads it on every render, keeps only the one write it has asked for and not yet seen
+  land, and gives results, Save, the badge and Clear one filter list per content type. A typed title is a
+  draft in the filter bar until typing pauses. Filter values and the sort vocabulary (`Sort`,
+  `SORT_FIELDS`, `SORT_DEFAULT`) are the contract's; client `FilterState`, `MediaFilters` and the page's
+  sort table are deleted.
+- **Full spec (at time of healing):** `docs/architecture/media-page.md`.
+
 ### Actuator tasks (Phase 3)
 
 - **Fracture:** a type-keyed `taskManifest` table (Phase 2) duplicated what `MediaActuator.tasks()` should
@@ -963,17 +980,6 @@ Earlier entries in this ledger use the names that were current when they healed 
   runs say only its name.
 
 ## Open
-
-### The Media page — its own copy of the owner's choice (recorded 2026-12-06, MVP slice C14)
-
-- **Departure:** north-star belief 8 says "Two ways of answering one question is a defect, however well
-  each works", and system design §7 says "filters and sort in the address bar … nothing duplicated
-  between them" and "Save saves the filters behind the results on screen". The Media view
-  ([`src/hooks/useMediaView.ts`](ref:path:src/hooks/useMediaView.ts)) reads filters and sort from the
-  address bar on every render and keeps no copy of the choice. The sort vocabulary is still declared
-  again on the client ([`src/pages/media/index.page.tsx`](ref:path:src/pages/media/index.page.tsx)).
-- **Heals by:** MVP slice C14 (#249): the address bar as the only holder, one filter list per content
-  type read by results and Save, the contract's sort and filter vocabulary.
 
 ### A large-share warning only on the Automations page (recorded 2026-12-06, MVP slice C13)
 

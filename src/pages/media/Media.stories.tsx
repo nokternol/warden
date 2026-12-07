@@ -2,7 +2,7 @@ import type { MediaSlice } from '@app/components/BrowseResults';
 import { useStoryFilters } from '@app/components/MediaFilterBar/storyFilters';
 import type { ManagedMovie } from '@app/hooks/useMovies';
 import type { ManagedSeries } from '@app/hooks/useSeries';
-import type { MediaRuleDescriptor } from '@contract/media';
+import { type MediaRuleDescriptor, SORT_DEFAULT, type Sort } from '@contract/media';
 import type { ContentType } from '@contract/schemas';
 import type { Story } from '@ladle/react';
 import { useState } from 'react';
@@ -284,7 +284,7 @@ function Controlled({
   activeTab?: ContentType;
 }) {
   const { filters, onFilterChange, clear, isActive } = useStoryFilters();
-  const [sort, setSort] = useState({ movie: 'title_asc', series: 'title_asc' });
+  const [sort, setSort] = useState<Sort>(SORT_DEFAULT);
 
   return (
     <MediaContent
@@ -294,10 +294,8 @@ function Controlled({
       clearAll={clear}
       isActive={isActive}
       activeFilterCount={0}
-      movieSort={sort.movie}
-      seriesSort={sort.series}
-      setMovieSort={(movie) => setSort((s) => ({ ...s, movie }))}
-      setSeriesSort={(series) => setSort((s) => ({ ...s, series }))}
+      sort={sort}
+      onSortChange={setSort}
       activeTab={activeTab}
       filtersOpen={filtersOpen}
       onFiltersClose={onFiltersClose}

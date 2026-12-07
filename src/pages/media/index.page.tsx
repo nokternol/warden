@@ -4,6 +4,7 @@ import { BrowseResults, type MediaSlice } from '@app/components/BrowseResults';
 import MediaCard from '@app/components/MediaCard';
 import { MediaFilterBar } from '@app/components/MediaFilterBar';
 import RatingsPanel from '@app/components/RatingsPanel';
+import { ResultsToolbar } from '@app/components/ResultsToolbar';
 import { SaveQueryDialog } from '@app/components/SaveQueryDialog';
 import SidebarNav from '@app/components/SidebarNav';
 import { Tabs } from '@app/components/Tabs';
@@ -24,326 +25,16 @@ import type { ManagedSeries } from '@app/hooks/useSeries';
 import { useSeries } from '@app/hooks/useSeries';
 import { cn } from '@app/lib/utils/cn';
 import { guardPage } from '@app/lib/utils/guardPage';
-import type { MediaRuleDescriptor } from '@contract/media';
+import type { MediaRuleDescriptor, Sort } from '@contract/media';
 import type { ProviderType } from '@contract/providers';
 import { type TitleRating, ratingsOf } from '@contract/ratings';
 import type { ContentType, Filter as FilterEntry, FilterValue } from '@contract/schemas';
 import { isOfferedSection, scope } from '@contract/scope';
-import { ArrowDown, ArrowUp, ChevronDown, Filter } from 'lucide-react';
+import { Filter } from 'lucide-react';
 import type { GetServerSideProps } from 'next';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 
 const RATINGS_PANEL_OFFERED = isOfferedSection(scope, 'mediaRatingsPanel');
-
-// ─── Density icons ────────────────────────────────────────────────────────────
-
-function GridIcon2x2() {
-  return (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
-      <path d="M3 12h18M12 3v18" />
-    </svg>
-  );
-}
-
-function GridIcon3x3() {
-  return (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
-      <path d="M3 9h18M3 15h18M9 3v18M15 3v18" />
-    </svg>
-  );
-}
-
-function GridIcon4x3() {
-  return (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
-      <path d="M3 9h18M3 15h18M7.5 3v18M12 3v18M16.5 3v18" />
-    </svg>
-  );
-}
-
-function GridIcon5x3() {
-  return (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
-      <path d="M3 9h18M3 15h18M6.6 3v18M10.2 3v18M13.8 3v18M17.4 3v18" />
-    </svg>
-  );
-}
-
-// ─── Sort bar ─────────────────────────────────────────────────────────────────
-
-type SortField = 'title' | 'year' | 'status';
-
-const SORT_FIELDS: { value: SortField; label: string }[] = [
-  { value: 'title', label: 'Title' },
-  { value: 'year', label: 'Year' },
-  { value: 'status', label: 'Status' },
-];
-
-function parseSortValue(sort: string | undefined): { field: SortField; dir: 'asc' | 'desc' } {
-  const s = sort ?? 'title_asc';
-  const dir = s.endsWith('_desc') ? 'desc' : 'asc';
-  const field = s.replace(/_(?:asc|desc)$/, '') as SortField;
-  return { field, dir };
-}
-
-function SortFieldPicker({
-  field,
-  onChange,
-  isNonDefault,
-}: {
-  field: SortField;
-  onChange: (f: SortField) => void;
-  isNonDefault: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
-
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [open]);
-
-  // Focus the currently-selected item when the menu opens
-  useEffect(() => {
-    if (!open) return;
-    const selectedIndex = SORT_FIELDS.findIndex((f_) => f_.value === field);
-    itemRefs.current[selectedIndex >= 0 ? selectedIndex : 0]?.focus();
-  }, [open, field]);
-
-  const handleMenuKeyDown = (e: React.KeyboardEvent, index: number) => {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      setOpen(false);
-      triggerRef.current?.focus();
-    } else if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      itemRefs.current[(index + 1) % SORT_FIELDS.length]?.focus();
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      itemRefs.current[(index - 1 + SORT_FIELDS.length) % SORT_FIELDS.length]?.focus();
-    } else if (e.key === 'Home') {
-      e.preventDefault();
-      itemRefs.current[0]?.focus();
-    } else if (e.key === 'End') {
-      e.preventDefault();
-      itemRefs.current[SORT_FIELDS.length - 1]?.focus();
-    }
-  };
-
-  const currentLabel = SORT_FIELDS.find((f_) => f_.value === field)?.label ?? 'Title';
-
-  return (
-    <div ref={ref} className="relative">
-      <button
-        ref={triggerRef}
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label="Sort by"
-        className={cn(
-          'flex items-center gap-1 text-xs font-medium px-1.5 py-1 max-sm:min-h-[44px] rounded transition-colors',
-          isNonDefault
-            ? 'text-primary-text hover:text-primary-text'
-            : 'text-text-secondary hover:text-text-primary'
-        )}
-      >
-        {currentLabel}
-        <ChevronDown
-          size={12}
-          strokeWidth={2.5}
-          className="opacity-50 flex-shrink-0"
-          aria-hidden="true"
-        />
-      </button>
-
-      {open && (
-        <div
-          role="menu"
-          aria-label="Sort by"
-          className="absolute top-full left-0 mt-1 bg-surface-elevated border border-border rounded-md shadow-lg py-1 z-20 min-w-[80px]"
-        >
-          {SORT_FIELDS.map((opt, index) => (
-            <button
-              key={opt.value}
-              ref={(el) => {
-                itemRefs.current[index] = el;
-              }}
-              type="button"
-              role="menuitemradio"
-              aria-checked={field === opt.value}
-              onClick={() => {
-                onChange(opt.value);
-                setOpen(false);
-              }}
-              onKeyDown={(e) => handleMenuKeyDown(e, index)}
-              className={cn(
-                'w-full text-left px-3 py-1.5 max-sm:min-h-[44px] text-xs transition-colors focus:bg-surface-panel',
-                field === opt.value
-                  ? 'text-primary-text font-medium'
-                  : 'text-text-secondary hover:bg-surface-panel'
-              )}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function SortBar({
-  sortValue,
-  onSortChange,
-  count,
-  tab,
-  isLoading,
-  failed,
-  density,
-  onDensityChange,
-}: {
-  sortValue: string;
-  onSortChange: (v: string) => void;
-  count: number;
-  tab: ContentType;
-  isLoading: boolean;
-  failed: boolean;
-  density: CardDensity;
-  onDensityChange: (d: CardDensity) => void;
-}) {
-  const { field, dir } = parseSortValue(sortValue);
-  const isNonDefault = sortValue !== 'title_asc';
-
-  const handleFieldChange = (f: SortField) => onSortChange(`${f}_${dir}`);
-  const handleDirToggle = () => onSortChange(`${field}_${dir === 'asc' ? 'desc' : 'asc'}`);
-
-  return (
-    <div
-      role="toolbar"
-      aria-label="Sort and result count"
-      className="flex items-center justify-between px-4 sm:px-6 py-2 bg-surface-panel border-b border-border"
-    >
-      <div className="flex items-center gap-0.5">
-        <span className="text-xs text-text-muted select-none mr-0.5">Sort:</span>
-        <SortFieldPicker field={field} onChange={handleFieldChange} isNonDefault={isNonDefault} />
-        <button
-          type="button"
-          onClick={handleDirToggle}
-          aria-label={dir === 'asc' ? 'Sort descending' : 'Sort ascending'}
-          className={cn(
-            'flex items-center justify-center size-11 sm:size-6 rounded transition-colors',
-            isNonDefault
-              ? 'text-primary-text hover:text-primary-text'
-              : 'text-text-muted hover:text-text-secondary'
-          )}
-        >
-          {dir === 'asc' ? (
-            <ArrowUp size={14} strokeWidth={2.5} aria-hidden="true" />
-          ) : (
-            <ArrowDown size={14} strokeWidth={2.5} aria-hidden="true" />
-          )}
-        </button>
-      </div>
-
-      <div className="flex items-center gap-3">
-        {/* Card density toggle */}
-        <div
-          className="hidden md:flex items-center border border-border rounded-md overflow-hidden"
-          role="group"
-          aria-label="Card density"
-        >
-          {(
-            [
-              { value: 'large', label: 'Large card size', Icon: GridIcon2x2 },
-              { value: 'normal', label: 'Normal card size', Icon: GridIcon3x3 },
-              { value: 'compact', label: 'Compact card size', Icon: GridIcon4x3 },
-              { value: 'mini', label: 'Mini card size', Icon: GridIcon5x3 },
-            ] as const
-          ).map(({ value, label, Icon }, i) => (
-            <button
-              key={value}
-              type="button"
-              aria-label={label}
-              aria-pressed={density === value}
-              onClick={() => onDensityChange(value)}
-              className={cn(
-                'flex items-center justify-center w-7 h-7 transition-colors',
-                i > 0 && 'border-l border-border',
-                density === value
-                  ? 'bg-primary text-on-primary'
-                  : 'text-text-muted hover:text-text-secondary hover:bg-surface-hover'
-              )}
-            >
-              <Icon />
-            </button>
-          ))}
-        </div>
-
-        <div aria-live="polite" aria-atomic="true" className="flex items-center">
-          {isLoading ? (
-            <span className="inline-block h-3 w-16 rounded bg-surface-elevated animate-pulse" />
-          ) : failed ? null : (
-            <span className="text-xs text-text-muted tabular-nums">
-              <span className="text-text-secondary font-medium">{count.toLocaleString()}</span>{' '}
-              {tab === 'movie' ? 'movies' : 'series'}
-            </span>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -383,11 +74,9 @@ export interface MediaContentProps {
   clearAll: () => void;
   isActive: boolean;
   activeFilterCount: number;
-  // sort
-  movieSort: string;
-  seriesSort: string;
-  setMovieSort: (v: string) => void;
-  setSeriesSort: (v: string) => void;
+  // sort of the tab on screen
+  sort: Sort;
+  onSortChange: (sort: Sort) => void;
   // tab
   activeTab: ContentType;
   // save query
@@ -415,10 +104,8 @@ export function MediaContent({
   onSaveQuery,
   isActive,
   activeFilterCount,
-  movieSort,
-  seriesSort,
-  setMovieSort,
-  setSeriesSort,
+  sort,
+  onSortChange,
   activeTab,
   filtersOpen,
   onFiltersClose,
@@ -452,9 +139,9 @@ export function MediaContent({
         onMobileClose={onFiltersClose}
       />
 
-      <SortBar
-        sortValue={activeTab === 'movie' ? movieSort : seriesSort}
-        onSortChange={activeTab === 'movie' ? setMovieSort : setSeriesSort}
+      <ResultsToolbar
+        sort={sort}
+        onSortChange={onSortChange}
         count={activeTab === 'movie' ? movies.totalCount : series.totalCount}
         tab={activeTab}
         isLoading={activeTab === 'movie' ? movies.isLoading : series.isLoading}
@@ -673,10 +360,8 @@ export default function MediaPage() {
           onSaveQuery={tabFiltered ? () => setSaveDialogOpen(true) : undefined}
           isActive={tabFiltered}
           activeFilterCount={activeFilterCount}
-          movieSort={view.sortOf('movie')}
-          seriesSort={view.sortOf('series')}
-          setMovieSort={(sort) => view.changeSort('movie', sort)}
-          setSeriesSort={(sort) => view.changeSort('series', sort)}
+          sort={view.sortOf(activeTab)}
+          onSortChange={(sort) => view.changeSort(activeTab, sort)}
           activeTab={activeTab}
           filtersOpen={filtersOpen}
           onFiltersClose={() => setFiltersOpen(false)}

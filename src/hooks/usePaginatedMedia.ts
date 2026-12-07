@@ -1,5 +1,5 @@
 import { apiKey } from '@app/lib/api/useApi';
-import type { BrowseQuery, RefreshRecord } from '@contract/media';
+import type { BrowseQuery, RefreshRecord, Sort } from '@contract/media';
 import type { ReadinessFinding } from '@contract/readiness';
 import type { Filter } from '@contract/schemas';
 import { useCallback, useLayoutEffect, useRef } from 'react';
@@ -18,7 +18,7 @@ interface PaginatedPage<T> {
 /** What to browse: the saved-query `Filter` entries and the sort order. */
 export interface BrowseRequest {
   filters: Filter[];
-  sort?: string;
+  sort?: Sort;
 }
 
 const PAGE_SIZE = 48;
@@ -48,8 +48,7 @@ export function usePaginatedMedia<T>(
 
     return apiKey(browse, {
       filters: encodedFilters,
-      // Sort state is held as a free string client-side; the server validates it.
-      sort: sort as BrowseQuery['sort'],
+      sort,
       page: pageIndex + 1,
       pageSize: PAGE_SIZE,
     });
