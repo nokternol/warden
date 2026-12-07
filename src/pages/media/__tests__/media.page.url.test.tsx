@@ -10,6 +10,7 @@ import {
   routerWrites,
   setLateRouterWrites,
   setRouterAddress,
+  startLeaving,
 } from '@tests/mocks/next/router';
 import { server } from '@tests/mocks/server';
 import { SWRConfig } from 'swr';
@@ -367,10 +368,12 @@ describe('MediaPage — the address bar', () => {
     await user.type(screen.getByLabelText('From'), '1999');
     await waitFor(() => expect(lastWrittenQuery()).toMatchObject({ yearMin: '1999' }));
     await user.type(screen.getByLabelText('To'), '2005');
-    await waitFor(() => expect(lastWrittenQuery()).toHaveProperty('yearMax'));
+    await new Promise((resolve) => setTimeout(resolve, 400));
     act(release);
 
-    expect(lastWrittenQuery()).toMatchObject({ yearMin: '1999', yearMax: '2005' });
+    await waitFor(() =>
+      expect(lastWrittenQuery()).toMatchObject({ yearMin: '1999', yearMax: '2005' })
+    );
   });
 
   it('keeps every digit typed in a year box, in order, even when the address bar updates late', async () => {
@@ -417,6 +420,41 @@ describe('MediaPage — the address bar', () => {
 
     await waitFor(() => expect(lastWrittenQuery()).toHaveProperty('movieSort'));
     expect(lastWrittenQuery()).toMatchObject({ hasFile: 'true' });
+  });
+
+  it('keeps both years when To is typed before the typing pause after From ends', async () => {
+    setRouterAddress({}, '/media');
+    recordBrowses('movie');
+    recordBrowses('series');
+    const user = userEvent.setup({ delay: null });
+    render(<MediaPage />, { wrapper: Wrapper });
+    await user.click(await screen.findByRole('button', { name: /^filters/i }));
+
+    await user.type(screen.getByLabelText('From'), '1999');
+    await user.type(screen.getByLabelText('To'), '2005');
+
+    await waitFor(() =>
+      expect(lastWrittenQuery()).toMatchObject({ yearMin: '1999', yearMax: '2005' })
+    );
+    expect(screen.getByLabelText('From')).toHaveValue(1999);
+  });
+
+  it('does not write a title still waiting for the typing pause once the owner leaves the page', async () => {
+    setRouterAddress({}, '/media');
+    recordBrowses('movie');
+    recordBrowses('series');
+    const user = userEvent.setup({ delay: null });
+    render(<MediaPage />, { wrapper: Wrapper });
+    const [title] = await screen.findAllByPlaceholderText('Filter by title…');
+
+    await user.type(title as HTMLElement, 'Heat');
+    act(() => startLeaving('/automations'));
+    await new Promise((resolve) => setTimeout(resolve, 400));
+
+    const titleWrites = routerWrites().filter(
+      (write) => typeof write === 'object' && write.query?.title !== undefined
+    );
+    expect(titleWrites).toHaveLength(0);
   });
 
   it('shows titles in the default order when the address bar names an unknown sort', async () => {

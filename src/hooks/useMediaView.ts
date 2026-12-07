@@ -1,4 +1,4 @@
-import { type MediaChoice, mediaUrlOver, readMediaUrl } from '@app/lib/mediaUrl';
+import { type MediaChoice, mediaUrlOver, readMediaUrl, scopeOf } from '@app/lib/mediaUrl';
 import type { MediaRuleDescriptor, Sort } from '@contract/media';
 import type { ContentType, Filter, FilterValue } from '@contract/schemas';
 import { useMemo, useRef } from 'react';
@@ -59,11 +59,11 @@ export function useMediaView() {
 
   /** Changes a filter on every content type its rule covers. */
   const changeFilter = (rule: MediaRuleDescriptor, value: FilterValue | undefined) =>
-    address.change(settingFilter(rule, value), [rule.key]);
+    address.change(settingFilter(rule, value), [typingKey(rule)]);
 
   /** Changes a filter once the owner pauses typing it. */
   const typeFilter = (rule: MediaRuleDescriptor, change: FilterChange) =>
-    address.changeAfterPause(rule.key, settingFilter(rule, change));
+    address.changeAfterPause(typingKey(rule), settingFilter(rule, change));
 
   const changeSort = (contentType: ContentType, sort: Sort) =>
     address.change(rewriting((base) => ({ sort: { ...base.sort, [contentType]: sort } })));
@@ -71,7 +71,7 @@ export function useMediaView() {
   /** Removes every filter applying to one content type: its own and those shared with the other.
    *  The other content type's own filters and every sort stay. */
   const clearFilters = (contentType: ContentType) => {
-    const applying = rules.filter((r) => r.contentTypes.includes(contentType)).map((r) => r.key);
+    const applying = rules.filter((r) => r.contentTypes.includes(contentType)).map(typingKey);
     address.change(
       rewriting((base) => {
         const other: ContentType = contentType === 'movie' ? 'series' : 'movie';
@@ -98,6 +98,11 @@ export function useMediaView() {
     /** Whether the served rules have loaded, so the URL's filters can be read. */
     ready: served !== undefined,
   };
+}
+
+/** What a rule's typing is held under: its key alone is reused by rules of each content type. */
+function typingKey(rule: MediaRuleDescriptor) {
+  return `${scopeOf(rule)}:${rule.key}`;
 }
 
 /** Whether the key names a rule covering both content types. */

@@ -120,10 +120,23 @@ describe('useMediaView — changing filters', () => {
 });
 
 describe('useMediaView — sort and Clear', () => {
+  it('keeps a series filter still being typed when Clear removes the movie filters of the same key', async () => {
+    const { result } = await renderReady();
+    act(() => result.current.typeFilter(SERIES_TAGS, { ids: [3] }));
+    act(() => result.current.clearFilters('movie'));
+
+    await waitFor(() =>
+      expect(result.current.filtersOf('series')).toContainEqual({
+        ruleKey: 'tagIds',
+        value: { ids: [3] },
+      })
+    );
+  });
+
   it('keeps each content type’s sort out of its filters', async () => {
     const { result } = await renderReady();
-    act(() => result.current.changeSort('movie', 'year_desc'));
-    act(() => result.current.changeSort('series', 'status_asc'));
+    await act(async () => result.current.changeSort('movie', 'year_desc'));
+    await act(async () => result.current.changeSort('series', 'status_asc'));
     expect(result.current.sortOf('movie')).toBe('year_desc');
     expect(result.current.sortOf('series')).toBe('status_asc');
     expect(result.current.filtersOf('movie')).toEqual([]);

@@ -7,7 +7,7 @@ holds that choice; the server holds what can be chosen. The page holds neither.
 
 The Media URL is the only holder of the tab, and of each content type's filters and sort.
 [`readMediaUrl`](ref:path:src/lib/mediaUrl.ts) reads it and
-[`mediaUrlFor`](ref:path:src/lib/mediaUrl.ts) and `mediaUrlOver` write it; nothing else reads or writes its
+[`mediaUrlFor`](ref:path:src/lib/mediaUrl.ts) and [`mediaUrlOver`](ref:label:mediaUrlOver()) write it; nothing else reads or writes its
 parameters.
 A link, Back, a bookmark and the page's own controls all reach the page the same way, so a link
 followed while the page is open shows what it names.
@@ -25,22 +25,30 @@ changes while the page is open.
 
 ## The address bar orders every change
 
-The page talks to the URL through the address bar, [`useAddressBar`](ref:path:src/hooks/useAddressBar.ts).
-The router's address is the only truth; the address bar holds only what the page has asked of it and
-not yet seen: its writes on their way, and the changes waiting for a typing pause, one per key.
-The page's changes, a pause ending, the router showing an address and the router dropping a write are
-all events, decided in one place (`nextAddressBar`); timers and the router only raise them, so a pause
-that ends after a later change replaced or cancelled its wait changes nothing. Every
-change goes through it in order and is applied to the newest address asked for when it is written, so
-a change made before an earlier write lands keeps that write. A change that touches a waiting change's
-key cancels it, so Clear all removes a title still waiting for the pause. A write leaves once the
-router shows it, or once the router answers that a later navigation overtook it. An address the
-address bar did not write (Back, a link) replaces everything it holds, writes on their way and waiting
-changes alike, so the next change is built on that address and a waiting title is not written over it.
+The page talks to the URL through the address bar, [`AddressBar`](ref:label:AddressBar), a plain
+object bound to the router by [`useAddressBar`](ref:path:src/hooks/useAddressBar.ts). It is a
+pending-promise cache. The router's address is the only truth; the address bar holds only what the
+owner asked for and the router has not yet confirmed:
 
-Results, Save and the filter count read the address as shown (`filtersOf`); typed inputs show the newest
-address asked for (`askedFiltersOf`), so the URL, the results and Save never see a half-typed title,
-and what is typed stays in its box while the URL catches up. Short-lived UI state (a menu open, the
+- one address on its way to the router, whose promise answers whether it landed;
+- the next address, built from every change asked for while that one is on its way, sent when it
+  answers;
+- what the owner is typing, one change per key, asked for once typing pauses.
+
+Each change is applied to the newest address asked for, so a change made before an earlier one lands
+keeps it, and sends never overlap. A change that touches a key still being typed drops it, so Clear
+all removes a title still waiting for the pause. A send the router answers was overtaken by another
+navigation (Back, a link), or failed, takes the next address and the typing with it; so does a new
+address arriving while nothing is on its way. The next change is then built on the address that
+navigation showed. Typing under the same key builds on what was typed before, so typing To keeps a
+From still waiting; the Media view keys typing by rule and content type, since rules of each content
+type reuse keys. A navigation to another page ends the typing, so a pause ending while the next page
+loads does not send the owner back.
+
+Results, Save and the filter count read the address as shown
+([`filtersOf`](ref:path:src/hooks/useMediaView.ts)); typed inputs show the newest address asked for
+(`askedFiltersOf` on the same view), so the URL, the results and Save never see a half-typed title, and
+what is typed stays in its box while the URL catches up. Short-lived UI state (a menu open, the
 selected card, card density) stays in the component that shows it.
 
 ## The server holds what can be chosen
@@ -85,7 +93,7 @@ Reading drops, where the parameter enters, one that names no offered rule for it
 value its rule cannot take: each value is parsed with a schema for its rule's data type (a number or
 range bound is non-empty numeric text, a yes/no is `true` or `false`, ids hold at least one positive
 whole number, an instance is a positive whole number). Writing keeps what reading cannot take:
-the view's changes write through [`mediaUrlOver`](ref:path:src/lib/mediaUrl.ts), which keeps every
+the view's changes write through [`mediaUrlOver`](ref:label:mediaUrlOver()), which keeps every
 parameter the offered rules do not read as written, so a tab or sort change made before the rules load
 keeps the filters. A saved query opens in Media only when every filter has an offered rule
 for its content type ([`canOpenInMedia`](ref:path:src/lib/mediaUrl.ts)), the same test reading uses.

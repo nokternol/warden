@@ -14,6 +14,20 @@ let address: { pathname: string; query: Query } = { pathname: '/', query: {} };
 let lateWrites = false;
 let held: { url: Url; landed: (landed: boolean) => void }[] | null = null;
 let listeners: Array<() => void> = [];
+type RouterEventHandler = (...args: unknown[]) => void;
+const eventHandlers = new Map<string, Set<RouterEventHandler>>();
+const events = {
+  on: (event: string, handler: RouterEventHandler) => {
+    if (!eventHandlers.has(event)) eventHandlers.set(event, new Set());
+    eventHandlers.get(event)!.add(handler);
+  },
+  off: (event: string, handler: RouterEventHandler) => {
+    eventHandlers.get(event)?.delete(handler);
+  },
+  emit: (event: string, ...args: unknown[]) => {
+    for (const handler of Array.from(eventHandlers.get(event) ?? [])) handler(...args);
+  },
+};
 const writes: Url[] = [];
 
 function land(url: Url) {
@@ -70,6 +84,11 @@ export function holdRouterWrites(): () => void {
   };
 }
 
+/** Starts a navigation to another page, as a link to it would, without landing it. */
+export function startLeaving(url: string) {
+  events.emit('routeChangeStart', url, { shallow: false });
+}
+
 /** Every write asked of the router since the last reset, in order. */
 export function routerWrites(): readonly Url[] {
   return writes;
@@ -80,6 +99,7 @@ export function resetRouter() {
   lateWrites = false;
   held = null;
   writes.length = 0;
+  eventHandlers.clear();
 }
 
 function subscribe(listener: () => void) {
@@ -107,11 +127,7 @@ export const useRouter = () => {
     back: () => {},
     prefetch: async () => {},
     beforePopState: () => {},
-    events: {
-      on: () => {},
-      off: () => {},
-      emit: () => {},
-    },
+    events,
     isFallback: false,
     isLocaleDomain: false,
     isReady: true,

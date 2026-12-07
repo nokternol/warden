@@ -11,8 +11,9 @@ import { z } from 'zod';
 
 /**
  * The Media URL: the address bar of the Media page, the only holder of the owner's choice of tab,
- * filters and sort. This module is its one reader (`readMediaUrl`) and one writer (`mediaUrlFor`);
- * the router owns the data.
+ * filters and sort. This module is its one reader (`readMediaUrl`) and its writer: `mediaUrlFor`
+ * builds an address for a choice, and `mediaUrlOver` writes a choice over an address, keeping the
+ * parameters the offered rules do not read. The router owns the data.
  *
  * A filter's parameter is its rule's key, prefixed with the content type (`movieTagIds`) only when
  * the key is used by rules of different content types among the offered rules; a range rule writes
