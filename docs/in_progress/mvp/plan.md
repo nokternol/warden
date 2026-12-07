@@ -1,8 +1,7 @@
 # Warden MVP path
 
 **Status:** approved when this file merges to `main`. Execution is tracked in GitHub Issues (see
-[Tracking and sign-off](#tracking-and-sign-off)). Each slice below is one PR, built test-first (`/tdd`
-or the `plan-and-go:tdd-engineer` persona). Wider provider coverage is sequenced after this MVP (see [Post-MVP](#post-mvp-parked-in-order)).
+[Tracking and sign-off](#tracking-and-sign-off)). Each slice below is one PR, built test-first (`tdd`). Wider provider coverage is sequenced after this MVP (see [Post-MVP](#post-mvp-parked-in-order)).
 
 ## Definition of done
 
@@ -169,33 +168,16 @@ principles become these acceptance checks on every UI slice:
 
 ## Slice protocol
 
-TDD here means **`plan-and-go:tdd`**, executed by the **`plan-and-go:tdd-engineer`** agent. This plan
-does not define its own TDD process. Each slice supplies the *input* to that skill, not the cycles.
+Each slice is made by the steps in root `CLAUDE.md`'s *How every change is made*; this plan does not
+restate them. It adds, per slice:
 
-**Running a slice:**
+- Post the agreed shape and cycle list to the slice's issue before the first RED.
+- Each slice's Findings and Behaviours describe the tree as of `2fc775a`. If the code differs, stop
+  and ask the owner; do not adapt the plan silently.
 
-1. **Spawn the builder:** `Agent(subagent_type: "plan-and-go:tdd-engineer", model: <slice's Model
-   line>)`, pointed at this file's slice section and its GitHub issue. The agent definition supplies
-   phase discipline, the mismatch protocol and working-tree discipline.
-2. **The agent reads the skill directly with the Read tool:**
-   `~/.claude/skills/plan-and-go/skills/tdd/SKILL.md` and its `references/` (`phases.md`,
-   `extracting-steps.md`, `red-phase.md`, `refactor-phase.md`). It must not invoke
-   `Skill(plan-and-go:tdd)`, because the skill's header says it is executed by the tdd-engineer
-   agent, which would trigger a nested spawn from inside that agent.
-3. **Extract steps first.** The agent turns the slice's **Behaviours** into cycle steps per
-   `extracting-steps.md`: tracer bullet, then domain behaviours, boundaries, rejections, recovery.
-   Pre-flight work (installs, config) is separated out. It posts the step list to the slice's issue
-   before the first RED.
-4. **Cycles follow the skill exactly:** one behaviour, one test, one cycle (the Atomic Cycle Rule).
-   RED is confirmed by an assertion failure, not a compile error. GREEN is naive. REFACTOR is
-   mandatory before the next test.
-5. **Plan state vs code.** Each slice's Findings and Behaviours describe the tree as of `2fc775a`. If
-   the agent finds the code differs, it stops and uses the agent's **mismatch protocol**. It does not
-   adapt the plan on its own.
+**What each slice provides as input:**
 
-**What each slice provides as skill input:**
-
-- **Behaviours.** Observable behaviours the steps are extracted from, in domain language. These are
+- **Behaviours.** Observable behaviours the cycle list is drawn from, in domain language. These are
   not pre-written tests and not a batch.
 - **Expected end state.** The structure the plan expects once the cycles are done. RED is the
   interface-design instrument, so where cycles reveal a better shape, the slice PR updates this file
@@ -204,18 +186,17 @@ does not define its own TDD process. Each slice supplies the *input* to that ski
   fetcher, a translator or a client-side copy of a server catalogue. These are REFACTOR-phase DRY
   targets, and the slice isn't done while any remain. A *Deletes* line never names a feature;
   features out of MVP scope are deferred and blocked by S1, never removed.
-- **Model.** The model override for the builder agent.
+- **Model.** The model the session building the slice runs on, or a delegated build agent's model
+  override.
 
 **Slices that are not TDD:** B4 (docs, governed by `docs-lifecycle`), F2 (design pass, governed by
-`impeccable`; any behaviour change it needs becomes a TDD step) and G1 (acceptance, governed by
+`impeccable`; any behaviour change it needs becomes a TDD cycle) and G1 (acceptance, governed by
 `playwright-cli`).
 
 **Around the cycles:**
 
-- **Gate:** `yarn verify:fast` and `yarn depcruise:ci` green. UI slices start with a story under
-  `yarn ladle` with `playwright-cli`, then get verified under `yarn dev` (root `CLAUDE.md`).
-- **Commits:** one commit per green cycle, staging files by name (`git add .`/`-A` are not allowed,
-  per the agent's working-tree discipline).
+- **Gate:** the push hook and CI green (root `CLAUDE.md`).
+- **Commits:** one commit per green cycle, staging files by name (never `git add .`/`-A`).
 - **Durable writing (root `CLAUDE.md`):** every commit message, code comment and PR description
   states information that stays true and useful: the behaviour that now exists, the design decision
   the cycle settled and why. It never records the journey (attempts, mistakes fixed along the way,
@@ -223,13 +204,12 @@ does not define its own TDD process. Each slice supplies the *input* to that ski
   part of its record. The PR description summarises the slice's end state (What / Why / Changes /
   Testing).
 - **Findings:** a slice finishes what it finds. Work too big to fit becomes its own slice, with a
-  section here and an issue in the `MVP` milestone that G1 depends on. The builder decides this and
+  section here and an issue in the `MVP` milestone that G1 depends on. The session building the slice decides this and
   states it in the PR; the owner is not asked to sanction it. A minor observation outside the slice's
   scope is a note in the PR description and does not become an issue.
 - **Docs:** `docs-lifecycle` triggers for every moved, renamed or behaviour-changed file. Each heal
-  gets a fracture-ledger entry, Open when the slice starts and Healed when it merges. Finish with
-  `graphify update .`.
-- **Review:** `/code-review` on Opus for every PR, whichever model built it.
+  gets a fracture-ledger entry, Open when the slice starts and Healed when it merges. The post-commit
+  hook rebuilds the graph from the code's AST and relinks the docs; no LLM extraction pass.
 
 ## Tracking and sign-off
 
@@ -241,8 +221,8 @@ does not define its own TDD process. Each slice supplies the *input* to that ski
 - **Progress:** each PR says `Closes #n`, so merging closes the slice. The milestone's completion
   percentage is the progress bar.
 - **Plan sign-off:** merging the PR that adds this file. Issues are created from the merged version.
-- **Slice sign-off:** reviewing and merging its PR. The issue's checklist must be met: the step
-  list posted to the issue, one commit per green cycle, deletes done, gates green, docs updated,
+- **Slice sign-off:** reviewing and merging its PR. The issue's checklist must be met: the shape and
+  cycle list posted to the issue, one commit per green cycle, deletes done, gates green, docs updated,
   findings handled, and, for UI slices, screenshots shown to the user (not attached to the PR).
 - **MVP sign-off:** ticking G1's checklist (every In-scope feature, offered provider type and offered
   task, verified on the published image on the NAS), then closing the milestone. `docs-lifecycle`
@@ -1014,8 +994,8 @@ names, so nothing is renamed twice.
   7. After an automation run changes titles, and after a provider is added, the Media page shows the
      change on its next load without waiting for the cache to expire.
 - Docs: move every fracture-ledger entry this plan opened to Healed. Update `GLOSSARY.md` and the
-  core model. Re-sequence the provider e2e implementation map under Post-MVP. Then run
-  `graphify update .` and `link_doc_to_code.py --apply` for touched architecture docs.
+  core model. Re-sequence the provider e2e implementation map under Post-MVP. The post-commit
+  hook rebuilds the graph from the code's AST and relinks the docs; no LLM extraction pass.
 
 ## Decisions
 
