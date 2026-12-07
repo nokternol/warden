@@ -57,6 +57,8 @@ export class PagedResult<Item, About> {
   private total: number | null = null;
   private version = Number.NEGATIVE_INFINITY;
   private about: About | null = null;
+  private readonly listeners = new Set<() => void>();
+  private current: PagedView<Item, About> = this.snapshot();
 
   constructor(private readonly fetcher: PageFetcher<Item, About>) {}
 
@@ -65,7 +67,28 @@ export class PagedResult<Item, About> {
     this.ask(1);
   }
 
-  view(): PagedView<Item, About> {
+  /** Cancels every request. The result can be started again after. */
+  close(): void {
+    for (const request of this.asking.values()) request.abort();
+    this.asking.clear();
+  }
+
+  /** What it holds now: a new object whenever that changes. */
+  readonly view = (): PagedView<Item, About> => this.current;
+
+  /** Calls `listener` whenever what it holds changes; answers how to stop. */
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  /** Takes a new snapshot of what it holds and tells every listener. */
+  private changed(): void {
+    this.current = this.snapshot();
+    for (const listener of this.listeners) listener();
+  }
+
+  private snapshot(): PagedView<Item, About> {
     return {
       total: this.total,
       error: this.error,
@@ -83,8 +106,12 @@ export class PagedResult<Item, About> {
   retry(): void {
     this.error = null;
     this.failed.clear();
-    if (this.answered) this.follow(this.lastSight);
-    else this.ask(1);
+    if (this.answered) {
+      this.follow(this.lastSight);
+    } else {
+      this.ask(1);
+      this.changed();
+    }
   }
 
   /** Takes the sight window's newest positions: cancels, lets go and asks to match them. */
@@ -97,6 +124,7 @@ export class PagedResult<Item, About> {
     for (const page of wanted) {
       if (this.mayAsk(page)) this.ask(page);
     }
+    this.changed();
   }
 
   private cancelMovedPast(needed: Set<number>): void {
@@ -147,6 +175,7 @@ export class PagedResult<Item, About> {
         this.asking.delete(page);
         this.failed.add(page);
         this.error = error;
+        this.changed();
       }
     );
   }

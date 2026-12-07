@@ -23,6 +23,10 @@ function overlap(a: PositionRange | null, b: PositionRange | null): PositionRang
   return first <= last ? { first, last } : null;
 }
 
+function sameRange(a: PositionRange | null, b: PositionRange | null): boolean {
+  return a === b || (a !== null && b !== null && a.first === b.first && a.last === b.last);
+}
+
 /** One report from the grid, and when it arrived. */
 interface Sighting {
   range: PositionRange | null;
@@ -44,6 +48,7 @@ export class SightWindow {
   private sightings: Sighting[] = [];
   private current: SightView = { onScreen: null, wanted: null };
   private dwell: ReturnType<typeof setTimeout> | null = null;
+  private readonly listeners = new Set<() => void>();
 
   constructor(options: { dwellMs?: number } = {}) {
     this.dwellMs = options.dwellMs ?? DWELL_MS;
@@ -55,9 +60,21 @@ export class SightWindow {
     this.settle();
   }
 
-  view(): SightView {
-    return this.current;
+  /** Stops its timer and forgets every report. It can be told again after. */
+  close(): void {
+    if (this.dwell !== null) clearTimeout(this.dwell);
+    this.dwell = null;
+    this.sightings = [];
   }
+
+  /** What it holds now: a new object whenever that changes. */
+  readonly view = (): SightView => this.current;
+
+  /** Calls `listener` whenever what it holds changes; answers how to stop. */
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
 
   /** Works out what is wanted now, and waits for the next moment that can change it. */
   private settle(): void {
@@ -73,7 +90,10 @@ export class SightWindow {
             (held, s) => overlap(held, s.range),
             this.sightings[0].range
           );
-    this.current = { onScreen, wanted };
+    if (!sameRange(onScreen, this.current.onScreen) || !sameRange(wanted, this.current.wanted)) {
+      this.current = { onScreen, wanted };
+      for (const listener of this.listeners) listener();
+    }
 
     if (this.dwell !== null) clearTimeout(this.dwell);
     this.dwell = null;
