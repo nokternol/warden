@@ -1,5 +1,6 @@
+import type { FilterChange } from '@app/hooks/useMediaView';
 import type { MediaRuleDescriptor } from '@contract/media';
-import type { ContentType, Filter, FilterValue } from '@contract/schemas';
+import type { ContentType, Filter } from '@contract/schemas';
 import { useState } from 'react';
 
 const NO_FILTERS: Record<ContentType, Filter[]> = { movie: [], series: [] };
@@ -10,9 +11,13 @@ const NO_FILTERS: Record<ContentType, Filter[]> = { movie: [], series: [] };
  */
 export function useStoryFilters(initial: Record<ContentType, Filter[]> = NO_FILTERS) {
   const [filters, setFilters] = useState(initial);
-  const onFilterChange = (rule: MediaRuleDescriptor, value: FilterValue | undefined) =>
+  const onFilterChange = (rule: MediaRuleDescriptor, change: FilterChange) =>
     setFilters((current) => {
       const next = { ...current };
+      const held = current[rule.contentTypes[0] as ContentType].find(
+        (f) => f.ruleKey === rule.key
+      )?.value;
+      const value = typeof change === 'function' ? change(held) : change;
       for (const contentType of rule.contentTypes) {
         const rest = current[contentType].filter((f) => f.ruleKey !== rule.key);
         next[contentType] =

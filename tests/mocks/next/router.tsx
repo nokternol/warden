@@ -7,12 +7,27 @@ type Url = string | { pathname?: string; query?: Query };
  * The router the tests share. It keeps its address: `replace` and `push` change the query and
  * pathname every `useRouter` reader sees, so a page proves a control change by what it reads
  * back. With late writes on, a write lands on a later tick, as a real router's can; held writes
- * land only when the test releases them.
+ * land only when the test releases them. Each write answers whether it landed: an address set from
+ * outside (a link, Back) while writes are held overtakes them, and they never land.
  */
 let address: { pathname: string; query: Query } = { pathname: '/', query: {} };
 let lateWrites = false;
-let held: Url[] | null = null;
+let held: { url: Url; landed: (landed: boolean) => void }[] | null = null;
 let listeners: Array<() => void> = [];
+type RouterEventHandler = (...args: unknown[]) => void;
+const eventHandlers = new Map<string, Set<RouterEventHandler>>();
+const events = {
+  on: (event: string, handler: RouterEventHandler) => {
+    if (!eventHandlers.has(event)) eventHandlers.set(event, new Set());
+    eventHandlers.get(event)!.add(handler);
+  },
+  off: (event: string, handler: RouterEventHandler) => {
+    eventHandlers.get(event)?.delete(handler);
+  },
+  emit: (event: string, ...args: unknown[]) => {
+    for (const handler of Array.from(eventHandlers.get(event) ?? [])) handler(...args);
+  },
+};
 const writes: Url[] = [];
 
 function land(url: Url) {
@@ -28,8 +43,8 @@ function land(url: Url) {
 function write(url: Url): Promise<boolean> {
   writes.push(url);
   if (held) {
-    held.push(url);
-    return Promise.resolve(true);
+    const queue = held;
+    return new Promise((landed) => queue.push({ url, landed }));
   }
   if (!lateWrites) {
     land(url);
@@ -45,6 +60,9 @@ function write(url: Url): Promise<boolean> {
 
 /** Puts the address bar at `query` (and `pathname`), as a link or Back would. */
 export function setRouterAddress(query: Query, pathname = address.pathname) {
+  if (held) {
+    for (const write of held.splice(0)) write.landed(false);
+  }
   land({ pathname, query });
 }
 
@@ -59,8 +77,16 @@ export function holdRouterWrites(): () => void {
   return () => {
     const queued = held ?? [];
     held = null;
-    for (const url of queued) land(url);
+    for (const { url, landed } of queued) {
+      land(url);
+      landed(true);
+    }
   };
+}
+
+/** Starts a navigation to another page, as a link to it would, without landing it. */
+export function startLeaving(url: string) {
+  events.emit('routeChangeStart', url, { shallow: false });
 }
 
 /** Every write asked of the router since the last reset, in order. */
@@ -73,6 +99,7 @@ export function resetRouter() {
   lateWrites = false;
   held = null;
   writes.length = 0;
+  eventHandlers.clear();
 }
 
 function subscribe(listener: () => void) {
@@ -100,11 +127,7 @@ export const useRouter = () => {
     back: () => {},
     prefetch: async () => {},
     beforePopState: () => {},
-    events: {
-      on: () => {},
-      off: () => {},
-      emit: () => {},
-    },
+    events,
     isFallback: false,
     isLocaleDomain: false,
     isReady: true,

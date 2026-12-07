@@ -1,4 +1,5 @@
 import { contract } from '@contract/index';
+import type { MediaRuleDescriptor } from '@contract/media';
 import type { Filter } from '@contract/schemas';
 import '@testing-library/jest-dom/vitest';
 import { act, render, screen, setupUser, userEvent, waitFor } from '@tests/helpers/component';
@@ -9,6 +10,7 @@ import {
   routerWrites,
   setLateRouterWrites,
   setRouterAddress,
+  startLeaving,
 } from '@tests/mocks/next/router';
 import { server } from '@tests/mocks/server';
 import { SWRConfig } from 'swr';
@@ -223,6 +225,266 @@ describe('MediaPage — the address bar', () => {
     act(() => setRouterAddress({ title: 'Lost' }, '/media'));
 
     await waitFor(() => expect(title).toHaveValue('Lost'));
+  });
+
+  it('leaves a title still waiting for the typing pause out of the address bar after Clear all', async () => {
+    setRouterAddress({ hasFile: 'true' }, '/media');
+    recordBrowses('movie');
+    recordBrowses('series');
+    const user = userEvent.setup({ delay: null });
+    render(<MediaPage />, { wrapper: Wrapper });
+    const [title] = await screen.findAllByPlaceholderText('Filter by title…');
+
+    await user.type(title as HTMLElement, 'Heat');
+    await user.click(
+      (await screen.findAllByRole('button', { name: /clear all/i }))[0] as HTMLElement
+    );
+    await new Promise((resolve) => setTimeout(resolve, 400));
+
+    expect(lastWrittenQuery()).not.toHaveProperty('title');
+    expect(lastWrittenQuery()).not.toHaveProperty('hasFile');
+    expect(title).toHaveValue('');
+  });
+
+  it('builds a sort change after Back on the address Back showed', async () => {
+    setRouterAddress({}, '/media');
+    recordBrowses('movie');
+    recordBrowses('series');
+    const user = setupUser();
+    render(<MediaPage />, { wrapper: Wrapper });
+    await user.click(
+      (await screen.findAllByRole('button', { name: /add filter/i }))[0] as HTMLElement
+    );
+    await user.click(screen.getByRole('option', { name: /has file/i }));
+    await user.click(screen.getByRole('button', { name: /downloaded/i }));
+    await waitFor(() => expect(lastWrittenQuery()).toMatchObject({ hasFile: 'true' }));
+
+    act(() => setRouterAddress({}, '/media'));
+    await user.click(
+      screen.getAllByRole('button', { name: /^sort (ascending|descending)$/i })[0] as HTMLElement
+    );
+
+    await waitFor(() => expect(lastWrittenQuery()).toHaveProperty('movieSort'));
+    expect(lastWrittenQuery()).not.toHaveProperty('hasFile');
+  });
+
+  it('builds the next change on the address Back showed, when Back overtakes a write on its way', async () => {
+    setRouterAddress({}, '/media');
+    recordBrowses('movie');
+    recordBrowses('series');
+    const user = setupUser();
+    render(<MediaPage />, { wrapper: Wrapper });
+    await user.click(
+      (await screen.findAllByRole('button', { name: /add filter/i }))[0] as HTMLElement
+    );
+    await user.click(screen.getByRole('option', { name: /has file/i }));
+
+    const release = holdRouterWrites();
+    await user.click(screen.getByRole('button', { name: /downloaded/i }));
+    act(() => setRouterAddress({}, '/media'));
+    act(release);
+    await user.click(
+      screen.getAllByRole('button', { name: /^sort (ascending|descending)$/i })[0] as HTMLElement
+    );
+
+    await waitFor(() => expect(lastWrittenQuery()).toHaveProperty('movieSort'));
+    expect(lastWrittenQuery()).not.toHaveProperty('hasFile');
+  });
+
+  it('keeps the address a link showed when it is followed while a typed title waits for the pause', async () => {
+    setRouterAddress({}, '/media');
+    recordBrowses('movie');
+    recordBrowses('series');
+    const user = userEvent.setup({ delay: null });
+    render(<MediaPage />, { wrapper: Wrapper });
+    const [title] = await screen.findAllByPlaceholderText('Filter by title…');
+
+    await user.type(title as HTMLElement, 'Heat');
+    act(() => setRouterAddress({ hasFile: 'true' }, '/media'));
+    await new Promise((resolve) => setTimeout(resolve, 400));
+
+    const titleWrites = routerWrites().filter(
+      (write) => typeof write === 'object' && write.query?.title !== undefined
+    );
+    expect(titleWrites).toHaveLength(0);
+    expect(title).toHaveValue('');
+  });
+
+  it('writes a year typed in the mobile year box once typing pauses, not on every key', async () => {
+    setRouterAddress({}, '/media');
+    recordBrowses('movie');
+    recordBrowses('series');
+    const user = setupUser();
+    render(<MediaPage />, { wrapper: Wrapper });
+    await user.click(await screen.findByRole('button', { name: /^filters/i }));
+
+    await user.type(screen.getByLabelText('From'), '1999');
+
+    await waitFor(() => expect(lastWrittenQuery()).toMatchObject({ yearMin: '1999' }));
+    const yearWrites = routerWrites().filter(
+      (write) => typeof write === 'object' && write.query?.yearMin !== undefined
+    );
+    expect(yearWrites).toHaveLength(1);
+  });
+
+  it('writes text typed in a free-text filter box once typing pauses, not on every key', async () => {
+    const freeText: MediaRuleDescriptor = {
+      key: 'path',
+      label: 'Path',
+      contentTypes: ['movie'],
+      suppliedFor: ['movie'],
+      dataType: 'string',
+      group: 'File',
+    };
+    server.use(mockProcedure(contract.media.rules, () => [...MOCK_RULES, freeText]));
+    setRouterAddress({}, '/media');
+    recordBrowses('movie');
+    recordBrowses('series');
+    const user = setupUser();
+    render(<MediaPage />, { wrapper: Wrapper });
+    await user.click(
+      (await screen.findAllByRole('button', { name: /add filter/i }))[0] as HTMLElement
+    );
+    await user.click(screen.getByRole('option', { name: /^path$/i }));
+
+    await user.type(screen.getByRole('textbox', { name: 'Path' }), 'films');
+
+    await waitFor(() => expect(lastWrittenQuery()).toMatchObject({ path: 'films' }));
+    const pathWrites = routerWrites().filter(
+      (write) => typeof write === 'object' && write.query?.path !== undefined
+    );
+    expect(pathWrites).toHaveLength(1);
+  });
+
+  it('keeps both years when To is set before the From written just before it reaches the address bar', async () => {
+    setRouterAddress({}, '/media');
+    recordBrowses('movie');
+    recordBrowses('series');
+    const user = setupUser();
+    render(<MediaPage />, { wrapper: Wrapper });
+    await user.click(await screen.findByRole('button', { name: /^filters/i }));
+
+    const release = holdRouterWrites();
+    await user.type(screen.getByLabelText('From'), '1999');
+    await waitFor(() => expect(lastWrittenQuery()).toMatchObject({ yearMin: '1999' }));
+    await user.type(screen.getByLabelText('To'), '2005');
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    act(release);
+
+    await waitFor(() =>
+      expect(lastWrittenQuery()).toMatchObject({ yearMin: '1999', yearMax: '2005' })
+    );
+  });
+
+  it('keeps every digit typed in a year box, in order, even when the address bar updates late', async () => {
+    setLateRouterWrites(true);
+    setRouterAddress({}, '/media');
+    recordBrowses('movie');
+    recordBrowses('series');
+    const user = userEvent.setup({ delay: null });
+    render(<MediaPage />, { wrapper: Wrapper });
+    await user.click(await screen.findByRole('button', { name: /^filters/i }));
+    const from = screen.getByLabelText('From');
+
+    await user.type(from, '19');
+    await waitFor(() => expect(routerWrites()).not.toHaveLength(0));
+    await user.type(from, '99');
+
+    await waitFor(() => expect(lastWrittenQuery()).toMatchObject({ yearMin: '1999' }));
+    await waitFor(() => expect(from).toHaveValue(1999));
+  });
+
+  it('keeps the filters in the address bar when the tab changes before the rules load', async () => {
+    server.use(mockProcedure(contract.media.rules, () => new Promise<never>(() => {})));
+    setRouterAddress({ hasFile: 'true' }, '/media');
+    const user = setupUser();
+    render(<MediaPage />, { wrapper: Wrapper });
+
+    await user.click(await screen.findByRole('tab', { name: /series/i }));
+
+    await waitFor(() => expect(lastWrittenQuery()).toMatchObject({ tab: 'series' }));
+    expect(lastWrittenQuery()).toMatchObject({ hasFile: 'true' });
+  });
+
+  it('keeps the filters in the address bar when the sort changes before the rules load', async () => {
+    server.use(mockProcedure(contract.media.rules, () => new Promise<never>(() => {})));
+    setRouterAddress({ hasFile: 'true' }, '/media');
+    const user = setupUser();
+    render(<MediaPage />, { wrapper: Wrapper });
+
+    await user.click(
+      (
+        await screen.findAllByRole('button', { name: /^sort (ascending|descending)$/i })
+      )[0] as HTMLElement
+    );
+
+    await waitFor(() => expect(lastWrittenQuery()).toHaveProperty('movieSort'));
+    expect(lastWrittenQuery()).toMatchObject({ hasFile: 'true' });
+  });
+
+  it('keeps both years when To is typed before the typing pause after From ends', async () => {
+    setRouterAddress({}, '/media');
+    recordBrowses('movie');
+    recordBrowses('series');
+    const user = userEvent.setup({ delay: null });
+    render(<MediaPage />, { wrapper: Wrapper });
+    await user.click(await screen.findByRole('button', { name: /^filters/i }));
+
+    await user.type(screen.getByLabelText('From'), '1999');
+    await user.type(screen.getByLabelText('To'), '2005');
+
+    await waitFor(() =>
+      expect(lastWrittenQuery()).toMatchObject({ yearMin: '1999', yearMax: '2005' })
+    );
+    expect(screen.getByLabelText('From')).toHaveValue(1999);
+  });
+
+  it('does not write a title still waiting for the typing pause once the owner leaves the page', async () => {
+    setRouterAddress({}, '/media');
+    recordBrowses('movie');
+    recordBrowses('series');
+    const user = userEvent.setup({ delay: null });
+    render(<MediaPage />, { wrapper: Wrapper });
+    const [title] = await screen.findAllByPlaceholderText('Filter by title…');
+
+    await user.type(title as HTMLElement, 'Heat');
+    act(() => startLeaving('/automations'));
+    await new Promise((resolve) => setTimeout(resolve, 400));
+
+    const titleWrites = routerWrites().filter(
+      (write) => typeof write === 'object' && write.query?.title !== undefined
+    );
+    expect(titleWrites).toHaveLength(0);
+  });
+
+  it('drops a parameter naming no offered rule from the address bar on the next change once the rules have loaded', async () => {
+    setRouterAddress({ hasFile: 'true', retired: 'yes' }, '/media');
+    recordBrowses('movie');
+    recordBrowses('series');
+    const user = setupUser();
+    render(<MediaPage />, { wrapper: Wrapper });
+
+    await user.click(
+      (await screen.findAllByRole('button', { name: /clear all/i }))[0] as HTMLElement
+    );
+
+    await waitFor(() => expect(lastWrittenQuery()).not.toHaveProperty('hasFile'));
+    expect(lastWrittenQuery()).not.toHaveProperty('retired');
+  });
+
+  it('marks the results as updating while a typed title waits to be searched', async () => {
+    setRouterAddress({}, '/media');
+    recordBrowses('movie');
+    recordBrowses('series');
+    const user = userEvent.setup({ delay: null });
+    render(<MediaPage />, { wrapper: Wrapper });
+    const [title] = await screen.findAllByPlaceholderText('Filter by title…');
+
+    await user.type(title as HTMLElement, 'Heat');
+
+    expect(screen.getAllByText('Updating results…')).not.toHaveLength(0);
+    await waitFor(() => expect(lastWrittenQuery()).toMatchObject({ title: 'Heat' }));
+    await waitFor(() => expect(screen.queryByText('Updating results…')).not.toBeInTheDocument());
   });
 
   it('shows titles in the default order when the address bar names an unknown sort', async () => {

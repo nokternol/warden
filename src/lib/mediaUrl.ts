@@ -11,8 +11,9 @@ import { z } from 'zod';
 
 /**
  * The Media URL: the address bar of the Media page, the only holder of the owner's choice of tab,
- * filters and sort. This module is its one reader (`readMediaUrl`) and one writer (`mediaUrlFor`);
- * the router owns the data.
+ * filters and sort. This module is its one reader (`readMediaUrl`) and its writer: `mediaUrlFor`
+ * builds an address for a choice, and `mediaUrlOver` writes a choice over an address, keeping its
+ * filters until the rules have loaded. The router owns the data.
  *
  * A filter's parameter is its rule's key, prefixed with the content type (`movieTagIds`) only when
  * the key is used by rules of different content types among the offered rules; a range rule writes
@@ -205,6 +206,25 @@ export function mediaUrlFor(
 
   if (choice.tab === 'series') query.tab = 'series';
   return { pathname: '/media', query };
+}
+
+const CHOICE_PARAMETERS = new Set(['tab', 'movieSort', 'seriesSort']);
+
+/**
+ * The Media URL for `choice`, written over `params`. Until the rules have loaded no filter can be
+ * read, so every parameter but the tab and sorts stays as written; once they have, the URL holds only
+ * what the offered rules read.
+ */
+export function mediaUrlOver(
+  params: Query,
+  choice: Parameters<typeof mediaUrlFor>[0],
+  rules: MediaRuleDescriptor[] | undefined
+): Query {
+  if (rules) return mediaUrlFor(choice, rules).query;
+  const unread = Object.fromEntries(
+    Object.entries(params).filter(([param]) => !CHOICE_PARAMETERS.has(param))
+  );
+  return { ...unread, ...mediaUrlFor(choice, []).query };
 }
 
 /**

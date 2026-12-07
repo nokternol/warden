@@ -666,8 +666,10 @@ function FilterBarWrapper({
       <MediaFilterBar
         rules={rulesFor(types)}
         filters={filters}
+        askedFilters={filters}
         sources={sources}
         onFilterChange={onFilterChange}
+        onFilterType={onFilterChange}
         clearAll={clear}
         isActive={isActive}
         movieYearRange={YEAR_RANGE}
@@ -767,7 +769,9 @@ export const WithActiveFilters: Story = () => {
       <MediaFilterBar
         rules={ALL_RULES}
         filters={filters}
+        askedFilters={filters}
         onFilterChange={onFilterChange}
+        onFilterType={onFilterChange}
         clearAll={clear}
         isActive={true}
         movieYearRange={YEAR_RANGE}
@@ -854,7 +858,9 @@ export const DescriptorOnlyRules: Story = () => {
       <MediaFilterBar
         rules={DESCRIPTOR_ONLY_RULES}
         filters={filters}
+        askedFilters={filters}
         onFilterChange={onFilterChange}
+        onFilterType={onFilterChange}
         clearAll={clear}
         isActive={true}
         movieYearRange={YEAR_RANGE}

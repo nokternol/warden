@@ -64,10 +64,12 @@ function Results({
   results,
   source = RADARR,
   filtered = false,
+  updating = false,
 }: {
   results: MediaSlice<Title>;
   source?: MediaSourceDescriptor;
   filtered?: boolean;
+  updating?: boolean;
 }) {
   return (
     <div className="p-3 sm:p-6">
@@ -79,6 +81,7 @@ function Results({
         source={source}
         sourceLabel="Radarr"
         filtered={filtered}
+        updating={updating}
         onClearFilters={() => {}}
         renderItem={(title: Title) => (
           <MediaCard key={title.id} id={`movie-${title.id}`}>
@@ -98,6 +101,14 @@ function Results({
 export const Titles: Story = () => (
   <Results results={slice({ items: TITLES, totalCount: 3, records: RECORDS })} />
 );
+
+/** A change to the filters is still on its way: the titles shown are for the previous search. */
+export const Updating: Story = () => (
+  <Results results={slice({ items: TITLES, totalCount: 3, records: RECORDS })} updating />
+);
+
+/** Nothing matched the previous search, and a new one is on its way: no "no match" message yet. */
+export const UpdatingAfterNoMatch: Story = () => <Results results={slice()} filtered updating />;
 
 export const Loading: Story = () => <Results results={slice({ isLoading: true })} />;
 

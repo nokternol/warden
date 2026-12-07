@@ -17,7 +17,7 @@ import { useMediaQueries } from '@app/hooks/useMediaQueries';
 import { useMediaRules } from '@app/hooks/useMediaRules';
 import type { MediaSourceDescriptor } from '@app/hooks/useMediaSources';
 import { useMediaSources } from '@app/hooks/useMediaSources';
-import { useMediaView } from '@app/hooks/useMediaView';
+import { type FilterChange, useMediaView } from '@app/hooks/useMediaView';
 import type { ManagedMovie } from '@app/hooks/useMovies';
 import { useMovies } from '@app/hooks/useMovies';
 import { descriptorFor, useProviderTypes } from '@app/hooks/useProviderTypes';
@@ -70,10 +70,14 @@ export interface MediaContentProps {
   // filter bar
   rules: MediaRuleDescriptor[];
   filters: Record<ContentType, FilterEntry[]>;
+  askedFilters: Record<ContentType, FilterEntry[]>;
   onFilterChange: (rule: MediaRuleDescriptor, value: FilterValue | undefined) => void;
+  onFilterType: (rule: MediaRuleDescriptor, change: FilterChange) => void;
   clearAll: () => void;
   isActive: boolean;
   activeFilterCount: number;
+  /** Whether a change is still on its way to the URL, so the results are not current. */
+  updating: boolean;
   // sort of the tab on screen
   sort: Sort;
   onSortChange: (sort: Sort) => void;
@@ -99,11 +103,14 @@ export interface MediaContentProps {
 export function MediaContent({
   rules,
   filters,
+  askedFilters,
   onFilterChange,
+  onFilterType,
   clearAll,
   onSaveQuery,
   isActive,
   activeFilterCount,
+  updating,
   sort,
   onSortChange,
   activeTab,
@@ -126,7 +133,9 @@ export function MediaContent({
       <MediaFilterBar
         rules={rules}
         filters={filters}
+        askedFilters={askedFilters}
         onFilterChange={onFilterChange}
+        onFilterType={onFilterType}
         clearAll={clearAll}
         onSaveQuery={onSaveQuery}
         isActive={isActive}
@@ -159,6 +168,7 @@ export function MediaContent({
           source={sources?.movie}
           sourceLabel={sources ? providerLabel(sources.movie.ownerType) : ''}
           filtered={activeFilterCount > 0}
+          updating={updating}
           onClearFilters={clearAll}
           renderItem={(movie: ManagedMovie) => (
             <MediaCard
@@ -199,6 +209,7 @@ export function MediaContent({
           source={sources?.series}
           sourceLabel={sources ? providerLabel(sources.series.ownerType) : ''}
           filtered={activeFilterCount > 0}
+          updating={updating}
           onClearFilters={clearAll}
           renderItem={(item: ManagedSeries) => (
             <MediaCard
@@ -355,11 +366,17 @@ export default function MediaPage() {
         <MediaContent
           rules={rules}
           filters={filters}
+          askedFilters={{
+            movie: view.askedFiltersOf('movie'),
+            series: view.askedFiltersOf('series'),
+          }}
           onFilterChange={view.changeFilter}
+          onFilterType={view.typeFilter}
           clearAll={clearAll}
           onSaveQuery={tabFiltered ? () => setSaveDialogOpen(true) : undefined}
           isActive={tabFiltered}
           activeFilterCount={activeFilterCount}
+          updating={view.updating}
           sort={view.sortOf(activeTab)}
           onSortChange={(sort) => view.changeSort(activeTab, sort)}
           activeTab={activeTab}
