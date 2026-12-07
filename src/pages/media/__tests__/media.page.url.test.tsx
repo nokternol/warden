@@ -1,10 +1,10 @@
 import { contract } from '@contract/index';
 import type { Filter } from '@contract/schemas';
 import '@testing-library/jest-dom/vitest';
-import { act, render, screen, setupUser, waitFor } from '@tests/helpers/component';
+import { act, render, screen, setupUser, userEvent, waitFor } from '@tests/helpers/component';
 import { mockProcedure } from '@tests/mocks/contract';
 import { MOCK_RULES } from '@tests/mocks/handlers/media';
-import { routerWrites, setRouterAddress } from '@tests/mocks/next/router';
+import { routerWrites, setLateRouterWrites, setRouterAddress } from '@tests/mocks/next/router';
 import { server } from '@tests/mocks/server';
 import { SWRConfig } from 'swr';
 import { describe, expect, it } from 'vitest';
@@ -157,5 +157,23 @@ describe('MediaPage — the address bar', () => {
       (write) => typeof write === 'object' && write.query?.title !== undefined
     );
     expect(titleWrites).toHaveLength(1);
+  });
+
+  it('keeps every character typed, in order, even when the address bar updates late', async () => {
+    setLateRouterWrites(true);
+    setRouterAddress({}, '/media');
+    recordBrowses('movie');
+    recordBrowses('series');
+    // Keys arrive with no pause between them, faster than a late write lands.
+    const user = userEvent.setup({ delay: null });
+    render(<MediaPage />, { wrapper: Wrapper });
+    const [title] = await screen.findAllByPlaceholderText('Filter by title…');
+
+    await user.type(title as HTMLElement, 'The');
+    await waitFor(() => expect(routerWrites()).not.toHaveLength(0));
+    await user.type(title as HTMLElement, ' Matrix');
+
+    await waitFor(() => expect(lastWrittenQuery()).toMatchObject({ title: 'The Matrix' }));
+    await waitFor(() => expect(title).toHaveValue('The Matrix'));
   });
 });
