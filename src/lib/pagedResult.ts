@@ -69,7 +69,7 @@ export class PagedResult<Item, About> {
 
   /** Cancels every request. The result can be started again after. */
   close(): void {
-    for (const request of this.asking.values()) request.abort();
+    for (const request of Array.from(this.asking.values())) request.abort();
     this.asking.clear();
   }
 
@@ -85,7 +85,7 @@ export class PagedResult<Item, About> {
   /** Takes a new snapshot of what it holds and tells every listener. */
   private changed(): void {
     this.current = this.snapshot();
-    for (const listener of this.listeners) listener();
+    for (const listener of Array.from(this.listeners)) listener();
   }
 
   private snapshot(): PagedView<Item, About> {
@@ -128,7 +128,7 @@ export class PagedResult<Item, About> {
   }
 
   private cancelMovedPast(needed: Set<number>): void {
-    for (const [page, request] of this.asking) {
+    for (const [page, request] of Array.from(this.asking)) {
       const firstAnswerDue = page === 1 && !this.answered;
       if (needed.has(page) || firstAnswerDue) continue;
       request.abort();
@@ -140,7 +140,7 @@ export class PagedResult<Item, About> {
     if (onScreen.length === 0) return;
     const nearFirst = onScreen[0] - KEEP_NEAR_PAGES;
     const nearLast = onScreen[onScreen.length - 1] + KEEP_NEAR_PAGES;
-    for (const page of this.held.keys()) {
+    for (const page of Array.from(this.held.keys())) {
       if (page < nearFirst || page > nearLast) this.held.delete(page);
     }
   }

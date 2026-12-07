@@ -1,8 +1,8 @@
-import { api } from '@app/lib/api/client';
+import type { BrowseRequest } from '@app/lib/mediaPageFetcher';
 import type { ManagedSeries } from '@contract/media';
-import { type BrowseRequest, usePaginatedMedia } from './usePaginatedMedia';
+import { useMediaResults } from './useMediaResults';
 
 export type { BrowseRequest, ManagedSeries };
 
 export const useSeries = (request?: BrowseRequest | null) =>
-  usePaginatedMedia(api.media.browse.series, request);
+  useMediaResults<'series', ManagedSeries>('series', request);

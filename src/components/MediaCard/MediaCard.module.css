@@ -37,18 +37,13 @@
 
 .contentWrapper {
   @apply flex flex-col flex-1;
+  /* The results grid sets the block's height (cardRow.ts) so every row is the same height. */
+  height: var(--card-content-block, auto);
+  overflow: hidden;
 }
 
 .title {
-  @apply text-sm font-medium line-clamp-1 text-text-primary;
-}
-
-/* Show 2 lines on mobile where poster width gives enough context */
-@media (max-width: 767px) {
-  .title {
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-  }
+  @apply text-sm font-medium line-clamp-2 text-text-primary;
 }
 
 .year {

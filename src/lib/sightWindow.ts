@@ -92,7 +92,7 @@ export class SightWindow {
           );
     if (!sameRange(onScreen, this.current.onScreen) || !sameRange(wanted, this.current.wanted)) {
       this.current = { onScreen, wanted };
-      for (const listener of this.listeners) listener();
+      for (const listener of Array.from(this.listeners)) listener();
     }
 
     if (this.dwell !== null) clearTimeout(this.dwell);

@@ -213,13 +213,13 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
 
 function emptySlice<T>(): MediaSlice<T> {
   return {
-    items: [],
-    totalCount: 0,
+    total: 0,
+    at: () => ({ loading: true }),
     yearRange: { min: 1980, max: 2024 },
     isLoading: false,
-    isFetchingMore: false,
-    hasMore: false,
-    fetchMore: () => {},
+    requestKey: 'none',
+    report: () => {},
+    retry: () => {},
   };
 }
 
@@ -346,6 +346,10 @@ export const Library: Story = () => (
   <Controlled
     filtersOpen={false}
     onFiltersClose={() => {}}
-    movies={{ ...emptySlice<ManagedMovie>(), items: FIXTURE_MOVIES, totalCount: 3 }}
+    movies={{
+      ...emptySlice<ManagedMovie>(),
+      total: FIXTURE_MOVIES.length,
+      at: (position) => ({ item: FIXTURE_MOVIES[position] }),
+    }}
   />
 );
