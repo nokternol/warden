@@ -1,11 +1,20 @@
 import path from 'node:path';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 export default defineConfig({
   plugins: [react()],
   test: {
     globals: true,
+    // Under `--changed`, a change to one of these runs every test: this config (Vitest's own
+    // `**/vitest.config.*/**` default matches no file), and the setup files and the mocks they load
+    // for every test, which no test imports.
+    forceRerunTriggers: [
+      ...configDefaults.forceRerunTriggers,
+      '**/vitest.config.*',
+      '**/tests/setup/**',
+      '**/tests/mocks/**',
+    ],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],
