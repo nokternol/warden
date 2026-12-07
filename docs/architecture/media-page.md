@@ -1,0 +1,41 @@
+# The Media page
+
+The Media page shows the library through the owner's choice of tab, filters and sort. The address bar
+holds that choice; the server holds what can be chosen. The page holds neither.
+
+## The address bar holds the choice
+
+The Media URL is the only holder of the tab, and of each content type's filters and sort.
+[`readMediaUrl`](ref:path:src/lib/mediaUrl.ts) reads it and
+[`mediaUrlFor`](ref:path:src/lib/mediaUrl.ts) writes it; nothing else reads or writes its parameters.
+A link, Back, a bookmark and the page's own controls all reach the page the same way, so a link
+followed while the page is open shows what it names.
+
+The Media view, [`useMediaView`](ref:path:src/hooks/useMediaView.ts), reads the URL and the served
+rules on every render and keeps no copy of either. It gives each content type's filters
+(`filtersOf`) and sort (`sortOf`) as the contract's `Filter` and sort values, and each control change
+(`changeFilter`, `changeSort`, `clearFilters`) is one write of the whole URL. A filter whose rule
+covers both content types changes on both.
+
+Departures still open, recorded in the fracture ledger: the view keeps a delayed copy of the title for
+browsing, and the page keeps its own copy of the tab.
+
+## The server holds what can be chosen
+
+The rules procedure serves every offered rule whatever is connected, each naming the content types it
+is supplied for (`suppliedFor`). The filter bar
+([`MediaFilterBar`](ref:path:src/components/MediaFilterBar/index.tsx)) shows a control only for a
+rule supplied for the tab on screen. Which services supply a rule stays on the server.
+
+## Parameter names
+
+A filter's parameter is its rule's key. It is prefixed with the content type (`movieTagIds`) only when
+rules of both content types use the key. A range rule writes `Min` and `Max`; an instance-scoped rule
+names its instance in a `ProviderId` sibling. Because the offered rules do not depend on what is
+connected, the names are stable. A test pins every offered rule's parameter name
+([`mediaUrlParameters.ts`](ref:path:tests/fixtures/mediaUrlParameters.ts)), so a rule added later
+cannot rename an existing parameter without failing the build.
+
+Reading drops, where the parameter enters, one that names no offered rule for its content type and a
+value its rule cannot read. A saved query opens in Media only when every filter has an offered rule
+for its content type ([`canOpenInMedia`](ref:path:src/lib/mediaUrl.ts)), the same test reading uses.

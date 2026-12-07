@@ -1,26 +1,13 @@
-import type { Filter } from '@app/hooks/useMediaQueries';
 import { contract } from '@contract/index';
+import type { Filter } from '@contract/schemas';
 import '@testing-library/jest-dom/vitest';
 import { fireEvent, render, screen, setupUser, waitFor } from '@tests/helpers/component';
 import { mockProcedure } from '@tests/mocks/contract';
+import { routerWrites, setRouterAddress } from '@tests/mocks/next/router';
 import { server } from '@tests/mocks/server';
 import { SWRConfig } from 'swr';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import MediaPage from '../index.page';
-
-const router = vi.hoisted(() => ({
-  query: {} as Record<string, string>,
-  replace: vi.fn().mockResolvedValue(true),
-}));
-
-vi.mock('next/router', () => ({
-  useRouter: () => ({
-    query: router.query,
-    pathname: '/media',
-    replace: router.replace,
-    isReady: true,
-  }),
-}));
 
 const pageOf = () => ({
   items: [],
@@ -68,14 +55,13 @@ async function saveAs(user: ReturnType<typeof setupUser>, name: string) {
 
 describe('MediaPage — Save', () => {
   beforeEach(() => {
-    router.query = {};
-    router.replace.mockClear();
+    setRouterAddress({}, '/media');
   });
 
   it(
     'saves the series filters on screen as a series query on the series tab',
     async () => {
-      router.query = { tab: 'series', seriesStatus: 'ended', imdbRating: '7' };
+      setRouterAddress({ tab: 'series', seriesStatus: 'ended', imdbRating: '7' });
       server.use(
         mockProcedure(contract.media.browse.movie, pageOf),
         mockProcedure(contract.media.browse.series, pageOf)
@@ -120,7 +106,7 @@ describe('MediaPage — Save', () => {
   });
 
   it('offers Save and counts the badge only for the filters applying to the tab on screen', async () => {
-    router.query = { tab: 'series', imdbRatingMin: '7' };
+    setRouterAddress({ tab: 'series', imdbRatingMin: '7' });
     server.use(
       mockProcedure(contract.media.browse.movie, pageOf),
       mockProcedure(contract.media.browse.series, pageOf)
@@ -133,7 +119,7 @@ describe('MediaPage — Save', () => {
   });
 
   it("clears the filters applying to the tab on screen and leaves the other tab's own filters", async () => {
-    router.query = { tab: 'series', seriesStatus: 'ended', title: 'Lost', imdbRatingMin: '7' };
+    setRouterAddress({ tab: 'series', seriesStatus: 'ended', title: 'Lost', imdbRatingMin: '7' });
     server.use(
       mockProcedure(contract.media.browse.movie, pageOf),
       mockProcedure(contract.media.browse.series, pageOf)
@@ -145,7 +131,7 @@ describe('MediaPage — Save', () => {
       (await screen.findAllByRole('button', { name: /clear all/i }))[0] as HTMLElement
     );
 
-    await waitFor(() => expect(router.replace).toHaveBeenCalled());
-    expect(router.replace.mock.lastCall?.[0].query).toEqual({ tab: 'series', imdbRatingMin: '7' });
+    await waitFor(() => expect(routerWrites()).not.toHaveLength(0));
+    expect(routerWrites().at(-1)).toMatchObject({ query: { tab: 'series', imdbRatingMin: '7' } });
   });
 });

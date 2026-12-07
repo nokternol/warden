@@ -1,7 +1,7 @@
-import type { Filter } from '@app/hooks/useMediaQueries';
 import { apiKey } from '@app/lib/api/useApi';
 import type { BrowseQuery, RefreshRecord } from '@contract/media';
 import type { ReadinessFinding } from '@contract/readiness';
+import type { Filter } from '@contract/schemas';
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import useSWRInfinite from 'swr/infinite';
 

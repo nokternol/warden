@@ -1,12 +1,13 @@
-import type { Filter } from '@app/hooks/useMediaQueries';
 import { contract } from '@contract/index';
+import type { Filter } from '@contract/schemas';
 import '@testing-library/jest-dom/vitest';
 import { render, screen, setupUser, waitFor } from '@tests/helpers/component';
 import { mockProcedure } from '@tests/mocks/contract';
 import { MOCK_RULES } from '@tests/mocks/handlers/media';
+import { setRouterAddress } from '@tests/mocks/next/router';
 import { server } from '@tests/mocks/server';
 import { SWRConfig } from 'swr';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import MediaPage from '../index.page';
 
 /** The page URL a shared filter link carries: title, a boolean, a range and qualified tag ids. */
@@ -18,17 +19,7 @@ const PAGE_QUERY = {
   movieTagIdsProviderId: '1',
 };
 
-vi.mock('next/router', () => ({
-  useRouter: () => ({
-    query: PAGE_QUERY,
-    pathname: '/media',
-    replace: vi.fn().mockResolvedValue(true),
-    basePath: '',
-    route: '/',
-    asPath: '/',
-    isReady: true,
-  }),
-}));
+beforeEach(() => setRouterAddress(PAGE_QUERY, '/media'));
 
 const EMPTY_PAGE = {
   items: [],

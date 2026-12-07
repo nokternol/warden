@@ -1,16 +1,8 @@
 import { api } from '@app/lib/api/client';
 import { useApi } from '@app/lib/api/useApi';
-import type {
-  ContentType,
-  Filter,
-  FilterValueSchema,
-  MediaQueryRecord,
-  QueryHealthSchema,
-} from '@contract/schemas';
+import type { ContentType, Filter, MediaQueryRecord, QueryHealthSchema } from '@contract/schemas';
 import type { z } from 'zod';
 
-export type FilterValue = z.infer<typeof FilterValueSchema>;
-export type { Filter };
 export type QueryHealth = z.infer<typeof QueryHealthSchema>;
 export type { MediaQueryRecord };
 

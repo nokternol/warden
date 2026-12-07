@@ -3,7 +3,7 @@ import Button from '@app/components/Button';
 import { useFilterSummaryLookups } from '@app/hooks/useMediaLookups';
 import type { MediaQueryRecord } from '@app/hooks/useMediaQueries';
 import { useMediaRules } from '@app/hooks/useMediaRules';
-import { canOpenInMedia } from '@app/lib/mediaQueryAdapters';
+import { canOpenInMedia } from '@app/lib/mediaUrl';
 import { summarizeFilters } from '@app/lib/utils/filterSummary';
 import { Clapperboard, Trash2 } from 'lucide-react';
 import { useState } from 'react';

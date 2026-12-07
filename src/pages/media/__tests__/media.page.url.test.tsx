@@ -1,5 +1,5 @@
-import type { Filter } from '@app/hooks/useMediaQueries';
 import { contract } from '@contract/index';
+import type { Filter } from '@contract/schemas';
 import '@testing-library/jest-dom/vitest';
 import { act, render, screen, setupUser, waitFor } from '@tests/helpers/component';
 import { mockProcedure } from '@tests/mocks/contract';
@@ -73,6 +73,28 @@ describe('MediaPage — the address bar', () => {
     await waitFor(() => expect(lastWrittenQuery()).toMatchObject({ hasFile: 'true' }));
     await waitFor(() =>
       expect(series.at(-1)?.filters).toContainEqual({ ruleKey: 'hasFile', value: 'true' })
+    );
+  });
+
+  it('shows the filters and title a link names when it is followed while the page is open', async () => {
+    setRouterAddress({}, '/media');
+    const movies = recordBrowses('movie');
+    recordBrowses('series');
+    render(<MediaPage />, { wrapper: Wrapper });
+    await screen.findAllByPlaceholderText('Filter by title…');
+
+    act(() => setRouterAddress({ title: 'Lost', hasFile: 'true' }, '/media'));
+
+    await waitFor(() =>
+      expect(screen.getAllByPlaceholderText('Filter by title…')[0]).toHaveValue('Lost')
+    );
+    await waitFor(() =>
+      expect(movies.at(-1)?.filters).toEqual(
+        expect.arrayContaining([
+          { ruleKey: 'title', value: 'Lost' },
+          { ruleKey: 'hasFile', value: 'true' },
+        ])
+      )
     );
   });
 });

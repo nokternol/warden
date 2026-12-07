@@ -13,32 +13,25 @@ import TopBar from '@app/components/TopBar';
 import { VirtualMediaGrid } from '@app/components/VirtualMediaGrid';
 import type { CardDensity } from '@app/hooks/useCardDensity';
 import { useCardDensity } from '@app/hooks/useCardDensity';
-import type {
-  ContentScope,
-  FilterState,
-  FilterValue,
-  QualifierScope,
-} from '@app/hooks/useMediaFilters';
-import { useMediaFilters } from '@app/hooks/useMediaFilters';
 import { useMediaLookups } from '@app/hooks/useMediaLookups';
 import type { MediaQualityProfile, MediaTag } from '@app/hooks/useMediaLookups';
 import { useMediaQueries } from '@app/hooks/useMediaQueries';
 import { useMediaRules } from '@app/hooks/useMediaRules';
 import type { MediaSourceDescriptor } from '@app/hooks/useMediaSources';
 import { useMediaSources } from '@app/hooks/useMediaSources';
+import { useMediaView } from '@app/hooks/useMediaView';
 import type { ManagedMovie } from '@app/hooks/useMovies';
 import { useMovies } from '@app/hooks/useMovies';
 import { descriptorFor, useProviderTypes } from '@app/hooks/useProviderTypes';
 import type { ManagedSeries } from '@app/hooks/useSeries';
 import { useSeries } from '@app/hooks/useSeries';
-import { toFilters } from '@app/lib/mediaQueryAdapters';
 import { cn } from '@app/lib/utils/cn';
 import { guardPage } from '@app/lib/utils/guardPage';
 import type { MediaRuleDescriptor, RefreshRecord } from '@contract/media';
 import type { ProviderType } from '@contract/providers';
 import { type TitleRating, ratingsOf } from '@contract/ratings';
 import type { ReadinessFinding } from '@contract/readiness';
-import type { ContentType } from '@contract/schemas';
+import type { ContentType, Filter as FilterEntry, FilterValue } from '@contract/schemas';
 import { isOfferedSection, scope } from '@contract/scope';
 import {
   ArrowDown,
@@ -372,20 +365,6 @@ function getPosterUrl(images?: { coverType: string; remoteUrl: string }[]): stri
   return images?.find((img) => img.coverType === 'poster')?.remoteUrl;
 }
 
-function isFilterValueActive(value: FilterValue | undefined): boolean {
-  if (value === undefined) return false;
-  if (typeof value === 'object') return value.min !== undefined || value.max !== undefined;
-  return value !== '';
-}
-
-/** Counts every active condition affecting this tab's results: shared values plus the tab's own scope. */
-function countActiveFilters(values: FilterState, tab: ActiveTab): number {
-  const scope: ContentScope = tab === 'movies' ? 'movie' : 'series';
-  const countBucket = (bucket: Record<string, FilterValue>) =>
-    Object.values(bucket).filter(isFilterValueActive).length;
-  return countBucket(values.shared) + countBucket(values[scope]);
-}
-
 function useSentinel(onIntersect: () => void) {
   const onIntersectRef = useRef(onIntersect);
   useEffect(() => {
@@ -451,9 +430,8 @@ interface Lookups {
 export interface MediaContentProps {
   // filter bar
   rules: MediaRuleDescriptor[];
-  values: FilterState;
-  onRuleChange: (scope: ContentScope, key: string, value: FilterValue | undefined) => void;
-  onQualifierChange: (scope: QualifierScope, key: string, providerId: number | undefined) => void;
+  filters: Record<ContentType, FilterEntry[]>;
+  onFilterChange: (rule: MediaRuleDescriptor, value: FilterValue | undefined) => void;
   clearAll: () => void;
   isActive: boolean;
   activeFilterCount: number;
@@ -493,9 +471,8 @@ function PageAsOf({ records }: { records?: RefreshRecord[] }) {
 
 export function MediaContent({
   rules,
-  values,
-  onRuleChange,
-  onQualifierChange,
+  filters,
+  onFilterChange,
   clearAll,
   onSaveQuery,
   isActive,
@@ -525,9 +502,8 @@ export function MediaContent({
     <>
       <MediaFilterBar
         rules={rules}
-        values={values}
-        onRuleChange={onRuleChange}
-        onQualifierChange={onQualifierChange}
+        filters={filters}
+        onFilterChange={onFilterChange}
         clearAll={clearAll}
         onSaveQuery={onSaveQuery}
         isActive={isActive}
@@ -732,24 +708,13 @@ export const getServerSideProps: GetServerSideProps = async (ctx) => {
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function MediaPage() {
-  const {
-    filterState: values,
-    debouncedFilters,
-    setValue: onRuleChange,
-    setQualifier: onQualifierChange,
-    setMovieSort,
-    setSeriesSort,
-    clearFilters,
-  } = useMediaFilters();
+  const view = useMediaView();
   const { rules = [], error: rulesError, refresh: refreshRules } = useMediaRules();
 
-  const movies = useMovies({
-    filters: toFilters(debouncedFilters, 'movie', rules),
-    sort: values.movieSort,
-  });
+  const movies = useMovies({ filters: view.delayedFiltersOf('movie'), sort: view.sortOf('movie') });
   const series = useSeries({
-    filters: toFilters(debouncedFilters, 'series', rules),
-    sort: values.seriesSort,
+    filters: view.delayedFiltersOf('series'),
+    sort: view.sortOf('series'),
   });
   const lookups = useMediaLookups();
   const { sources, error: sourcesError, refresh: refreshSources } = useMediaSources();
@@ -763,8 +728,10 @@ export default function MediaPage() {
   const [activeTab, setActiveTab] = useState<ActiveTab>(
     routeQuery.tab === 'series' ? 'series' : 'movies'
   );
-  // The confirmation describes the filters that were saved; it ends when they change.
-  const [saved, setSaved] = useState<{ name: string; values: FilterState } | null>(null);
+  const filters = { movie: view.filtersOf('movie'), series: view.filtersOf('series') };
+  // The confirmation describes the filters and sorts that were saved; it ends when they change.
+  const shown = JSON.stringify({ filters, sort: [view.sortOf('movie'), view.sortOf('series')] });
+  const [saved, setSaved] = useState<{ name: string; shown: string } | null>(null);
 
   /** The tab lives in the URL so a reload stays on it. Movies is the default and has no param. */
   const changeTab = (tab: ActiveTab) => {
@@ -777,9 +744,10 @@ export default function MediaPage() {
     );
   };
 
-  const activeFilterCount = countActiveFilters(values, activeTab);
+  const tabContentType: ContentType = activeTab === 'movies' ? 'movie' : 'series';
+  const activeFilterCount = view.filtersOf(tabContentType).length;
   const tabFiltered = activeFilterCount > 0;
-  const clearAll = () => clearFilters(activeTab === 'movies' ? 'movie' : 'series');
+  const clearAll = () => view.clearFilters(tabContentType);
 
   const loadFailures = [
     { what: 'media sources', error: sourcesError, onRetry: refreshSources },
@@ -838,7 +806,7 @@ export default function MediaPage() {
           />
         }
       >
-        {saved?.values === values && (
+        {saved?.shown === shown && (
           <p role="status" className="px-3 sm:px-6 pt-3 text-sm text-success">
             Saved query {saved.name}.
           </p>
@@ -852,17 +820,16 @@ export default function MediaPage() {
         )}
         <MediaContent
           rules={rules}
-          values={values}
-          onRuleChange={onRuleChange}
-          onQualifierChange={onQualifierChange}
+          filters={filters}
+          onFilterChange={view.changeFilter}
           clearAll={clearAll}
           onSaveQuery={tabFiltered ? () => setSaveDialogOpen(true) : undefined}
           isActive={tabFiltered}
           activeFilterCount={activeFilterCount}
-          movieSort={values.movieSort}
-          seriesSort={values.seriesSort}
-          setMovieSort={setMovieSort}
-          setSeriesSort={setSeriesSort}
+          movieSort={view.sortOf('movie')}
+          seriesSort={view.sortOf('series')}
+          setMovieSort={(sort) => view.changeSort('movie', sort)}
+          setSeriesSort={(sort) => view.changeSort('series', sort)}
           activeTab={activeTab}
           filtersOpen={filtersOpen}
           onFiltersClose={() => setFiltersOpen(false)}
@@ -878,9 +845,8 @@ export default function MediaPage() {
         open={saveDialogOpen}
         onClose={() => setSaveDialogOpen(false)}
         onSave={async (name) => {
-          const contentType = activeTab === 'movies' ? 'movie' : 'series';
-          await saveQuery(name, contentType, toFilters(debouncedFilters, contentType, rules));
-          setSaved({ name, values });
+          await saveQuery(name, tabContentType, view.delayedFiltersOf(tabContentType));
+          setSaved({ name, shown });
         }}
       />
     </>

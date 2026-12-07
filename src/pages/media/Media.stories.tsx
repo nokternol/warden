@@ -1,4 +1,4 @@
-import type { ContentScope, FilterState, FilterValue } from '@app/hooks/useMediaFilters';
+import { useStoryFilters } from '@app/components/MediaFilterBar/storyFilters';
 import type { ManagedMovie } from '@app/hooks/useMovies';
 import type { ManagedSeries } from '@app/hooks/useSeries';
 import type { MediaRuleDescriptor } from '@contract/media';
@@ -8,16 +8,6 @@ import { MediaContent } from './index.page';
 import type { ActiveTab, MediaSlice } from './index.page';
 
 // ─── Fixture data ─────────────────────────────────────────────────────────────
-
-const EMPTY_FILTER_STATE: FilterState = {
-  shared: { title: '' },
-  movie: {},
-  series: {},
-  movieQualifiers: {},
-  seriesQualifiers: {},
-  movieSort: 'title_asc',
-  seriesSort: 'title_asc',
-};
 
 // Mirrors GET /api/rules' MediaRuleDescriptor projection
 // for a RADARR + SONARR + TAUTULLI library.
@@ -275,15 +265,6 @@ const LOOKUPS = {
 
 // ─── Controlled wrapper ───────────────────────────────────────────────────────
 
-function isBucketActive(bucket: Record<string, FilterValue>, skipEmptyTitle = false): boolean {
-  return Object.entries(bucket).some(([key, value]) => {
-    if (skipEmptyTitle && key === 'title') return value !== '';
-    if (value === undefined) return false;
-    if (typeof value === 'object') return value.min !== undefined || value.max !== undefined;
-    return true;
-  });
-}
-
 const FIXTURE_MOVIES = [
   { id: 1, title: 'Heat', year: 1995, hasFile: true },
   { id: 2, title: 'Arrival', year: 2016, hasFile: true },
@@ -301,33 +282,21 @@ function Controlled({
   onFiltersClose: () => void;
   activeTab?: ActiveTab;
 }) {
-  const [values, setValues] = useState<FilterState>(EMPTY_FILTER_STATE);
-  const onRuleChange = (scope: ContentScope, key: string, value: FilterValue | undefined) =>
-    setValues((s) => {
-      const bucket = { ...s[scope] };
-      if (value === undefined) delete bucket[key];
-      else bucket[key] = value;
-      return { ...s, [scope]: bucket };
-    });
-  const onQualifierChange = () => {};
-  const isActive =
-    isBucketActive(values.shared, true) ||
-    isBucketActive(values.movie) ||
-    isBucketActive(values.series);
+  const { filters, onFilterChange, clear, isActive } = useStoryFilters();
+  const [sort, setSort] = useState({ movie: 'title_asc', series: 'title_asc' });
 
   return (
     <MediaContent
       rules={FIXTURE_RULES}
-      values={values}
-      onRuleChange={onRuleChange}
-      onQualifierChange={onQualifierChange}
-      clearAll={() => setValues(EMPTY_FILTER_STATE)}
+      filters={filters}
+      onFilterChange={onFilterChange}
+      clearAll={clear}
       isActive={isActive}
       activeFilterCount={0}
-      movieSort={values.movieSort}
-      seriesSort={values.seriesSort}
-      setMovieSort={(v) => setValues((s) => ({ ...s, movieSort: v }))}
-      setSeriesSort={(v) => setValues((s) => ({ ...s, seriesSort: v }))}
+      movieSort={sort.movie}
+      seriesSort={sort.series}
+      setMovieSort={(movie) => setSort((s) => ({ ...s, movie }))}
+      setSeriesSort={(series) => setSort((s) => ({ ...s, series }))}
       activeTab={activeTab}
       filtersOpen={filtersOpen}
       onFiltersClose={onFiltersClose}

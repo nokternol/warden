@@ -1,15 +1,10 @@
-import type {
-  ContentScope,
-  FilterState,
-  FilterValue,
-  QualifierScope,
-} from '@app/hooks/useMediaFilters';
 import type { MediaSourceDescriptor } from '@app/hooks/useMediaSources';
 import type { MediaRuleDescriptor } from '@contract/media';
 import type { ContentType } from '@contract/schemas';
 import type { Story } from '@ladle/react';
 import { useState } from 'react';
 import { MediaFilterBar } from './index';
+import { storyFilters, useStoryFilters } from './storyFilters';
 
 // ─── Mock data ────────────────────────────────────────────────────────────────
 
@@ -604,25 +599,6 @@ function rulesFor(configuredTypes: Set<string>): MediaRuleDescriptor[] {
   );
 }
 
-const EMPTY_FILTER_STATE: FilterState = {
-  shared: { title: '' },
-  movie: {},
-  series: {},
-  movieQualifiers: {},
-  seriesQualifiers: {},
-  movieSort: 'title_asc',
-  seriesSort: 'title_asc',
-};
-
-function isBucketActive(bucket: Record<string, FilterValue>, skipEmptyTitle = false): boolean {
-  return Object.entries(bucket).some(([key, value]) => {
-    if (skipEmptyTitle && key === 'title') return value !== '';
-    if (value === undefined) return false;
-    if (typeof value === 'object') return value.min !== undefined || value.max !== undefined;
-    return true;
-  });
-}
-
 // ─── Wrapper ──────────────────────────────────────────────────────────────────
 
 const CONFIGURED_TYPE_OPTIONS = {
@@ -648,30 +624,8 @@ function FilterBarWrapper({
   mobileOpen: initialMobileOpen = false,
   multiInstance = false,
 }: WrapperArgs) {
-  const [values, setValues] = useState<FilterState>(EMPTY_FILTER_STATE);
+  const { filters, onFilterChange, clear, isActive } = useStoryFilters();
   const [mobileOpen, setMobileOpen] = useState(initialMobileOpen);
-
-  const isActive =
-    isBucketActive(values.shared, true) ||
-    isBucketActive(values.movie) ||
-    isBucketActive(values.series);
-
-  const onRuleChange = (scope: ContentScope, key: string, value: FilterValue | undefined) =>
-    setValues((s) => {
-      const bucket = { ...s[scope] };
-      if (value === undefined) delete bucket[key];
-      else bucket[key] = value;
-      return { ...s, [scope]: bucket };
-    });
-
-  const onQualifierChange = (scope: QualifierScope, key: string, providerId: number | undefined) =>
-    setValues((s) => {
-      const qualifiersKey = scope === 'movie' ? 'movieQualifiers' : 'seriesQualifiers';
-      const qualifiers = { ...s[qualifiersKey] };
-      if (providerId === undefined) delete qualifiers[key];
-      else qualifiers[key] = providerId;
-      return { ...s, [qualifiersKey]: qualifiers };
-    });
 
   const types =
     CONFIGURED_TYPE_OPTIONS[configuredTypes] ?? CONFIGURED_TYPE_OPTIONS['All providers'];
@@ -682,7 +636,12 @@ function FilterBarWrapper({
       : EMPTY_LOOKUPS;
   const sources = multiInstance ? MULTI_INSTANCE_SOURCES : SINGLE_INSTANCE_SOURCES;
 
-  const activeQualifier = values.movieQualifiers.tagIds ?? values.movieQualifiers.qualityProfileIds;
+  const activeQualifier = filters.movie
+    .map(({ value }) =>
+      typeof value === 'object' && 'ids' in value ? value.providerId : undefined
+    )
+    .find((providerId) => providerId !== undefined);
+  const title = filters.movie.find((f) => f.ruleKey === 'title')?.value;
   const activeInstanceName = activeQualifier
     ? MULTI_INSTANCE_SOURCES.movie.instances.find((i) => i.id === activeQualifier)?.name
     : undefined;
@@ -695,9 +654,7 @@ function FilterBarWrapper({
           <span className={isActive ? 'text-primary-text' : 'text-text-muted'}>
             {isActive ? 'active' : 'default'}
           </span>
-          {values.shared.title && (
-            <span className="ml-2 text-text-secondary">title="{String(values.shared.title)}"</span>
-          )}
+          {title && <span className="ml-2 text-text-secondary">title="{String(title)}"</span>}
           {activeInstanceName && (
             <span className="ml-2 text-text-secondary">qualified to: {activeInstanceName}</span>
           )}
@@ -706,11 +663,10 @@ function FilterBarWrapper({
 
       <MediaFilterBar
         rules={rulesFor(types)}
-        values={values}
-        onQualifierChange={onQualifierChange}
+        filters={filters}
         sources={sources}
-        onRuleChange={onRuleChange}
-        clearAll={() => setValues(EMPTY_FILTER_STATE)}
+        onFilterChange={onFilterChange}
+        clearAll={clear}
         isActive={isActive}
         movieYearRange={YEAR_RANGE}
         seriesYearRange={YEAR_RANGE}
@@ -782,23 +738,19 @@ MultiInstance.args = {
 MultiInstance.argTypes = sharedArgTypes;
 
 export const WithActiveFilters: Story = () => {
-  const [values, setValues] = useState<FilterState>({
-    shared: { title: '', watched: 'false', year: { min: 2010 }, hasFile: 'true' },
-    movie: {},
-    series: { seriesStatus: 'continuing', seriesType: 'anime' },
-    movieQualifiers: {},
-    seriesQualifiers: {},
-    movieSort: 'title_asc',
-    seriesSort: 'title_asc',
-  });
-  const onRuleChange = (scope: ContentScope, key: string, value: FilterValue | undefined) =>
-    setValues((s) => {
-      const bucket = { ...s[scope] };
-      if (value === undefined) delete bucket[key];
-      else bucket[key] = value;
-      return { ...s, [scope]: bucket };
-    });
-  const onQualifierChange = () => {};
+  const { filters, onFilterChange, clear } = useStoryFilters(
+    storyFilters({
+      shared: [
+        { ruleKey: 'watched', value: 'false' },
+        { ruleKey: 'year', value: { min: 2010 } },
+        { ruleKey: 'hasFile', value: 'true' },
+      ],
+      series: [
+        { ruleKey: 'seriesStatus', value: 'continuing' },
+        { ruleKey: 'seriesType', value: 'anime' },
+      ],
+    })
+  );
 
   return (
     <div className="bg-surface-bg min-h-screen">
@@ -812,10 +764,9 @@ export const WithActiveFilters: Story = () => {
       </div>
       <MediaFilterBar
         rules={ALL_RULES}
-        values={values}
-        onRuleChange={onRuleChange}
-        onQualifierChange={onQualifierChange}
-        clearAll={() => setValues(EMPTY_FILTER_STATE)}
+        filters={filters}
+        onFilterChange={onFilterChange}
+        clearAll={clear}
         isActive={true}
         movieYearRange={YEAR_RANGE}
         seriesYearRange={YEAR_RANGE}
@@ -885,27 +836,24 @@ const DESCRIPTOR_ONLY_RULES: MediaRuleDescriptor[] = [
 ];
 
 export const DescriptorOnlyRules: Story = () => {
-  const [values, setValues] = useState<FilterState>({
-    ...EMPTY_FILTER_STATE,
-    shared: { title: '', dolbyAtmos: 'true' },
-    movie: { hdrFormat: 'dolbyVision', codecFamily: 'hevc', edition: "Director's Cut" },
-  });
-  const onRuleChange = (scope: ContentScope, key: string, value: FilterValue | undefined) =>
-    setValues((s) => {
-      const bucket = { ...s[scope] };
-      if (value === undefined) delete bucket[key];
-      else bucket[key] = value;
-      return { ...s, [scope]: bucket };
-    });
+  const { filters, onFilterChange, clear } = useStoryFilters(
+    storyFilters({
+      shared: [{ ruleKey: 'dolbyAtmos', value: 'true' }],
+      movie: [
+        { ruleKey: 'hdrFormat', value: 'dolbyVision' },
+        { ruleKey: 'codecFamily', value: 'hevc' },
+        { ruleKey: 'edition', value: "Director's Cut" },
+      ],
+    })
+  );
 
   return (
     <div className="bg-surface-bg min-h-screen">
       <MediaFilterBar
         rules={DESCRIPTOR_ONLY_RULES}
-        values={values}
-        onRuleChange={onRuleChange}
-        onQualifierChange={() => {}}
-        clearAll={() => setValues(EMPTY_FILTER_STATE)}
+        filters={filters}
+        onFilterChange={onFilterChange}
+        clearAll={clear}
         isActive={true}
         movieYearRange={YEAR_RANGE}
         seriesYearRange={YEAR_RANGE}

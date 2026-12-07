@@ -968,14 +968,11 @@ Earlier entries in this ledger use the names that were current when they healed 
 
 - **Departure:** north-star belief 8 says "Two ways of answering one question is a defect, however well
   each works", and system design §7 says "filters and sort in the address bar … nothing duplicated
-  between them" and "Save saves the filters behind the results on screen". The Media page holds a React
-  copy of its filters, sort and tab, read from the address bar once
-  ([`src/hooks/useMediaFilters.ts`](ref:path:src/hooks/useMediaFilters.ts),
-  [`src/pages/media/index.page.tsx`](ref:path:src/pages/media/index.page.tsx)), plus a delayed copy of
-  the title for browsing. Save sends the live copy while the results show the delayed one; "is anything
-  filtered" has two answers (any content type for Save, this tab for the badge); a change to the
-  address bar while the page is open is ignored; the sort vocabulary and the filter value types are
-  declared again on the client.
+  between them" and "Save saves the filters behind the results on screen". The Media view
+  ([`src/hooks/useMediaView.ts`](ref:path:src/hooks/useMediaView.ts)) reads filters and sort from the
+  address bar on every render, but still keeps a delayed copy of the title for browsing, and the page
+  ([`src/pages/media/index.page.tsx`](ref:path:src/pages/media/index.page.tsx)) keeps its own copy of
+  the tab. The sort vocabulary is declared again on the client.
 - **Heals by:** MVP slice C14 (#249): the address bar as the only holder, one filter list per content
   type read by results and Save, the contract's sort and filter vocabulary.
 

@@ -1,4 +1,4 @@
-import { computeFieldIndex, scopeOf } from '@app/hooks/useMediaFilters';
+import { computeFieldIndex, scopeOf } from '@app/lib/mediaUrl';
 import type { MediaRuleDescriptor } from '@contract/media';
 import { PINNED_MEDIA_URL_PARAMETERS } from '@tests/fixtures/mediaUrlParameters';
 import { describe, expect, it } from 'vitest';

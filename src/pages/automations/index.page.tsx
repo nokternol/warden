@@ -16,7 +16,7 @@ import type { MediaQueryRecord } from '@app/hooks/useMediaQueries';
 import { useMediaRules } from '@app/hooks/useMediaRules';
 import { useMediaSources } from '@app/hooks/useMediaSources';
 import { useProviderSettings } from '@app/hooks/useProviderSettings';
-import { mediaHref } from '@app/lib/mediaQueryAdapters';
+import { mediaUrlFor } from '@app/lib/mediaUrl';
 import { setupState } from '@app/lib/setupGuidance';
 import { guardPage } from '@app/lib/utils/guardPage';
 import { BookMarked, Zap } from 'lucide-react';
@@ -64,7 +64,12 @@ export default function AutomationsPage() {
   });
 
   const handleLoad = (query: MediaQueryRecord) => {
-    void router.push(mediaHref(query, rules ?? []));
+    void router.push(
+      mediaUrlFor(
+        { tab: query.contentType, filters: { [query.contentType]: query.filters } },
+        rules ?? []
+      )
+    );
   };
 
   const handleCreate = async (input: CreateAutomationInput) => {
