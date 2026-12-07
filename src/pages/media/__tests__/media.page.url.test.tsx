@@ -3,6 +3,7 @@ import type { Filter } from '@contract/schemas';
 import '@testing-library/jest-dom/vitest';
 import { act, render, screen, setupUser, waitFor } from '@tests/helpers/component';
 import { mockProcedure } from '@tests/mocks/contract';
+import { MOCK_RULES } from '@tests/mocks/handlers/media';
 import { routerWrites, setRouterAddress } from '@tests/mocks/next/router';
 import { server } from '@tests/mocks/server';
 import { SWRConfig } from 'swr';
@@ -112,6 +113,32 @@ describe('MediaPage — the address bar', () => {
 
     await waitFor(() =>
       expect(screen.getByRole('tab', { name: /movies/i })).toHaveAttribute('aria-selected', 'true')
+    );
+  });
+
+  it('browses nothing until the served rules have loaded', async () => {
+    let serveRules = () => {};
+    const rulesServed = new Promise<void>((resolve) => {
+      serveRules = resolve;
+    });
+    server.use(
+      mockProcedure(contract.media.rules, async () => {
+        await rulesServed;
+        return MOCK_RULES;
+      })
+    );
+    setRouterAddress({ hasFile: 'true' }, '/media');
+    const movies = recordBrowses('movie');
+    const series = recordBrowses('series');
+    render(<MediaPage />, { wrapper: Wrapper });
+    await screen.findByRole('tab', { name: /movies/i });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+
+    expect([...movies, ...series]).toEqual([]);
+
+    serveRules();
+    await waitFor(() =>
+      expect(movies.at(-1)?.filters).toContainEqual({ ruleKey: 'hasFile', value: 'true' })
     );
   });
 });

@@ -60,7 +60,7 @@ afterEach(() => {
 
 async function renderReady() {
   const view = renderHook(() => useMediaView(), { wrapper });
-  await waitFor(() => expect(view.result.current.isLoading).toBe(false));
+  await waitFor(() => expect(view.result.current.ready).toBe(true));
   return view;
 }
 

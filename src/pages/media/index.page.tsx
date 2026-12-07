@@ -575,11 +575,12 @@ export default function MediaPage() {
   const view = useMediaView();
   const { rules = [], error: rulesError, refresh: refreshRules } = useMediaRules();
 
-  const movies = useMovies({ filters: view.delayedFiltersOf('movie'), sort: view.sortOf('movie') });
-  const series = useSeries({
-    filters: view.delayedFiltersOf('series'),
-    sort: view.sortOf('series'),
-  });
+  const browseOf = (contentType: ContentType) =>
+    view.ready
+      ? { filters: view.delayedFiltersOf(contentType), sort: view.sortOf(contentType) }
+      : null;
+  const movies = useMovies(browseOf('movie'));
+  const series = useSeries(browseOf('series'));
   const lookups = useMediaLookups();
   const { sources, error: sourcesError, refresh: refreshSources } = useMediaSources();
 

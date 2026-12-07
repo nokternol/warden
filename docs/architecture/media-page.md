@@ -15,7 +15,9 @@ The Media view, [`useMediaView`](ref:path:src/hooks/useMediaView.ts), reads the 
 rules on every render and keeps no copy of either. It gives each content type's filters
 (`filtersOf`) and sort (`sortOf`) as the contract's `Filter` and sort values, and each control change
 (`changeFilter`, `changeSort`, `clearFilters`) is one write of the whole URL. A filter whose rule
-covers both content types changes on both.
+covers both content types changes on both. Until the served rules have loaded the view is not
+`ready`: the URL's filters cannot be read yet, so the page browses nothing and shows its results as
+loading.
 
 The view also gives the tab (`tab`, `showTab`), so a tab named in a link shows, also when the URL
 changes while the page is open.

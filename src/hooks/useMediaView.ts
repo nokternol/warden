@@ -22,7 +22,8 @@ function withFilter(filters: Filter[], ruleKey: string, value: FilterValue | und
  */
 export function useMediaView() {
   const router = useRouter();
-  const { rules = NO_RULES, isLoading } = useMediaRules();
+  const { rules: served } = useMediaRules();
+  const rules = served ?? NO_RULES;
   const choice = useMemo(() => readMediaUrl(router.query, rules), [router.query, rules]);
 
   const show = (next: Partial<MediaChoice>) =>
@@ -68,7 +69,8 @@ export function useMediaView() {
     changeFilter,
     changeSort,
     clearFilters,
-    isLoading,
+    /** Whether the served rules have loaded, so the URL's filters can be read. */
+    ready: served !== undefined,
   };
 }
 
