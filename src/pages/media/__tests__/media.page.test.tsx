@@ -2,7 +2,7 @@ import { contract } from '@contract/index';
 import type { MediaSourceDescriptor } from '@contract/media';
 import type { ProviderTypeDescriptor } from '@contract/providers';
 import '@testing-library/jest-dom/vitest';
-import { render, screen, setupUser, waitFor } from '@tests/helpers/component';
+import { fireEvent, render, screen, setupUser, waitFor } from '@tests/helpers/component';
 import { mockProcedure } from '@tests/mocks/contract';
 import { server } from '@tests/mocks/server';
 import { SWRConfig } from 'swr';
@@ -20,6 +20,7 @@ vi.mock('@contract/scope', async (importOriginal) => {
 const EMPTY_PAGE = {
   items: [],
   totalCount: 0,
+  libraryVersion: 1,
   page: 1,
   pageSize: 48,
   yearRange: { min: null, max: null },
@@ -60,6 +61,7 @@ describe('MediaPage', () => {
 
   it('shows series titles after loading', async () => {
     render(<MediaPage />, { wrapper: Wrapper });
+    fireEvent.click(await screen.findByRole('tab', { name: /series/i }));
     await waitFor(() => {
       expect(screen.getByText('Breaking Bad')).toBeInTheDocument();
     });

@@ -25,6 +25,7 @@ function pageOf<T>(items: T[]) {
   return {
     items,
     totalCount: items.length,
+    libraryVersion: 1,
     page: 1,
     pageSize: 48,
     yearRange: { min: 1999, max: 1999 },
@@ -96,6 +97,7 @@ describe('MediaPage — ratings panel', () => {
     };
     server.use(mockProcedure(contract.media.browse.series, () => pageOf([wire])));
     render(<MediaPage />, { wrapper: Wrapper });
+    fireEvent.click(await screen.findByRole('tab', { name: /series/i }));
 
     await waitFor(() => {
       expect(screen.getByTestId('media-card-series-79126')).toBeInTheDocument();

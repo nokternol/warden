@@ -5,7 +5,8 @@ import ReadinessNotice from '@app/components/ReadinessNotice';
 import { VirtualMediaGrid } from '@app/components/VirtualMediaGrid';
 import type { CardDensity } from '@app/hooks/useCardDensity';
 import type { MediaSourceDescriptor } from '@app/hooks/useMediaSources';
-import { useSentinel } from '@app/hooks/useSentinel';
+import type { PositionState } from '@app/lib/pagedResult';
+import type { PositionRange } from '@app/lib/sightWindow';
 import { cn } from '@app/lib/utils/cn';
 import type { RefreshRecord } from '@contract/media';
 import type { ReadinessFinding } from '@contract/readiness';
@@ -13,21 +14,25 @@ import type { ContentType } from '@contract/schemas';
 import { Film, SearchX, ServerOff, Tv2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-/** One content type's browse results as the page has them so far. */
+/** One content type's browse results, loaded as the owner is about to see them. */
 export interface MediaSlice<T> {
-  items: T[];
-  totalCount: number;
-  yearRange: { min: number | null; max: number | null } | null;
+  /** The result's length, or `null` before it has answered. */
+  total: number | null;
+  /** What each position shows: its title, a loading placeholder, or a could-not-load one. */
+  at: (position: number) => PositionState<T>;
+  /** No answer yet and no error, or no request yet. */
   isLoading: boolean;
-  isFetchingMore: boolean;
-  hasMore: boolean;
-  fetchMore: () => void;
-  error?: Error;
-  refresh?: () => unknown;
-  /** The refresh records of the copy the page answers from; undefined until it answers. */
+  error?: unknown;
+  yearRange: { min: number | null; max: number | null } | null;
+  /** The refresh records of the copy the results answer from; undefined until it answers. */
   records?: RefreshRecord[];
   /** Why the filters may not select what they describe, from filter readiness. */
   findings?: ReadinessFinding[];
+  /** The request the results answer, as a string compared by value. */
+  requestKey: string;
+  /** Tells the results' sight window the positions on screen, or `null` when none are. */
+  report: (range: PositionRange | null) => void;
+  retry: () => void;
 }
 
 const WORDS = {
@@ -55,7 +60,7 @@ export interface BrowseResultsProps<T> {
 
 /**
  * One content type's browse results: how current they are, why the filters may not select what they
- * describe, the grid, paging, and what to do when there is nothing to show. Owns no data.
+ * describe, the grid, and what to do when there is nothing to show. Owns no data.
  */
 export function BrowseResults<T>({
   contentType,
@@ -70,7 +75,6 @@ export function BrowseResults<T>({
   renderItem,
 }: BrowseResultsProps<T>) {
   const words = WORDS[contentType];
-  const sentinelRef = useSentinel(results.fetchMore);
 
   return (
     <section
@@ -90,6 +94,7 @@ export function BrowseResults<T>({
       <p role="status" className="mb-2 min-h-4 text-xs text-text-muted">
         {updating && shown ? 'Updating results…' : ''}
       </p>
+      {results.error !== undefined && <LoadError what={words.plural} onRetry={results.retry} />}
       <div
         aria-busy={updating}
         className={cn(
@@ -97,22 +102,23 @@ export function BrowseResults<T>({
           updating && 'opacity-50'
         )}
       >
-        <VirtualMediaGrid
-          items={results.items}
-          isLoading={results.isLoading}
-          isFetchingMore={results.isFetchingMore}
-          density={density}
-          renderItem={renderItem}
-        />
+        {/* A first page that failed shows its error alone, without placeholders. */}
+        {!(results.total === null && results.error !== undefined) && (
+          <VirtualMediaGrid
+            total={results.total}
+            at={results.at}
+            shown={shown}
+            requestKey={results.requestKey}
+            report={results.report}
+            density={density}
+            renderItem={renderItem}
+          />
+        )}
       </div>
-      {results.hasMore && !results.isFetchingMore && !results.error && (
-        <div ref={sentinelRef} style={{ height: 1 }} />
-      )}
-      {results.error && <LoadError what={words.plural} onRetry={() => results.refresh?.()} />}
       {!results.isLoading &&
         !updating &&
-        !results.error &&
-        results.items.length === 0 &&
+        results.error === undefined &&
+        results.total === 0 &&
         source &&
         (!source.configured ? (
           <EmptyState

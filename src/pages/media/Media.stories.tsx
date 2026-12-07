@@ -1,7 +1,11 @@
+import AppLayout from '@app/components/AppLayout';
 import type { MediaSlice } from '@app/components/BrowseResults';
 import { useStoryFilters } from '@app/components/MediaFilterBar/storyFilters';
-import type { ManagedMovie } from '@app/hooks/useMovies';
-import type { ManagedSeries } from '@app/hooks/useSeries';
+import { Tabs } from '@app/components/Tabs';
+import TopBar from '@app/components/TopBar';
+import type { CardDensity } from '@app/hooks/useCardDensity';
+import { type ManagedMovie, useMovies } from '@app/hooks/useMovies';
+import { type ManagedSeries, useSeries } from '@app/hooks/useSeries';
 import { type MediaRuleDescriptor, SORT_DEFAULT, type Sort } from '@contract/media';
 import type { ContentType } from '@contract/schemas';
 import type { Story } from '@ladle/react';
@@ -213,13 +217,13 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
 
 function emptySlice<T>(): MediaSlice<T> {
   return {
-    items: [],
-    totalCount: 0,
+    total: 0,
+    at: () => ({ loading: true }),
     yearRange: { min: 1980, max: 2024 },
     isLoading: false,
-    isFetchingMore: false,
-    hasMore: false,
-    fetchMore: () => {},
+    requestKey: 'none',
+    report: () => {},
+    retry: () => {},
   };
 }
 
@@ -346,6 +350,93 @@ export const Library: Story = () => (
   <Controlled
     filtersOpen={false}
     onFiltersClose={() => {}}
-    movies={{ ...emptySlice<ManagedMovie>(), items: FIXTURE_MOVIES, totalCount: 3 }}
+    movies={{
+      ...emptySlice<ManagedMovie>(),
+      total: FIXTURE_MOVIES.length,
+      at: (position) => ({ item: FIXTURE_MOVIES[position] }),
+    }}
   />
 );
+
+/**
+ * The page with a 2,000-movie and 1,500-series library loaded as the owner looks, each page answering
+ * after a short wait. "Notice" adds content taller than a page of rows above the grid, to check the
+ * top row on screen still loads when that content changes height.
+ */
+export const LargeLibrary: Story = () => {
+  const { filters, onFilterChange, clear, isActive } = useStoryFilters();
+  const [sort, setSort] = useState<Sort>(SORT_DEFAULT);
+  const [activeTab, setActiveTab] = useState<ContentType>('movie');
+  const [density, setDensity] = useState<CardDensity>('normal');
+  const [notice, setNotice] = useState(false);
+  const movies = useMovies({ filters: filters.movie, sort });
+  const series = useSeries({ filters: filters.series, sort });
+
+  return (
+    <AppLayout
+      topBar={
+        <TopBar
+          sticky
+          title="Media"
+          actions={
+            <>
+              <Tabs
+                tabs={[
+                  { value: 'movie', label: 'Movies', count: movies.total ?? 0 },
+                  { value: 'series', label: 'Series', count: series.total ?? 0 },
+                ]}
+                active={activeTab}
+                onChange={setActiveTab}
+              />
+              <button type="button" onClick={() => setNotice((shown) => !shown)}>
+                Notice
+              </button>
+            </>
+          }
+        />
+      }
+    >
+      {notice && (
+        <p data-testid="story-notice" className="h-[150rem] p-6 bg-surface-panel">
+          A notice above the results.
+        </p>
+      )}
+      <MediaContent
+        rules={FIXTURE_RULES}
+        filters={filters}
+        askedFilters={filters}
+        onFilterChange={onFilterChange}
+        onFilterType={onFilterChange}
+        clearAll={clear}
+        isActive={isActive}
+        activeFilterCount={0}
+        updating={false}
+        sort={sort}
+        onSortChange={setSort}
+        activeTab={activeTab}
+        filtersOpen={false}
+        onFiltersClose={() => {}}
+        movies={movies}
+        series={series}
+        lookups={LOOKUPS}
+        sources={{
+          movie: {
+            contentType: 'movie',
+            ownerType: 'RADARR',
+            configured: true,
+            instances: [{ id: 1, name: 'Radarr' }],
+          },
+          series: {
+            contentType: 'series',
+            ownerType: 'SONARR',
+            configured: true,
+            instances: [{ id: 2, name: 'Sonarr' }],
+          },
+        }}
+        density={density}
+        onDensityChange={setDensity}
+      />
+    </AppLayout>
+  );
+};
+LargeLibrary.meta = { mocks: 'largeLibrary' };

@@ -142,6 +142,8 @@ const browsePage = <T extends z.ZodType>(item: T) =>
     yearRange: z.object({ min: z.number().nullable(), max: z.number().nullable() }),
     /** The refresh records of the copy the page answers from: how current it is, and what failed. */
     records: z.array(RefreshRecordSchema),
+    /** The library version: names the load of the copy the page answers from; a higher one is newer. */
+    libraryVersion: z.number(),
     /** Every reason the page's filters cannot be trusted, from filter readiness. */
     findings: z.array(ReadinessFindingSchema),
     /** What the Media page does with them. */

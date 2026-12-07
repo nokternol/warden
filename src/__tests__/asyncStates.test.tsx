@@ -126,6 +126,7 @@ describe('a source that failed its last refresh', () => {
       mockProcedure(contract.media.browse.movie, () => ({
         items: [],
         totalCount: 0,
+        libraryVersion: 1,
         page: 1,
         pageSize: 48,
         yearRange: { min: null, max: null },

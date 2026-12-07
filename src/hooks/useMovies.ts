@@ -1,8 +1,7 @@
-import { api } from '@app/lib/api/client';
+import type { BrowseRequest } from '@app/lib/mediaPageFetcher';
 import type { ManagedMovie } from '@contract/media';
-import { type BrowseRequest, usePaginatedMedia } from './usePaginatedMedia';
+import { useMediaResults } from './useMediaResults';
 
 export type { BrowseRequest, ManagedMovie };
 
-export const useMovies = (request?: BrowseRequest | null) =>
-  usePaginatedMedia(api.media.browse.movie, request);
+export const useMovies = (request?: BrowseRequest | null) => useMediaResults('movie', request);

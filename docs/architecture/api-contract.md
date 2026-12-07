@@ -116,8 +116,13 @@ Browse is the case that needs it. `media.browse.movie` and `media.browse.series`
 saved query stores, so browse and save share one filter encoding, validated by one schema. A `filters`
 value that is not JSON, or not an array of `Filter` entries, answers 400 rather than browsing
 unfiltered, and so does any query param the browse input doesn't declare (a filter sent as its own
-param, such as `?monitored=true`). [`usePaginatedMedia`](ref:path:src/hooks/usePaginatedMedia.ts) is the one client place that
-encodes it.
+param, such as `?monitored=true`). [`mediaPageFetcher`](ref:path:src/lib/mediaPageFetcher.ts) is the one client place that
+encodes it. Every browse answer carries the `libraryVersion` of the load it answers from.
+
+The client pages a browse result through one [`PagedResult`](ref:path:src/lib/pagedResult.ts) per
+request: it asks for pages by number, only for the positions the owner is about to see. Matches and
+run items still page through `usePages` and a "Load more" button: a departure from one way of paging
+a result, recorded in the fracture ledger.
 
 ## What enforces it
 

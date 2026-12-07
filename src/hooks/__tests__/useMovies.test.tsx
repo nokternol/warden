@@ -1,98 +1,89 @@
-import type { MediaImage } from '@app/types/media';
+import { contract } from '@contract/index';
 import { renderHook, waitFor } from '@testing-library/react';
-import { SWRConfig } from 'swr';
+import { mockProcedure } from '@tests/mocks/contract';
+import { server } from '@tests/mocks/server';
 import { describe, expect, it } from 'vitest';
-import { type BrowseRequest, useMovies } from '../useMovies';
+import { useMovies } from '../useMovies';
 
-// Isolate SWR cache per test
-const wrapper = ({ children }: { children: React.ReactNode }) => (
-  <SWRConfig value={{ provider: () => new Map() }}>{children}</SWRConfig>
-);
+const EMPTY_PAGE = {
+  items: [],
+  totalCount: 0,
+  libraryVersion: 1,
+  page: 1,
+  pageSize: 48,
+  yearRange: { min: null, max: null },
+  records: [],
+  findings: [],
+  mediaPage: 'clear' as const,
+};
 
 describe('useMovies', () => {
-  it('returns expected interface shape', () => {
-    const { result } = renderHook(() => useMovies(), { wrapper });
-
-    expect(typeof result.current.isLoading).toBe('boolean');
-    expect(typeof result.current.isFetchingMore).toBe('boolean');
-    expect(typeof result.current.hasMore).toBe('boolean');
-    expect(typeof result.current.fetchMore).toBe('function');
-    expect(result.current.error === undefined || result.current.error instanceof Error).toBe(true);
-    expect(Array.isArray(result.current.items)).toBe(true);
-    expect(typeof result.current.totalCount).toBe('number');
-  });
-
-  it('isLoading is true before first page resolves', () => {
-    const { result } = renderHook(() => useMovies(), { wrapper });
-    expect(result.current.isLoading).toBe(true);
-  });
-
-  it('loads first page on mount', async () => {
-    const { result } = renderHook(() => useMovies(), { wrapper });
+  it('loads the first page: the count and the titles it holds', async () => {
+    const { result } = renderHook(() => useMovies());
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
-    expect(result.current.items.length).toBe(48);
-    expect(result.current.totalCount).toBe(96);
-    expect(result.current.items[0]).toHaveProperty('title', 'Movie 1');
-    expect(result.current.items[47]).toHaveProperty('title', 'Movie 48');
+    expect([result.current.total, result.current.at(0), result.current.at(48)]).toEqual([
+      96,
+      { item: expect.objectContaining({ title: 'Movie 1' }) },
+      { loading: true },
+    ]);
   });
 
-  it('hasMore is true when items.length < totalCount', async () => {
-    const { result } = renderHook(() => useMovies(), { wrapper });
+  it("takes the copy's refresh records, findings and year range from the newest answer", async () => {
+    const records = [
+      {
+        providerId: 1,
+        provider: 'Radarr Main',
+        kind: 'catalog' as const,
+        refreshedAt: 1_794_000_000,
+        failedAt: null,
+        error: null,
+      },
+    ];
+    server.use(
+      mockProcedure(contract.media.browse.movie, () => ({
+        ...EMPTY_PAGE,
+        records,
+        yearRange: { min: 1990, max: 2020 },
+      }))
+    );
+    const { result } = renderHook(() => useMovies());
 
+    await waitFor(() => expect(result.current.records).toEqual(records));
+
+    expect([result.current.yearRange, result.current.findings]).toEqual([
+      { min: 1990, max: 2020 },
+      [],
+    ]);
+  });
+
+  it('sends the filter entries as the JSON filters param, with the sort', async () => {
+    const capturedUrl = { value: '' };
+    server.use(
+      mockProcedure(contract.media.browse.movie, ({ request }) => {
+        capturedUrl.value = request.url;
+        return EMPTY_PAGE;
+      })
+    );
+    const filters = [
+      { ruleKey: 'hasFile', value: true },
+      { ruleKey: 'year', value: { min: 2010 } },
+    ];
+
+    const { result } = renderHook(() => useMovies({ filters, sort: 'year_desc' }));
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
-    expect(result.current.hasMore).toBe(true); // 48 loaded < 96 total
+    const url = new URL(capturedUrl.value);
+    expect([
+      JSON.parse(url.searchParams.get('filters') ?? ''),
+      url.searchParams.get('sort'),
+    ]).toEqual([filters, 'year_desc']);
   });
 
-  it('hasMore is false when all items are loaded', async () => {
-    const { result } = renderHook(() => useMovies(), { wrapper });
+  it('no request browses nothing, and is loading', () => {
+    const { result } = renderHook(() => useMovies(null));
 
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
-
-    result.current.fetchMore();
-    await waitFor(() => expect(result.current.items.length).toBe(96));
-
-    expect(result.current.hasMore).toBe(false);
-  });
-
-  it('fetchMore appends second page to items', async () => {
-    const { result } = renderHook(() => useMovies(), { wrapper });
-
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
-    expect(result.current.items.length).toBe(48);
-
-    result.current.fetchMore();
-
-    await waitFor(() => expect(result.current.items.length).toBe(96));
-
-    expect(result.current.items[48]).toHaveProperty('title', 'Movie 49');
-    expect(result.current.items[95]).toHaveProperty('title', 'Movie 96');
-  });
-
-  it('MediaImage is exported from @app/types/media', () => {
-    // Structural check: MediaImage must have the shape { coverType, remoteUrl }
-    const img: MediaImage = { coverType: 'poster', remoteUrl: 'https://example.com/img.jpg' };
-    expect(img.coverType).toBe('poster');
-    expect(img.remoteUrl).toBe('https://example.com/img.jpg');
-  });
-
-  it('resets to page 1 when filters change', async () => {
-    const { result, rerender } = renderHook<
-      ReturnType<typeof useMovies>,
-      { request?: BrowseRequest }
-    >(({ request }) => useMovies(request), { wrapper, initialProps: { request: undefined } });
-
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
-
-    result.current.fetchMore();
-    await waitFor(() => expect(result.current.items.length).toBe(96));
-
-    rerender({ request: { filters: [{ ruleKey: 'monitored', value: true }] } });
-
-    await waitFor(() => {
-      expect(result.current.items.length).toBeLessThanOrEqual(48);
-    });
+    expect([result.current.isLoading, result.current.total]).toEqual([true, null]);
   });
 });

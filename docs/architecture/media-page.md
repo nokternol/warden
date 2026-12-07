@@ -75,12 +75,43 @@ The page file composes and holds no primitives:
 - [`ResultsToolbar`](ref:path:src/components/ResultsToolbar/index.tsx): the sort picker, direction
   toggle, result count and card size;
 - one [`BrowseResults`](ref:path:src/components/BrowseResults/index.tsx) per content type: that content
-  type's As-of line, readiness notice, grid, paging (through
-  [`useSentinel`](ref:path:src/hooks/useSentinel.ts)), load error and empty states. It owns no data;
-  the page gives it the results and how to draw a card;
+  type's As-of line, readiness notice, load error, grid and empty states. It owns no data; the page
+  gives it the results and how to draw a card;
 - Save, which saves the filters of the tab on screen, the same list the results were browsed with.
 
 Each component has a Ladle story.
+
+## How results load
+
+Each content type's results are one sighted list
+([`useSightedList`](ref:path:src/hooks/useSightedList.ts)): a
+[`SightWindow`](ref:path:src/lib/sightWindow.ts) and a
+[`PagedResult`](ref:path:src/lib/pagedResult.ts), made together for one request and closed
+together when the filters or sort change or the page goes.
+
+- The [`VirtualMediaGrid`](ref:path:src/components/VirtualMediaGrid/index.tsx) is the whole result's
+  length from the first answer. Every row has one fixed height
+  ([`cardRow.ts`](ref:path:src/components/MediaCard/cardRow.ts)), and each position not loaded yet
+  draws a placeholder marked as loading. A page arriving changes neither the height nor the scroll.
+- The grid reports the rows on screen, plus one either side, to the sight window, measured from where
+  it starts in the scrolled content: [`AppLayout`](ref:path:src/components/AppLayout/index.tsx)
+  gives it the scroll area (the scrolling element and the content inside it), and the grid places
+  itself again whenever that content changes height. A position is
+  wanted once it has stayed on screen for the dwell time (75ms), so titles scrolled past faster ask
+  for nothing.
+- The paged result asks for the pages holding wanted positions, by number, cancels requests the owner
+  moved past, and lets go of pages more than two pages from the screen. A failed page shows "Couldn't
+  load" in its positions and the load error with Retry above the grid; the count stays.
+- An answer from a newer library version replaces the held pages and keeps the position; answers
+  from an older one are ignored. An answer whose total differs from the one held counts as newer
+  too: titles matched by days since a date change while the library copy stays the same.
+- A hidden tab's grid draws nothing and reports nothing, so its list loads only its first page. The
+  grid is the only owner of the shared scroll: switching to a tab, or a new request while the list's
+  first row is above the owner's view (under the pinned top bar), opens at the page top.
+
+Convention: only the sight window decides what the owner is about to see; no grid, list or image
+watches its own visibility. Posters still do (`MediaPoster`'s own watcher and dwell timer): a
+departure until the poster change lands, recorded in the fracture ledger.
 
 ## Parameter names
 

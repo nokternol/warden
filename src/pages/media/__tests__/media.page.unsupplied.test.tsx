@@ -41,6 +41,7 @@ describe('MediaPage — a filter no active service supplies', () => {
         return {
           items: [],
           totalCount: 0,
+          libraryVersion: 1,
           page: 1,
           pageSize: 48,
           yearRange: { min: null, max: null },

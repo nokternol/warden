@@ -49,15 +49,20 @@ const finding = (description: FindingDescription): ReadinessFinding => ({
 
 function slice(overrides: Partial<MediaSlice<Title>> = {}): MediaSlice<Title> {
   return {
-    items: [],
-    totalCount: 0,
-    yearRange: null,
+    total: 0,
+    at: () => ({ loading: true }),
+    yearRange: { min: 1990, max: 2024 },
     isLoading: false,
-    isFetchingMore: false,
-    hasMore: false,
-    fetchMore: () => {},
+    requestKey: 'movie|[]|',
+    report: () => {},
+    retry: () => {},
     ...overrides,
   };
+}
+
+/** A slice holding `titles`, all loaded. */
+function loaded(titles: Title[]): Partial<MediaSlice<Title>> {
+  return { total: titles.length, at: (position) => ({ item: titles[position] }) };
 }
 
 function Results({
@@ -99,24 +104,23 @@ function Results({
 }
 
 export const Titles: Story = () => (
-  <Results results={slice({ items: TITLES, totalCount: 3, records: RECORDS })} />
+  <Results results={slice({ ...loaded(TITLES), records: RECORDS })} />
 );
 
 /** A change to the filters is still on its way: the titles shown are for the previous search. */
 export const Updating: Story = () => (
-  <Results results={slice({ items: TITLES, totalCount: 3, records: RECORDS })} updating />
+  <Results results={slice({ ...loaded(TITLES), records: RECORDS })} updating />
 );
 
 /** Nothing matched the previous search, and a new one is on its way: no "no match" message yet. */
 export const UpdatingAfterNoMatch: Story = () => <Results results={slice()} filtered updating />;
 
-export const Loading: Story = () => <Results results={slice({ isLoading: true })} />;
+export const Loading: Story = () => <Results results={slice({ isLoading: true, total: null })} />;
 
 export const WithWarnings: Story = () => (
   <Results
     results={slice({
-      items: TITLES,
-      totalCount: 3,
+      ...loaded(TITLES),
       records: RECORDS,
       findings: [
         finding({
@@ -139,7 +143,7 @@ export const NoSource: Story = () => (
 );
 
 export const LoadFailed: Story = () => (
-  <Results results={slice({ error: new Error('Network error') })} />
+  <Results results={slice({ total: null, error: new Error('Network error') })} />
 );
 
 export default { title: 'BrowseResults' };

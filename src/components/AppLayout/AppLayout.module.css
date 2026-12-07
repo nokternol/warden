@@ -10,3 +10,14 @@
 .mainContent {
   @apply relative flex-1 flex flex-col overflow-x-hidden overflow-y-auto min-h-0 min-w-0 pb-20 md:pb-0;
 }
+
+/* Holds the top bar and the page as one box, at least as tall as the area and growing with the
+   page, so a sticky top bar stays pinned over all of it and its size follows the content. */
+.content {
+  @apply flex grow shrink-0 flex-col;
+}
+
+/* Draws no box, so the top bar is laid out in the content box and a sticky one stays pinned. */
+.topBarSlot {
+  display: contents;
+}

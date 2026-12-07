@@ -981,6 +981,26 @@ Earlier entries in this ledger use the names that were current when they healed 
 
 ## Open
 
+### Two ways of paging a result (recorded 2026-12-07, #281)
+
+- **Departure:** north-star belief 8, "Each idea has one name and one way of working … Two ways of
+  answering one question is a defect". The Media results page through
+  [`PagedResult`](ref:path:src/lib/pagedResult.ts) (pages by number, as the owner is about to see
+  them); matches and run items page through
+  [`usePages`](ref:path:src/lib/api/usePages.ts) and a "Load more" button.
+- **Heals by:** matches and run items onto `useSightedList` (step 4 of #281); their answers carry a
+  version then.
+
+### Two owners of what the owner is about to see (recorded 2026-12-07, #281)
+
+- **Departure:** north-star belief 8, as above. The results grid reports the rows on screen to the
+  list's [`SightWindow`](ref:path:src/lib/sightWindow.ts), which decides what is wanted; each poster
+  still decides for itself with its own watcher and its own 75ms dwell
+  ([`MediaPoster`](ref:path:src/components/MediaPoster/index.tsx)), and its watcher reads only the
+  first report of each batch, which leaves posters blank after fast scrolling.
+- **Heals by:** posters taking "wanted" from the sight window (the poster change after #281's
+  results view).
+
 ### A large-share warning only on the Automations page (recorded 2026-12-06, MVP slice C13)
 
 - **Departure:** north-star belief 7 says Warden "warns well before the schedule reaches it when one

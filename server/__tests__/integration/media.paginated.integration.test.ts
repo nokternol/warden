@@ -159,6 +159,20 @@ describe('Paginated Media API', () => {
       expect(Array.isArray(data.items)).toBe(true);
     });
 
+    it('every page carries the version of the library load it answers from', async () => {
+      const first = expectSuccessResponse(
+        await authedClient.get(browsePath('movie', [], { page: 1, pageSize: 2 }))
+      );
+      const second = expectSuccessResponse(
+        await authedClient.get(browsePath('movie', [], { page: 2, pageSize: 2 }))
+      );
+
+      expect([typeof first.libraryVersion, second.libraryVersion]).toEqual([
+        'number',
+        first.libraryVersion,
+      ]);
+    });
+
     it('returns first page correctly', async () => {
       const res = await authedClient.get(browsePath('movie', [], { page: 1, pageSize: 2 }));
       const data = expectSuccessResponse(res);

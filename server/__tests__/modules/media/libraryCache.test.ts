@@ -64,6 +64,20 @@ describe('LibraryCache', () => {
     expect(copies.movie.map((c) => c.record.title).sort()).toEqual(['Heat', 'Ronin']);
   });
 
+  it('stamps each load with a rising library version when it starts, whichever load finishes first', async () => {
+    const eventBus = new DomainEventBus();
+    const cache = new LibraryCache({ db: getDb(), eventBus });
+    await refresh(['Heat']);
+
+    const older = cache.read();
+    eventBus.emit('media:changed', {});
+    const newer = cache.read();
+    const newerVersion = (await newer).version;
+    const olderVersion = (await older).version;
+
+    expect(newerVersion).toBeGreaterThan(olderVersion);
+  });
+
   it('picks one value per contested fact by precedence when it loads, keeping uncontested facts', async () => {
     const [{ id: tautulliId }, { id: plexId }, { id: jellyfinId }] = await getDb()
       .insert(metadataProviders)

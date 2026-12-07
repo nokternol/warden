@@ -102,14 +102,24 @@ const Content = ({ children, className }: { children: React.ReactNode; className
   return <div className={cn(styles.contentWrapper, className)}>{children}</div>;
 };
 
+/** A card's placeholder while its title loads, marked as loading for assistive technology. */
 const SkeletonCard = () => (
-  <div className={styles.card} data-testid="media-card-skeleton">
+  <div className={styles.card} data-testid="media-card-skeleton" aria-busy="true">
     <div className={styles.posterWrapper}>
       <Skeleton className="w-full aspect-[2/3] rounded-md" />
     </div>
     <div className={cn(styles.contentWrapper, 'gap-1 pt-1')}>
       <Skeleton className="h-3 w-3/4 rounded" />
       <Skeleton className="h-3 w-1/2 rounded" />
+    </div>
+  </div>
+);
+
+/** A card whose title could not load: the placeholder's shape, still, saying so. */
+const UnloadedCard = () => (
+  <div className={styles.card} data-testid="media-card-unloaded">
+    <div className="w-full aspect-[2/3] rounded-md bg-surface-elevated flex items-center justify-center p-2 text-center text-xs text-text-muted">
+      Couldn't load
     </div>
   </div>
 );
@@ -121,6 +131,7 @@ export const MediaCard = Object.assign(Root, {
   StatusBadge,
   Content,
   Skeleton: SkeletonCard,
+  Unloaded: UnloadedCard,
 });
 
 export default MediaCard;

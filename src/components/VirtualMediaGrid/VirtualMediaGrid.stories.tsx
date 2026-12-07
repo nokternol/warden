@@ -1,4 +1,7 @@
+import type { PositionState } from '@app/lib/pagedResult';
 import type { Story } from '@ladle/react';
+import type { ReactNode } from 'react';
+import AppLayout from '../AppLayout';
 import { MediaCard } from '../MediaCard';
 import { VirtualMediaGrid } from './index';
 
@@ -32,39 +35,67 @@ function renderItem(item: MockItem) {
   );
 }
 
+/** A result of `total` titles whose first `loaded` positions have answered and `failedFrom` on failed. */
+function result(loaded: number, failedFrom = Number.POSITIVE_INFINITY) {
+  const items = makeItems(loaded);
+  return (position: number): PositionState<MockItem> => {
+    if (position >= failedFrom) return { failed: true };
+    return position < loaded ? { item: items[position] } : { loading: true };
+  };
+}
+
+/** The grid scrolls inside the page layout, as on the Media page. */
+const Page = ({ children }: { children: ReactNode }) => (
+  <AppLayout>
+    <div className="p-6">{children}</div>
+  </AppLayout>
+);
+
+const grid = { requestKey: 'movie|[]|', report: () => {}, renderItem, shown: true };
+
 // ─── Stories ──────────────────────────────────────────────────────────────────
 
-export const Loading: Story = () => (
-  <div className="bg-surface-bg min-h-screen p-6">
-    <VirtualMediaGrid items={[]} renderItem={renderItem} isLoading={true} skeletonCount={24} />
-  </div>
+/** Before the first answer: a flat grid of placeholders. */
+export const FirstAnswerLoading: Story = () => (
+  <Page>
+    <VirtualMediaGrid {...grid} total={null} at={result(0)} />
+  </Page>
 );
 
-export const WithItems: Story = () => (
-  <div className="bg-surface-bg min-h-screen p-6">
-    <VirtualMediaGrid items={makeItems(48)} renderItem={renderItem} isLoading={false} />
-  </div>
+/** A long result with one page loaded: the whole length, placeholders past the first page. */
+export const PartlyLoadedLongList: Story = () => (
+  <Page>
+    <VirtualMediaGrid {...grid} total={2000} at={result(48)} />
+  </Page>
 );
 
-export const SmallSet: Story = () => (
-  <div className="bg-surface-bg min-h-screen p-6">
-    <VirtualMediaGrid items={makeItems(6)} renderItem={renderItem} isLoading={false} />
-  </div>
+/** A page that failed: its positions say they could not load. */
+export const FailedPage: Story = () => (
+  <Page>
+    <VirtualMediaGrid {...grid} total={120} at={result(48, 48)} />
+  </Page>
 );
 
-export const Empty: Story = () => (
-  <div className="bg-surface-bg min-h-screen p-6">
-    <VirtualMediaGrid items={[]} renderItem={renderItem} isLoading={false} />
-  </div>
-);
+/** A long one-word title at mini density keeps its column the same width as the rest. */
+export const LongOneWordTitle: Story = () => {
+  const items = makeItems(24).map((item, i) =>
+    i === 0 ? { ...item, title: 'Supercalifragilisticexpialidocious' } : item
+  );
+  return (
+    <Page>
+      <VirtualMediaGrid
+        {...grid}
+        density="mini"
+        total={items.length}
+        at={(position) => ({ item: items[position] })}
+      />
+    </Page>
+  );
+};
 
-export const FetchingMore: Story = () => (
-  <div className="bg-surface-bg min-h-screen p-6">
-    <VirtualMediaGrid
-      items={makeItems(24)}
-      renderItem={renderItem}
-      isLoading={false}
-      isFetchingMore={true}
-    />
-  </div>
+/** A hidden list draws nothing. */
+export const Hidden: Story = () => (
+  <Page>
+    <VirtualMediaGrid {...grid} shown={false} total={2000} at={result(48)} />
+  </Page>
 );

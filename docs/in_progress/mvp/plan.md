@@ -541,7 +541,7 @@ names, so nothing is renamed twice.
   and `{ min, max }` / `{ providerId, ids }` objects. A `filters` value that is not JSON or not `Filter`
   entries answers 400. Server side, `browseMovies`/`browseSeries` evaluate the entries directly. Client
   side, one function (`toFilters` in `src/lib/mediaQueryAdapters.ts`, formerly `toSaveValues`) builds the
-  entries for both browse and save, and `usePaginatedMedia(browse, { filters, sort })` encodes them
+  entries for both browse and save, and `mediaPageFetcher(contentType, { filters, sort })` encodes them
   (the client's sort state is a free string, so only `sort` is narrowed to the contract's enum there).
   `contract/browseRangeKeys.ts` is deleted with the witness maps that used it.
 - **Deletes:** `MOVIE_PARAM_TO_KEY`, `SERIES_PARAM_TO_KEY`, `toFilterValues()`, the range satellite

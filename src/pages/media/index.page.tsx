@@ -151,10 +151,10 @@ export function MediaContent({
       <ResultsToolbar
         sort={sort}
         onSortChange={onSortChange}
-        count={activeTab === 'movie' ? movies.totalCount : series.totalCount}
+        count={(activeTab === 'movie' ? movies.total : series.total) ?? 0}
         tab={activeTab}
         isLoading={activeTab === 'movie' ? movies.isLoading : series.isLoading}
-        failed={Boolean(activeTab === 'movie' ? movies.error : series.error)}
+        failed={!countKnown(activeTab === 'movie' ? movies : series)}
         density={density}
         onDensityChange={onDensityChange}
       />
@@ -267,6 +267,11 @@ export const getServerSideProps: GetServerSideProps = async (ctx) => {
   return { props: {} };
 };
 
+/** Whether the results' count is known: once a result has answered, a later failure keeps it. */
+function countKnown(results: MediaSlice<unknown>): boolean {
+  return results.total !== null;
+}
+
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function MediaPage() {
@@ -315,14 +320,14 @@ export default function MediaPage() {
                     {
                       value: 'movie',
                       label: 'Movies',
-                      count: movies.totalCount,
-                      loading: movies.isLoading || Boolean(movies.error),
+                      count: movies.total ?? 0,
+                      loading: !countKnown(movies),
                     },
                     {
                       value: 'series',
                       label: 'Series',
-                      count: series.totalCount,
-                      loading: series.isLoading || Boolean(series.error),
+                      count: series.total ?? 0,
+                      loading: !countKnown(series),
                     },
                   ]}
                   active={activeTab}
