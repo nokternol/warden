@@ -25,6 +25,22 @@ export interface Sight {
 /** What one position of the result shows. */
 export type PositionState<Item> = { item: Item } | { loading: true } | { failed: true };
 
+/**
+ * Where one page stands. A page with no state is neither held nor asked for. `secondAsk` marks the
+ * one request made again after an answer from an older version.
+ */
+type PageState<Item> =
+  | { kind: 'asking'; request: AbortController; secondAsk: boolean }
+  | { kind: 'held'; items: Item[] }
+  /** Its request failed: not asked for again until Retry. */
+  | { kind: 'failed' }
+  /** It answered from an older version than the current one: asked for once more. */
+  | { kind: 'outdated' }
+  /** It answered from an older version twice: left alone until the version changes. */
+  | { kind: 'leftAlone' };
+
+type Asking = Extract<PageState<unknown>, { kind: 'asking' }>;
+
 /** What the result holds, as its readers see it. */
 export interface PagedView<Item, About> {
   /** The result's length, or `null` before the first answer. */
@@ -43,14 +59,7 @@ export interface PagedView<Item, About> {
  * ignored.
  */
 export class PagedResult<Item, About> {
-  private readonly held = new Map<number, Item[]>();
-  private readonly asking = new Map<number, AbortController>();
-  /** Pages whose request failed: not asked for again until Retry. */
-  private readonly failed = new Set<number>();
-  /** Pages that answered from an older version since the current one: asked for once more. */
-  private readonly outdated = new Set<number>();
-  /** Pages that answered from an older version twice: left alone until the version changes. */
-  private readonly leftAlone = new Set<number>();
+  private readonly pages = new Map<number, PageState<Item>>();
   private lastSight: Sight = { onScreen: null, wanted: null };
   private answered = false;
   private error: unknown = null;
@@ -69,8 +78,11 @@ export class PagedResult<Item, About> {
 
   /** Cancels every request. The result can be started again after. */
   close(): void {
-    for (const request of Array.from(this.asking.values())) request.abort();
-    this.asking.clear();
+    for (const [page, state] of Array.from(this.pages)) {
+      if (state.kind !== 'asking') continue;
+      state.request.abort();
+      this.pages.delete(page);
+    }
   }
 
   /** What it holds now: a new object whenever that changes. */
@@ -95,9 +107,11 @@ export class PagedResult<Item, About> {
       about: this.about,
       at: (position) => {
         const page = this.pageOf(position);
-        const items = this.held.get(page);
-        if (items) return { item: items[position - (page - 1) * this.fetcher.pageSize] };
-        return this.failed.has(page) ? { failed: true } : { loading: true };
+        const state = this.pages.get(page);
+        if (state?.kind === 'held') {
+          return { item: state.items[position - (page - 1) * this.fetcher.pageSize] };
+        }
+        return state?.kind === 'failed' ? { failed: true } : { loading: true };
       },
     };
   }
@@ -105,7 +119,9 @@ export class PagedResult<Item, About> {
   /** Clears every failure and asks again for what is needed now. */
   retry(): void {
     this.error = null;
-    this.failed.clear();
+    for (const [page, state] of Array.from(this.pages)) {
+      if (state.kind === 'failed') this.pages.delete(page);
+    }
     if (this.answered) {
       this.follow(this.lastSight);
     } else {
@@ -128,11 +144,13 @@ export class PagedResult<Item, About> {
   }
 
   private cancelMovedPast(needed: Set<number>): void {
-    for (const [page, request] of Array.from(this.asking)) {
+    for (const [page, state] of Array.from(this.pages)) {
+      if (state.kind !== 'asking') continue;
       const firstAnswerDue = page === 1 && !this.answered;
       if (needed.has(page) || firstAnswerDue) continue;
-      request.abort();
-      this.asking.delete(page);
+      state.request.abort();
+      if (state.secondAsk) this.pages.set(page, { kind: 'outdated' });
+      else this.pages.delete(page);
     }
   }
 
@@ -140,13 +158,14 @@ export class PagedResult<Item, About> {
     if (onScreen.length === 0) return;
     const nearFirst = onScreen[0] - KEEP_NEAR_PAGES;
     const nearLast = onScreen[onScreen.length - 1] + KEEP_NEAR_PAGES;
-    for (const page of Array.from(this.held.keys())) {
-      if (page < nearFirst || page > nearLast) this.held.delete(page);
+    for (const [page, state] of Array.from(this.pages)) {
+      if (state.kind === 'held' && (page < nearFirst || page > nearLast)) this.pages.delete(page);
     }
   }
 
   private mayAsk(page: number): boolean {
-    return ![this.held, this.asking, this.failed, this.leftAlone].some((pages) => pages.has(page));
+    const state = this.pages.get(page);
+    return state === undefined || state.kind === 'outdated';
   }
 
   private pageOf(position: number): number {
@@ -162,40 +181,45 @@ export class PagedResult<Item, About> {
 
   private ask(page: number): void {
     const request = new AbortController();
-    this.asking.set(page, request);
+    const asking: Asking = {
+      kind: 'asking',
+      request,
+      secondAsk: this.pages.get(page)?.kind === 'outdated',
+    };
+    this.pages.set(page, asking);
     this.fetcher.fetchPage(page, request.signal).then(
       (answer) => {
         if (request.signal.aborted) return;
-        this.asking.delete(page);
-        this.receive(page, answer);
+        this.receive(page, answer, asking.secondAsk);
         this.follow(this.lastSight);
       },
       (error: unknown) => {
         if (request.signal.aborted) return;
-        this.asking.delete(page);
-        this.failed.add(page);
+        this.pages.set(page, { kind: 'failed' });
         this.error = error;
         this.changed();
       }
     );
   }
 
-  private receive(page: number, answer: PageAnswer<Item, About>): void {
+  private receive(page: number, answer: PageAnswer<Item, About>, secondAsk: boolean): void {
     if (answer.version < this.version) {
-      if (this.outdated.has(page)) this.leftAlone.add(page);
-      this.outdated.add(page);
+      this.pages.set(page, { kind: secondAsk ? 'leftAlone' : 'outdated' });
       return;
     }
     if (answer.version > this.version) this.moveTo(answer.version);
     this.answered = true;
-    this.held.set(page, answer.items);
+    this.pages.set(page, { kind: 'held', items: answer.items });
     this.total = answer.total;
     this.about = answer.about;
   }
 
   /** A newer version of the data: what is held came from an older one. */
   private moveTo(version: number): void {
-    for (const pages of [this.held, this.failed, this.outdated, this.leftAlone]) pages.clear();
+    for (const [page, state] of Array.from(this.pages)) {
+      if (state.kind === 'asking') state.secondAsk = false;
+      else this.pages.delete(page);
+    }
     this.error = null;
     this.version = version;
   }
