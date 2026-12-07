@@ -1,8 +1,7 @@
 # Warden MVP path
 
 **Status:** approved when this file merges to `main`. Execution is tracked in GitHub Issues (see
-[Tracking and sign-off](#tracking-and-sign-off)). Each slice below is one PR, built test-first (`/tdd`
-or the `plan-and-go:tdd-engineer` persona). Wider provider coverage is sequenced after this MVP (see [Post-MVP](#post-mvp-parked-in-order)).
+[Tracking and sign-off](#tracking-and-sign-off)). Each slice below is one PR, built test-first (`tdd`). Wider provider coverage is sequenced after this MVP (see [Post-MVP](#post-mvp-parked-in-order)).
 
 ## Definition of done
 
@@ -169,33 +168,28 @@ principles become these acceptance checks on every UI slice:
 
 ## Slice protocol
 
-TDD here means **`plan-and-go:tdd`**, executed by the **`plan-and-go:tdd-engineer`** agent. This plan
-does not define its own TDD process. Each slice supplies the *input* to that skill, not the cycles.
+Each slice is made the way root `CLAUDE.md`'s *How every change is made* says. This plan does not
+define its own process; each slice supplies the input to it, not the cycles.
 
 **Running a slice:**
 
-1. **Spawn the builder:** `Agent(subagent_type: "plan-and-go:tdd-engineer", model: <slice's Model
-   line>)`, pointed at this file's slice section and its GitHub issue. The agent definition supplies
-   phase discipline, the mismatch protocol and working-tree discipline.
-2. **The agent reads the skill directly with the Read tool:**
-   `~/.claude/skills/plan-and-go/skills/tdd/SKILL.md` and its `references/` (`phases.md`,
-   `extracting-steps.md`, `red-phase.md`, `refactor-phase.md`). It must not invoke
-   `Skill(plan-and-go:tdd)`, because the skill's header says it is executed by the tdd-engineer
-   agent, which would trigger a nested spawn from inside that agent.
-3. **Extract steps first.** The agent turns the slice's **Behaviours** into cycle steps per
-   `extracting-steps.md`: tracer bullet, then domain behaviours, boundaries, rejections, recovery.
-   Pre-flight work (installs, config) is separated out. It posts the step list to the slice's issue
-   before the first RED.
-4. **Cycles follow the skill exactly:** one behaviour, one test, one cycle (the Atomic Cycle Rule).
-   RED is confirmed by an assertion failure, not a compile error. GREEN is naive. REFACTOR is
-   mandatory before the next test.
-5. **Plan state vs code.** Each slice's Findings and Behaviours describe the tree as of `2fc775a`. If
-   the agent finds the code differs, it stops and uses the agent's **mismatch protocol**. It does not
-   adapt the plan on its own.
+1. Diagnose the slice's design root against the north star (`design-diagnosis`). The owner confirms
+   the root before anything is designed on it.
+2. Harden a spec that serves that one root (`spec-loop`).
+3. Build test-first (`tdd`). The shape and the cycle list are agreed with the owner and posted to
+   the slice's issue before the first RED. A session that hands the build to an agent gives it the
+   diagnosis and the owner's decisions as input; the agent returns its shape and cycles for
+   agreement before RED.
+4. UI changes: a Ladle story first, then `yarn dev`, then `impeccable`.
+5. Review the PR with `/code-review`, which follows `REVIEW.md`. Each finding goes to the task that
+   owns its root cause: one the PR introduced, or that blocks the problem it fixes, is resolved
+   before merge.
+6. **Plan state vs code.** Each slice's Findings and Behaviours describe the tree as of `2fc775a`. If
+   the code differs, stop and ask the owner; do not adapt the plan silently.
 
-**What each slice provides as skill input:**
+**What each slice provides as input:**
 
-- **Behaviours.** Observable behaviours the steps are extracted from, in domain language. These are
+- **Behaviours.** Observable behaviours the cycle list is drawn from, in domain language. These are
   not pre-written tests and not a batch.
 - **Expected end state.** The structure the plan expects once the cycles are done. RED is the
   interface-design instrument, so where cycles reveal a better shape, the slice PR updates this file
@@ -204,7 +198,7 @@ does not define its own TDD process. Each slice supplies the *input* to that ski
   fetcher, a translator or a client-side copy of a server catalogue. These are REFACTOR-phase DRY
   targets, and the slice isn't done while any remain. A *Deletes* line never names a feature;
   features out of MVP scope are deferred and blocked by S1, never removed.
-- **Model.** The model override for the builder agent.
+- **Model.** The model the slice is built on.
 
 **Slices that are not TDD:** B4 (docs, governed by `docs-lifecycle`), F2 (design pass, governed by
 `impeccable`; any behaviour change it needs becomes a TDD step) and G1 (acceptance, governed by
@@ -212,10 +206,9 @@ does not define its own TDD process. Each slice supplies the *input* to that ski
 
 **Around the cycles:**
 
-- **Gate:** `yarn verify:fast` and `yarn depcruise:ci` green. UI slices start with a story under
+- **Gate:** the push hook (checks what the push adds) and CI (checks the whole repo) green. UI slices start with a story under
   `yarn ladle` with `playwright-cli`, then get verified under `yarn dev` (root `CLAUDE.md`).
-- **Commits:** one commit per green cycle, staging files by name (`git add .`/`-A` are not allowed,
-  per the agent's working-tree discipline).
+- **Commits:** one commit per green cycle, staging files by name (never `git add .`/`-A`).
 - **Durable writing (root `CLAUDE.md`):** every commit message, code comment and PR description
   states information that stays true and useful: the behaviour that now exists, the design decision
   the cycle settled and why. It never records the journey (attempts, mistakes fixed along the way,
