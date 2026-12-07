@@ -29,7 +29,7 @@ export function useAddressBar() {
         router.query
       )
   );
-  const asked = useSyncExternalStore(bar.subscribe, bar.asked, bar.asked);
+  const { asked, changing } = useSyncExternalStore(bar.subscribe, bar.view, bar.view);
 
   useLayoutEffect(() => bar.arrived(router.query), [bar, router.query]);
   useEffect(() => {
@@ -51,6 +51,8 @@ export function useAddressBar() {
     shown: router.query as AddressParams,
     /** The newest address asked for: what is typed, over the newest address sent. */
     asked,
+    /** Whether a change is typed, waiting or on its way, so the address shown is not yet current. */
+    changing,
     change: (...args: Parameters<AddressBar['ask']>) => bar.ask(...args),
     changeAfterPause: (...args: Parameters<AddressBar['askAfterTyping']>) =>
       bar.askAfterTyping(...args),

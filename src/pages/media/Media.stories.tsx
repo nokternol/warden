@@ -296,6 +296,7 @@ function Controlled({
       clearAll={clear}
       isActive={isActive}
       activeFilterCount={0}
+      updating={false}
       sort={sort}
       onSortChange={setSort}
       activeTab={activeTab}

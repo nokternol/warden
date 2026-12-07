@@ -472,6 +472,21 @@ describe('MediaPage — the address bar', () => {
     expect(lastWrittenQuery()).not.toHaveProperty('retired');
   });
 
+  it('marks the results as updating while a typed title waits to be searched', async () => {
+    setRouterAddress({}, '/media');
+    recordBrowses('movie');
+    recordBrowses('series');
+    const user = userEvent.setup({ delay: null });
+    render(<MediaPage />, { wrapper: Wrapper });
+    const [title] = await screen.findAllByPlaceholderText('Filter by title…');
+
+    await user.type(title as HTMLElement, 'Heat');
+
+    expect(screen.getAllByText('Updating results…')).not.toHaveLength(0);
+    await waitFor(() => expect(lastWrittenQuery()).toMatchObject({ title: 'Heat' }));
+    await waitFor(() => expect(screen.queryByText('Updating results…')).not.toBeInTheDocument());
+  });
+
   it('shows titles in the default order when the address bar names an unknown sort', async () => {
     setRouterAddress({ movieSort: 'rating_desc' }, '/media');
     const movies = recordBrowses('movie');

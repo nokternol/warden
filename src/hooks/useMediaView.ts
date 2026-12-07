@@ -97,6 +97,8 @@ export function useMediaView() {
     typeFilter,
     changeSort,
     clearFilters,
+    /** Whether a change is still on its way to the URL, so what it shows is not yet current. */
+    updating: address.changing,
     /** Whether the served rules have loaded, so the URL's filters can be read. */
     ready: served !== undefined,
   };

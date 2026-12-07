@@ -48,7 +48,9 @@ loads does not send the owner back.
 Results, Save and the filter count read the address as shown
 ([`filtersOf`](ref:path:src/hooks/useMediaView.ts)); typed inputs show the newest address asked for
 (`askedFiltersOf` on the same view), so the URL, the results and Save never see a half-typed title, and
-what is typed stays in its box while the URL catches up. Short-lived UI state (a menu open, the
+what is typed stays in its box while the URL catches up. While a change is typed, waiting or on its way the
+results say "Updating results…", dim, and hold back their empty states, so results for the previous
+search never read as the answer to the new one. Short-lived UI state (a menu open, the
 selected card, card density) stays in the component that shows it.
 
 ## The server holds what can be chosen

@@ -47,6 +47,8 @@ export interface BrowseResultsProps<T> {
   sourceLabel: string;
   /** Whether any filter applies to this content type. */
   filtered: boolean;
+  /** Whether a change to the filters or sort is still on its way, so these results are not current. */
+  updating?: boolean;
   onClearFilters: () => void;
   renderItem: (item: T) => ReactNode;
 }
@@ -63,6 +65,7 @@ export function BrowseResults<T>({
   source,
   sourceLabel,
   filtered,
+  updating = false,
   onClearFilters,
   renderItem,
 }: BrowseResultsProps<T>) {
@@ -84,18 +87,30 @@ export function BrowseResults<T>({
         </div>
       )}
       <ReadinessNotice findings={results.findings ?? []} />
-      <VirtualMediaGrid
-        items={results.items}
-        isLoading={results.isLoading}
-        isFetchingMore={results.isFetchingMore}
-        density={density}
-        renderItem={renderItem}
-      />
+      <p role="status" className="mb-2 min-h-4 text-xs text-text-muted">
+        {updating && shown ? 'Updating results…' : ''}
+      </p>
+      <div
+        aria-busy={updating}
+        className={cn(
+          'transition-opacity duration-150 motion-reduce:transition-none',
+          updating && 'opacity-50'
+        )}
+      >
+        <VirtualMediaGrid
+          items={results.items}
+          isLoading={results.isLoading}
+          isFetchingMore={results.isFetchingMore}
+          density={density}
+          renderItem={renderItem}
+        />
+      </div>
       {results.hasMore && !results.isFetchingMore && !results.error && (
         <div ref={sentinelRef} style={{ height: 1 }} />
       )}
       {results.error && <LoadError what={words.plural} onRetry={() => results.refresh?.()} />}
       {!results.isLoading &&
+        !updating &&
         !results.error &&
         results.items.length === 0 &&
         source &&

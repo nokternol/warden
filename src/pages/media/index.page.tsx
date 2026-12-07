@@ -76,6 +76,8 @@ export interface MediaContentProps {
   clearAll: () => void;
   isActive: boolean;
   activeFilterCount: number;
+  /** Whether a change is still on its way to the URL, so the results are not current. */
+  updating: boolean;
   // sort of the tab on screen
   sort: Sort;
   onSortChange: (sort: Sort) => void;
@@ -108,6 +110,7 @@ export function MediaContent({
   onSaveQuery,
   isActive,
   activeFilterCount,
+  updating,
   sort,
   onSortChange,
   activeTab,
@@ -165,6 +168,7 @@ export function MediaContent({
           source={sources?.movie}
           sourceLabel={sources ? providerLabel(sources.movie.ownerType) : ''}
           filtered={activeFilterCount > 0}
+          updating={updating}
           onClearFilters={clearAll}
           renderItem={(movie: ManagedMovie) => (
             <MediaCard
@@ -205,6 +209,7 @@ export function MediaContent({
           source={sources?.series}
           sourceLabel={sources ? providerLabel(sources.series.ownerType) : ''}
           filtered={activeFilterCount > 0}
+          updating={updating}
           onClearFilters={clearAll}
           renderItem={(item: ManagedSeries) => (
             <MediaCard
@@ -371,6 +376,7 @@ export default function MediaPage() {
           onSaveQuery={tabFiltered ? () => setSaveDialogOpen(true) : undefined}
           isActive={tabFiltered}
           activeFilterCount={activeFilterCount}
+          updating={view.updating}
           sort={view.sortOf(activeTab)}
           onSortChange={(sort) => view.changeSort(activeTab, sort)}
           activeTab={activeTab}

@@ -11,6 +11,14 @@ export interface AddressRouter {
   address(): AddressParams;
 }
 
+/** What the page reads from the address bar. */
+export interface AddressBarView {
+  /** The newest address asked for: what is typed, over the newest address sent. */
+  asked: AddressParams;
+  /** Whether a change is typed, waiting or on its way, so what the router shows is not yet current. */
+  changing: boolean;
+}
+
 const TYPING_PAUSE_MS = 300;
 
 /** Whether two addresses name the same parameters and values. */
@@ -40,14 +48,14 @@ export class AddressBar {
     { rewrite: Rewrite; pause: ReturnType<typeof setTimeout> }
   >();
   private readonly listeners = new Set<() => void>();
-  private newestAsked: AddressParams;
+  private current: AddressBarView;
 
   constructor(
     private readonly router: AddressRouter,
     shown: AddressParams
   ) {
     this.confirmed = shown;
-    this.newestAsked = shown;
+    this.current = { asked: shown, changing: false };
   }
 
   /** The owner asked for a change now. A change they are still typing under `touches` is dropped. */
@@ -90,8 +98,8 @@ export class AddressBar {
     this.stopAllTyping();
   }
 
-  /** The newest address asked for: what is typed, over the newest address sent. */
-  asked = (): AddressParams => this.newestAsked;
+  /** What the page reads: the newest address asked for, and whether a change is still in flight. */
+  view = (): AddressBarView => this.current;
 
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -136,10 +144,13 @@ export class AddressBar {
   }
 
   private changed() {
-    this.newestAsked = Array.from(this.typing.values()).reduce(
-      (address, { rewrite }) => rewrite(address),
-      this.newestSent()
-    );
+    this.current = {
+      asked: Array.from(this.typing.values()).reduce(
+        (address, { rewrite }) => rewrite(address),
+        this.newestSent()
+      ),
+      changing: this.typing.size > 0 || this.sending !== null || this.next !== null,
+    };
     for (const listener of Array.from(this.listeners)) listener();
   }
 }
