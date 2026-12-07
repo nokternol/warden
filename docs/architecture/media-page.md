@@ -103,7 +103,8 @@ together when the filters or sort change or the page goes.
   moved past, and lets go of pages more than two pages from the screen. A failed page shows "Couldn't
   load" in its positions and the load error with Retry above the grid; the count stays.
 - An answer from a newer library version replaces the held pages and keeps the position; answers
-  from an older one are ignored.
+  from an older one are ignored. An answer whose total differs from the one held counts as newer
+  too: titles matched by days since a date change while the library copy stays the same.
 - A hidden tab's grid draws nothing and reports nothing, so its list loads only its first page. The
   grid is the only owner of the shared scroll: switching to a tab, or a new request while the list's
   first row is above the owner's view (under the pinned top bar), opens at the page top.

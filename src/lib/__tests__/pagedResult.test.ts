@@ -169,6 +169,28 @@ describe('PagedResult', () => {
     ]);
   });
 
+  it('an answer from the same library version with a different total reloads the pages on screen from it', async () => {
+    const { fetcher, asked } = recordingFetcher(10);
+    const result = new PagedResult(fetcher);
+    result.start();
+    asked[0].answer(pageOf(1, 10, 2000));
+    await settled();
+    result.follow({ onScreen: { first: 1985, last: 1994 }, wanted: { first: 1985, last: 1994 } });
+    asked[1].answer(pageOf(199, 10, 1995));
+    await settled();
+
+    asked[2].answer(pageOf(200, 10, 2005, 1, 'later'));
+    await settled();
+
+    const view = result.view();
+    expect([asked.map((a) => a.page), view.at(1985), view.at(1994), view.total]).toEqual([
+      [1, 199, 200, 199],
+      { loading: true },
+      { item: 'later 1994' },
+      2005,
+    ]);
+  });
+
   it('an answer from an older library version changes nothing, and its page is asked for once more', async () => {
     const { fetcher, asked } = recordingFetcher(10);
     const result = new PagedResult(fetcher);

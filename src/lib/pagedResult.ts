@@ -55,8 +55,8 @@ export interface PagedView<Item, About> {
  * One result of known length, held in pages with gaps. Owns its pages and its requests, and knows
  * nothing of media. It follows the sight window: asks, by number, for the pages holding wanted
  * positions, cancels requests the owner moved past, and lets go of pages far from the screen. An
- * answer from a newer version of the data replaces what it holds; one from an older version is
- * ignored.
+ * answer from a newer version of the data, or one whose total differs from the one held, replaces
+ * what it holds; one from an older version is ignored.
  */
 export class PagedResult<Item, About> {
   private readonly pages = new Map<number, PageState<Item>>();
@@ -207,14 +207,17 @@ export class PagedResult<Item, About> {
       this.pages.set(page, { kind: secondAsk ? 'leftAlone' : 'outdated' });
       return;
     }
-    if (answer.version > this.version) this.moveTo(answer.version);
+    // A result can change within one version of the data (titles matched by days since a date), so
+    // an answer that disagrees with the total held is newer data too.
+    const totalChanged = this.total !== null && answer.total !== this.total;
+    if (answer.version > this.version || totalChanged) this.moveTo(answer.version);
     this.answered = true;
     this.pages.set(page, { kind: 'held', items: answer.items });
     this.total = answer.total;
     this.about = answer.about;
   }
 
-  /** A newer version of the data: what is held came from an older one. */
+  /** Newer data: what is held came from older data and is let go. */
   private moveTo(version: number): void {
     for (const [page, state] of Array.from(this.pages)) {
       if (state.kind === 'asking') state.secondAsk = false;
