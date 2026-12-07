@@ -57,12 +57,6 @@ function remPx(): number {
   return Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
 }
 
-/** How far down the scrolled content `grid` starts. */
-function offsetInScrollArea(grid: HTMLElement | null, area: HTMLElement | null): number {
-  if (!grid || !area) return 0;
-  return grid.getBoundingClientRect().top - area.getBoundingClientRect().top + area.scrollTop;
-}
-
 // ─── Props ────────────────────────────────────────────────────────────────────
 
 export interface VirtualMediaGridProps<T> {
@@ -216,9 +210,9 @@ function VirtualRows<T>({
   useEffect(() => {
     const content = scrollArea.content();
     if (!content) return;
-    const observer = new ResizeObserver(() =>
-      setScrollMargin(offsetInScrollArea(gridRef.current, scrollArea.element()))
-    );
+    const observer = new ResizeObserver(() => {
+      if (gridRef.current) setScrollMargin(scrollArea.offsetOf(gridRef.current));
+    });
     observer.observe(content);
     return () => observer.disconnect();
   }, [scrollArea, gridRef]);
@@ -252,7 +246,7 @@ function VirtualRows<T>({
   useEffect(() => {
     if (firstRow === null || lastRow === null || total === 0) return;
     // A grid that has moved down the content is placed again first; its rows are reported after.
-    const margin = offsetInScrollArea(gridRef.current, scrollArea.element());
+    const margin = gridRef.current ? scrollArea.offsetOf(gridRef.current) : 0;
     if (margin !== scrollMargin) {
       setScrollMargin(margin);
       return;

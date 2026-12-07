@@ -16,17 +16,19 @@ const renderItem = (title: string) => <div key={title}>{title}</div>;
 
 /**
  * Places an element `offset` px down the scrolled content, which the test DOM cannot lay out: its
- * top on screen moves up as `scroller` scrolls.
+ * top on screen moves up as `scroller` scrolls. When the window scrolls, the document's own top
+ * moves up with it, as in a browser.
  */
 function placeBelowTheTop(
   element: HTMLElement,
   offset: number,
   scroller: HTMLElement = document.documentElement
 ) {
-  element.getBoundingClientRect = () => {
-    const top = offset - scroller.scrollTop;
-    return DOMRect.fromRect({ x: 0, y: top, width: 1200, height: 0 });
-  };
+  const at = (top: number) => () => DOMRect.fromRect({ x: 0, y: top, width: 1200, height: 0 });
+  element.getBoundingClientRect = () => at(offset - scroller.scrollTop)();
+  if (scroller === document.documentElement) {
+    scroller.getBoundingClientRect = () => at(-scroller.scrollTop)();
+  }
 }
 
 /**
@@ -66,6 +68,8 @@ function resizableElements() {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  document.documentElement.scrollTop = 0;
+  Reflect.deleteProperty(document.documentElement, 'getBoundingClientRect');
 });
 
 describe('MediaCard.Skeleton', () => {
@@ -162,14 +166,17 @@ describe('VirtualMediaGrid', () => {
       />
     );
     const area = document.documentElement;
-    placeBelowTheTop(container.firstElementChild as HTMLElement, 3000);
+    placeBelowTheTop(container.firstElementChild as HTMLElement, 1000);
 
     act(() => {
       area.scrollTop = 3000;
       area.dispatchEvent(new Event('scroll'));
     });
 
-    expect(reports.at(-1)?.first).toBe(0);
+    const firstRow = screen.getAllByTestId('grid-row')[0];
+    const columns = firstRow.children.length;
+    const topRow = Math.floor(2000 / Number.parseFloat(firstRow.style.height));
+    expect(reports.at(-1)?.first).toBe((topRow - 1) * columns);
   });
 
   it('when content above the grid changes height, the rows on screen are measured again', () => {
