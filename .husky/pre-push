@@ -1,2 +1,14 @@
-yarn verify:fast
-yarn depcruise:ci
+# Checks only what this branch changes since it left main; CI checks the whole repo.
+base=$(git merge-base HEAD origin/main)
+changed=$(git diff --name-only --diff-filter=ACMR "$base" HEAD)
+
+# A type error can surface in any file of a project, so each project whose files changed is checked whole.
+if echo "$changed" | grep -qE '^(server|contract)/.*\.ts$'; then yarn typecheck:server || exit 1; fi
+if echo "$changed" | grep -qE '^(src/.*\.tsx?|contract/.*\.ts|global\.d\.ts)$'; then yarn typecheck:client || exit 1; fi
+
+# The tests that import a changed file, directly or through others.
+yarn vitest run --changed "$base" || exit 1
+
+# Dependency rules for the changed modules and everything they import.
+modules=$(echo "$changed" | grep -E '^(src|server|contract)/.*\.(ts|tsx)$' || true)
+if [ -n "$modules" ]; then echo "$modules" | xargs yarn depcruise --output-type err || exit 1; fi

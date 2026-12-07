@@ -13,9 +13,10 @@ Use `pkill -f "<process pattern>"` or track the PID at start and kill it explici
 
 ## Gates run in git hooks
 
-- A commit runs Biome and the typecheck on staged files, the tests the change affects (`vitest run --changed`), and refuses `biome-ignore`.
+- A commit runs Biome on the staged files and refuses `biome-ignore`.
 - After a commit or a branch switch, `.claude/skills/plan-with-graph/graph_refresh.sh` runs in the background: it rebuilds the graph, relinks every doc to the code it cites, and writes the fracture candidates report.
-- A push runs `yarn verify:fast` and `yarn depcruise:ci`.
+- A push checks only what the branch changed since main: the typecheck of each project whose files changed, the tests that import a changed file (`vitest run --changed`), and dependency-cruiser on the changed modules.
+- CI runs every check on the whole repo.
 - Don't run these yourself before committing or pushing: the hooks run them, so a manual run only spends tokens. During a cycle, run the test you are working on.
 - When a hook fails, fix the cause and commit or push again. Never skip a hook with `--no-verify`.
 
