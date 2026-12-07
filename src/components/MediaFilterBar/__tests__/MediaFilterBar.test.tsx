@@ -547,7 +547,9 @@ function makeProps(overrides: Partial<MediaFilterBarProps> = {}): MediaFilterBar
   return {
     rules: rulesFor(new Set(['RADARR', 'SONARR', 'TAUTULLI'])),
     filters: NO_FILTERS,
+    askedFilters: overrides.filters ?? NO_FILTERS,
     onFilterChange: vi.fn(),
+    onFilterType: vi.fn(),
     clearAll: vi.fn(),
     isActive: false,
     movieYearRange: { min: 1990, max: 2024 },
@@ -1081,13 +1083,13 @@ describe('MediaFilterBar — title input', () => {
     expect(screen.getByRole('searchbox', { name: /filter by title/i })).toHaveValue('batman');
   });
 
-  it('calls onFilterChange on input change', async () => {
-    const onFilterChange = vi.fn();
-    render(<MediaFilterBar {...makeProps({ onFilterChange })} />);
+  it('hands what is typed in the title box on as typing', () => {
+    const onFilterType = vi.fn();
+    render(<MediaFilterBar {...makeProps({ onFilterType })} />);
     fireEvent.change(screen.getByRole('searchbox', { name: /filter by title/i }), {
       target: { value: 'matrix' },
     });
-    await waitFor(() => expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('title'), 'matrix'));
+    expect(onFilterType).toHaveBeenCalledWith(ruleKeyed('title'), 'matrix');
   });
 });
 
@@ -1642,13 +1644,13 @@ describe('MediaFilterBar — renders a rule it has never seen', () => {
       suppliedFor: ['movie'],
       dataType: 'string',
     };
-    const onFilterChange = vi.fn();
-    render(<MediaFilterBar {...makeProps({ rules: [edition], onFilterChange })} />);
+    const onFilterType = vi.fn();
+    render(<MediaFilterBar {...makeProps({ rules: [edition], onFilterType })} />);
     await addFilter(user, 'Edition');
     fireEvent.change(screen.getByRole('textbox', { name: 'Edition' }), {
       target: { value: "Director's Cut" },
     });
-    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('edition'), "Director's Cut");
+    expect(onFilterType).toHaveBeenCalledWith(ruleKeyed('edition'), "Director's Cut");
   });
 
   it('shows a rule under the section heading its descriptor names, on desktop and mobile', async () => {

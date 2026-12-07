@@ -290,7 +290,9 @@ function Controlled({
     <MediaContent
       rules={FIXTURE_RULES}
       filters={filters}
+      askedFilters={filters}
       onFilterChange={onFilterChange}
+      onFilterType={onFilterChange}
       clearAll={clear}
       isActive={isActive}
       activeFilterCount={0}

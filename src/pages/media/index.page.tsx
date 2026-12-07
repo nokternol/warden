@@ -17,7 +17,7 @@ import { useMediaQueries } from '@app/hooks/useMediaQueries';
 import { useMediaRules } from '@app/hooks/useMediaRules';
 import type { MediaSourceDescriptor } from '@app/hooks/useMediaSources';
 import { useMediaSources } from '@app/hooks/useMediaSources';
-import { useMediaView } from '@app/hooks/useMediaView';
+import { type FilterChange, useMediaView } from '@app/hooks/useMediaView';
 import type { ManagedMovie } from '@app/hooks/useMovies';
 import { useMovies } from '@app/hooks/useMovies';
 import { descriptorFor, useProviderTypes } from '@app/hooks/useProviderTypes';
@@ -70,7 +70,9 @@ export interface MediaContentProps {
   // filter bar
   rules: MediaRuleDescriptor[];
   filters: Record<ContentType, FilterEntry[]>;
+  askedFilters: Record<ContentType, FilterEntry[]>;
   onFilterChange: (rule: MediaRuleDescriptor, value: FilterValue | undefined) => void;
+  onFilterType: (rule: MediaRuleDescriptor, change: FilterChange) => void;
   clearAll: () => void;
   isActive: boolean;
   activeFilterCount: number;
@@ -99,7 +101,9 @@ export interface MediaContentProps {
 export function MediaContent({
   rules,
   filters,
+  askedFilters,
   onFilterChange,
+  onFilterType,
   clearAll,
   onSaveQuery,
   isActive,
@@ -126,7 +130,9 @@ export function MediaContent({
       <MediaFilterBar
         rules={rules}
         filters={filters}
+        askedFilters={askedFilters}
         onFilterChange={onFilterChange}
+        onFilterType={onFilterType}
         clearAll={clearAll}
         onSaveQuery={onSaveQuery}
         isActive={isActive}
@@ -355,7 +361,12 @@ export default function MediaPage() {
         <MediaContent
           rules={rules}
           filters={filters}
+          askedFilters={{
+            movie: view.askedFiltersOf('movie'),
+            series: view.askedFiltersOf('series'),
+          }}
           onFilterChange={view.changeFilter}
+          onFilterType={view.typeFilter}
           clearAll={clearAll}
           onSaveQuery={tabFiltered ? () => setSaveDialogOpen(true) : undefined}
           isActive={tabFiltered}

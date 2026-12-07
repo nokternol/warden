@@ -1,5 +1,6 @@
 import type { MediaQualityProfile, MediaTag } from '@app/hooks/useMediaLookups';
 import type { MediaSourceDescriptor } from '@app/hooks/useMediaSources';
+import type { FilterChange } from '@app/hooks/useMediaView';
 import { type ContentScope, scopeOf } from '@app/lib/mediaUrl';
 import { parseStrings, toCsv } from '@app/lib/multiValueFilter';
 import { cn } from '@app/lib/utils/cn';
@@ -49,8 +50,12 @@ export interface MediaFilterBarProps {
   rules: MediaRuleDescriptor[];
   /** Each content type's filters, as the Media view reads them. */
   filters: Record<ContentType, Filter[]>;
+  /** Each content type's filters as the newest address asked for holds them, what typed inputs show. */
+  askedFilters: Record<ContentType, Filter[]>;
   /** Changes one rule's filter to a whole value; `undefined` removes it. */
   onFilterChange: (rule: MediaRuleDescriptor, value: FilterValue | undefined) => void;
+  /** Changes one rule's filter once the owner pauses typing it. */
+  onFilterType: (rule: MediaRuleDescriptor, change: FilterChange) => void;
   clearAll: () => void;
   onSaveQuery?: () => void;
   isActive: boolean;
@@ -286,7 +291,9 @@ function RuleControl({
   rule,
   scope,
   value,
+  typedValue,
   onChange,
+  onType,
   lookups,
   sources,
   variant = 'segment',
@@ -296,7 +303,11 @@ function RuleControl({
   rule: MediaRuleDescriptor;
   scope: ContentScope;
   value: FilterValue | undefined;
+  /** The value as the newest address asked for holds it, what a typed input shows. */
+  typedValue: FilterValue | undefined;
   onChange: (value: FilterValue | undefined) => void;
+  /** Changes the value once the owner pauses typing it. */
+  onType: (value: FilterValue | undefined) => void;
   lookups: Lookups;
   sources: MediaFilterBarProps['sources'];
   variant?: 'segment' | 'chips';
@@ -335,8 +346,8 @@ function RuleControl({
         return (
           <TextFilter
             label={rule.label}
-            value={value !== undefined ? String(value) : undefined}
-            onChange={onChange}
+            value={typedValue !== undefined ? String(typedValue) : undefined}
+            onChange={onType}
           />
         );
       }
@@ -404,70 +415,14 @@ function RuleControl({
   }
 }
 
-// ─── Typed drafts ─────────────────────────────────────────────────────────────
-
-const TYPING_PAUSE_MS = 300;
-
-/**
- * What the owner is typing into a typed input, held until typing pauses and then written as the
- * rule's filter. One draft per rule key, shared by every input for the rule. A draft is forgotten
- * once the view shows what it wrote.
- */
-function useTypedDrafts(
-  filters: Record<ContentType, Filter[]>,
-  onFilterChange: MediaFilterBarProps['onFilterChange']
-) {
-  const [drafts, setDrafts] = useState<Record<string, { rule: MediaRuleDescriptor; text: string }>>(
-    {}
-  );
-  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
-  const onFilterChangeRef = useRef(onFilterChange);
-  onFilterChangeRef.current = onFilterChange;
-
-  useEffect(() => {
-    const pending = timers.current;
-    return () => {
-      for (const timer of Array.from(pending.values())) clearTimeout(timer);
-    };
-  }, []);
-
-  useEffect(() => {
-    const shown = Object.entries(drafts).filter(
-      ([key, { rule, text }]) =>
-        !timers.current.has(key) && String(filterValueOf(filters, rule) ?? '') === text
-    );
-    if (shown.length === 0) return;
-    setDrafts((current) => {
-      const next = { ...current };
-      for (const [key] of shown) delete next[key];
-      return next;
-    });
-  }, [drafts, filters]);
-
-  const type = (rule: MediaRuleDescriptor, text: string) => {
-    setDrafts((current) => ({ ...current, [rule.key]: { rule, text } }));
-    clearTimeout(timers.current.get(rule.key));
-    timers.current.set(
-      rule.key,
-      setTimeout(() => {
-        timers.current.delete(rule.key);
-        onFilterChangeRef.current(rule, text);
-      }, TYPING_PAUSE_MS)
-    );
-  };
-
-  const textOf = (rule: MediaRuleDescriptor) =>
-    drafts[rule.key]?.text ?? String(filterValueOf(filters, rule) ?? '');
-
-  return { type, textOf };
-}
-
 // ─── Main component ────────────────────────────────────────────────────────────
 
 export function MediaFilterBar({
   rules,
   filters,
+  askedFilters,
   onFilterChange,
+  onFilterType,
   clearAll,
   onSaveQuery,
   isActive,
@@ -504,10 +459,9 @@ export function MediaFilterBar({
   // the user explicitly added it via FilterPicker. Clearing a filter's value
   // through its own control returns an explicitly-added rule to the pool.
   const [visibleKeys, setVisibleKeys] = useState<Set<string>>(() => new Set());
-  const drafts = useTypedDrafts(filters, onFilterChange);
 
-  const handleRuleChange = (rule: MediaRuleDescriptor, value: FilterValue | undefined) => {
-    onFilterChange(rule, value);
+  /** An explicitly added rule whose value is cleared through its own control returns to the pool. */
+  const returnToPoolIfCleared = (rule: MediaRuleDescriptor, value: FilterValue | undefined) => {
     if (value === undefined) {
       setVisibleKeys((prev) => {
         const id = `${scopeOf(rule)}:${rule.key}`;
@@ -517,6 +471,14 @@ export function MediaFilterBar({
         return next;
       });
     }
+  };
+  const handleRuleChange = (rule: MediaRuleDescriptor, value: FilterValue | undefined) => {
+    onFilterChange(rule, value);
+    returnToPoolIfCleared(rule, value);
+  };
+  const handleRuleType = (rule: MediaRuleDescriptor, value: FilterValue | undefined) => {
+    onFilterType(rule, value);
+    returnToPoolIfCleared(rule, value);
   };
 
   const isRuleVisible = useCallback(
@@ -637,8 +599,8 @@ export function MediaFilterBar({
         type="search"
         placeholder="Filter by title…"
         aria-label="Filter by title"
-        value={drafts.textOf(titleRule)}
-        onChange={(e) => drafts.type(titleRule, e.target.value)}
+        value={String(filterValueOf(askedFilters, titleRule) ?? '')}
+        onChange={(e) => onFilterType(titleRule, e.target.value)}
         className="pl-8 pr-3 py-1.5 rounded-md text-xs max-sm:text-base max-sm:min-h-[44px] bg-surface-bg border border-border-input text-text-primary placeholder:text-text-muted w-44"
       />
     </div>
@@ -649,7 +611,9 @@ export function MediaFilterBar({
       rule={yearRule}
       scope="shared"
       value={filterValueOf(filters, yearRule)}
+      typedValue={filterValueOf(askedFilters, yearRule)}
       onChange={(value) => onFilterChange(yearRule, value)}
+      onType={(value) => onFilterType(yearRule, value)}
       sources={sources}
       lookups={lookups}
       dataMin={dataMin}
@@ -665,7 +629,9 @@ export function MediaFilterBar({
           rule={rule}
           scope={scope}
           value={filterValueOf(filters, rule)}
+          typedValue={filterValueOf(askedFilters, rule)}
           onChange={(value) => handleRuleChange(rule, value)}
+          onType={(value) => handleRuleType(rule, value)}
           sources={sources}
           lookups={lookups}
         />
@@ -842,8 +808,8 @@ export function MediaFilterBar({
                     type="search"
                     placeholder="Filter by title…"
                     aria-label="Filter by title"
-                    value={drafts.textOf(titleRule)}
-                    onChange={(e) => drafts.type(titleRule, e.target.value)}
+                    value={String(filterValueOf(askedFilters, titleRule) ?? '')}
+                    onChange={(e) => onFilterType(titleRule, e.target.value)}
                     className="w-full pl-10 pr-3 py-3 rounded-lg text-sm max-sm:text-base max-sm:min-h-[44px] bg-surface-bg border border-border-input text-text-primary placeholder:text-text-muted"
                   />
                 </div>
@@ -860,7 +826,9 @@ export function MediaFilterBar({
                       rule={rule}
                       scope={scope}
                       value={filterValueOf(filters, rule)}
+                      typedValue={filterValueOf(askedFilters, rule)}
                       onChange={(value) => handleRuleChange(rule, value)}
+                      onType={(value) => handleRuleType(rule, value)}
                       sources={sources}
                       lookups={lookups}
                       variant={
@@ -884,28 +852,18 @@ export function MediaFilterBar({
               <div>
                 <h3 className="text-sm font-semibold text-text-secondary mb-3">Year Range</h3>
                 <MobileYearInputs
-                  yearMin={readRangeBound(filterValueOf(filters, yearRule), 'min')}
-                  yearMax={readRangeBound(filterValueOf(filters, yearRule), 'max')}
+                  yearMin={readRangeBound(filterValueOf(askedFilters, yearRule), 'min')}
+                  yearMax={readRangeBound(filterValueOf(askedFilters, yearRule), 'max')}
                   globalMin={globalMin}
                   globalMax={globalMax}
                   setYearMin={(v) =>
-                    onFilterChange(
-                      yearRule,
-                      rangePatch(
-                        filterValueOf(filters, yearRule) as RangeValue | undefined,
-                        'min',
-                        v
-                      )
+                    onFilterType(yearRule, (current) =>
+                      rangePatch(current as RangeValue | undefined, 'min', v)
                     )
                   }
                   setYearMax={(v) =>
-                    onFilterChange(
-                      yearRule,
-                      rangePatch(
-                        filterValueOf(filters, yearRule) as RangeValue | undefined,
-                        'max',
-                        v
-                      )
+                    onFilterType(yearRule, (current) =>
+                      rangePatch(current as RangeValue | undefined, 'max', v)
                     )
                   }
                 />

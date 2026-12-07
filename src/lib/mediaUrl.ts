@@ -207,6 +207,29 @@ export function mediaUrlFor(
   return { pathname: '/media', query };
 }
 
+/** Whether the parameter is one the Media URL reads with these rules: the tab, a sort, or a filter's. */
+function isMediaParameter(param: string, index: FieldIndex): boolean {
+  if (param === 'tab' || param === 'movieSort' || param === 'seriesSort') return true;
+  const base = param.endsWith(QUALIFIER_SUFFIX) ? param.slice(0, -QUALIFIER_SUFFIX.length) : param;
+  return index.reverse.has(base);
+}
+
+/**
+ * The Media URL for `choice`, written over `params`: every parameter the offered rules do not read
+ * stays as written, so a change made before the rules load, or while a rule is not offered, keeps it.
+ */
+export function mediaUrlOver(
+  params: Query,
+  choice: Parameters<typeof mediaUrlFor>[0],
+  rules: MediaRuleDescriptor[]
+): Query {
+  const index = computeFieldIndex(rules);
+  const unread = Object.fromEntries(
+    Object.entries(params).filter(([param]) => !isMediaParameter(param, index))
+  );
+  return { ...unread, ...mediaUrlFor(choice, rules).query };
+}
+
 /**
  * Whether Media can show exactly this query: every filter has an offered rule for its content type,
  * the same test `readMediaUrl` keeps a parameter by. Otherwise Media would show a wider set.

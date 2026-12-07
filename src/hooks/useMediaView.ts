@@ -1,20 +1,17 @@
-import { type MediaChoice, mediaUrlFor, readMediaUrl } from '@app/lib/mediaUrl';
+import { type MediaChoice, mediaUrlOver, readMediaUrl } from '@app/lib/mediaUrl';
 import type { MediaRuleDescriptor, Sort } from '@contract/media';
 import type { ContentType, Filter, FilterValue } from '@contract/schemas';
-import { useRouter } from 'next/router';
 import { useMemo, useRef } from 'react';
+import { type AddressParams, useAddressBar } from './useAddressBar';
 import { useMediaRules } from './useMediaRules';
 
 const NO_RULES: MediaRuleDescriptor[] = [];
 
-type Query = Record<string, string | string[] | undefined>;
-
-/** Whether two URL queries name the same parameters and values. */
-function sameQuery(a: Query, b: Query): boolean {
-  const entries = (q: Query) =>
-    JSON.stringify(Object.entries(q).sort(([x], [y]) => (x < y ? -1 : 1)));
-  return entries(a) === entries(b);
-}
+/** A filter's new value, or how to get it from the value the address holds when it is written. */
+export type FilterChange =
+  | FilterValue
+  | undefined
+  | ((current: FilterValue | undefined) => FilterValue | undefined);
 
 /** The filters of `filters` without `ruleKey`'s, plus `value` for it when given. */
 function withFilter(filters: Filter[], ruleKey: string, value: FilterValue | undefined) {
@@ -25,65 +22,77 @@ function withFilter(filters: Filter[], ruleKey: string, value: FilterValue | und
 
 /**
  * The Media view: the page's tab, and filters and sort per content type, as the Media URL holds them.
- * It holds no copy: it reads the router and the served rules on every render, and every verb writes
- * the URL. Each write is built on the newest URL asked for: the view keeps the one write it has asked
- * for and not yet seen land, and drops it once the router reports it, so a change made before an
- * earlier write lands keeps that write.
+ * It holds no copy: it reads the address bar and the served rules on every render, and every verb is
+ * a change to the address bar. Results and Save read the address as shown; controls read the newest
+ * address asked for, so a value still waiting for a typing pause shows in its box.
  */
 export function useMediaView() {
-  const router = useRouter();
+  const address = useAddressBar();
   const { rules: served } = useMediaRules();
   const rules = served ?? NO_RULES;
-  const choice = useMemo(() => readMediaUrl(router.query, rules), [router.query, rules]);
+  const choice = useMemo(() => readMediaUrl(address.shown, rules), [address.shown, rules]);
+  const asked = useMemo(() => readMediaUrl(address.asked, rules), [address.asked, rules]);
 
-  const pending = useRef<Query | null>(null);
-  const latest = useRef({ router, rules });
-  latest.current = { router, rules };
+  const latestRules = useRef(rules);
+  latestRules.current = rules;
 
-  /** The choice as the newest URL asked for holds it. */
-  const newest = (): MediaChoice => {
-    const { router: current, rules: offered } = latest.current;
-    if (pending.current && sameQuery(current.query, pending.current)) pending.current = null;
-    return readMediaUrl(pending.current ?? current.query, offered);
-  };
+  /** A rewrite of the address that applies `change` to the choice it holds when written. */
+  const rewriting =
+    (change: (base: MediaChoice) => Partial<MediaChoice>) => (params: AddressParams) => {
+      const base = readMediaUrl(params, latestRules.current);
+      return mediaUrlOver(params, { ...base, ...change(base) }, latestRules.current);
+    };
 
-  const show = (change: (base: MediaChoice) => Partial<MediaChoice>) => {
-    const base = newest();
-    const url = mediaUrlFor({ ...base, ...change(base) }, latest.current.rules);
-    pending.current = url.query;
-    void latest.current.router.replace(url, undefined, { shallow: true });
-  };
-
-  /** Changes a filter on every content type its rule covers. */
-  const changeFilter = (rule: MediaRuleDescriptor, value: FilterValue | undefined) =>
-    show((base) => {
+  /** Sets a filter on every content type its rule covers. */
+  const settingFilter = (rule: MediaRuleDescriptor, change: FilterChange) =>
+    rewriting((base) => {
       const filters = { ...base.filters };
+      const current = filters[rule.contentTypes[0] as ContentType].find(
+        (f) => f.ruleKey === rule.key
+      )?.value;
+      const value = typeof change === 'function' ? change(current) : change;
       for (const contentType of rule.contentTypes) {
         filters[contentType] = withFilter(filters[contentType], rule.key, value);
       }
       return { filters };
     });
 
+  /** Changes a filter on every content type its rule covers. */
+  const changeFilter = (rule: MediaRuleDescriptor, value: FilterValue | undefined) =>
+    address.change(settingFilter(rule, value), [rule.key]);
+
+  /** Changes a filter once the owner pauses typing it. */
+  const typeFilter = (rule: MediaRuleDescriptor, change: FilterChange) =>
+    address.changeAfterPause(rule.key, settingFilter(rule, change));
+
   const changeSort = (contentType: ContentType, sort: Sort) =>
-    show((base) => ({ sort: { ...base.sort, [contentType]: sort } }));
+    address.change(rewriting((base) => ({ sort: { ...base.sort, [contentType]: sort } })));
 
   /** Removes every filter applying to one content type: its own and those shared with the other.
    *  The other content type's own filters and every sort stay. */
-  const clearFilters = (contentType: ContentType) =>
-    show((base) => {
-      const other: ContentType = contentType === 'movie' ? 'series' : 'movie';
-      const otherOwn = base.filters[other].filter(
-        ({ ruleKey }) => !isShared(latest.current.rules, ruleKey)
-      );
-      return { filters: { [contentType]: [], [other]: otherOwn } as MediaChoice['filters'] };
-    });
+  const clearFilters = (contentType: ContentType) => {
+    const applying = rules.filter((r) => r.contentTypes.includes(contentType)).map((r) => r.key);
+    address.change(
+      rewriting((base) => {
+        const other: ContentType = contentType === 'movie' ? 'series' : 'movie';
+        const otherOwn = base.filters[other].filter(
+          ({ ruleKey }) => !isShared(latestRules.current, ruleKey)
+        );
+        return { filters: { [contentType]: [], [other]: otherOwn } as MediaChoice['filters'] };
+      }),
+      applying
+    );
+  };
 
   return {
     tab: choice.tab,
-    showTab: (tab: ContentType) => show(() => ({ tab })),
+    showTab: (tab: ContentType) => address.change(rewriting(() => ({ tab }))),
     filtersOf: (contentType: ContentType) => choice.filters[contentType],
+    /** Each content type's filters as the newest address asked for holds them. */
+    askedFiltersOf: (contentType: ContentType) => asked.filters[contentType],
     sortOf: (contentType: ContentType) => choice.sort[contentType],
     changeFilter,
+    typeFilter,
     changeSort,
     clearFilters,
     /** Whether the served rules have loaded, so the URL's filters can be read. */

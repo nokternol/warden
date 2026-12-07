@@ -7,32 +7,41 @@ holds that choice; the server holds what can be chosen. The page holds neither.
 
 The Media URL is the only holder of the tab, and of each content type's filters and sort.
 [`readMediaUrl`](ref:path:src/lib/mediaUrl.ts) reads it and
-[`mediaUrlFor`](ref:path:src/lib/mediaUrl.ts) writes it; nothing else reads or writes its parameters.
+[`mediaUrlFor`](ref:path:src/lib/mediaUrl.ts) and `mediaUrlOver` write it; nothing else reads or writes its
+parameters.
 A link, Back, a bookmark and the page's own controls all reach the page the same way, so a link
 followed while the page is open shows what it names.
 
 The Media view, [`useMediaView`](ref:path:src/hooks/useMediaView.ts), reads the URL and the served
 rules on every render and keeps no copy of either. It gives each content type's filters
-(`filtersOf`) and sort (`sortOf`) as the contract's `Filter` and sort values, and each control change
-(`changeFilter`, `changeSort`, `clearFilters`) is one write of the whole URL. A filter whose rule
-covers both content types changes on both. A router can report a write late, so each write is built
-on the newest URL the view has asked for: it keeps the one write it has asked for and not yet seen
-land, and drops it once the router reports it. That is a queue of one write, not a copy of the choice;
-a change made before an earlier write lands keeps that write. Until the served rules have loaded the view is not
-`ready`: the URL's filters cannot be read yet, so the page browses nothing and shows its results as
+(`filtersOf`) and sort (`sortOf`) as the contract's `Filter` and sort values. Each control change
+(`changeFilter`, `typeFilter`, `changeSort`, `clearFilters`) is a change to the address bar. A filter
+whose rule covers both content types changes on both. Until the served rules have loaded the view is
+not `ready`: the URL's filters cannot be read yet, so the page browses nothing and shows its results as
 loading.
 
 The view also gives the tab (`tab`, `showTab`), so a tab named in a link shows, also when the URL
 changes while the page is open.
 
-## Typed inputs hold a draft
+## The address bar orders every change
 
-What the owner types into the title box is a draft, held by the filter bar
-([`MediaFilterBar`](ref:path:src/components/MediaFilterBar/index.tsx)), one per rule key and shared by
-the desktop and mobile inputs. It is written to the URL once typing pauses, so the URL, the results and
-Save never see a half-typed title, and are always the same list. The draft is forgotten once the view
-shows what it wrote. Short-lived UI state (a menu open, the selected card, card density) stays in the
-component that shows it.
+The page talks to the URL through the address bar, [`useAddressBar`](ref:path:src/hooks/useAddressBar.ts).
+The router's address is the only truth; the address bar holds only what the page has asked of it and
+not yet seen: its writes on their way, and the changes waiting for a typing pause, one per key.
+The page's changes, a pause ending, the router showing an address and the router dropping a write are
+all events, decided in one place (`nextAddressBar`); timers and the router only raise them, so a pause
+that ends after a later change replaced or cancelled its wait changes nothing. Every
+change goes through it in order and is applied to the newest address asked for when it is written, so
+a change made before an earlier write lands keeps that write. A change that touches a waiting change's
+key cancels it, so Clear all removes a title still waiting for the pause. A write leaves once the
+router shows it, or once the router answers that a later navigation overtook it. An address the
+address bar did not write (Back, a link) replaces everything it holds, writes on their way and waiting
+changes alike, so the next change is built on that address and a waiting title is not written over it.
+
+Results, Save and the filter count read the address as shown (`filtersOf`); typed inputs show the newest
+address asked for (`askedFiltersOf`), so the URL, the results and Save never see a half-typed title,
+and what is typed stays in its box while the URL catches up. Short-lived UI state (a menu open, the
+selected card, card density) stays in the component that shows it.
 
 ## The server holds what can be chosen
 
@@ -75,5 +84,8 @@ cannot rename an existing parameter without failing the build.
 Reading drops, where the parameter enters, one that names no offered rule for its content type and a
 value its rule cannot take: each value is parsed with a schema for its rule's data type (a number or
 range bound is non-empty numeric text, a yes/no is `true` or `false`, ids hold at least one positive
-whole number, an instance is a positive whole number). A saved query opens in Media only when every filter has an offered rule
+whole number, an instance is a positive whole number). Writing keeps what reading cannot take:
+the view's changes write through [`mediaUrlOver`](ref:path:src/lib/mediaUrl.ts), which keeps every
+parameter the offered rules do not read as written, so a tab or sort change made before the rules load
+keeps the filters. A saved query opens in Media only when every filter has an offered rule
 for its content type ([`canOpenInMedia`](ref:path:src/lib/mediaUrl.ts)), the same test reading uses.
