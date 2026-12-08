@@ -229,3 +229,173 @@ summary does its own match. Tests expected to change: `MediaFilterBar.test.tsx`,
 
 ### Open questions
 None.
+
+## Round 2 · Over-engineering review
+
+| ID | Severity | Root | Finding | Value it delivers | Simpler way to the same value |
+|---|---|---|---|---|---|
+| O1 | minor | R2 | S2-D2 files a not-offered id under its instance's name only when that instance is active. That needs `choiceOptions` to read the media sources, so the function takes a third input and has a second path: named group, or no group. The spec also says it "owns no data", which that input contradicts. | The owner sees a stale tag under its instance, as it was before it went stale. | Keep the held `providerId` on the entry and let the control group by it, with the name taken from the options already passed in or shown as "Instance N". Or leave every not-offered entry in a single trailing "Not offered" group, which needs no sources lookup. Clearing and display (U4) are unchanged. |
+| O2 | minor | R2 | The matcher lives in a new `src/lib/choiceOptions.ts`, while its siblings `optionKey`, `selectedKeys` and `storedSelection` stay in `src/components/MediaFilterBar/instanceSelection.ts`. All four work on the same entries, but the matching and the storing sit in two files, and `selectedKeys` is now "derived from entries" in a file that does not own them. Belief 8 asks for one way of working. | One matcher, with no control doing its own matching. | Put `choiceOptions` in `instanceSelection.ts`, or move `selectedKeys` and `storedSelection` next to it. Then there is one module for "a held value against options". `filterSummary` imports it from there. |
+| O3 | nit | R2 | `chosen` and `offered` are both on every entry. `chosen` is true for every not-offered entry and for each offered entry that is held, so the pair is partly redundant. | It lets controls and `selectedKeys` read entries without re-matching. | Fine as it is. A single `state: 'offered' \| 'chosen' \| 'notOffered'` field would be one flag fewer, but only if the multi-select needs no other combination. |
+
+The narrowing in S2-D4, and the two tests kept from round 1 (proof H1), are the minimum that belief 7 requires. They are not excess. The doc updates match the design.
+
+Fractures noticed: none that I checked beyond the above.
+
+## Round 2 · Hazard review
+
+| ID | Severity | Root | In scope | Load-bearing | Finding | Evidence | What the plan should do |
+|---|---|---|---|---|---|---|---|
+| H1 | blocker | R2 (S2-D4, S2-4) | yes | yes | S2-D4 doesn't say how a not-offered id with no instance counts. A held unqualified id gets an entry with no `providerId` (S2-D2). This is the normal case: a single-instance deployment always stores `{ids}` unqualified. Suppose tag 5 was deleted, and the owner ticks 1:7 in a one-instance control. The chosen entries' provider set is `{undefined, 1}`, so read literally, S2-D4's new clause ("unqualified storage of ids from more than one instance where any is not offered") narrows to instance 1 and drops 5. That breaks S2-4 in the commonest deployment. Today's `storedSelection` would keep `{ids:[5,7]}`, because `unfaithful` is false. Second case, grouped with a held unqualified `{ids:[5,7]}`, 7 live in instances 1 and 2, and 5 nowhere: the owner unticks 2:7. Chosen = `[1:7, ?:5]`, which spans, and `unfaithful` is true. `changed` = 2:7, so the narrowing keeps only provider 2, finds nothing, `ids=[]`, and `onChange(undefined)` removes the whole filter (belief 5: "It must never lose these"). Keeping an already-unqualified id unqualified never widens past what the owner chose, so narrowing it is not needed for D4. Both storage tests the spec names are qualified cases, so this would pass silently. | `instanceSelection.ts:35-47` (`providers` set counts `undefined`; narrowing `filter(o => o.providerId === changed.providerId)` drops instance-less entries); `index.tsx:396` (`ids.length === 0` → `onChange(undefined)`); `provider-roles-and-identity.md:362-363` (single-instance stores unqualified); S2-D2 | State that an instance-less not-offered id belongs to no instance. It neither makes a selection span nor counts toward `unfaithful`. When a selection narrows, it is kept (qualified to the narrowed instance) instead of dropped. Add `storedSelection` tests for (a) a single instance with an unqualified not-offered id plus a tick: kept; (b) grouped, unticking one instance's copy of a shared id while an instance-less not-offered id is held: the filter survives. |
+| H2 | major | R2 (S2-D4, S2-5, D4) | yes | yes | Every widening path ends at the component's ungrouped branch, which strips `providerId`: `grouped && providerId !== undefined ? {providerId, ids} : {ids}`. S2-D4 says "grouped and ungrouped mode alike" but only about `storedSelection`, and the Key-files row doesn't say whether the strip stays. Two readings conflict. (a) S2-5 says a deleted-instance value plus a tick "is never stored unqualified". But after narrowing, the documented single-instance convention stores `{ids:[7]}` unqualified, so the builder must either break that convention or fail S2-5's wording. (b) This change creates a widening that doesn't exist today: held `{providerId:1, ids:[5]}` with 1:5 deleted, one active instance, a second instance inactive. The owner ticks 1:7, `storedSelection` gives `providerId:1`, and the strip stores `{ids:[5,7]}`. Id 5, which the owner qualified to instance 1, now matches the inactive instance's tag 5 once it is reactivated, or any instance added later. Today 5 is invisible and would be dropped, not widened. Design D4 forbids this: "never so that a held id could match another instance's id". `hasMultipleInstances` counts only active instances, so an inactive or deleted instance always puts the control in ungrouped mode. | `index.tsx:381,397`; `index.tsx:199-205`; `contract/media.ts:164-165` (`instances`: active only); `provider-roles-and-identity.md:336-338,362-363`; design D4 | Add one rule for the id control. When the held value names a `providerId`, or a chosen not-offered entry does, store the `providerId` `storedSelection` returns even in ungrouped mode. Otherwise keep the single-instance convention. Reword S2-5(a) to say what must never happen: the not-offered id is never stored unqualified alongside another instance's id (no `{ids:[5,7]}`). Add the test: one active instance, a held qualified value with a deleted id, a tick, and the result keeps `providerId`. |
+| H3 | major | R2 (S2-D2, S2-D1) | yes | yes | S2-D2 needs the media sources to give a not-offered entry its instance's `providerName`, but S2-D1's signature is `choiceOptions(rule, value)`, which has no sources. The option list alone can't supply the name when the active instance has no options left (`instanceListOptions` gives `[]`). The summary (`QueryRow`) has no sources at all. The builder has to guess: add a third parameter, read names off sibling options, or attach them in the filter bar. That puts a second matching or labelling step outside the "one function". | S2-D1 vs S2-D2; `contract/media.ts:160-166` (names live only on the sources); `QueryRow/index.tsx:29-31` | Fix the signature. Either `choiceOptions(rule, value, instances?)` with the active instances `{id, name}`, or entries carry only `providerId` and the filter bar maps it to a group. Say which, and that the summary passes nothing. |
+| H4 | major (`design`) | R2 (D1, naming, belief 8) | yes | no | Naming. **"offered" / "not offered"** already has a different meaning. The GLOSSARY defines *offered* as "not deferred by the scope declaration" (`isOfferedRule`, etc.), and the code says "offered rule" in that sense throughout (`mediaUrl.ts`). The spec adds `offered: boolean` on an entry and a GLOSSARY entry "not offered" meaning "absent from its rule's options". That is one word for two ideas, and belief 8 calls that a defect. It is design-level because the 2026-12-08 amendment chose "not offered". **`choiceOptions`**: "the entries a rule's control lists for the owner's choice: its options, then each chosen value not among them". It owns no data. It is read by `MultiSelectFilter`, `OptionFilter`, the option-list chip, `summarizeFilters` and `selectedKeys`/`storedSelection`. It returns things design K1 says are not options, so "options" then names two sets. Minor on its own. **`chosen`** is consistent with the GLOSSARY's "a chosen value". No code hits for `choiceOptions`. | `GLOSSARY.md:35,126` ("offered / deferred"); `src/lib/mediaUrl.ts:19,61,97,103,169`; design K1, Amendments | Raise with the design. Use a term free of the scope meaning, e.g. `listed: boolean` and "unlisted" (a held value its rule no longer lists). Name the function for its result, e.g. `choiceEntries`, or keep `choiceOptions` but define its result as "the choice's entries". Add the GLOSSARY row with a pointer that distinguishes it from offered/deferred. |
+| H5 | minor | R2 (S2-3) | yes | no | S2-3 says the summary "names every chosen value". An unqualified held id that is live in two instances gives two chosen entries, so the summary reads "4K, 4K", or two different labels for one held id. Today `namesOf` gives one name per id (first match). The output changes silently. | `filterSummary.ts:35-40`; S2-D1 (an unqualified value matches every instance's option) | Say what the summary shows: one name per held value, or each instance's label. Add a summary test for an unqualified id live in two instances. |
+| H6 | nit | R2 | yes | no | The not-offered entries' keys come from `optionKey`, which for an instance-less entry is `"undefined:5"`. That works, but it is an accidental format. | `instanceSelection.ts:9-11` | Give an instance-less key a deliberate form, or note that it is internal. |
+
+No target questions. H1 and H2 are settled by belief 5 and design D4 as written.
+
+Out of scope: an unqualified value saved in single-instance mode, which today's convention produces for every edit, matches a reactivated or newly added instance's coincident ids. This already happens before this change (`provider-roles-and-identity.md:336-338`). This change should only avoid extending it to values that were qualified (H2).
+
+Fractures noticed:
+- `GLOSSARY.md:35` / `contract/scope.ts`: "offered" means not deferred, and the spec reuses it for "listed among a rule's options" (H4).
+- `src/lib/utils/filterSummary.ts:57-59` and `src/components/MediaFilterBar/index.tsx:255-259` each match an option-list value with `String(value)` against `options`. This spec removes both by moving them into one function.
+- `src/components/MediaFilterBar/index.tsx:397`: the component, not `storedSelection`, decides whether a value is qualified. So the storage rule has two homes, and `instanceSelection.ts`'s doc comment ("One instance qualifies the ids") is overridden downstream.
+
+## Round 2 · Proof
+
+Harness (throwaway `src/components/MediaFilterBar/__tests__/zz-proof.test.ts`, deleted) on today's `storedSelection`, with an instance-less entry keyed `undefined:5`:
+- **H1** holds. (a) one instance, instance-less 5 held, tick 1:7 → `{"ids":[7,5]}`: today keeps it, so only Draft 2's wording ("spans … where any is not offered") would drop it. (b) grouped, 7 live in 1 and 2, instance-less 5 held, untick 2:7 → `{"ids":[]}`: the control then calls `onChange(undefined)` (`index.tsx:396`) and the whole filter is lost.
+- **H2** holds. Held `{providerId:1, ids:[5]}` with 1:5 not offered, tick 1:7 → `{"ids":[7,5],"providerId":1}`; the ungrouped branch (`index.tsx:397`) stores `{ids:[7,5]}`, dropping the qualification.
+- **H3** holds by reading: S2-D1's signature has no instances; names live only on the media sources (`contract/media.ts:160-166`).
+- **H4** holds: `GLOSSARY.md:35` defines *offered* as not deferred by the scope declaration.
+- **H5** holds by reading: an unqualified id matches every instance's option.
+- **O1** (round 2) and **H3** pull the same way: entries carry `providerId` only; the filter bar names the group from the media sources it already holds.
+- **O2** (round 2) holds: matching and storing of held values against options belong in one module.
+
+## Draft 3
+
+### Responses to round 2
+| Finding | What the redraft did | Rests on |
+|---|---|---|
+| H1 | An instance-less unlisted id belongs to no instance: it never makes a selection span and never counts toward the faithfulness check; when a selection narrows, it is kept, qualified to the narrowed instance. Two tests named. | Proof H1 (a, b) |
+| H2 | Whether a value is qualified is decided in one place, `storedSelection`, which returns the stored value; the control's ungrouped strip goes. A value that named an instance, or a chosen unlisted entry that does, stays qualified in ungrouped mode; otherwise the single-instance convention (unqualified) holds. S2-5 reworded. Test named. | Proof H2 |
+| H3 | Entries carry `providerId` only; the filter bar names a group from the media sources it already holds; the summary needs no names. | Proof H3; round 2 O1 |
+| H4 | Design amended: "unlisted", field `listed`; function `choiceList(rule, value)`, returning the choice's items. | Proof H4; design amendment |
+| H5 | The summary shows one name per chosen value; an unqualified id listed in several instances under different labels shows its distinct labels joined by " / ". Test named. | Proof H5 |
+| H6 | An instance-less item's key is `*:<id>`, stated. | — |
+| O1 | Done with H3. | — |
+| O2 | `choiceList`, `optionKey`, `selectedKeys` and `storedSelection` live in one module, `src/lib/choiceList.ts`; `instanceSelection.ts` is removed. | Proof O2 |
+| O3 | Kept: `chosen` and `listed` answer two questions every control asks. | nit |
+
+### Target
+- `docs/north-star/purpose.md`, belief 5: "Warden owns only what the owner makes in it: connections,
+  conditions, automations and the history of what Warden did. It must never lose these."
+- Belief 8: "Each idea has one name and one way of working … Two ways of answering one question is a
+  defect, however well each works."
+- Belief 7: "Destructive actions are the owner's choice, and accountable." A filter widened to an
+  instance the owner did not choose makes an action act on titles they never chose.
+
+### Problem statement
+A chosen value has no display of its own; it is shown only by matching a currently listed option
+(root R2). When a service deletes a tag or profile, or no title holds a genre any more, the filter
+still has and applies the value, but the control does not show it: an id vanishes from the
+multi-select, a string can't be unticked on its own, an option-list chip has no label, and a summary
+falls back to "N selected". The owner can neither see nor clear part of a condition they made.
+Fixed when every pickable control and every summary shows each chosen value, listed or not, and the
+owner can clear it there.
+
+### Design
+`docs/in_progress/mvp/c22-filter-options.md` (with its amendments), home H3 and decision D4.
+
+### Decisions
+- **S2-D1 One module.** `src/lib/choiceList.ts` (new) holds how a chosen value meets a rule's options;
+  it owns no data. `choiceList(rule, value)`: "the items a rule shows for the owner's choice: its
+  options, then each chosen value its options do not list". Each item is a descriptor option plus
+  `chosen: boolean` and `listed: boolean`. It is the one place a chosen value is matched to an option:
+  by `value` with `===`, and for an instance-minted id by the value's `providerId` when it names one.
+  `listed` is false only when the rule has an option list that lacks the value; with no rule or no
+  option list, chosen values come back chosen and listed, unmarked, as today. The module also holds
+  `optionKey` (an instance-less item's key is `*:<id>`), `selectedKeys` (derived from the chosen
+  items) and `storedSelection`. `src/components/MediaFilterBar/instanceSelection.ts` is removed.
+- **S2-D2 Unlisted items.** Label: the value itself for strings, the id for ids and numbers. An id item
+  carries the chosen value's `providerId` when it names one. The filter bar groups it under that
+  instance's name from the media sources when the instance is active; otherwise it has no group.
+  Controls mark it as unlisted; the wording is settled in the UI pass and claims no cause.
+- **S2-D3 Readers.** `MultiSelectFilter` (instance-ids and csv-strings), `OptionFilter` (string and
+  number with options), the option-list chip label and `summarizeFilters` read `choiceList`.
+  Multi-value chips keep their count. The summary shows one name per chosen value; an unqualified id
+  listed in several instances shows its distinct labels joined by " / ".
+- **S2-D4 Storing.** `storedSelection(items, previous, next, grouped)` returns the value to store, or
+  undefined when nothing is chosen; it is the one place that decides qualification, and the control's
+  `grouped && providerId !== undefined ? … : { ids }` goes. Rules, per design D4:
+  - An unlisted id qualified to an instance counts as that instance's option. An instance-less unlisted
+    id belongs to no instance: it never makes a selection span instances and never counts toward the
+    faithfulness check.
+  - A selection that spans instances and cannot be stored faithfully narrows to the instance of the
+    value just changed. Instance-less unlisted ids are kept through a narrowing, qualified to that
+    instance.
+  - The stored value names the instance when the chosen items share one and either the control is
+    grouped, or the value being edited named an instance, or a chosen unlisted item does. Otherwise
+    (one instance, nothing qualified) it is stored unqualified, as today.
+
+### Key files
+| File | Role |
+|---|---|
+| `src/lib/choiceList.ts` | new: `choiceList`, `optionKey`, `selectedKeys`, `storedSelection` (pattern: `src/lib/multiValueFilter.ts`) |
+| `src/components/MediaFilterBar/instanceSelection.ts` | removed (moved into `choiceList.ts`) |
+| `src/components/MediaFilterBar/index.tsx` | modified: controls and the option-list chip read `choiceList`; the id control stores what `storedSelection` returns; groups unlisted id items by the media sources |
+| `src/components/filters/MultiSelectFilter/index.tsx` | modified: renders an unlisted item, marked |
+| `src/components/filters/OptionFilter/index.tsx` | modified: renders an unlisted item, marked |
+| `src/lib/utils/filterSummary.ts` | modified: labels through `choiceList` |
+
+### Deliverables
+- **S2-1 (H3; U4)** A tag or profile deleted in its service, still chosen in a filter, shows in the
+  filter's control marked as unlisted, under its instance when that instance is active, and unticking
+  it removes it from the filter.
+- **S2-2 (H3; U4)** The same holds for a string no title holds any more and for a number option no
+  longer listed; an option-list chip with such a value still shows, and clearing it removes the filter.
+- **S2-3 (H3; U2)** A saved query's summary names every chosen value once, marking any unlisted,
+  instead of falling back to a count; while the rules are loading, no value is marked.
+- **S2-4 (H3, D4; U4)** Choosing or unchoosing another value keeps an unlisted value chosen, except
+  where keeping it would let it match another instance's id; then the filter keeps only the instance
+  just changed. No edit that leaves a value chosen removes the whole filter.
+- **S2-5 (D4; U4)** A filter never ends up matching an id in an instance the owner did not choose: an
+  unlisted id qualified to one instance is never stored unqualified, nor alongside another instance's
+  ids.
+
+### Expected end state
+One module matches chosen values to options, decides a control's items and decides how a choice is
+stored; no control, chip or summary does its own match, and no control decides qualification.
+Tests expected to change: `MediaFilterBar.test.tsx`, `instanceSelection.test.ts` (moved to
+`choiceList.test.ts`), `filterSummary.test.ts` cases that assert a count fallback for unknown ids.
+
+### Tests to keep
+`storedSelection` cases from the proofs:
+- an unlisted id qualified to a deleted instance plus a tick in the remaining instance (round 1 H1);
+- an unlisted id colliding with a live id in another instance (round 1 H1);
+- one instance, an instance-less unlisted id plus a tick: kept (round 2 H1a);
+- grouped, unticking one instance's copy of a shared id while an instance-less unlisted id is chosen:
+  the filter survives (round 2 H1b);
+- ungrouped, a value qualified to an instance with an unlisted id plus a tick: stays qualified
+  (round 2 H2).
+And a summary case: an unqualified id listed in two instances names it once (round 2 H5).
+
+### Docs and conventions
+- `docs/architecture/media-page.md`: a control lists its options and every chosen value, marking the
+  unlisted.
+- `docs/architecture/provider-roles-and-identity.md`: how an unlisted chosen value is shown and
+  stored, that it never widens to another instance, and that `storedSelection` alone decides
+  qualification.
+- `GLOSSARY.md`: "unlisted" (a chosen value its rule's options do not list), with a pointer
+  distinguishing it from offered/deferred.
+
+### Out of scope
+- Final wording and look of an unlisted item: the UI pass.
+- Warning that a query holds an unlisted value (query health): not asked for.
+- A string value containing a comma splitting in two: pre-existing.
+- An unqualified value saved in single-instance mode matching a later instance's ids: pre-existing
+  (`provider-roles-and-identity.md`); this change only stops extending it to qualified values.
+
+### Open questions
+None.

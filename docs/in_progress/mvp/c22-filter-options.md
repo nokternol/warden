@@ -16,13 +16,13 @@ contradicts it comes back here. Delete this file when C22 ships.
 - **U1** Each served rule carries its options; with two instances of a content type, each option names
   its instance.
 - **U2** A saved query's summary labels its values from its own content type's options.
-- **U3** A rule with no values in the library is still offered; its control says there are none.
+- **U3** A rule with no values in the library is still listed in the filter picker; its control says there are none.
 - **U4** A selected value no longer among the options still shows and can be cleared.
 - **U5** The year control's bounds come from the year rule, spanning the years the library holds across
   its content types; the filter bar finds no rule by key.
 
 Roots (on #274): **R1** a served rule does not carry what its control needs; **R2** a chosen value is
-shown only by matching a currently offered option.
+shown only by matching a currently listed option.
 
 ## Model
 What Warden must know:
@@ -31,27 +31,27 @@ What Warden must know:
 - **K2 A rule's held range:** for a range rule that reads one number per title, the span of that
   number over the copy's titles of the rule's content types, or none when no title holds one.
   ("Bounds" already means the owner's chosen ends of a range.)
-- **K3 The owner's choice:** the values a filter holds. Owned by the address bar on the Media page
+- **K3 The owner's choice:** the values chosen in a filter. Owned by the address bar on the Media page
   (C14) and by the saved query elsewhere. Unchanged here.
 
 What Warden must decide:
 - **D1 What a control shows:** the rule's options, plus every chosen value that is not among them,
-  marked as not offered. Shared by every pickable control and every summary. "Not offered" claims
+  marked as unlisted. Shared by every pickable control and every summary. "Unlisted" claims
   no cause: the value may be deleted, its instance inactive, or a fixed value retired.
 - **D2 Where a rule is placed:** by its group; a rule with no group sits in the bar's top row.
 - **D3 How an option is identified:** by value, and by instance for an instance-minted id
   (`optionKey`, unchanged).
-- **D4 How a choice is stored:** never so that a held id could match another instance's id. A
-  selection that cannot be stored faithfully, a not-offered id included, narrows to the instance of
+- **D4 How a choice is stored:** never so that a chosen id could match another instance's id. A
+  selection that cannot be stored faithfully, an unlisted id included, narrows to the instance of
   the value just changed (the existing narrowing rule), dropping the rest.
 
 Events:
 - The copy reloads (scheduled refresh, provider saved or removed, a run): options and held ranges change.
   One rules answer reads one copy, so the rules, their options and held ranges always agree with each other.
   When the page asks for the rules again is unchanged by this slice.
-- A service deletes a tag or profile: after the next refresh its option is gone; a filter holding it
-  shows it as not offered (D1) until the owner clears it.
-- The owner selects or deselects: written to the choice's owner (K3). A chosen value not offered is
+- A service deletes a tag or profile: after the next refresh its option is gone; a filter that has chosen it
+  shows it as unlisted (D1) until the owner clears it.
+- The owner selects or deselects: written to the choice's owner (K3). An unlisted chosen value is
   kept unless the owner deselects it.
 - Two instances mint the same id: options stay apart by instance (D3).
 - The rules answer fails: the page reports the rules failure, as today; there is no separate
@@ -71,7 +71,7 @@ Events:
   filtering and the held range read one value. The rules procedure gives its descriptor
   `heldRange: { min, max } | null`. Year declares it, and its `>= 1888` guard moves into it.
 - **H3 (D1; U2, U4; R2)** One pure client function gives a control's entries from a rule and a chosen
-  value: the options, then each chosen value not among them, marked as not offered (D1).
+  value: the options, then each chosen value not among them, marked as unlisted (D1).
   The id control stores through D4.
   Every pickable control (multi-select, option list) and the filter summary read it.
 - **H4 (D2; U5; R1)** The filter bar places a rule by its group alone; no-group rules render with the
@@ -116,11 +116,17 @@ later step in `docs/intent/provider-owned-fields.md`.
 ## Amendments
 - 2026-12-08, from the spec reviews, agreed by the owner: names `numberOf`, `heldRange`, `readOptions`
   ("source" is reserved for the media-source role, "bounds" for the owner's chosen ends, `valueOf`
-  is inherited by every object); "not offered" in place of "no longer in the library"; D4; every
+  is inherited by every object); "unlisted" in place of "no longer in the library" ("offered" already means not deferred by the scope declaration); "chosen", never "held", for the owner's side ("held" is the library's, as in `heldRange`); D4; every
   range uses one control per layout.
 
+## Accepted cost
+Every rules answer carries every rule's full option list, so pages that only summarise filters (the
+queries and automations lists) download more than they show, likely tens of KB per visit. Accepted by
+the owner 2026-12-08: one answer and one way of working outweigh it; a second, lazy way to fetch long
+lists would reopen R1.
+
 ## Open questions
-None about intent. The wording for a value not offered is settled in the UI pass.
+None about intent. The wording for an unlisted value is settled in the UI pass.
 
 ## Out of scope
 - Rules declared by providers rather than one server list (`docs/intent/provider-owned-fields.md`).
