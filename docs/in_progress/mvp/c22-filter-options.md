@@ -77,7 +77,8 @@ Events:
 - **H4 (D2; U5; R1)** The filter bar places a rule by its group alone; no-group rules render with the
   same data-type controls as grouped rules, on desktop and mobile. Every range renders
   `NumberRangeFilter` on desktop and `MobileRangeInputs` (renamed from `MobileYearInputs`) on mobile,
-  with the held range from the descriptor; none shows "Min"/"Max". (Owner, 2026-12-08: the touch-
+  with the held range from the descriptor as placeholder; a range with no held range shows
+  "Min"/"Max". (Owner, 2026-12-08: the touch-
   friendly From/To inputs year has on mobile become the one mobile range control.) A no-group string rule keeps the search-box look.
 - **H5 (U2; R1)** The filter summary finds a rule by key and content type, and labels values through H3.
 
@@ -123,6 +124,10 @@ later step in `docs/intent/provider-owned-fields.md`.
   #286 (C23). A stored choice naming at most one instance drops choices across instances; the owner
   decided each chosen id remembers its instance, the final shape. H3 is built there on that shape and
   D4 is replaced by it. This slice builds R1 (U1, U2, U3, U5; H1, H2, H4, H5).
+
+- 2026-12-08, scope cut agreed by the owner: a picked range returns to the filter picker as today
+  (on a committed clear), with no new mobile lifecycle; id options keep grouping by the active
+  instances until #286, where grouping moves to the options once storage no longer depends on it.
 
 ## Accepted cost
 Every rules answer carries every rule's full option list, so pages that only summarise filters (the
