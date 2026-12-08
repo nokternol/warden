@@ -1235,3 +1235,19 @@ homes H1, H2, H4, H5.
 
 ### Open questions
 None.
+
+## Closure check
+
+Fresh reviewer (Opus), against Draft 6, the problem statement and the north star:
+1. **Closes the problem statement:** holds. Every named symptom maps to a decision or deliverable that removes it; the only thing left is id grouping reading the active instances, the named #286 exception.
+2. **Reverses nothing the problem relies on:** holds. Chip removal through `handleRuleChange` merges two clearing paths; grouping on `sources` keeps the storage #286 depends on; the certification guard survives through `describeRule`.
+3. **Moves toward the target:** holds (beliefs 8, 9; belief 6 for the empty state). Nit: the held range carries no freshness of its own, out of scope and unchanged from today.
+Trace holds: S1-1–S1-8 serve H1, H2, H4, H5 and U1, U2, U3, U5; H3, U4, D4 moved to #286.
+
+Closed.
+
+## Outcome
+
+Converged. Four rounds, a scope change, then one round and the closure check. **Draft 6 is the spec.**
+Nits left standing: the held range's freshness (out of scope); the comma-in-a-value CSV split
+(pre-existing, a PR note).
