@@ -2,11 +2,15 @@
 
 ## How every change is made
 
+The current goal is the MVP: its definition of done, scope and slice protocol are in `docs/in_progress/mvp/plan.md`, and its work is the `MVP` milestone on GitHub.
+
+0. Pick up the next task (`next-task`): match the open issues to the goal's definition of done, distil the chosen issue into verified observations, and agree the outcome with the owner.
 1. Diagnose every proposed change first (`design-diagnosis`). An over-scoped change splits here into the separate roots it hides.
-2. Write one spec per root and harden it (`spec-loop`), so its flaws show before anything is built.
-3. Plan, then build, every code change (`tdd`): discuss the shape and cycles with the owner until the road ahead is clear, then walk it cycle by cycle.
-4. Follow every UI change with `impeccable`.
-5. Review every PR (`/code-review`): did the build walk the path it planned, and did each step have enough rigour. Every finding the PR introduced, or that blocks the problem it fixes, is resolved before merge.
+2. Design the change and agree it with the owner (`code-design`): one home for every fact and decision the roots and the outcome touch.
+3. Write one spec per root on that design and harden it (`spec-loop`), so its flaws show before anything is built.
+4. Build every code change test-first from the spec (`tdd`). A flaw in the design found later goes back to step 2.
+5. Follow every UI change with `impeccable`.
+6. Review every PR (`/code-review`): did the build walk the path it planned, and did each step have enough rigour. Every finding the PR introduced, or that blocks the problem it fixes, is resolved before merge.
 
 ## Process hygiene
 

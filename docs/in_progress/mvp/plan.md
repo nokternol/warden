@@ -228,6 +228,34 @@ restate them. It adds, per slice:
   task, verified on the published image on the NAS), then closing the milestone. `docs-lifecycle`
   then folds this plan's lasting content into `docs/architecture/` and deletes it.
 
+### Picking up and closing a slice
+
+- **Workable:** open, in the `MVP` milestone, not the tracking issue #76, not labelled `blocked`
+  or `in-progress`, and not closed by an open PR.
+- **Unblock first:** each slice issue's body has a line `**Depends on:** #57 (B5), #67 (C5)` (or
+  `none`). Remove `blocked` from every issue whose listed dependencies are all closed:
+
+  ```bash
+  R=repos/nokternol/warden
+  gh api --paginate "$R/issues?milestone=1&state=open&labels=blocked&per_page=100" --jq '.[].number' | while read -r n; do
+    open=$(gh api "$R/issues/$n" --jq '.body' | grep -m1 '^\*\*Depends on:\*\*' | grep -o '#[0-9]\+' | tr -d '#' \
+      | while read -r d; do gh api "$R/issues/$d" --jq .state; done | grep -c '^open$')
+    [ "$open" -eq 0 ] && gh api -X DELETE "$R/issues/$n/labels/blocked" >/dev/null && echo "unblocked #$n"
+  done
+  ```
+
+  The loops use `while read` because the shell is zsh, which does not word-split an unquoted
+  `$var`; a `for d in $deps` loop sees one multi-line value and wrongly unblocks.
+- **Claim:** add the `in-progress` label and comment "Claimed by a session on branch
+  `mvp/<id>-<slug>`", then branch `mvp/<id>-<slug>` from an up-to-date `main`.
+- **Before the PR:** each *Deletes* item is gone (grep for it); `git diff main --stat --
+  docs/north-star` is empty; if the cycles changed the expected end state, this file is updated in
+  the branch.
+- **PR:** title `<id> · <slice title>`; body What / Why / Changes / Testing with `Closes #<n>`.
+  Tick the issue's checklist items that are now true with
+  `gh api -X PATCH $R/issues/<n> -F body=@file` (`gh pr edit` fails on this machine's `gh`).
+  Merging is the owner's sign-off; a session never merges.
+
 ## Slices
 
 ```mermaid
