@@ -1001,3 +1001,237 @@ homes H1, H2, H4, H5.
 
 ### Open questions
 None.
+
+## Round 1 (after scope change) · Over-engineering review
+
+| ID | Severity | Root | Finding | Value it delivers | Simpler way to the same value |
+|---|---|---|---|---|---|
+| O1 | minor | R1 (H1) | S1-D4 and S1-8 add per-entry schema parsing of copy-read options, dropping bad entries, so that "one bad stored entry never removes a rule". The stored lists are already normalized on write: `catalogRefreshJob.ts:246` runs `named(await provider.getProfiles())`, and `providerLists.ts:8` types them. The existing consumer, `storedChoices` (`providers.procedures.ts:47-61`), does no per-entry checks. This adds a second validation path plus a deliverable and a test for a case the refresh job already rules out. | A malformed entry can't hide a whole rule. | Keep the single verdict at `toDescriptor`'s contract parse, which is already there. Drop S1-8 and the per-entry drop, unless someone can show a stored entry that can be malformed after the refresh job normalizes it. |
+| O2 | minor | R1 (H2) | `numberOf` is added to `MediaRule` as a general range-rule hook, plus an optional `heldRange` field on the descriptor and a fracture-ledger note about 20 `inRange` copies "candidates for `numberOf`". Only year uses it, and year is the only value that needs a placeholder span (U5). It is `design` (H2). | The year placeholder and the year predicate read the same number. The 1888 guard lives in one place. | Keep it only if year stays the sole user. Year can export one named `yearOf` function used by its predicate and by the span computation, with `heldRange` served for that rule alone. The generic `MediaRule` field can wait for the second user. |
+| O3 | minor | R1 (D2/D5) | `OptionFilter` is made generic over `string \| number`, and `requestStatus` options change from strings to numbers. The spec then needs a new test for the `mediaQueryService.ts` number coercion, and the filter bar drops `Number(v)`. Three places change to remove one conversion. It is `design` (H1: "value has the type of the filter value"). | One option shape for every type, with no conversion in the filter bar. | Leave `requestStatus` and the number-rule options as strings at the control, and convert in one place (the descriptor option mapper). If the typed shape stays, accept it as a design cost. |
+| O4 | nit | R1 (S1-D7) | The `QueryRow` "couldn't load filter names" note on a rules failure is a new UI state that earlier lookup failures already covered. | Keeps today's failure report. | Could reuse the existing rules-failure row as-is. The cost is small. |
+
+Nothing rises above minor. I found no blocker against the target. Beliefs 8 and 9 are served by the one-mechanism removal of the 13 lookups. The surviving id-grouping exception (until #286) is named in the problem statement, so the builder can tell what to build.
+
+Fractures noticed:
+- `server/modules/media/media.procedures.ts:173-231` has the inline `distinct` readers and `factValues` repeating the same "distinct values from the copy" job under several names. The spec removes these.
+- `server/modules/providers/providers.procedures.ts:47-61` (`storedChoices`) reads the same stored lists as `instanceListOptions`. The spec already ledgers it.
+
+## Round 1 (after scope change) · Hazard review
+
+| ID | Severity | Root | In scope | Load-bearing | Finding | Evidence | What the plan should do |
+|---|---|---|---|---|---|---|---|
+| H1 | minor | R1 (S1-D5, S1-7, S1-3; U3, U5) | yes (the change makes it worse) | no | Draft 5 leaves two kinds of picked rule with no way back to the picker. Year was never pickable: `sectionsOf` skips rules with no group. Today a picked grouped range on mobile (size, runtime…) renders `NumberRangeFilter` inside `RuleControl` through `handleRuleChange`; its Clear returns the rule to the picker. Under S1-D5 and S1-7, every mobile range writes only through the typing path, which never returns a rule, and `MobileRangeInputs` has no Clear. The same happens to a picked rule with no options (S1-3). The chips can't do it either: their remove calls `onFilterChange` directly, not `handleRuleChange`. | `MediaFilterBar/index.tsx:464-481`, `:318-330`, ~`:833-852`, `:656`, `:673`; `NumberRangeFilter/index.tsx` `clearAndClose`; `MultiSelectFilter/index.tsx:88`; `MobileYearInputs/index.tsx` (no clear) | Either (a) a chip's remove is a committed clear (route it through `handleRuleChange`), plus a line for the empty rule; or (b) state that on mobile a picked range, and anywhere a picked empty rule, stays until the page is left. Add a test for whichever is chosen. |
+| H2 | nit | R1 (S1-D4; Tests to keep) | yes | no | The resolution the guard tests must call has no name or home; year's `numberOf` function is unnamed. | `media.rules.procedures.ts:20-34`; `ruleScope.test.ts:2,11`; `ruleRegistry.test.ts:793-798` | Name the exported pure resolution and its file, and year's function. |
+| H3 | nit | R1 (S1-D3; S1-4) | yes | no | `inRange(actual: number, …)` returns `true` for `undefined`. "(undefined never matches)" holds only if `inRange` gains a guard; otherwise a title with no year matches every year range, silently, into automations. | `ruleRegistry.ts:118-123`, `:143` | Say where the undefined check lives; add the no-year case to S1-4's test. |
+| H4 | nit | R1 (S1-D5, S1-6) | yes | no | Building the title chip through `conditionLabel` drops today's quotes: `“dune”` becomes `dune`. | `MediaFilterBar/index.tsx:259-263`, `:651-657` | `conditionLabel` quotes a free-text string rule's value. |
+| H5 | minor | R1 (S1-D1 `distinctValues`) | no (already true today) | no | A `csv-strings` option whose value contains a comma can be offered but never chosen faithfully (e.g. "Lions Gate Films, Inc."). | `src/lib/multiValueFilter.ts:15-27`; `ruleRegistry.ts:93-98` | Out of scope; record it. |
+
+Nothing rises above minor: no blocker, major, or target question.
+
+Fractures noticed
+- `src/components/MediaFilterBar/index.tsx:656,673` vs `:475-478`: two ways to clear a rule; the chip leaves a picked rule on screen, the control's own clear returns it.
+- `src/lib/multiValueFilter.ts:15` and `server/modules/media/ruleRegistry.ts:93`: two readers of one multi-value encoding.
+
+## Round 1 (after scope change) · Proof
+
+- **H1** holds by reading: chips clear through `onFilterChange` (`index.tsx:656,673`), the control's clear through `handleRuleChange` (`:475-478`).
+- **H3** holds: `inRange(actual: number, …)` (`ruleRegistry.ts:118-123`) has no undefined guard.
+- **H4** holds: today's title chip is quoted (`index.tsx:651-657`).
+- **H2**, **H5** hold by reading.
+- **O1** rests on time: stored list rows outlive the refresh code that wrote them (`providerLists.ts:16` casts unvalidated JSON), so the per-entry parse stays; it is the option schema, one validator.
+- **O2**: kept; the rules procedure reads `numberOf` generically, so a field on `MediaRule` is the one way it can, and design H2 agreed it.
+- **O3**: kept as a design cost (design H1, typed option values).
+- **O4**: nit, kept.
+
+## Converged?
+
+No in-scope blocker or major in either report. The next draft applies the in-scope minors and nits; then the closure check.
+
+## Draft 6
+
+### Responses to round 1 (after scope change)
+| Finding | What the redraft did | Rests on |
+|---|---|---|
+| H1 | (a): a chip's remove is a committed clear, so it returns a picked rule to the picker, as a control's own clear does; one clearing path. A picked rule with no value (an empty rule, or a range emptied by typing) stays shown until the page is left. Test named. | Proof H1 |
+| H2 | Resolution named `describeRule(rule, library, scope)` in `ruleRegistry.ts`; year's function `yearOf`. | Proof H2 |
+| H3 | `inRange` takes `number \| undefined` and returns false for undefined; S1-4 adds the no-year case. | Proof H3 |
+| H4 | `conditionLabel` quotes a free-text string rule's value. | Proof H4 |
+| H5 | Out of scope; noted for the PR. | Reviewer |
+| O1–O4 | Kept, per proof. | Proof |
+
+### Target
+- `docs/north-star/purpose.md`, belief 9: "Adding a service adds facts and actions, and changes nothing
+  else. It needs no new kinds of condition or automation and no special cases." Owner's reading
+  (2026-12-06, #249): a filter carries what the page needs to show it, so a new filter appears with
+  no page change.
+- Belief 8: "Each idea has one name and one way of working … Two ways of answering one question is a
+  defect, however well each works."
+- Belief 6: "A successful answer from a service is its truth, even when empty."
+
+### Problem statement
+A served rule does not carry what its control needs (root R1). Its options come from one of 13 named
+lookup procedures grouped by service, a fixed enum's options come on the descriptor instead (two
+mechanisms for one idea), and the year bounds come with every results page. So the client fetches
+13 lists, picks by service, decides by itself which rules to offer (hiding a rule with no values),
+flattens movie and series lists for summaries (a series tag can take a movie tag's label, both rules
+being keyed `tagIds`), and special-cases title and year by key. A new rule with pickable values
+needs the contract, server, client hook and filter bar changed. Fixed when the filter bar and the
+filter summary show any rule from its descriptor alone, and a new pickable rule is one registry entry.
+One exception stays until #286: whether an id control groups its options by instance still reads the
+active-instance list, because that flag also decides how a choice is stored.
+
+### Design
+`docs/in_progress/mvp/c22-filter-options.md` (with its amendments, scope changes and accepted cost),
+homes H1, H2, H4, H5.
+
+### Decisions
+- **S1-D1 Options on the rule.** `MediaRule` keeps `options` for a fixed list and gains
+  `readOptions?: OptionReader`; `lookup` goes. `OptionReader` is "how a rule reads its options from
+  the library copy, given its content types"; it owns no data. Two helpers in `ruleRegistry.ts` build
+  readers:
+  - `instanceListOptions(part)`, `part` one of `'tags' | 'qualityProfiles' | 'languageProfiles'`: each
+    active instance of the content type's owning provider type, its stored list `part`, labels kept,
+    unused entries included, `value` the id, tagged `providerId`/`providerName`.
+  - `distinctValues(pick)`: the distinct non-empty strings `pick(copy.item)` gives over copies of the
+    rule's content types, sorted; array values contribute each element. `pick` reads the same
+    normalized field the predicate tests.
+  The reading code in `media.procedures.ts` (`listOf`, `valuesOf`, `factValues`, the inline
+  `distinct` readers) is removed.
+- **S1-D2 Option shapes.** One option schema per pickable data type, each `{ value, label }` with
+  `value` of the filter value's type: `instance-ids` → `{ value: positive int, label, providerId,
+  providerName }`, all required; `number` → `{ value: number, label }`; `string` and `csv-strings` →
+  `{ value: string, label }`. `options` is required on `number`, `csv-strings` and `instance-ids`
+  descriptors, optional on `string` (absent means free text). `requestStatus`'s options become
+  numbers. `OptionFilter` becomes generic over `string | number`, so the filter bar stops converting
+  with `Number(v)`; a number rule's value is matched with `===` (saved values are already numbers:
+  `mediaQueryService.ts` coerces them on read; add a test that pins it).
+- **S1-D3 Held range.** `MediaRule` gains optional `numberOf(item): number | undefined` for `range`
+  rules. The rules procedure adds `heldRange: { min, max } | null` to a descriptor whose rule declares
+  it: the span of `numberOf` over copies of the rule's content types, null when none. `inRange` takes
+  `number | undefined` and returns false for undefined. Year declares `numberOf: yearOf`, a named
+  function in `ruleRegistry.ts`,
+  `(item) => (item.year !== undefined && item.year >= 1888 ? item.year : undefined)`, and its
+  predicate is `inRange(yearOf(item), value)` (undefined never matches):
+  a year below 1888 is a placeholder, so it neither sets the span nor matches. Other range rules
+  declare no `numberOf` and carry no `heldRange`.
+- **S1-D4 Resolution.** `describeRule(rule, library, scope)` in `ruleRegistry.ts`, pure, is "the
+  descriptor a rule is served as, given one read of the library copy, or undefined when it is not
+  served"; it owns no data. The rules procedure reads the copy once per call and maps every offered
+  rule through it, resolving `suppliedFor`, `options` (fixed, or from `readOptions`) and `heldRange`
+  from that one read. Each copy-read option is
+  parsed with its data type's option schema and dropped if it fails, so one bad stored entry never
+  removes a rule. A pickable rule with neither `options` nor `readOptions` resolves to
+  `options: undefined`; the contract schema parse in `toDescriptor(rule, resolved)` is the one verdict
+  on whether a rule is served, so such a rule (certification, which the scope declaration defers) is
+  not served.
+- **S1-D5 Placement.** The filter bar places rules by `group`. Rules without one render first: on
+  desktop in the top row, on mobile at the top of the sheet, each under its own `label`. They use the
+  same data-type control switch as grouped rules. A no-group `string` rule without options keeps the
+  search-box look. Every `range` rule renders `NumberRangeFilter` on desktop and `MobileRangeInputs`
+  on mobile; the held range is the inputs' placeholder ("Min"/"Max" when none) and never limits what
+  can be entered. On mobile a range writes through the typing path: `onType` carries a `FilterChange`
+  (a value or an updater of the newest value), so each input edits one bound. A picked rule returns to
+  the picker on a committed clear: a control's own clear, or removing its chip (both go through one
+  path, `handleRuleChange`). A typed change never returns it, and a picked rule with no value (an
+  empty rule, or a range emptied by typing) stays shown until the page is left. `MobileYearInputs`
+  is renamed `MobileRangeInputs` and takes a label and the held range; its `1888` fallback goes. An id
+  control groups by instance as today (from `sources`). The active conditions list builds every chip,
+  title's included, through `conditionLabel`, which quotes a free-text string rule's value.
+- **S1-D6 Summary.** `summarizeFilters(filters, rules, contentType)` finds a rule through `ruleFor(rules,
+  key, contentType)`, exported from `mediaUrl.ts`, and labels values from the rule's options. The
+  `lookups` parameter goes.
+- **S1-D7 Rules failure.** The Media page's "filter options" failure row goes; a rules failure is
+  already reported there. `QueryRow` shows its "couldn't load filter names" note when the rules
+  answer failed.
+
+### Key files
+| File | Role |
+|---|---|
+| `contract/media.ts` | modified: per-type option schemas, `options` on every pickable descriptor, `heldRange` on range; `lookup`, both lookup enums, the 13 lookup procedures, `yearRange`, `MediaTagSchema`, `MediaProfileSchema`, `MediaTag`, `MediaProfile` removed |
+| `contract/scope.ts` | modified: certification's deferral reason says it has no option reader |
+| `server/modules/media/ruleRegistry.ts` | modified: `OptionReader`, `instanceListOptions`, `distinctValues`; `readOptions` and `numberOf` on `MediaRule`; `describeRule`; `inRange` accepts undefined; year declares `numberOf: yearOf`; `toDescriptor` takes resolved options and held range |
+| `server/modules/media/media.rules.procedures.ts` | modified: reads the copy once and maps rules through `describeRule` |
+| `server/modules/media/media.procedures.ts` | modified: lookup handlers, `listOf`, `valuesOf`, `factValues`, `computeYearRange` removed |
+| `src/components/MediaFilterBar/index.tsx` | modified: options from the descriptor; no key lookups; `Lookups`, `bySource`, `hasChoices`, `idOptions`, `stringOptions`, the title chip special case and the `1888` fallback removed; `onType` carries a `FilterChange` |
+| `src/components/filters/MultiSelectFilter/index.tsx` | modified: renders with no options, saying there are none |
+| `src/components/filters/OptionFilter/index.tsx` | modified: generic over `string \| number`; renders with no options, saying there are none |
+| `src/components/filters/MobileRangeInputs/` | renamed from `MobileYearInputs/` (component, test, stories); label and held range |
+| `src/lib/mediaUrl.ts` | modified: exports `ruleFor` |
+| `src/lib/utils/filterSummary.ts` | modified: rule through `ruleFor`, labels from options |
+| `src/components/QueryRow/index.tsx` | modified: no lookups hook; note on rules failure |
+| `src/hooks/useMediaLookups.ts` | deleted |
+| `src/pages/media/index.page.tsx`, `src/lib/mediaPageFetcher.ts`, `src/hooks/useMediaResults.ts`, `src/components/BrowseResults/index.tsx` | modified: no `yearRange`, no lookups |
+| `src/pages/media/Media.stories.tsx`, `src/components/MediaFilterBar/MediaFilterBar.stories.tsx`, `src/components/BrowseResults/index.stories.tsx` | modified: descriptors carry options and held range; states for an empty filter and mobile ranges |
+| `tests/mocks/handlers/media.ts` | modified: rules mock carries options and held range; lookup handlers removed |
+
+### Deliverables
+- **S1-1 (H1; U1)** Every pickable filter lists the options the server sends on its rule; with two
+  Radarr or Sonarr instances, each id option names its instance.
+- **S1-2 (H1, H5; U2)** A saved series query's summary names its tags from the series instance's tags,
+  even when a movie tag has the same id.
+- **S1-3 (H1, H4; U3)** A pickable rule whose reader finds no values is still served and listed in the
+  filter picker; picked, its control shows on desktop and mobile and says there are none as of the
+  last refresh (a list never read or failed is reported by the refresh records beside the results).
+- **S1-4 (H2; U5)** The year control's placeholder spans the years the library holds across movies and
+  series; a title with no year, or a year below 1888, neither sets the span nor matches a year range.
+- **S1-5 (H1; U1)** A rule's copy-read options come only from titles of the rule's own content types.
+- **S1-6 (H4; U5)** A rule with no group, whatever its key, renders first with its data-type control on
+  desktop and mobile, and its chip comes from the same path as every other rule's; a free-text chip
+  reads quoted, as the title chip does today. Removing any chip of a picked rule returns the rule to
+  the picker.
+- **S1-7 (H4; U5)** Every range filter on mobile uses the From/To inputs, each editing one bound, with
+  the held range as placeholder when there is one.
+- **S1-8 (H1; U1)** A malformed entry in a stored list leaves its rule served with the other entries.
+
+### Expected end state
+- One option mechanism: the rule declares it, the rules procedure resolves it, the descriptor carries
+  it. No lookup procedure, lookup enum, lookups hook or `Lookups` type remains; nothing in the client
+  names a rule key.
+- Browse pages carry no `yearRange`.
+- Tests expected to change: `useMediaLookups.test.tsx` (deleted);
+  `media.lookupRoutes.integration.test.ts` (its release-group and collection cases move to rules-answer
+  tests); `rules.integration.test.ts` (pins `lookup`); lookup and `yearRange` cases in
+  `media.handler.pinning.integration.test.ts`, `media.filter.integration.test.ts`,
+  `library.copy.integration.test.ts`, `BrowseResults.test.tsx`, `useMovies.test.tsx`;
+  `MediaFilterBar.test.tsx` (hidden-when-empty case rewritten to listed-when-empty);
+  `filterSummary.test.ts`; `mediaUrl.test.ts`; `useMediaView.test.tsx`; the media page tests that mock
+  lookups; `MobileYearInputs.test.tsx` (renamed); `asyncStates.test.tsx` and `system.page.test.tsx`
+  where they mock lookups; `cypress/e2e/media-poster-abort.cy.ts` (`yearRange` stubs).
+
+### Tests to keep
+- `server/__tests__/modules/media/ruleRegistry.test.ts` (undescribable rules are exactly
+  `['certification']`) and `server/__tests__/modules/media/ruleScope.test.ts`: they guard that a
+  pickable rule with no reader is not served. They call `describeRule` over an empty library copy; never satisfy them by giving a rule an empty list.
+- New: a saved number-rule value comes back from the query service as a number.
+
+### Docs and conventions
+- `docs/architecture/media-page.md`: the filter bar renders every rule from its descriptor alone,
+  except id-option grouping (active instances, until #286); one range control per layout; the held
+  range is a placeholder, never a limit.
+- `docs/architecture/api-contract.md`: "provider lookup entries" replaced by per-type rule options.
+- `docs/architecture/media-providers.md`: the language-profiles lookup route is gone; options ride on
+  the rule.
+- `GLOSSARY.md`: the `options` entry replaces `lookup`; add `heldRange` and `readOptions`; deprecated
+  names `lookup`, `useMediaLookups`, `yearRange`, `MobileYearInputs`.
+- Fracture ledger: the 20 range rules each repeating `inRange(<expr>)` (candidates for `numberOf`);
+  `storedChoices` (`providers.procedures.ts:47-61`) as a second reader of the stored lists; grouping
+  deciding storage (to #286).
+- `docs/architecture/scope-declaration.md`: any citation of lookups.
+- Delete `docs/in_progress/mvp/c22-filter-options.md` and this spec when the slice ships;
+  `c22-spec-stale-choices.md` moves to #286 as its starting input.
+
+### Out of scope
+- Showing a chosen value its rule no longer lists, how a choice is stored, and grouping id options by
+  the options: #286 (C23).
+- A held range for range rules other than year.
+- When the page asks for the rules again after the copy reloads, and the held range carrying the
+  copy's freshness: unchanged.
+- The size of the rules answer on pages that only summarise filters: accepted by the owner.
+- Serving certification through a `distinctValues` reader: a scope decision, not this root.
+- Rules declared by providers (`docs/intent/provider-owned-fields.md`).
+- A multi-value string option containing a comma can't be chosen faithfully: pre-existing (two CSV
+  readers, `multiValueFilter.ts` and `parseCsvStrings`); a note in the PR.
+
+### Open questions
+None.
