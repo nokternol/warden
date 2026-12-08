@@ -119,6 +119,11 @@ later step in `docs/intent/provider-owned-fields.md`.
   is inherited by every object); "unlisted" in place of "no longer in the library" ("offered" already means not deferred by the scope declaration); "chosen", never "held", for the owner's side ("held" is the library's, as in `heldRange`); D4; every
   range uses one control per layout.
 
+- 2026-12-08, scope change agreed by the owner: root R2, outcome U4, home H3 and decision D4 move to
+  #286 (C23). A stored choice naming at most one instance drops choices across instances; the owner
+  decided each chosen id remembers its instance, the final shape. H3 is built there on that shape and
+  D4 is replaced by it. This slice builds R1 (U1, U2, U3, U5; H1, H2, H4, H5).
+
 ## Accepted cost
 Every rules answer carries every rule's full option list, so pages that only summarise filters (the
 queries and automations lists) download more than they show, likely tens of KB per visit. Accepted by
