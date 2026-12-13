@@ -1699,6 +1699,22 @@ describe('MediaFilterBar — renders a rule it has never seen', () => {
     expect(precedes(runtime, movies)).toBe(true);
   });
 
+  it("a free-text rule's chip reads its value quoted", () => {
+    render(
+      <MediaFilterBar
+        {...makeProps({
+          rules: ungroupedRules,
+          isActive: true,
+          filters: filtersWith({ shared: { edition: "Director's Cut" } }),
+        })}
+      />
+    );
+    const chips = within(screen.getByRole('list', { name: /active filters/i }));
+    expect(
+      chips.getByRole('button', { name: "Remove filter: “Director's Cut”" })
+    ).toBeInTheDocument();
+  });
+
   it('renders a rule with no group at the top of the mobile sheet, under its own label', () => {
     render(
       <MediaFilterBar

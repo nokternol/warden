@@ -91,8 +91,8 @@ function ChipX() {
 // ─── Rule grouping — the descriptor names its section heading ───────────────
 //
 // Each rule renders under its descriptor's `group` heading, in the order the
-// headings first appear in `rules`. Rules with no group ('title', 'year') are
-// the universal controls rendered outside every section. The active tab shows
+// headings first appear in `rules`. Rules with no group are always shown, first,
+// outside every section, each with its data-type control. The active tab shows
 // only the rules an active provider supplies for its content type.
 
 interface ScopedRule {
@@ -209,7 +209,9 @@ function conditionLabel(rule: MediaRuleDescriptor, value: FilterValue): string |
     case 'number': {
       const options: readonly { value: string | number; label: string }[] | undefined =
         rule.options;
-      return options ? (options.find((o) => o.value === value)?.label ?? null) : String(value);
+      return options
+        ? (options.find((o) => o.value === value)?.label ?? null)
+        : `“${String(value)}”`;
     }
     case 'instance-ids':
     case 'csv-strings': {
@@ -463,7 +465,6 @@ export function MediaFilterBar({
   const dataMax: number | null = availableMaxs.length > 0 ? Math.max(...availableMaxs) : null;
 
   const shownRules = rules.filter((r) => suppliedOnTab(r, activeTab));
-  const titleRule = shownRules.find((r) => r.key === 'title');
   /** Rules outside every section: always shown, first, each with its data-type control. */
   const ungroupedRules = shownRules.filter((r) => !r.group);
 
@@ -637,19 +638,10 @@ export function MediaFilterBar({
   type Condition = { key: string; label: string; onClear: () => void };
   const activeConditions: Condition[] = [];
 
-  const titleValue = titleRule && filterValueOf(filters, titleRule);
-  if (titleRule && titleValue) {
-    activeConditions.push({
-      key: 'title',
-      label: `“${String(titleValue)}”`,
-      onClear: () => onFilterChange(titleRule, undefined),
-    });
-  }
-
   const seenKeys = new Set<string>();
   for (const rule of rules) {
     if (activeTab !== undefined && !rule.contentTypes.includes(activeTab)) continue;
-    if (rule.key === 'title' || seenKeys.has(`${scopeOf(rule)}:${rule.key}`)) continue;
+    if (seenKeys.has(`${scopeOf(rule)}:${rule.key}`)) continue;
     seenKeys.add(`${scopeOf(rule)}:${rule.key}`);
     const scope = scopeOf(rule);
     const value = filterValueOf(filters, rule);
