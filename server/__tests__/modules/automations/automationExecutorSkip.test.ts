@@ -1,3 +1,4 @@
+import { DataTypes, type Filter, RuleKeys } from '@contract/schemas';
 import {
   MetadataProviderType,
   automationRunItems,
@@ -11,7 +12,6 @@ import logger from '@server/kernel/logger';
 import { AutomationExecutor, largeShare } from '@server/modules/automations/automationExecutor';
 import { AutomationRunService } from '@server/modules/automations/automationRunService';
 import { AutomationService } from '@server/modules/automations/automationService';
-import type { Filter } from '@server/modules/media/ruleRegistry';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
 import { ProviderSettingsService } from '@server/modules/providers';
 /**
@@ -114,7 +114,8 @@ describe('AutomationExecutor — invalid automations', () => {
   }
 
   const tagsOf = (providerId: number): Filter => ({
-    ruleKey: 'tagIds',
+    ruleKey: RuleKeys.tagIds,
+    dataType: DataTypes['instance-ids'],
     value: { providerId, ids: [1] },
   });
 
@@ -245,7 +246,7 @@ describe('AutomationExecutor — invalid automations', () => {
     });
   });
 
-  it('names the raw filter key when no rule is registered for it', async () => {
+  it('ends in an error a run whose saved query names a rule the app does not know', async () => {
     const own = await seedRadarr('Own Radarr');
     const automation = await seedAutomationOver(own.id, []);
     const [{ queryId }] = automation.queries ?? [];
@@ -257,8 +258,7 @@ describe('AutomationExecutor — invalid automations', () => {
     await executor.execute(automation.id);
 
     const [run] = await getDb().select().from(automationRuns);
-    expect(run.status).toBe('skipped');
-    expect(run.error).toBe('A filter names a rule that no longer exists: retiredRule');
+    expect(run.status).toBe('error');
   });
 
   describe('hardening', () => {
@@ -276,7 +276,7 @@ describe('AutomationExecutor — invalid automations', () => {
         apiKey: 'k',
       });
       const automation = await seedAutomationOver(radarr.id, [
-        { ruleKey: 'watched', value: false },
+        { ruleKey: RuleKeys.watched, dataType: DataTypes.boolean, value: false },
       ]);
 
       await executor.execute(automation.id);
@@ -288,7 +288,7 @@ describe('AutomationExecutor — invalid automations', () => {
     it('will not filter on play history when nothing connected can supply it', async () => {
       const radarr = await seedRadarr('Radarr');
       const automation = await seedAutomationOver(radarr.id, [
-        { ruleKey: 'watched', value: false },
+        { ruleKey: RuleKeys.watched, dataType: DataTypes.boolean, value: false },
       ]);
 
       await executor.execute(automation.id);
@@ -314,7 +314,7 @@ describe('AutomationExecutor — invalid automations', () => {
       const exclude = await mediaQueryService.create({
         name: 'Watched',
         contentType: 'movie',
-        filters: [{ ruleKey: 'watched', value: true }],
+        filters: [{ ruleKey: RuleKeys.watched, dataType: DataTypes.boolean, value: true }],
       });
       const automation = await automationService.create({
         name: 'Nightly',

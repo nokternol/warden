@@ -1,6 +1,12 @@
-import { type MediaChoice, mediaUrlOver, readMediaUrl, scopeOf } from '@app/lib/mediaUrl';
+import {
+  type MediaChoice,
+  mediaUrlOver,
+  readMediaUrl,
+  scopeOf,
+  withFilterParams,
+} from '@app/lib/mediaUrl';
 import type { MediaRuleDescriptor, Sort } from '@contract/media';
-import type { ContentType, Filter, FilterValue } from '@contract/schemas';
+import type { ContentType, Filter } from '@contract/schemas';
 import { useMemo, useRef } from 'react';
 import { type AddressParams, useAddressBar } from './useAddressBar';
 import { useMediaRules } from './useMediaRules';
@@ -9,16 +15,9 @@ const NO_RULES: MediaRuleDescriptor[] = [];
 
 /** A filter's new value, or how to get it from the value the address holds when it is written. */
 export type FilterChange =
-  | FilterValue
+  | Filter['value']
   | undefined
-  | ((current: FilterValue | undefined) => FilterValue | undefined);
-
-/** The filters of `filters` without `ruleKey`'s, plus `value` for it when given. */
-function withFilter(filters: Filter[], ruleKey: string, value: FilterValue | undefined) {
-  const rest = filters.filter((f) => f.ruleKey !== ruleKey);
-  // An empty text value (a cleared title search) selects nothing, so it is not a filter.
-  return value === undefined || value === '' ? rest : [...rest, { ruleKey, value }];
-}
+  | ((current: Filter['value'] | undefined) => Filter['value'] | undefined);
 
 /**
  * The Media view: the page's tab, and filters and sort per content type, as the Media URL holds them.
@@ -45,22 +44,25 @@ export function useMediaView() {
       return mediaUrlOver(params, { ...base, ...change(base) }, latestServed.current);
     };
 
-  /** Sets a filter on every content type its rule covers. */
-  const settingFilter = (rule: MediaRuleDescriptor, change: FilterChange) =>
-    rewriting((base) => {
-      const filters = { ...base.filters };
-      const current = filters[rule.contentTypes[0] as ContentType].find(
+  /** Sets a filter on every content type its rule covers: its parameters are written into the
+   *  address, and the filter is what reading the address back makes of them. */
+  const settingFilter =
+    (rule: MediaRuleDescriptor, change: FilterChange) => (params: AddressParams) => {
+      const rules = latestRules.current;
+      const current = readMediaUrl(params, rules).filters[rule.contentTypes[0] as ContentType].find(
         (f) => f.ruleKey === rule.key
       )?.value;
-      const value = typeof change === 'function' ? change(current) : change;
-      for (const contentType of rule.contentTypes) {
-        filters[contentType] = withFilter(filters[contentType], rule.key, value);
-      }
-      return { filters };
-    });
+      const written = withFilterParams(
+        params,
+        rule,
+        typeof change === 'function' ? change(current) : change,
+        rules
+      );
+      return mediaUrlOver(written, readMediaUrl(written, rules), latestServed.current);
+    };
 
   /** Changes a filter on every content type its rule covers. */
-  const changeFilter = (rule: MediaRuleDescriptor, value: FilterValue | undefined) =>
+  const changeFilter = (rule: MediaRuleDescriptor, value: Filter['value'] | undefined) =>
     address.change(settingFilter(rule, value), [typingKey(rule)]);
 
   /** Changes a filter once the owner pauses typing it. */

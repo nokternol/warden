@@ -1,10 +1,11 @@
+import { DataTypes, RuleKeys } from '@contract/schemas';
 import { buildContainer } from '@server/container';
 import { MetadataProviderType } from '@server/database/schema';
 /**
  * Media filter integration tests — Cycle 1 RED
  *
  * Verifies server-side filter predicates on /api/media/movie,
- * /api/media/series, /api/media/tags, and /api/media/quality-profiles.
+ * and /api/media/series.
  *
  * Run: vitest run --project server
  */
@@ -157,7 +158,6 @@ const mockUser = {
 let libraryCradle: import('@server/container').Cradle;
 describe('Media Filter API', () => {
   let client: ReturnType<typeof createApiClient>;
-  let unauthedClient: ReturnType<typeof createApiClient>;
 
   beforeAll(async () => {
     const mockConfig = createMockConfig({
@@ -200,14 +200,7 @@ describe('Media Filter API', () => {
     authedApp.use('/api/media', mediaRoutes);
     authedApp.use(errorHandlerMiddleware);
 
-    const unauthedApp: Express = express();
-    unauthedApp.use(express.json());
-    unauthedApp.use(requestIdMiddleware);
-    unauthedApp.use('/api/media', mediaRoutes);
-    unauthedApp.use(errorHandlerMiddleware);
-
     client = createApiClient(authedApp);
-    unauthedClient = createApiClient(unauthedApp);
   });
 
   afterAll(async () => {
@@ -228,7 +221,11 @@ describe('Media Filter API', () => {
 
   describe('GET /api/media/movie — title filter (A01)', () => {
     it('returns only movies whose title contains the search term (case-insensitive)', async () => {
-      const res = await client.get(browsePath('movie', [{ ruleKey: 'title', value: 'batman' }]));
+      const res = await client.get(
+        browsePath('movie', [
+          { ruleKey: RuleKeys.title, dataType: DataTypes.string, value: 'batman' },
+        ])
+      );
       const data = expectSuccessResponse(res);
 
       expect(data.totalCount).toBe(2);
@@ -238,13 +235,21 @@ describe('Media Filter API', () => {
     });
 
     it('is case-insensitive', async () => {
-      const res = await client.get(browsePath('movie', [{ ruleKey: 'title', value: 'BATMAN' }]));
+      const res = await client.get(
+        browsePath('movie', [
+          { ruleKey: RuleKeys.title, dataType: DataTypes.string, value: 'BATMAN' },
+        ])
+      );
       const data = expectSuccessResponse(res);
       expect(data.totalCount).toBe(2);
     });
 
     it('returns empty when no titles match', async () => {
-      const res = await client.get(browsePath('movie', [{ ruleKey: 'title', value: 'unicorn' }]));
+      const res = await client.get(
+        browsePath('movie', [
+          { ruleKey: RuleKeys.title, dataType: DataTypes.string, value: 'unicorn' },
+        ])
+      );
       const data = expectSuccessResponse(res);
       expect(data.totalCount).toBe(0);
       expect(data.items).toHaveLength(0);
@@ -261,7 +266,11 @@ describe('Media Filter API', () => {
 
   describe('GET /api/media/movie — hasFile filter (A02)', () => {
     it('returns only downloaded movies when hasFile=true', async () => {
-      const res = await client.get(browsePath('movie', [{ ruleKey: 'hasFile', value: true }]));
+      const res = await client.get(
+        browsePath('movie', [
+          { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true },
+        ])
+      );
       const data = expectSuccessResponse(res);
 
       expect(data.totalCount).toBe(3);
@@ -269,7 +278,11 @@ describe('Media Filter API', () => {
     });
 
     it('returns only missing movies when hasFile=false', async () => {
-      const res = await client.get(browsePath('movie', [{ ruleKey: 'hasFile', value: false }]));
+      const res = await client.get(
+        browsePath('movie', [
+          { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: false },
+        ])
+      );
       const data = expectSuccessResponse(res);
 
       expect(data.totalCount).toBe(1);
@@ -281,7 +294,11 @@ describe('Media Filter API', () => {
 
   describe('GET /api/media/series — monitored filter (A02)', () => {
     it('returns only monitored series when monitored=true', async () => {
-      const res = await client.get(browsePath('series', [{ ruleKey: 'monitored', value: true }]));
+      const res = await client.get(
+        browsePath('series', [
+          { ruleKey: RuleKeys.monitored, dataType: DataTypes.boolean, value: true },
+        ])
+      );
       const data = expectSuccessResponse(res);
 
       expect(data.totalCount).toBe(3);
@@ -289,7 +306,11 @@ describe('Media Filter API', () => {
     });
 
     it('returns only unmonitored series when monitored=false', async () => {
-      const res = await client.get(browsePath('series', [{ ruleKey: 'monitored', value: false }]));
+      const res = await client.get(
+        browsePath('series', [
+          { ruleKey: RuleKeys.monitored, dataType: DataTypes.boolean, value: false },
+        ])
+      );
       const data = expectSuccessResponse(res);
 
       expect(data.totalCount).toBe(1);
@@ -300,7 +321,9 @@ describe('Media Filter API', () => {
   describe('GET /api/media/series — seriesStatus filter', () => {
     it('returns only ended series when seriesStatus=ended', async () => {
       const res = await client.get(
-        browsePath('series', [{ ruleKey: 'seriesStatus', value: 'ended' }])
+        browsePath('series', [
+          { ruleKey: RuleKeys.seriesStatus, dataType: DataTypes.string, value: 'ended' },
+        ])
       );
       const data = expectSuccessResponse(res);
 
@@ -310,7 +333,9 @@ describe('Media Filter API', () => {
 
     it('returns only continuing series when seriesStatus=continuing', async () => {
       const res = await client.get(
-        browsePath('series', [{ ruleKey: 'seriesStatus', value: 'continuing' }])
+        browsePath('series', [
+          { ruleKey: RuleKeys.seriesStatus, dataType: DataTypes.string, value: 'continuing' },
+        ])
       );
       const data = expectSuccessResponse(res);
 
@@ -324,7 +349,9 @@ describe('Media Filter API', () => {
   describe('GET /api/media/movie — year range filter (A03)', () => {
     it('returns movies within yearMin and yearMax (inclusive)', async () => {
       const res = await client.get(
-        browsePath('movie', [{ ruleKey: 'year', value: { min: 2005, max: 2008 } }])
+        browsePath('movie', [
+          { ruleKey: RuleKeys.year, dataType: DataTypes.range, value: { min: 2005, max: 2008 } },
+        ])
       );
       const data = expectSuccessResponse(res);
 
@@ -336,7 +363,9 @@ describe('Media Filter API', () => {
 
     it('excludes movies outside the year range', async () => {
       const res = await client.get(
-        browsePath('movie', [{ ruleKey: 'year', value: { min: 2005, max: 2008 } }])
+        browsePath('movie', [
+          { ruleKey: RuleKeys.year, dataType: DataTypes.range, value: { min: 2005, max: 2008 } },
+        ])
       );
       const data = expectSuccessResponse(res);
 
@@ -347,7 +376,9 @@ describe('Media Filter API', () => {
 
     it('yearMin alone filters out older movies', async () => {
       const res = await client.get(
-        browsePath('movie', [{ ruleKey: 'year', value: { min: 2000 } }])
+        browsePath('movie', [
+          { ruleKey: RuleKeys.year, dataType: DataTypes.range, value: { min: 2000 } },
+        ])
       );
       const data = expectSuccessResponse(res);
 
@@ -356,7 +387,9 @@ describe('Media Filter API', () => {
 
     it('yearMax alone filters out newer movies', async () => {
       const res = await client.get(
-        browsePath('movie', [{ ruleKey: 'year', value: { max: 1999 } }])
+        browsePath('movie', [
+          { ruleKey: RuleKeys.year, dataType: DataTypes.range, value: { max: 1999 } },
+        ])
       );
       const data = expectSuccessResponse(res);
 
@@ -369,7 +402,9 @@ describe('Media Filter API', () => {
   describe('GET /api/media/movie — tagIds filter (A04)', () => {
     it('returns movies that have the specified tag', async () => {
       const res = await client.get(
-        browsePath('movie', [{ ruleKey: 'tagIds', value: { ids: [1] } }])
+        browsePath('movie', [
+          { ruleKey: RuleKeys.tagIds, dataType: DataTypes['instance-ids'], value: { ids: [1] } },
+        ])
       );
       const data = expectSuccessResponse(res);
 
@@ -379,7 +414,9 @@ describe('Media Filter API', () => {
 
     it('applies OR semantics — returns movies having ANY of the specified tags', async () => {
       const res = await client.get(
-        browsePath('movie', [{ ruleKey: 'tagIds', value: { ids: [1, 2] } }])
+        browsePath('movie', [
+          { ruleKey: RuleKeys.tagIds, dataType: DataTypes['instance-ids'], value: { ids: [1, 2] } },
+        ])
       );
       const data = expectSuccessResponse(res);
 
@@ -392,7 +429,13 @@ describe('Media Filter API', () => {
 
     it('returns empty when no movies have any of the specified tags', async () => {
       const res = await client.get(
-        browsePath('movie', [{ ruleKey: 'tagIds', value: { ids: [99, 100] } }])
+        browsePath('movie', [
+          {
+            ruleKey: RuleKeys.tagIds,
+            dataType: DataTypes['instance-ids'],
+            value: { ids: [99, 100] },
+          },
+        ])
       );
       const data = expectSuccessResponse(res);
       expect(data.totalCount).toBe(0);
@@ -413,7 +456,11 @@ describe('Media Filter API', () => {
 
       const res = await client.get(
         browsePath('movie', [
-          { ruleKey: 'tagIds', value: { providerId: radarrId as number, ids: [1] } },
+          {
+            ruleKey: RuleKeys.tagIds,
+            dataType: DataTypes['instance-ids'],
+            value: { providerId: radarrId as number, ids: [1] },
+          },
         ])
       );
       const data = expectSuccessResponse(res);
@@ -422,7 +469,13 @@ describe('Media Filter API', () => {
 
     it('matches nothing when the ProviderId names a different instance', async () => {
       const res = await client.get(
-        browsePath('movie', [{ ruleKey: 'tagIds', value: { providerId: 999999, ids: [1] } }])
+        browsePath('movie', [
+          {
+            ruleKey: RuleKeys.tagIds,
+            dataType: DataTypes['instance-ids'],
+            value: { providerId: 999999, ids: [1] },
+          },
+        ])
       );
       const data = expectSuccessResponse(res);
       expect(data.totalCount).toBe(0);
@@ -430,7 +483,9 @@ describe('Media Filter API', () => {
 
     it("is unqualified (today's behavior) when the ProviderId param is omitted", async () => {
       const res = await client.get(
-        browsePath('movie', [{ ruleKey: 'tagIds', value: { ids: [1] } }])
+        browsePath('movie', [
+          { ruleKey: RuleKeys.tagIds, dataType: DataTypes['instance-ids'], value: { ids: [1] } },
+        ])
       );
       const data = expectSuccessResponse(res);
       expect(data.totalCount).toBe(2);
@@ -440,7 +495,9 @@ describe('Media Filter API', () => {
   describe('GET /api/media/series — tagIds filter', () => {
     it('returns only series with the specified tag', async () => {
       const res = await client.get(
-        browsePath('series', [{ ruleKey: 'tagIds', value: { ids: [1] } }])
+        browsePath('series', [
+          { ruleKey: RuleKeys.tagIds, dataType: DataTypes['instance-ids'], value: { ids: [1] } },
+        ])
       );
       const data = expectSuccessResponse(res);
 
@@ -457,7 +514,13 @@ describe('Media Filter API', () => {
   describe('GET /api/media/movie — qualityProfileIds filter (A05)', () => {
     it('returns movies on the specified profile', async () => {
       const res = await client.get(
-        browsePath('movie', [{ ruleKey: 'qualityProfileIds', value: { ids: [1] } }])
+        browsePath('movie', [
+          {
+            ruleKey: RuleKeys.qualityProfileIds,
+            dataType: DataTypes['instance-ids'],
+            value: { ids: [1] },
+          },
+        ])
       );
       const data = expectSuccessResponse(res);
 
@@ -467,7 +530,13 @@ describe('Media Filter API', () => {
 
     it('applies OR semantics — returns movies on any of the specified profiles', async () => {
       const res = await client.get(
-        browsePath('movie', [{ ruleKey: 'qualityProfileIds', value: { ids: [1, 2] } }])
+        browsePath('movie', [
+          {
+            ruleKey: RuleKeys.qualityProfileIds,
+            dataType: DataTypes['instance-ids'],
+            value: { ids: [1, 2] },
+          },
+        ])
       );
       const data = expectSuccessResponse(res);
 
@@ -478,7 +547,13 @@ describe('Media Filter API', () => {
   describe('GET /api/media/series — qualityProfileIds filter', () => {
     it('returns only series on the specified profile', async () => {
       const res = await client.get(
-        browsePath('series', [{ ruleKey: 'qualityProfileIds', value: { ids: [2] } }])
+        browsePath('series', [
+          {
+            ruleKey: RuleKeys.qualityProfileIds,
+            dataType: DataTypes['instance-ids'],
+            value: { ids: [2] },
+          },
+        ])
       );
       const data = expectSuccessResponse(res);
 
@@ -494,9 +569,9 @@ describe('Media Filter API', () => {
       // "bat" + downloaded + after 2000 → only Batman Begins (2005, hasFile)
       const res = await client.get(
         browsePath('movie', [
-          { ruleKey: 'title', value: 'bat' },
-          { ruleKey: 'hasFile', value: true },
-          { ruleKey: 'year', value: { min: 2000 } },
+          { ruleKey: RuleKeys.title, dataType: DataTypes.string, value: 'bat' },
+          { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true },
+          { ruleKey: RuleKeys.year, dataType: DataTypes.range, value: { min: 2000 } },
         ])
       );
       const data = expectSuccessResponse(res);
@@ -509,8 +584,8 @@ describe('Media Filter API', () => {
       // Missing movies after 2005 → Batman Returns is 1992, no match
       const res = await client.get(
         browsePath('movie', [
-          { ruleKey: 'hasFile', value: false },
-          { ruleKey: 'year', value: { min: 2005 } },
+          { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: false },
+          { ruleKey: RuleKeys.year, dataType: DataTypes.range, value: { min: 2005 } },
         ])
       );
       const data = expectSuccessResponse(res);
@@ -518,87 +593,7 @@ describe('Media Filter API', () => {
     });
   });
 
-  // ─── A07 — yearRange in response ──────────────────────────────────────────
-
-  describe('yearRange in paginated response (A07)', () => {
-    it('includes yearRange computed from the full unfiltered library', async () => {
-      const res = await client.get(browsePath('movie', [], { page: 1, pageSize: 2 }));
-      const data = expectSuccessResponse(res);
-
-      // Movies: 1992, 1999, 2005, 2008 → min=1992, max=2008
-      expect(data).toHaveProperty('yearRange');
-      expect(data.yearRange).toMatchObject({ min: 1992, max: 2008 });
-    });
-
-    it('yearRange does not change when a filter narrows the result set', async () => {
-      // Only Batman Begins (2005) matches, but yearRange must still reflect full library
-      const res = await client.get(
-        browsePath('movie', [{ ruleKey: 'title', value: 'batman begins' }])
-      );
-      const data = expectSuccessResponse(res);
-
-      expect(data.yearRange).toMatchObject({ min: 1992, max: 2008 });
-    });
-
-    it('includes yearRange in series response', async () => {
-      const res = await client.get(browsePath('series', [], { page: 1, pageSize: 2 }));
-      const data = expectSuccessResponse(res);
-
-      // Series: 2008, 2015, 2018, 2019 → min=2008, max=2019
-      expect(data).toHaveProperty('yearRange');
-      expect(data.yearRange).toMatchObject({ min: 2008, max: 2019 });
-    });
-  });
-
   // ─── A08 — Tags endpoint ──────────────────────────────────────────────────
 
-  describe('GET /api/media/tags (A08)', () => {
-    it('returns radarr and sonarr tags with human-readable labels', async () => {
-      const res = await client.get('/api/media/tags');
-      const data = expectSuccessResponse(res);
-
-      expect(data).toHaveProperty('radarr');
-      expect(data).toHaveProperty('sonarr');
-
-      expect(data.radarr).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ id: 1, label: 'action' }),
-          expect.objectContaining({ id: 2, label: 'sci-fi' }),
-        ])
-      );
-      expect(data.sonarr).toEqual(
-        expect.arrayContaining([expect.objectContaining({ id: 1, label: 'drama' })])
-      );
-    });
-
-    it('returns 401 when unauthenticated', async () => {
-      const res = await unauthedClient.get('/api/media/tags');
-      expect(res.status).toBe(401);
-    });
-  });
-
   // ─── Quality profiles endpoint ────────────────────────────────────────────
-
-  describe('GET /api/media/quality-profiles', () => {
-    it('returns radarr and sonarr quality profiles', async () => {
-      const res = await client.get('/api/media/quality-profiles');
-      const data = expectSuccessResponse(res);
-
-      expect(data).toHaveProperty('radarr');
-      expect(data).toHaveProperty('sonarr');
-
-      expect(data.radarr).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ id: 1, name: 'HD-1080p' }),
-          expect.objectContaining({ id: 2, name: 'Any' }),
-        ])
-      );
-      expect(data.sonarr).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ id: 1, name: 'HD-1080p' }),
-          expect.objectContaining({ id: 2, name: 'Any' }),
-        ])
-      );
-    });
-  });
 });

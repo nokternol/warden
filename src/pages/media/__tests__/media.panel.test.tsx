@@ -28,7 +28,6 @@ function pageOf<T>(items: T[]) {
     libraryVersion: 1,
     page: 1,
     pageSize: 48,
-    yearRange: { min: 1999, max: 1999 },
     records: [],
     findings: [],
     mediaPage: 'clear' as const,

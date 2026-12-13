@@ -1,5 +1,5 @@
 import type { Sort } from '@contract/media';
-import type { ContentType } from '@contract/schemas';
+import type { ContentType, Filter } from '@contract/schemas';
 import type { MetadataProviderType } from '@server/database/schema';
 import { api } from '@server/kernel/api';
 import type { KernelCradle } from '@server/kernel/container';
@@ -20,22 +20,10 @@ import { sortMedia } from './media.sort';
 import type { SelectedTitle } from './mediaQueryEngine';
 import { resetMediaData } from './mediaReset';
 import { sourceOwnership } from './mediaSourceFactory';
-import type { Filter } from './ruleRegistry';
 
 const log = getChildLogger('MediaProcedures');
 
 // ─── Handler-local helpers ────────────────────────────────────────────────────
-
-function computeYearRange(items: Array<{ year?: number }>): {
-  min: number | null;
-  max: number | null;
-} {
-  const years = items
-    .map((m) => m.year)
-    .filter((y): y is number => y !== undefined && y !== null && y >= 1888);
-  if (years.length === 0) return { min: null, max: null };
-  return { min: Math.min(...years), max: Math.max(...years) };
-}
 
 /** How a browse page is ordered and which slice of the matches it holds. */
 interface BrowseView {
@@ -43,9 +31,6 @@ interface BrowseView {
   page: number;
   pageSize: number;
 }
-
-/** A provider-owned list entry, tagged with the instance it came from. */
-type FromInstance<T> = T & { providerId: number; providerName: string };
 
 /**
  * The selected titles as browse rows in `sort` order. Each title is placed and shown by its first
@@ -90,51 +75,12 @@ function titleRows<C extends ContentType>(
   });
 }
 
-/** Every distinct value of `field` the copy's titles hold, sorted; array facts contribute each item. */
-function valuesOf(library: Library, pick: (item: LibraryCopy['item']) => unknown): string[] {
-  const values = new Set<string>();
-  for (const copy of [...library.copies.movie, ...library.copies.series]) {
-    const value = pick(copy.item);
-    for (const v of Array.isArray(value) ? value : [value]) {
-      if (typeof v === 'string' && v !== '') values.add(v);
-    }
-  }
-  return [...values].sort();
-}
-
-/** A fact's distinct values across the copy, for a filter's choices. */
-function factValues(field: keyof ReportedFacts) {
-  return (library: Library) => valuesOf(library, (item) => (item as Partial<ReportedFacts>)[field]);
-}
-
-/** One stored list of each active instance of `type`, each entry tagged with its instance. */
-function listOf<K extends keyof ProviderListsData>(
-  library: Library,
-  type: MetadataProviderType,
-  part: K
-): FromInstance<NonNullable<ProviderListsData[K]>[number]>[] {
-  return library.providers
-    .filter((p) => p.type === type)
-    .flatMap((p) =>
-      (library.lists.get(p.id)?.[part] ?? []).map((entry) => ({
-        ...entry,
-        providerId: p.id,
-        providerName: p.name,
-      }))
-    );
-}
-
 export function createMediaProcedures(
   cradle: Pick<MediaCradle, 'mediaQueryEngine' | 'filterReadiness' | 'libraryCache'> &
     Pick<ProvidersCradle, 'providerSettingsService'> &
     Pick<KernelCradle, 'eventBus' | 'db'>
 ) {
   const { providerSettingsService, mediaQueryEngine } = cradle;
-
-  /** A procedure answering from the library copy as the cache holds it now. */
-  function fromLibrary<T>(answer: (library: Library) => T) {
-    return async () => answer(await cradle.libraryCache.read());
-  }
 
   /** Why the page's filters may not select what they describe, and what the page does about it. */
   async function readiness(filters: Filter[], contentType: ContentType) {
@@ -152,7 +98,6 @@ export function createMediaProcedures(
     view: BrowseView
   ) {
     const { library, copies, records } = await cradle.libraryCache.contentOf(contentType);
-    const yearRange = computeYearRange(copies.map((c) => c.record));
     const selected = mediaQueryEngine.select(copies, {
       contentType,
       include: [filters],
@@ -161,17 +106,11 @@ export function createMediaProcedures(
     const rows = titleRows<C>(selected, view.sort, contentType);
     return {
       ...paginateItems(rows, { page: view.page, pageSize: view.pageSize }),
-      yearRange,
       records,
       libraryVersion: library.version,
       ...(await readiness(filters, contentType)),
     };
   }
-
-  const movieRecords = (library: Library) => library.copies.movie.map((c) => c.record);
-  const seriesRecords = (library: Library) => library.copies.series.map((c) => c.record);
-  const distinct = (values: Array<string | undefined | null>) =>
-    [...new Set(values.filter((v): v is string => !!v))].sort();
 
   const procedures = {
     browse: {
@@ -182,53 +121,6 @@ export function createMediaProcedures(
         browse('series', filters, view)
       ),
     },
-
-    tags: api.media.tags.handler(
-      fromLibrary((library) => ({
-        radarr: listOf(library, SOURCE_OWNER.movie, 'tags'),
-        sonarr: listOf(library, SOURCE_OWNER.series, 'tags'),
-      }))
-    ),
-
-    qualityProfiles: api.media.qualityProfiles.handler(
-      fromLibrary((library) => ({
-        radarr: listOf(library, SOURCE_OWNER.movie, 'qualityProfiles'),
-        sonarr: listOf(library, SOURCE_OWNER.series, 'qualityProfiles'),
-      }))
-    ),
-
-    languageProfiles: api.media.languageProfiles.handler(
-      fromLibrary((library) => listOf(library, SOURCE_OWNER.series, 'languageProfiles'))
-    ),
-
-    genres: api.media.genres.handler(
-      fromLibrary((library) => ({
-        movies: distinct(movieRecords(library).flatMap((m: RadarrMovie) => m.genres ?? [])),
-        series: distinct(seriesRecords(library).flatMap((s: SonarrSeries) => s.genres ?? [])),
-      }))
-    ),
-
-    networks: api.media.networks.handler(
-      fromLibrary((library) => distinct(seriesRecords(library).map((s) => s.network)))
-    ),
-
-    studio: api.media.studio.handler(fromLibrary(factValues('studio'))),
-
-    releaseGroups: api.media.releaseGroups.handler(
-      fromLibrary((library) =>
-        distinct(movieRecords(library).flatMap((m) => m.statistics?.releaseGroups ?? []))
-      )
-    ),
-
-    collectionNames: api.media.collectionNames.handler(
-      fromLibrary((library) => distinct(movieRecords(library).map((m) => m.collection?.name)))
-    ),
-
-    fileContainers: api.media.fileContainers.handler(fromLibrary(factValues('fileContainer'))),
-    videoCodecs: api.media.videoCodecs.handler(fromLibrary(factValues('videoCodec'))),
-    audioCodecs: api.media.audioCodecs.handler(fromLibrary(factValues('audioCodec'))),
-    fileResolutions: api.media.fileResolutions.handler(fromLibrary(factValues('fileResolution'))),
-    labels: api.media.labels.handler(fromLibrary(factValues('labels'))),
 
     sources: api.media.sources.handler(async () => {
       const providers = await providerSettingsService.list();

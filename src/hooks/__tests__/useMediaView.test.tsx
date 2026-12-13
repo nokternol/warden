@@ -1,5 +1,6 @@
 import { contract } from '@contract/index';
 import type { MediaRuleDescriptor } from '@contract/media';
+import { DataTypes, RuleKeys } from '@contract/schemas';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { mockProcedure } from '@tests/mocks/contract';
 import { routerWrites, setRouterAddress } from '@tests/mocks/next/router';
@@ -29,7 +30,7 @@ const MOVIE_TAGS: MediaRuleDescriptor = {
   contentTypes: ['movie'],
   suppliedFor: ['movie'],
   dataType: 'instance-ids',
-  lookup: 'tags',
+  options: [],
   instanceScoped: true,
 };
 const SERIES_TAGS: MediaRuleDescriptor = {
@@ -71,12 +72,12 @@ describe('useMediaView — reading the URL', () => {
     setRouterAddress({ title: 'batman', movieTagIds: '1,2', seriesTagIds: '3' });
     const { result } = await renderReady();
     expect(result.current.filtersOf('movie')).toEqual([
-      { ruleKey: 'title', value: 'batman' },
-      { ruleKey: 'tagIds', value: { ids: [1, 2] } },
+      { ruleKey: RuleKeys.title, dataType: DataTypes.string, value: 'batman' },
+      { ruleKey: RuleKeys.tagIds, dataType: DataTypes['instance-ids'], value: { ids: [1, 2] } },
     ]);
     expect(result.current.filtersOf('series')).toEqual([
-      { ruleKey: 'title', value: 'batman' },
-      { ruleKey: 'tagIds', value: { ids: [3] } },
+      { ruleKey: RuleKeys.title, dataType: DataTypes.string, value: 'batman' },
+      { ruleKey: RuleKeys.tagIds, dataType: DataTypes['instance-ids'], value: { ids: [3] } },
     ]);
   });
 
@@ -89,16 +90,24 @@ describe('useMediaView — reading the URL', () => {
 describe('useMediaView — changing filters', () => {
   it('changes a filter on every content type its rule covers', async () => {
     const { result } = await renderReady();
-    act(() => result.current.changeFilter(HAS_FILE, 'true'));
-    expect(result.current.filtersOf('movie')).toEqual([{ ruleKey: 'hasFile', value: 'true' }]);
-    expect(result.current.filtersOf('series')).toEqual([{ ruleKey: 'hasFile', value: 'true' }]);
+    act(() => result.current.changeFilter(HAS_FILE, true));
+    expect(result.current.filtersOf('movie')).toEqual([
+      { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true },
+    ]);
+    expect(result.current.filtersOf('series')).toEqual([
+      { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true },
+    ]);
   });
 
   it('changes a one-content-type filter without touching the other', async () => {
     const { result } = await renderReady();
     act(() => result.current.changeFilter(MOVIE_TAGS, { providerId: 5, ids: [1, 2] }));
     expect(result.current.filtersOf('movie')).toEqual([
-      { ruleKey: 'tagIds', value: { providerId: 5, ids: [1, 2] } },
+      {
+        ruleKey: RuleKeys.tagIds,
+        dataType: DataTypes['instance-ids'],
+        value: { providerId: 5, ids: [1, 2] },
+      },
     ]);
     expect(result.current.filtersOf('series')).toEqual([]);
   });
@@ -127,7 +136,8 @@ describe('useMediaView — sort and Clear', () => {
 
     await waitFor(() =>
       expect(result.current.filtersOf('series')).toContainEqual({
-        ruleKey: 'tagIds',
+        ruleKey: RuleKeys.tagIds,
+        dataType: DataTypes['instance-ids'],
         value: { ids: [3] },
       })
     );

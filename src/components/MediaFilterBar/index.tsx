@@ -1,19 +1,12 @@
-import type { MediaQualityProfile, MediaTag } from '@app/hooks/useMediaLookups';
 import type { MediaSourceDescriptor } from '@app/hooks/useMediaSources';
 import type { FilterChange } from '@app/hooks/useMediaView';
 import { type ContentScope, scopeOf } from '@app/lib/mediaUrl';
 import { parseStrings, toCsv } from '@app/lib/multiValueFilter';
 import { cn } from '@app/lib/utils/cn';
-import type { InstanceIdLookup, MediaRuleDescriptor, StringLookup } from '@contract/media';
-import {
-  type ContentType,
-  type Filter,
-  type FilterValue,
-  type RangeValue,
-  isInstanceScopedValue,
-} from '@contract/schemas';
+import type { MediaRuleDescriptor } from '@contract/media';
+import { type ContentType, DataTypes, type Filter, type RangeValue } from '@contract/schemas';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { MobileYearInputs } from '../filters/MobileYearInputs';
+import { MobileRangeInputs } from '../filters/MobileRangeInputs';
 import { MultiSelectFilter } from '../filters/MultiSelectFilter';
 import { NumberRangeFilter } from '../filters/NumberRangeFilter';
 import { OptionFilter } from '../filters/OptionFilter';
@@ -24,27 +17,6 @@ import { type InstanceOption, optionKey, selectedKeys, storedSelection } from '.
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-interface YearRange {
-  min: number | null;
-  max: number | null;
-}
-
-interface Lookups {
-  tags: { radarr: MediaTag[]; sonarr: MediaTag[] };
-  qualityProfiles: { radarr: MediaQualityProfile[]; sonarr: MediaQualityProfile[] };
-  genres: { movies: string[]; series: string[] };
-  networks: string[];
-  studio: string[];
-  fileContainers: string[];
-  videoCodecs: string[];
-  audioCodecs: string[];
-  fileResolutions: string[];
-  labels: string[];
-  releaseGroups: string[];
-  collectionNames: string[];
-  languageProfiles: MediaQualityProfile[];
-}
-
 export interface MediaFilterBarProps {
   /** Every offered rule's descriptor from `useMediaRules()` — the single source of what controls exist. */
   rules: MediaRuleDescriptor[];
@@ -53,15 +25,12 @@ export interface MediaFilterBarProps {
   /** Each content type's filters as the newest address asked for holds them, what typed inputs show. */
   askedFilters: Record<ContentType, Filter[]>;
   /** Changes one rule's filter to a whole value; `undefined` removes it. */
-  onFilterChange: (rule: MediaRuleDescriptor, value: FilterValue | undefined) => void;
+  onFilterChange: (rule: MediaRuleDescriptor, value: Filter['value'] | undefined) => void;
   /** Changes one rule's filter once the owner pauses typing it. */
   onFilterType: (rule: MediaRuleDescriptor, change: FilterChange) => void;
   clearAll: () => void;
   onSaveQuery?: () => void;
   isActive: boolean;
-  movieYearRange: YearRange | null;
-  seriesYearRange: YearRange | null;
-  lookups: Lookups;
   /** Active-instance counts per content type — drives grouped, instance-qualified rendering
    *  for `instanceScoped` rules (§10). With zero or one instance every rule renders exactly
    *  as it did before this existed. */
@@ -109,8 +78,8 @@ function ChipX() {
 // ─── Rule grouping — the descriptor names its section heading ───────────────
 //
 // Each rule renders under its descriptor's `group` heading, in the order the
-// headings first appear in `rules`. Rules with no group ('title', 'year') are
-// the universal controls rendered outside every section. The active tab shows
+// headings first appear in `rules`. Rules with no group are always shown, first,
+// outside every section, each with its data-type control. The active tab shows
 // only the rules an active provider supplies for its content type.
 
 interface ScopedRule {
@@ -151,6 +120,8 @@ type DescriptorOf<D extends MediaRuleDescriptor['dataType']> = Extract<
   { dataType: D }
 >;
 
+/** A yes/no rule's two choices. The option control keys its buttons by text, so each choice is
+ *  named by the text of its value; the bar hands on the value itself. */
 function booleanOptions(rule: DescriptorOf<'boolean'>) {
   const labels = rule.valueLabels ?? { true: 'Yes', false: 'No' };
   return [
@@ -159,37 +130,16 @@ function booleanOptions(rule: DescriptorOf<'boolean'>) {
   ];
 }
 
-// instance-ids / csv-strings rules need an option *list*. The values are library
-// data (tags, profiles, genres, codecs …), so the descriptor names the `lookup`
-// they come from rather than carrying them. Lookups served once per source type
-// (Radarr for movies, Sonarr for series) are picked by the rule's content scope.
-
-function bySource<T>(pair: { radarr: T; sonarr: T }, scope: ContentScope): T {
-  return scope === 'movie' ? pair.radarr : pair.sonarr;
-}
-
-/** An id option from an instance's lookup, carrying the instance it belongs to. */
-function tagOption(t: MediaTag): InstanceOption {
-  return { id: t.id, displayName: t.label, providerId: t.providerId, providerName: t.providerName };
-}
-
-function profileOption(p: MediaQualityProfile): InstanceOption {
-  return { id: p.id, displayName: p.name, providerId: p.providerId, providerName: p.providerName };
-}
-
+/** An id rule's options as instance options: each id with its label and the instance it names. */
 function idOptions(
-  lookup: InstanceIdLookup,
-  scope: ContentScope,
-  lookups: Lookups
+  rule: Extract<MediaRuleDescriptor, { dataType: 'instance-ids' }>
 ): InstanceOption[] {
-  switch (lookup) {
-    case 'tags':
-      return bySource(lookups.tags, scope).map(tagOption);
-    case 'qualityProfiles':
-      return bySource(lookups.qualityProfiles, scope).map(profileOption);
-    case 'languageProfiles':
-      return lookups.languageProfiles.map(profileOption);
-  }
+  return (rule.options ?? []).map((o) => ({
+    id: o.value,
+    displayName: o.label,
+    providerId: o.providerId,
+    providerName: o.providerName,
+  }));
 }
 
 const SPANS_INSTANCES_NOTE = "Spans multiple instances — matches within each item's own instance.";
@@ -204,31 +154,19 @@ function hasMultipleInstances(
   return (sources?.[scope]?.instances.length ?? 0) > 1;
 }
 
-function stringOptions(lookup: StringLookup, scope: ContentScope, lookups: Lookups): string[] {
-  if (lookup === 'genres') return scope === 'movie' ? lookups.genres.movies : lookups.genres.series;
-  return lookups[lookup];
-}
-
-/** A multi-value rule whose lookup returned nothing has no value to choose, so it isn't offered. */
-function hasChoices(rule: MediaRuleDescriptor, scope: ContentScope, lookups: Lookups): boolean {
-  if (rule.dataType === 'instance-ids') return idOptions(rule.lookup, scope, lookups).length > 0;
-  if (rule.dataType === 'csv-strings') return stringOptions(rule.lookup, scope, lookups).length > 0;
-  return true;
-}
-
 // ─── Value access + range collapse ────────────────────────────────────────────
 
-/** The rule's filter value, if the view holds one. */
-function filterValueOf(
+/** The rule's filter, if the view holds one. */
+function filterOf(
   filters: Record<ContentType, Filter[]>,
   rule: MediaRuleDescriptor
-): FilterValue | undefined {
+): Filter | undefined {
   const contentType = rule.contentTypes[0] as ContentType;
-  return filters[contentType]?.find((f) => f.ruleKey === rule.key)?.value;
+  return filters[contentType]?.find((f) => f.ruleKey === rule.key);
 }
 
-function readRangeBound(value: FilterValue | undefined, bound: 'min' | 'max') {
-  return (value as RangeValue | undefined)?.[bound];
+function readRangeBound(filter: Filter | undefined, bound: 'min' | 'max') {
+  return filter?.dataType === DataTypes.range ? filter.value[bound] : undefined;
 }
 
 /** Collapses `{min: undefined, max: undefined}` back to `undefined` — the server rejects a range value with no bound set, so "clear both" must remove the key, not persist an empty object. */
@@ -248,25 +186,29 @@ function formatRangeLabel(rule: MediaRuleDescriptor, value: RangeValue, suffix =
   return `${rule.label} ${fmt(value.min)}–${fmt(value.max)}${suffix}`;
 }
 
-function conditionLabel(rule: MediaRuleDescriptor, value: FilterValue): string | null {
+function conditionLabel(rule: MediaRuleDescriptor, filter: Filter): string | null {
+  const { value } = filter;
   switch (rule.dataType) {
     case 'range':
-      return formatRangeLabel(rule, value as RangeValue);
+      return filter.dataType === DataTypes.range ? formatRangeLabel(rule, filter.value) : null;
     case 'boolean': {
-      const opt = booleanOptions(rule).find((o) => o.value === value);
-      return opt?.label ?? null;
+      if (typeof value !== 'boolean') return null;
+      return booleanOptions(rule).find((o) => o.value === String(value))?.label ?? null;
     }
     case 'string':
     case 'number': {
-      const options = rule.options;
-      const strValue = String(value);
-      return options ? (options.find((o) => o.value === strValue)?.label ?? null) : strValue;
+      const options: readonly { value: string | number; label: string }[] | undefined =
+        rule.options;
+      return options
+        ? (options.find((o) => o.value === value)?.label ?? null)
+        : `“${String(value)}”`;
     }
     case 'instance-ids':
     case 'csv-strings': {
-      const count = isInstanceScopedValue(value)
-        ? value.ids.length
-        : parseStrings(String(value)).length;
+      const count =
+        filter.dataType === DataTypes['instance-ids']
+          ? filter.value.ids.length
+          : parseStrings(String(value)).length;
       return count > 0 ? `${rule.label} · ${count}` : null;
     }
     default:
@@ -274,10 +216,12 @@ function conditionLabel(rule: MediaRuleDescriptor, value: FilterValue): string |
   }
 }
 
-function isValueActive(value: FilterValue | undefined): boolean {
-  if (value === undefined) return false;
-  if (isInstanceScopedValue(value)) return value.ids.length > 0;
-  if (typeof value === 'object') return value.min !== undefined || value.max !== undefined;
+function isFilterActive(filter: Filter | undefined): boolean {
+  if (filter === undefined) return false;
+  if (filter.dataType === DataTypes['instance-ids']) return filter.value.ids.length > 0;
+  if (filter.dataType === DataTypes.range) {
+    return filter.value.min !== undefined || filter.value.max !== undefined;
+  }
   return true;
 }
 
@@ -287,61 +231,140 @@ function isValueActive(value: FilterValue | undefined): boolean {
 // renders; this decides *what* renders. `variant` mirrors OptionFilter's
 // desktop/mobile split.
 
+/** A free-text rule outside every section, shown as the bar's search box. */
+function SearchBox({
+  label,
+  value,
+  onChange,
+  wide,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  /** The mobile sheet's full-width box, not the bar's compact one. */
+  wide: boolean;
+}) {
+  return (
+    <div className={cn('relative', wide ? '' : 'flex-shrink-0')}>
+      <svg
+        className={cn(
+          'absolute top-1/2 -translate-y-1/2 text-text-muted pointer-events-none',
+          wide ? 'left-3 w-4 h-4' : 'left-2.5 w-3.5 h-3.5'
+        )}
+        fill="none"
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+        aria-hidden="true"
+      >
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+        />
+      </svg>
+      <input
+        type="search"
+        placeholder={`Filter by ${label.toLowerCase()}…`}
+        aria-label={`Filter by ${label.toLowerCase()}`}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={cn(
+          'bg-surface-bg border border-border-input text-text-primary placeholder:text-text-muted max-sm:text-base max-sm:min-h-[44px]',
+          wide
+            ? 'w-full pl-10 pr-3 py-3 rounded-lg text-sm'
+            : 'pl-8 pr-3 py-1.5 rounded-md text-xs w-44'
+        )}
+      />
+    </div>
+  );
+}
+
 function RuleControl({
   rule,
   scope,
-  value,
-  typedValue,
+  filter,
+  typedFilter,
   onChange,
   onType,
-  lookups,
   sources,
   variant = 'segment',
-  dataMin,
-  dataMax,
 }: {
   rule: MediaRuleDescriptor;
   scope: ContentScope;
-  value: FilterValue | undefined;
-  /** The value as the newest address asked for holds it, what a typed input shows. */
-  typedValue: FilterValue | undefined;
-  onChange: (value: FilterValue | undefined) => void;
+  filter: Filter | undefined;
+  /** The filter as the newest address asked for holds it, what a typed input shows. */
+  typedFilter: Filter | undefined;
+  onChange: (value: Filter['value'] | undefined) => void;
   /** Changes the value once the owner pauses typing it. */
-  onType: (value: FilterValue | undefined) => void;
-  lookups: Lookups;
+  onType: (change: FilterChange) => void;
   sources: MediaFilterBarProps['sources'];
   variant?: 'segment' | 'chips';
-  dataMin?: number | null;
-  dataMax?: number | null;
 }) {
+  const value = filter?.value;
+  const typedValue = typedFilter?.value;
   switch (rule.dataType) {
     case 'range':
+      if (variant === 'chips') {
+        const inputs = (
+          <MobileRangeInputs
+            label={rule.label}
+            min={readRangeBound(typedFilter, 'min')}
+            max={readRangeBound(typedFilter, 'max')}
+            heldRange={rule.heldRange}
+            onMinChange={(v) =>
+              onType((current) => rangePatch(current as RangeValue | undefined, 'min', v))
+            }
+            onMaxChange={(v) =>
+              onType((current) => rangePatch(current as RangeValue | undefined, 'max', v))
+            }
+          />
+        );
+        // In a section the inputs need the rule's label; outside one, its heading gives it.
+        if (!rule.group) return inputs;
+        return (
+          <div>
+            <span className="text-xs text-text-muted mb-2 block">{rule.label}</span>
+            {inputs}
+          </div>
+        );
+      }
       return (
         <NumberRangeFilter
           label={rule.label}
-          min={readRangeBound(value, 'min')}
-          max={readRangeBound(value, 'max')}
-          dataMin={dataMin}
-          dataMax={dataMax}
+          min={readRangeBound(filter, 'min')}
+          max={readRangeBound(filter, 'max')}
+          heldRange={rule.heldRange}
           onChange={({ min, max }) =>
             onChange(min === undefined && max === undefined ? undefined : { min, max })
           }
         />
       );
 
-    case 'boolean':
+    case 'boolean': {
       return (
         <OptionFilter
           variant={variant}
           options={booleanOptions(rule)}
-          value={value as 'true' | 'false' | undefined}
-          onChange={onChange}
+          value={typeof value === 'boolean' ? String(value) : undefined}
+          onChange={(choice) => onChange(choice === undefined ? undefined : choice === 'true')}
         />
       );
+    }
 
     case 'string':
     case 'number': {
       const options = rule.options;
+      if (!options && rule.dataType === 'string' && !rule.group) {
+        return (
+          <SearchBox
+            label={rule.label}
+            value={typedValue !== undefined ? String(typedValue) : ''}
+            onChange={onType}
+            wide={variant === 'chips'}
+          />
+        );
+      }
       if (!options && rule.dataType === 'string') {
         return (
           <TextFilter
@@ -358,10 +381,8 @@ function RuleControl({
           variant={variant}
           label={variant === 'segment' ? label : undefined}
           options={options}
-          value={value !== undefined ? String(value) : undefined}
-          onChange={(v) =>
-            onChange(v === undefined ? undefined : rule.dataType === 'number' ? Number(v) : v)
-          }
+          value={value as string | number | undefined}
+          onChange={onChange}
         />
       );
       // Chips variant has no inline label slot (unlike segment) — mirror the
@@ -377,9 +398,9 @@ function RuleControl({
     }
 
     case 'instance-ids': {
-      const options = idOptions(rule.lookup, scope, lookups);
+      const options = idOptions(rule);
       const grouped = rule.instanceScoped === true && hasMultipleInstances(scope, sources);
-      const stored = value !== undefined && isInstanceScopedValue(value) ? value : undefined;
+      const stored = filter?.dataType === DataTypes['instance-ids'] ? filter.value : undefined;
       const selected = selectedKeys(options, stored?.ids ?? [], stored?.providerId);
       return (
         <MultiSelectFilter
@@ -404,7 +425,7 @@ function RuleControl({
       return (
         <MultiSelectFilter
           label={rule.label}
-          options={stringOptions(rule.lookup, scope, lookups).map((v) => ({ value: v, label: v }))}
+          options={rule.options ?? []}
           selected={parseStrings(value as string | undefined)}
           onChange={(v) => onChange(toCsv(v))}
         />
@@ -426,28 +447,14 @@ export function MediaFilterBar({
   clearAll,
   onSaveQuery,
   isActive,
-  movieYearRange,
-  seriesYearRange,
-  lookups,
   sources,
   activeTab,
   mobileOpen = false,
   onMobileClose,
 }: MediaFilterBarProps) {
-  const availableMins = [movieYearRange?.min, seriesYearRange?.min].filter(
-    (v): v is number => v != null
-  );
-  const availableMaxs = [movieYearRange?.max, seriesYearRange?.max].filter(
-    (v): v is number => v != null
-  );
-  const dataMin: number | null = availableMins.length > 0 ? Math.min(...availableMins) : null;
-  const dataMax: number | null = availableMaxs.length > 0 ? Math.max(...availableMaxs) : null;
-  const globalMin = dataMin ?? 1888;
-  const globalMax = dataMax ?? new Date().getFullYear();
-
   const shownRules = rules.filter((r) => suppliedOnTab(r, activeTab));
-  const titleRule = shownRules.find((r) => r.key === 'title');
-  const yearRule = shownRules.find((r) => r.key === 'year');
+  /** Rules outside every section: always shown, first, each with its data-type control. */
+  const ungroupedRules = shownRules.filter((r) => !r.group);
 
   const sections = useMemo(() => sectionsOf(rules, activeTab), [rules, activeTab]);
 
@@ -456,12 +463,13 @@ export function MediaFilterBar({
   // At ~70 possible fields across providers, rendering every configured rule
   // unconditionally overruns the bar. A rule renders only once it has an
   // active value (existing/deep-linked filters never silently disappear) or
-  // the user explicitly added it via FilterPicker. Clearing a filter's value
-  // through its own control returns an explicitly-added rule to the pool.
+  // the user explicitly added it via FilterPicker. A committed clear, through
+  // the rule's own control or its chip, returns an explicitly-added rule to the
+  // pool; typing never does, so an emptied input stays on screen.
   const [visibleKeys, setVisibleKeys] = useState<Set<string>>(() => new Set());
 
-  /** An explicitly added rule whose value is cleared through its own control returns to the pool. */
-  const returnToPoolIfCleared = (rule: MediaRuleDescriptor, value: FilterValue | undefined) => {
+  /** An explicitly added rule whose value is cleared, by its control or its chip, returns to the pool. */
+  const returnToPoolIfCleared = (rule: MediaRuleDescriptor, value: Filter['value'] | undefined) => {
     if (value === undefined) {
       setVisibleKeys((prev) => {
         const id = `${scopeOf(rule)}:${rule.key}`;
@@ -472,18 +480,18 @@ export function MediaFilterBar({
       });
     }
   };
-  const handleRuleChange = (rule: MediaRuleDescriptor, value: FilterValue | undefined) => {
+  const handleRuleChange = (rule: MediaRuleDescriptor, value: Filter['value'] | undefined) => {
     onFilterChange(rule, value);
     returnToPoolIfCleared(rule, value);
   };
-  const handleRuleType = (rule: MediaRuleDescriptor, value: FilterValue | undefined) => {
-    onFilterType(rule, value);
-    returnToPoolIfCleared(rule, value);
+  /** A typed change never returns a picked rule to the pool: emptying an input mid-edit keeps it. */
+  const handleRuleType = (rule: MediaRuleDescriptor, change: FilterChange) => {
+    onFilterType(rule, change);
   };
 
   const isRuleVisible = useCallback(
     (rule: MediaRuleDescriptor, scope: ContentScope): boolean =>
-      isValueActive(filterValueOf(filters, rule)) || visibleKeys.has(`${scope}:${rule.key}`),
+      isFilterActive(filterOf(filters, rule)) || visibleKeys.has(`${scope}:${rule.key}`),
     [filters, visibleKeys]
   );
 
@@ -506,13 +514,11 @@ export function MediaFilterBar({
         .map(([heading, entries]): [string, PickerEntry[]] => [
           heading,
           entries
-            .filter(
-              ({ rule, scope }) => !isRuleVisible(rule, scope) && hasChoices(rule, scope, lookups)
-            )
+            .filter(({ rule, scope }) => !isRuleVisible(rule, scope))
             .map(({ rule, scope }) => ({ rule, scope, group: heading })),
         ])
         .filter(([, entries]) => entries.length > 0),
-    [sections, isRuleVisible, lookups]
+    [sections, isRuleVisible]
   );
 
   const handlePick = (entry: PickerEntry) => {
@@ -579,47 +585,19 @@ export function MediaFilterBar({
 
   // ─── Shared sub-elements ─────────────────────────────────────────────────
 
-  const searchInput = titleRule ? (
-    <div className="relative flex-shrink-0">
-      <svg
-        className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-text-muted pointer-events-none"
-        fill="none"
-        viewBox="0 0 24 24"
-        stroke="currentColor"
-        aria-hidden="true"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-        />
-      </svg>
-      <input
-        type="search"
-        placeholder="Filter by title…"
-        aria-label="Filter by title"
-        value={String(filterValueOf(askedFilters, titleRule) ?? '')}
-        onChange={(e) => onFilterType(titleRule, e.target.value)}
-        className="pl-8 pr-3 py-1.5 rounded-md text-xs max-sm:text-base max-sm:min-h-[44px] bg-surface-bg border border-border-input text-text-primary placeholder:text-text-muted w-44"
-      />
-    </div>
-  ) : null;
-
-  const yearFilter = yearRule ? (
+  const ungroupedControl = (rule: MediaRuleDescriptor, variant: 'segment' | 'chips') => (
     <RuleControl
-      rule={yearRule}
-      scope="shared"
-      value={filterValueOf(filters, yearRule)}
-      typedValue={filterValueOf(askedFilters, yearRule)}
-      onChange={(value) => onFilterChange(yearRule, value)}
-      onType={(value) => onFilterType(yearRule, value)}
+      key={rule.key}
+      rule={rule}
+      scope={scopeOf(rule)}
+      filter={filterOf(filters, rule)}
+      typedFilter={filterOf(askedFilters, rule)}
+      onChange={(value) => handleRuleChange(rule, value)}
+      onType={(change) => handleRuleType(rule, change)}
       sources={sources}
-      lookups={lookups}
-      dataMin={dataMin}
-      dataMax={dataMax}
+      variant={variant}
     />
-  ) : null;
+  );
 
   const desktopSections = visibleSections.map(([heading, entries]) => (
     <FilterGroup key={heading} label={heading}>
@@ -628,12 +606,11 @@ export function MediaFilterBar({
           key={`${scope}:${rule.key}`}
           rule={rule}
           scope={scope}
-          value={filterValueOf(filters, rule)}
-          typedValue={filterValueOf(askedFilters, rule)}
+          filter={filterOf(filters, rule)}
+          typedFilter={filterOf(askedFilters, rule)}
           onChange={(value) => handleRuleChange(rule, value)}
-          onType={(value) => handleRuleType(rule, value)}
+          onType={(change) => handleRuleType(rule, change)}
           sources={sources}
-          lookups={lookups}
         />
       ))}
     </FilterGroup>
@@ -648,29 +625,20 @@ export function MediaFilterBar({
   type Condition = { key: string; label: string; onClear: () => void };
   const activeConditions: Condition[] = [];
 
-  const titleValue = titleRule && filterValueOf(filters, titleRule);
-  if (titleRule && titleValue) {
-    activeConditions.push({
-      key: 'title',
-      label: `“${String(titleValue)}”`,
-      onClear: () => onFilterChange(titleRule, undefined),
-    });
-  }
-
   const seenKeys = new Set<string>();
   for (const rule of rules) {
     if (activeTab !== undefined && !rule.contentTypes.includes(activeTab)) continue;
-    if (rule.key === 'title' || seenKeys.has(`${scopeOf(rule)}:${rule.key}`)) continue;
+    if (seenKeys.has(`${scopeOf(rule)}:${rule.key}`)) continue;
     seenKeys.add(`${scopeOf(rule)}:${rule.key}`);
     const scope = scopeOf(rule);
-    const value = filterValueOf(filters, rule);
-    if (!isValueActive(value)) continue;
-    const label = conditionLabel(rule, value as FilterValue);
+    const filter = filterOf(filters, rule);
+    if (filter === undefined || !isFilterActive(filter)) continue;
+    const label = conditionLabel(rule, filter);
     if (!label) continue;
     activeConditions.push({
       key: `${scope}:${rule.key}`,
       label,
-      onClear: () => onFilterChange(rule, undefined),
+      onClear: () => handleRuleChange(rule, undefined),
     });
   }
 
@@ -751,8 +719,7 @@ export function MediaFilterBar({
         {/* Controls: search + year are library-global; each provider source is a
             labeled group so the bar reads as grouped clusters, not a wrapped sea. */}
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
-          {searchInput}
-          {yearFilter}
+          {ungroupedRules.map((rule) => ungroupedControl(rule, 'segment'))}
           {desktopSections}
           {filterPicker}
         </div>
@@ -786,34 +753,15 @@ export function MediaFilterBar({
 
           {/* Scrollable body */}
           <div className="flex-1 overflow-y-auto p-4 space-y-6">
-            {/* Search */}
-            {titleRule && (
-              <div>
-                <div className="relative">
-                  <svg
-                    className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted pointer-events-none"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    aria-hidden="true"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                    />
-                  </svg>
-                  <input
-                    type="search"
-                    placeholder="Filter by title…"
-                    aria-label="Filter by title"
-                    value={String(filterValueOf(askedFilters, titleRule) ?? '')}
-                    onChange={(e) => onFilterType(titleRule, e.target.value)}
-                    className="w-full pl-10 pr-3 py-3 rounded-lg text-sm max-sm:text-base max-sm:min-h-[44px] bg-surface-bg border border-border-input text-text-primary placeholder:text-text-muted"
-                  />
+            {ungroupedRules.map((rule) =>
+              rule.dataType === 'string' && !rule.options ? (
+                <div key={rule.key}>{ungroupedControl(rule, 'chips')}</div>
+              ) : (
+                <div key={rule.key}>
+                  <h3 className="text-sm font-semibold text-text-secondary mb-3">{rule.label}</h3>
+                  {ungroupedControl(rule, 'chips')}
                 </div>
-              </div>
+              )
             )}
 
             {visibleSections.map(([heading, entries]) => (
@@ -825,16 +773,16 @@ export function MediaFilterBar({
                       key={`${scope}:${rule.key}`}
                       rule={rule}
                       scope={scope}
-                      value={filterValueOf(filters, rule)}
-                      typedValue={filterValueOf(askedFilters, rule)}
+                      filter={filterOf(filters, rule)}
+                      typedFilter={filterOf(askedFilters, rule)}
                       onChange={(value) => handleRuleChange(rule, value)}
-                      onType={(value) => handleRuleType(rule, value)}
+                      onType={(change) => handleRuleType(rule, change)}
                       sources={sources}
-                      lookups={lookups}
                       variant={
                         rule.dataType === 'boolean' ||
                         rule.dataType === 'string' ||
-                        rule.dataType === 'number'
+                        rule.dataType === 'number' ||
+                        rule.dataType === 'range'
                           ? 'chips'
                           : 'segment'
                       }
@@ -846,29 +794,6 @@ export function MediaFilterBar({
 
             {/* Add filter */}
             {filterPicker && <div>{filterPicker}</div>}
-
-            {/* Year section */}
-            {yearRule && (
-              <div>
-                <h3 className="text-sm font-semibold text-text-secondary mb-3">Year Range</h3>
-                <MobileYearInputs
-                  yearMin={readRangeBound(filterValueOf(askedFilters, yearRule), 'min')}
-                  yearMax={readRangeBound(filterValueOf(askedFilters, yearRule), 'max')}
-                  globalMin={globalMin}
-                  globalMax={globalMax}
-                  setYearMin={(v) =>
-                    onFilterType(yearRule, (current) =>
-                      rangePatch(current as RangeValue | undefined, 'min', v)
-                    )
-                  }
-                  setYearMax={(v) =>
-                    onFilterType(yearRule, (current) =>
-                      rangePatch(current as RangeValue | undefined, 'max', v)
-                    )
-                  }
-                />
-              </div>
-            )}
           </div>
 
           {/* Sticky Done footer */}

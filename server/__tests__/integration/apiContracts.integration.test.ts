@@ -1,4 +1,10 @@
-import { AutomationSchema, MediaQueryRecordSchema, ProviderSchema } from '@contract/schemas';
+import {
+  AutomationSchema,
+  DataTypes,
+  MediaQueryRecordSchema,
+  ProviderSchema,
+  RuleKeys,
+} from '@contract/schemas';
 import { buildContainer } from '@server/container';
 import { MetadataProviderType } from '@server/database/schema';
 import { serveApi } from '@server/kernel/api';
@@ -13,7 +19,7 @@ import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryServic
 import { ProviderSettingsService } from '@server/modules/providers';
 import { createProvidersProcedures } from '@server/modules/providers';
 import { createMockConfig } from '@tests/factories';
-import { createApiClient } from '@tests/helpers/api';
+import { createApiClient, expectErrorResponse } from '@tests/helpers/api';
 import {
   automationServiceCollaborators,
   providerSettingsCollaborators,
@@ -61,7 +67,7 @@ describe('API shape contracts — real server responses', () => {
     const query = await mediaQueryService.create({
       name: 'Test Query',
       contentType: 'movie',
-      filters: [{ ruleKey: 'watched', value: true }],
+      filters: [{ ruleKey: RuleKeys.watched, dataType: DataTypes.boolean, value: true }],
     });
     const automation = await automationService.create({
       name: 'Test Automation',
@@ -140,6 +146,15 @@ describe('API shape contracts — real server responses', () => {
     expect(res.status).toBe(200);
     const result = MediaQueryRecordSchema.safeParse((res.body as { data: unknown }).data);
     expect(result.success, JSON.stringify(result.error?.format())).toBe(true);
+  });
+
+  it('saving a query refuses a filter whose value is the wrong type for its rule', async () => {
+    const res = await client.post('/api/media-queries', {
+      name: 'Wrong type',
+      contentType: 'movie',
+      filters: [{ ruleKey: RuleKeys.requestStatus, value: '2' }],
+    });
+    expectErrorResponse(res, 400);
   });
 
   it('POST /api/automations response matches AutomationSchema', async () => {

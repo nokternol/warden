@@ -1,3 +1,4 @@
+import { DataTypes, RuleKeys } from '@contract/schemas';
 import { buildContainer } from '@server/container';
 import {
   MetadataProviderType,
@@ -152,7 +153,11 @@ describe('Media browse — series registry predicates', () => {
         series(2, 'TV-14 Show', { certification: 'TV-14' }),
       ]);
       const res = await client.get(
-        browsePath('series', [{ ruleKey: 'certification', value: 'TV-MA' }], { pageSize: 100 })
+        browsePath(
+          'series',
+          [{ ruleKey: RuleKeys.certification, dataType: DataTypes['csv-strings'], value: 'TV-MA' }],
+          { pageSize: 100 }
+        )
       );
       const data = expectSuccessResponse(res);
       expect(data.items.map((s: { title: string }) => s.title)).toEqual(['TV-MA Show']);
@@ -167,7 +172,11 @@ describe('Media browse — series registry predicates', () => {
     it('filters by added at least N days ago', async () => {
       const client = await clientWithSeries(list);
       const res = await client.get(
-        browsePath('series', [{ ruleKey: 'addedDaysAgo', value: { min: 7 } }], { pageSize: 100 })
+        browsePath(
+          'series',
+          [{ ruleKey: RuleKeys.addedDaysAgo, dataType: DataTypes.range, value: { min: 7 } }],
+          { pageSize: 100 }
+        )
       );
       expect(expectSuccessResponse(res).items.map((s: { title: string }) => s.title)).toEqual([
         'Old',
@@ -176,7 +185,11 @@ describe('Media browse — series registry predicates', () => {
     it('filters by added at most N days ago', async () => {
       const client = await clientWithSeries(list);
       const res = await client.get(
-        browsePath('series', [{ ruleKey: 'addedDaysAgo', value: { max: 7 } }], { pageSize: 100 })
+        browsePath(
+          'series',
+          [{ ruleKey: RuleKeys.addedDaysAgo, dataType: DataTypes.range, value: { max: 7 } }],
+          { pageSize: 100 }
+        )
       );
       expect(expectSuccessResponse(res).items.map((s: { title: string }) => s.title)).toEqual([
         'New',
@@ -192,7 +205,11 @@ describe('Media browse — series registry predicates', () => {
     it('filters by at least N GB', async () => {
       const client = await clientWithSeries(list);
       const res = await client.get(
-        browsePath('series', [{ ruleKey: 'sizeOnDiskGb', value: { min: 10 } }], { pageSize: 100 })
+        browsePath(
+          'series',
+          [{ ruleKey: RuleKeys.sizeOnDiskGb, dataType: DataTypes.range, value: { min: 10 } }],
+          { pageSize: 100 }
+        )
       );
       expect(expectSuccessResponse(res).items.map((s: { title: string }) => s.title)).toEqual([
         'Large',
@@ -201,7 +218,11 @@ describe('Media browse — series registry predicates', () => {
     it('filters by at most N GB', async () => {
       const client = await clientWithSeries(list);
       const res = await client.get(
-        browsePath('series', [{ ruleKey: 'sizeOnDiskGb', value: { max: 10 } }], { pageSize: 100 })
+        browsePath(
+          'series',
+          [{ ruleKey: RuleKeys.sizeOnDiskGb, dataType: DataTypes.range, value: { max: 10 } }],
+          { pageSize: 100 }
+        )
       );
       expect(expectSuccessResponse(res).items.map((s: { title: string }) => s.title)).toEqual([
         'Small',
@@ -217,7 +238,11 @@ describe('Media browse — series registry predicates', () => {
     it('filters by community rating at least N', async () => {
       const client = await clientWithSeries(list);
       const res = await client.get(
-        browsePath('series', [{ ruleKey: 'communityRating', value: { min: 7 } }], { pageSize: 100 })
+        browsePath(
+          'series',
+          [{ ruleKey: RuleKeys.communityRating, dataType: DataTypes.range, value: { min: 7 } }],
+          { pageSize: 100 }
+        )
       );
       expect(expectSuccessResponse(res).items.map((s: { title: string }) => s.title)).toEqual([
         'High',
@@ -226,7 +251,11 @@ describe('Media browse — series registry predicates', () => {
     it('filters by community rating at most N', async () => {
       const client = await clientWithSeries(list);
       const res = await client.get(
-        browsePath('series', [{ ruleKey: 'communityRating', value: { max: 7 } }], { pageSize: 100 })
+        browsePath(
+          'series',
+          [{ ruleKey: RuleKeys.communityRating, dataType: DataTypes.range, value: { max: 7 } }],
+          { pageSize: 100 }
+        )
       );
       expect(expectSuccessResponse(res).items.map((s: { title: string }) => s.title)).toEqual([
         'Low',
@@ -238,7 +267,11 @@ describe('Media browse — series registry predicates', () => {
         series(3, 'Unrated', { ratings: { votes: 0, value: 0 } }),
       ]);
       const res = await client.get(
-        browsePath('series', [{ ruleKey: 'communityRating', value: { max: 5 } }], { pageSize: 100 })
+        browsePath(
+          'series',
+          [{ ruleKey: RuleKeys.communityRating, dataType: DataTypes.range, value: { max: 5 } }],
+          { pageSize: 100 }
+        )
       );
       expect(expectSuccessResponse(res).items.map((s: { title: string }) => s.title)).toEqual([
         'Low',
@@ -253,7 +286,11 @@ describe('Media browse — series registry predicates', () => {
         series(2, 'Running', { ended: false }),
       ]);
       const res = await client.get(
-        browsePath('series', [{ ruleKey: 'ended', value: true }], { pageSize: 100 })
+        browsePath(
+          'series',
+          [{ ruleKey: RuleKeys.ended, dataType: DataTypes.boolean, value: true }],
+          { pageSize: 100 }
+        )
       );
       expect(expectSuccessResponse(res).items.map((s: { title: string }) => s.title)).toEqual([
         'Ended',
@@ -269,9 +306,13 @@ describe('Media browse — series registry predicates', () => {
     it('filters by last aired at least N days ago', async () => {
       const client = await clientWithSeries(list);
       const res = await client.get(
-        browsePath('series', [{ ruleKey: 'lastAiredDaysAgo', value: { min: 30 } }], {
-          pageSize: 100,
-        })
+        browsePath(
+          'series',
+          [{ ruleKey: RuleKeys.lastAiredDaysAgo, dataType: DataTypes.range, value: { min: 30 } }],
+          {
+            pageSize: 100,
+          }
+        )
       );
       expect(expectSuccessResponse(res).items.map((s: { title: string }) => s.title)).toEqual([
         'StaleAir',
@@ -280,9 +321,13 @@ describe('Media browse — series registry predicates', () => {
     it('filters by last aired at most N days ago', async () => {
       const client = await clientWithSeries(list);
       const res = await client.get(
-        browsePath('series', [{ ruleKey: 'lastAiredDaysAgo', value: { max: 30 } }], {
-          pageSize: 100,
-        })
+        browsePath(
+          'series',
+          [{ ruleKey: RuleKeys.lastAiredDaysAgo, dataType: DataTypes.range, value: { max: 30 } }],
+          {
+            pageSize: 100,
+          }
+        )
       );
       expect(expectSuccessResponse(res).items.map((s: { title: string }) => s.title)).toEqual([
         'FreshAir',
@@ -298,9 +343,13 @@ describe('Media browse — series registry predicates', () => {
     it('filters by episode completion at least N%', async () => {
       const client = await clientWithSeries(list);
       const res = await client.get(
-        browsePath('series', [{ ruleKey: 'episodePercentage', value: { min: 90 } }], {
-          pageSize: 100,
-        })
+        browsePath(
+          'series',
+          [{ ruleKey: RuleKeys.episodePercentage, dataType: DataTypes.range, value: { min: 90 } }],
+          {
+            pageSize: 100,
+          }
+        )
       );
       expect(expectSuccessResponse(res).items.map((s: { title: string }) => s.title)).toEqual([
         'Complete',
@@ -309,9 +358,13 @@ describe('Media browse — series registry predicates', () => {
     it('filters by episode completion at most N%', async () => {
       const client = await clientWithSeries(list);
       const res = await client.get(
-        browsePath('series', [{ ruleKey: 'episodePercentage', value: { max: 90 } }], {
-          pageSize: 100,
-        })
+        browsePath(
+          'series',
+          [{ ruleKey: RuleKeys.episodePercentage, dataType: DataTypes.range, value: { max: 90 } }],
+          {
+            pageSize: 100,
+          }
+        )
       );
       expect(expectSuccessResponse(res).items.map((s: { title: string }) => s.title)).toEqual([
         'Partial',
@@ -325,7 +378,11 @@ describe('Media browse — series registry predicates', () => {
       await seedEnrichment(1, { requestStatus: 2 });
       await seedEnrichment(2, { requestStatus: 1 });
       const res = await client.get(
-        browsePath('series', [{ ruleKey: 'requestStatus', value: 2 }], { pageSize: 100 })
+        browsePath(
+          'series',
+          [{ ruleKey: RuleKeys.requestStatus, dataType: DataTypes.number, value: 2 }],
+          { pageSize: 100 }
+        )
       );
       expect(expectSuccessResponse(res).items.map((s: { title: string }) => s.title)).toEqual([
         'Requested',
@@ -340,7 +397,11 @@ describe('Media browse — series registry predicates', () => {
       await seedEnrichment(1, { productionStatus: 'Ended' });
       await seedEnrichment(2, { productionStatus: 'Returning Series' });
       const res = await client.get(
-        browsePath('series', [{ ruleKey: 'productionStatus', value: 'Ended' }], { pageSize: 100 })
+        browsePath(
+          'series',
+          [{ ruleKey: RuleKeys.productionStatus, dataType: DataTypes.string, value: 'Ended' }],
+          { pageSize: 100 }
+        )
       );
       expect(expectSuccessResponse(res).items.map((s: { title: string }) => s.title)).toEqual([
         'Ended TV',
@@ -350,7 +411,11 @@ describe('Media browse — series registry predicates', () => {
     it('returns 0 series when an enriched filter has no enrichment data', async () => {
       const client = await clientWithSeries([series(1, 'A', {}), series(2, 'B', {})]);
       const res = await client.get(
-        browsePath('series', [{ ruleKey: 'requestStatus', value: 2 }], { pageSize: 100 })
+        browsePath(
+          'series',
+          [{ ruleKey: RuleKeys.requestStatus, dataType: DataTypes.number, value: 2 }],
+          { pageSize: 100 }
+        )
       );
       expect(expectSuccessResponse(res).totalCount).toBe(0);
     });
@@ -362,7 +427,11 @@ describe('Media browse — series registry predicates', () => {
       await seedEnrichment(1, { playCount: 5 });
       await seedEnrichment(2, { playCount: 0 });
       const res = await client.get(
-        browsePath('series', [{ ruleKey: 'watched', value: true }], { pageSize: 100 })
+        browsePath(
+          'series',
+          [{ ruleKey: RuleKeys.watched, dataType: DataTypes.boolean, value: true }],
+          { pageSize: 100 }
+        )
       );
       expect(expectSuccessResponse(res).items.map((s: { title: string }) => s.title)).toEqual([
         'Watched',

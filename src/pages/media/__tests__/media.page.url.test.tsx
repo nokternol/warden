@@ -1,6 +1,6 @@
 import { contract } from '@contract/index';
 import type { MediaRuleDescriptor } from '@contract/media';
-import type { Filter } from '@contract/schemas';
+import { DataTypes, type Filter, RuleKeys } from '@contract/schemas';
 import '@testing-library/jest-dom/vitest';
 import { act, render, screen, setupUser, userEvent, waitFor } from '@tests/helpers/component';
 import { mockProcedure } from '@tests/mocks/contract';
@@ -23,7 +23,6 @@ const pageOf = () => ({
   libraryVersion: 1,
   page: 1,
   pageSize: 48,
-  yearRange: { min: null, max: null },
   records: [],
   findings: [],
   mediaPage: 'clear' as const,
@@ -81,7 +80,11 @@ describe('MediaPage — the address bar', () => {
 
     await waitFor(() => expect(lastWrittenQuery()).toMatchObject({ hasFile: 'true' }));
     await waitFor(() =>
-      expect(series.at(-1)?.filters).toContainEqual({ ruleKey: 'hasFile', value: 'true' })
+      expect(series.at(-1)?.filters).toContainEqual({
+        ruleKey: RuleKeys.hasFile,
+        dataType: DataTypes.boolean,
+        value: true,
+      })
     );
   });
 
@@ -100,8 +103,8 @@ describe('MediaPage — the address bar', () => {
     await waitFor(() =>
       expect(movies.at(-1)?.filters).toEqual(
         expect.arrayContaining([
-          { ruleKey: 'title', value: 'Lost' },
-          { ruleKey: 'hasFile', value: 'true' },
+          { ruleKey: RuleKeys.title, dataType: DataTypes.string, value: 'Lost' },
+          { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true },
         ])
       )
     );
@@ -146,7 +149,11 @@ describe('MediaPage — the address bar', () => {
 
     serveRules();
     await waitFor(() =>
-      expect(movies.at(-1)?.filters).toContainEqual({ ruleKey: 'hasFile', value: 'true' })
+      expect(movies.at(-1)?.filters).toContainEqual({
+        ruleKey: RuleKeys.hasFile,
+        dataType: DataTypes.boolean,
+        value: true,
+      })
     );
   });
 
@@ -330,7 +337,7 @@ describe('MediaPage — the address bar', () => {
 
   it('writes text typed in a free-text filter box once typing pauses, not on every key', async () => {
     const freeText: MediaRuleDescriptor = {
-      key: 'path',
+      key: RuleKeys.radarrStatus,
       label: 'Path',
       contentTypes: ['movie'],
       suppliedFor: ['movie'],
@@ -350,9 +357,9 @@ describe('MediaPage — the address bar', () => {
 
     await user.type(screen.getByRole('textbox', { name: 'Path' }), 'films');
 
-    await waitFor(() => expect(lastWrittenQuery()).toMatchObject({ path: 'films' }));
+    await waitFor(() => expect(lastWrittenQuery()).toMatchObject({ radarrStatus: 'films' }));
     const pathWrites = routerWrites().filter(
-      (write) => typeof write === 'object' && write.query?.path !== undefined
+      (write) => typeof write === 'object' && write.query?.radarrStatus !== undefined
     );
     expect(pathWrites).toHaveLength(1);
   });

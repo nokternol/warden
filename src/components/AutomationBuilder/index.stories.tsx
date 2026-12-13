@@ -4,6 +4,7 @@ import type { ProviderTaskAvailability } from '@app/hooks/useProviderTasks';
 import { api } from '@app/lib/api/client';
 import { apiKey } from '@app/lib/api/useApi';
 import type { ProviderTaskOptionsAvailability, TaskOptionsRoute } from '@contract/providers';
+import { DataTypes, RuleKeys } from '@contract/schemas';
 import type { Story } from '@ladle/react';
 import { SWRConfig, unstable_serialize } from 'swr';
 import AutomationBuilder from './index';
@@ -33,7 +34,7 @@ const queries: MediaQueryRecord[] = [
     id: 1,
     name: 'Old Movies',
     contentType: 'movie',
-    filters: [{ ruleKey: 'yearMax', value: 2015 }],
+    filters: [{ ruleKey: RuleKeys.year, dataType: DataTypes.range, value: { max: 2015 } }],
     health: {
       findings: [],
       queryList: 'clear',

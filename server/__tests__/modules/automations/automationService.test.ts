@@ -1,3 +1,4 @@
+import { DataTypes, RuleKeys } from '@contract/schemas';
 import { type Scope, scope } from '@contract/scope';
 import { MetadataProviderType, automations } from '@server/database/schema';
 import type { AppConfig } from '@server/kernel/config';
@@ -100,7 +101,7 @@ describe('AutomationService', () => {
       const query = await mediaQueryService.create({
         name: 'My Query',
         contentType: 'movie',
-        filters: [{ ruleKey: 'hasFile', value: true }],
+        filters: [{ ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true }],
       });
       const provider = await providerSettingsService.create({
         type: MetadataProviderType.RADARR,

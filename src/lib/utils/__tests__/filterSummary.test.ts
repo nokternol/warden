@@ -1,5 +1,6 @@
 import { summarizeFilters } from '@app/lib/utils/filterSummary';
 import type { MediaRuleDescriptor } from '@contract/media';
+import { DataTypes, type Filter, RuleKeys } from '@contract/schemas';
 import { describe, expect, it } from 'vitest';
 
 const base = { contentTypes: ['movie'] as const, suppliedFor: ['movie'] as const };
@@ -16,7 +17,7 @@ const RULES: MediaRuleDescriptor[] = [
   },
   {
     ...base,
-    key: 'status',
+    key: RuleKeys.seriesStatus,
     label: 'Status',
     dataType: 'string',
     options: [{ value: 'ended', label: 'Ended' }],
@@ -26,53 +27,128 @@ const RULES: MediaRuleDescriptor[] = [
     key: 'tagIds',
     label: 'Tags',
     dataType: 'instance-ids',
-    lookup: 'tags',
     instanceScoped: true,
+    options: [
+      { value: 1, label: 'list-import', providerId: 3, providerName: 'Radarr' },
+      { value: 1, label: 'other-instance', providerId: 4, providerName: 'Radarr 2' },
+    ],
   },
-  { ...base, key: 'genres', label: 'Genres', dataType: 'csv-strings', lookup: 'genres' },
+  { ...base, key: 'genres', label: 'Genres', dataType: 'csv-strings', options: [] },
 ];
-const LOOKUPS = {
-  tags: [
-    { id: 1, label: 'list-import', providerId: 3, providerName: 'Radarr' },
-    { id: 1, label: 'other-instance', providerId: 4, providerName: 'Radarr 2' },
-  ],
-  qualityProfiles: [],
-  languageProfiles: [],
-};
 
-const one = (ruleKey: string, value: Parameters<typeof summarizeFilters>[0][0]['value']) =>
-  summarizeFilters([{ ruleKey, value }], RULES, LOOKUPS)[0];
+const one = (filter: Filter) => summarizeFilters([filter], RULES, 'movie')[0];
 
 describe('summarizeFilters', () => {
-  it('formats a range instead of [object Object]', () => {
-    expect(one('year', { min: 1990, max: 2000 })).toBe('Year: 1990–2000');
-    expect(one('addedDaysAgo', { min: 90 })).toBe('Added (days ago): 90 or more');
-    expect(one('year', { max: 2000 })).toBe('Year: up to 2000');
+  it("names a saved series query's tags from the series instance, even when a movie tag has the same id", () => {
+    const tagRules: MediaRuleDescriptor[] = [
+      {
+        ...base,
+        key: 'tagIds',
+        label: 'Tags',
+        dataType: 'instance-ids',
+        options: [{ value: 1, label: 'list-import', providerId: 3, providerName: 'Radarr' }],
+      },
+      {
+        key: 'tagIds',
+        label: 'Tags',
+        contentTypes: ['series'],
+        suppliedFor: ['series'],
+        dataType: 'instance-ids',
+        options: [{ value: 1, label: 'anime', providerId: 5, providerName: 'Sonarr' }],
+      },
+    ];
+    expect(
+      summarizeFilters(
+        [{ ruleKey: RuleKeys.tagIds, dataType: DataTypes['instance-ids'], value: { ids: [1] } }],
+        tagRules,
+        'series'
+      )
+    ).toEqual(['Tags: anime']);
   });
 
-  it('names instance ids from the lookup, for the right instance', () => {
-    expect(one('tagIds', { providerId: 3, ids: [1] })).toBe('Tags: list-import');
+  it('formats a range instead of [object Object]', () => {
+    expect(
+      one({ ruleKey: RuleKeys.year, dataType: DataTypes.range, value: { min: 1990, max: 2000 } })
+    ).toBe('Year: 1990–2000');
+    expect(
+      one({ ruleKey: RuleKeys.addedDaysAgo, dataType: DataTypes.range, value: { min: 90 } })
+    ).toBe('Added (days ago): 90 or more');
+    expect(one({ ruleKey: RuleKeys.year, dataType: DataTypes.range, value: { max: 2000 } })).toBe(
+      'Year: up to 2000'
+    );
+  });
+
+  it('names instance ids from their options, for the right instance', () => {
+    expect(
+      one({
+        ruleKey: RuleKeys.tagIds,
+        dataType: DataTypes['instance-ids'],
+        value: { providerId: 3, ids: [1] },
+      })
+    ).toBe('Tags: list-import');
   });
 
   it('does not expose an id it cannot name', () => {
-    expect(one('tagIds', { ids: [99, 98] })).toBe('Tags: 2 selected');
+    expect(
+      one({
+        ruleKey: RuleKeys.tagIds,
+        dataType: DataTypes['instance-ids'],
+        value: { ids: [99, 98] },
+      })
+    ).toBe('Tags: 2 selected');
   });
 
   it('uses value labels and option labels', () => {
-    expect(one('watched', false)).toBe('Watched: No');
-    expect(one('monitored', true)).toBe('Monitored: Monitored');
-    expect(one('status', 'ended')).toBe('Status: Ended');
+    expect(one({ ruleKey: RuleKeys.watched, dataType: DataTypes.boolean, value: false })).toBe(
+      'Watched: No'
+    );
+    expect(one({ ruleKey: RuleKeys.monitored, dataType: DataTypes.boolean, value: true })).toBe(
+      'Monitored: Monitored'
+    );
+    expect(
+      one({ ruleKey: RuleKeys.seriesStatus, dataType: DataTypes.string, value: 'ended' })
+    ).toBe('Status: Ended');
+  });
+
+  it("names a number rule's value from its options", () => {
+    const requestStatus: MediaRuleDescriptor = {
+      ...base,
+      key: 'requestStatus',
+      label: 'Request status',
+      dataType: 'number',
+      options: [
+        { value: 1, label: 'Pending' },
+        { value: 2, label: 'Approved' },
+      ],
+    };
+    expect(
+      summarizeFilters(
+        [{ ruleKey: RuleKeys.requestStatus, dataType: DataTypes.number, value: 2 }],
+        [requestStatus],
+        'movie'
+      )
+    ).toEqual(['Request status: Approved']);
   });
 
   it('spaces a multi-value list', () => {
-    expect(one('genres', 'Drama,Comedy')).toBe('Genres: Drama, Comedy');
+    expect(
+      one({ ruleKey: RuleKeys.genres, dataType: DataTypes['csv-strings'], value: 'Drama,Comedy' })
+    ).toBe('Genres: Drama, Comedy');
   });
 
   it('shows no chip for a filter saved with an empty text value', () => {
-    expect(summarizeFilters([{ ruleKey: 'title', value: '' }], RULES)).toEqual([]);
+    expect(
+      summarizeFilters(
+        [{ ruleKey: RuleKeys.title, dataType: DataTypes.string, value: '' }],
+        RULES,
+        'movie'
+      )
+    ).toEqual([]);
   });
 
   it('words a rule no longer described, rather than showing its key', () => {
-    expect(one('lastWatched', 'x')).toBe('Last watched: x');
+    expect(
+      one({ ruleKey: RuleKeys.radarrStatus, dataType: DataTypes.string, value: 'released' })
+    ).toBe('Radarr status: released');
   });
 });

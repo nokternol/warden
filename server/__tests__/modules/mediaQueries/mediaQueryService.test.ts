@@ -1,10 +1,16 @@
-import { MetadataProviderType, metadataProviders } from '@server/database/schema';
+import { DataTypes, type Filter, RuleKeys } from '@contract/schemas';
+import {
+  MetadataProviderType,
+  mediaQueryFilterValues,
+  metadataProviders,
+} from '@server/database/schema';
 import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { AutomationService } from '@server/modules/automations/automationService';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
 import { automationServiceCollaborators } from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
+import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const ISO_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
@@ -57,14 +63,42 @@ describe('MediaQueryService', () => {
     expect(dto.createdAt).toMatch(ISO_REGEX);
   });
 
+  it('a stored yes/no value other than true or false is an error when read back', async () => {
+    const saved = await service.create({
+      name: 'Movie Q',
+      contentType: 'movie',
+      filters: [{ ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true }],
+    });
+    await getDb()
+      .update(mediaQueryFilterValues)
+      .set({ value: '1' })
+      .where(eq(mediaQueryFilterValues.mediaQueryId, saved.id));
+
+    await expect(service.list()).rejects.toThrow();
+  });
+
+  it("a stored filter whose rule does not apply to the query's content type is an error when read back", async () => {
+    const saved = await service.create({
+      name: 'Movie Q',
+      contentType: 'movie',
+      filters: [{ ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true }],
+    });
+    await getDb()
+      .update(mediaQueryFilterValues)
+      .set({ ruleKey: RuleKeys.seriesStatus, value: 'ended' })
+      .where(eq(mediaQueryFilterValues.mediaQueryId, saved.id));
+
+    await expect(service.list()).rejects.toThrow();
+  });
+
   it('returns filters array with registry-coerced types', async () => {
     await service.create({
       name: 'Movie Q',
       contentType: 'movie',
       filters: [
-        { ruleKey: 'hasFile', value: true },
-        { ruleKey: 'year', value: { min: 2010 } },
-        { ruleKey: 'title', value: 'Inception' },
+        { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true },
+        { ruleKey: RuleKeys.year, dataType: DataTypes.range, value: { min: 2010 } },
+        { ruleKey: RuleKeys.title, dataType: DataTypes.string, value: 'Inception' },
       ],
     });
 
@@ -76,6 +110,19 @@ describe('MediaQueryService', () => {
     expect(year?.value).toEqual({ min: 2010 });
     const title = dto.filters.find((f) => f.ruleKey === 'title');
     expect(title?.value).toBe('Inception');
+  });
+
+  it('a saved number-rule value reads back as a number', async () => {
+    await service.create({
+      name: 'Approved',
+      contentType: 'movie',
+      filters: [{ ruleKey: RuleKeys.requestStatus, dataType: DataTypes.number, value: 2 }],
+    });
+
+    const [dto] = await service.list();
+    expect(dto.filters).toEqual([
+      { ruleKey: RuleKeys.requestStatus, dataType: DataTypes.number, value: 2 },
+    ]);
   });
 
   it('returns contentType on each dto', async () => {
@@ -107,7 +154,7 @@ describe('MediaQueryService', () => {
     await service.create({
       name: 'Filtered',
       contentType: 'movie',
-      filters: [{ ruleKey: 'hasFile', value: true }],
+      filters: [{ ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true }],
     });
     const [dto] = await service.list();
     expect(kinds(dto)).toEqual(['no-library']);
@@ -119,7 +166,9 @@ describe('MediaQueryService', () => {
     await service.create({
       name: 'Early 2000s',
       contentType: 'movie',
-      filters: [{ ruleKey: 'year', value: { min: 2000, max: 2005 } }],
+      filters: [
+        { ruleKey: RuleKeys.year, dataType: DataTypes.range, value: { min: 2000, max: 2005 } },
+      ],
     });
     const [dto] = await service.list();
     expect(dto.health.findings).toEqual([]);
@@ -135,7 +184,7 @@ describe('MediaQueryService', () => {
     await service.create({
       name: 'Series genres',
       contentType: 'series',
-      filters: [{ ruleKey: 'genres', value: 'Drama' }],
+      filters: [{ ruleKey: RuleKeys.genres, dataType: DataTypes['csv-strings'], value: 'Drama' }],
     });
     const [dto] = await service.list();
     expect(dto.health.findings).toEqual([]);
@@ -155,7 +204,13 @@ describe('MediaQueryService', () => {
     await service.create({
       name: 'Dangling',
       contentType: 'movie',
-      filters: [{ ruleKey: 'qualityProfileIds', value: { providerId: inactive.id, ids: [5] } }],
+      filters: [
+        {
+          ruleKey: RuleKeys.qualityProfileIds,
+          dataType: DataTypes['instance-ids'],
+          value: { providerId: inactive.id, ids: [5] },
+        },
+      ],
     });
 
     const [dto] = await service.list();
@@ -170,7 +225,13 @@ describe('MediaQueryService', () => {
     await service.create({
       name: 'Qualified',
       contentType: 'movie',
-      filters: [{ ruleKey: 'qualityProfileIds', value: { providerId: provider.id, ids: [5] } }],
+      filters: [
+        {
+          ruleKey: RuleKeys.qualityProfileIds,
+          dataType: DataTypes['instance-ids'],
+          value: { providerId: provider.id, ids: [5] },
+        },
+      ],
     });
 
     const [dto] = await service.list();
@@ -187,7 +248,7 @@ describe('MediaQueryService', () => {
     await service.create({
       name: 'Watched',
       contentType: 'movie',
-      filters: [{ ruleKey: 'watched', value: true }],
+      filters: [{ ruleKey: RuleKeys.watched, dataType: DataTypes.boolean, value: true }],
     });
 
     const [listed] = await service.list();
@@ -218,8 +279,9 @@ describe('MediaQueryService', () => {
       .insert(metadataProviders)
       .values({ type: MetadataProviderType.RADARR, name: 'Radarr', url: 'http://radarr' })
       .returning();
-    const filter = {
-      ruleKey: 'qualityProfileIds',
+    const filter: Filter = {
+      ruleKey: RuleKeys.qualityProfileIds,
+      dataType: DataTypes['instance-ids'],
       value: { providerId: provider.id, ids: [5, 6] },
     };
 
@@ -238,7 +300,11 @@ describe('MediaQueryService', () => {
   });
 
   it('an unqualified instance-scoped value reads back as just its ids', async () => {
-    const filter = { ruleKey: 'tagIds', value: { ids: [5] } };
+    const filter: Filter = {
+      ruleKey: RuleKeys.tagIds,
+      dataType: DataTypes['instance-ids'],
+      value: { ids: [5] },
+    };
     const created = await service.create({
       name: 'Unqualified',
       contentType: 'movie',
@@ -254,14 +320,18 @@ describe('MediaQueryService', () => {
     const dto = await service.create({
       name: 'My Query',
       contentType: 'movie',
-      filters: [{ ruleKey: 'year', value: { min: 2015 } }],
+      filters: [{ ruleKey: RuleKeys.year, dataType: DataTypes.range, value: { min: 2015 } }],
     });
 
     expect(dto.id).toBeGreaterThan(0);
     expect(dto.name).toBe('My Query');
     expect(dto.contentType).toBe('movie');
     expect(dto.filters).toHaveLength(1);
-    expect(dto.filters[0]).toEqual({ ruleKey: 'year', value: { min: 2015 } });
+    expect(dto.filters[0]).toEqual({
+      ruleKey: RuleKeys.year,
+      dataType: DataTypes.range,
+      value: { min: 2015 },
+    });
     expect(dto.createdAt).toMatch(ISO_REGEX);
   });
 
@@ -274,56 +344,14 @@ describe('MediaQueryService', () => {
     expect(dto.name).toBe('Padded');
   });
 
-  it('throws ValidationError for unknown filter key', async () => {
-    await expect(
-      service.create({
-        name: 'Bad',
-        contentType: 'movie',
-        filters: [{ ruleKey: 'nonExistentKey', value: 'x' }],
-      })
-    ).rejects.toThrow('nonExistentKey');
-  });
-
   it('throws ValidationError when filter key does not match contentType', async () => {
     await expect(
       service.create({
         name: 'Wrong type',
         contentType: 'movie',
-        filters: [{ ruleKey: 'seriesStatus', value: 'ended' }],
+        filters: [{ ruleKey: RuleKeys.seriesStatus, dataType: DataTypes.string, value: 'ended' }],
       })
     ).rejects.toThrow('seriesStatus');
-  });
-
-  it('throws ValidationError when a range rule is given a bare scalar value', async () => {
-    await expect(
-      service.create({
-        name: 'Bad range',
-        contentType: 'movie',
-        filters: [{ ruleKey: 'imdbRating', value: 8 }],
-      })
-    ).rejects.toThrow('imdbRating');
-  });
-
-  it('throws ValidationError when a non-range rule is given a range-shaped value', async () => {
-    await expect(
-      service.create({
-        name: 'Unexpected range',
-        contentType: 'movie',
-        filters: [{ ruleKey: 'hasFile', value: { min: 1 } }],
-      })
-    ).rejects.toThrow('hasFile');
-  });
-
-  it('throws ValidationError when an instance-scoped rule is not given { providerId?, ids }', async () => {
-    for (const value of ['5', { min: 1 }]) {
-      await expect(
-        service.create({
-          name: 'Wrong shape',
-          contentType: 'movie',
-          filters: [{ ruleKey: 'tagIds', value }],
-        })
-      ).rejects.toThrow('tagIds');
-    }
   });
 
   // ── delete ────────────────────────────────────────────────────────────────
@@ -343,7 +371,7 @@ describe('MediaQueryService', () => {
     const created = await service.create({
       name: 'With Filters',
       contentType: 'movie',
-      filters: [{ ruleKey: 'hasFile', value: true }],
+      filters: [{ ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true }],
     });
     await service.delete(created.id);
     // Verify via list — if cascade works, no orphan rows cause issues

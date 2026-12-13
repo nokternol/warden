@@ -1,5 +1,5 @@
 import { contract } from '@contract/index';
-import type { MediaQueryRecord } from '@contract/schemas';
+import { DataTypes, type MediaQueryRecord, RuleKeys } from '@contract/schemas';
 import { renderHook, waitFor } from '@testing-library/react';
 import React from 'react';
 import { SWRConfig } from 'swr';
@@ -38,16 +38,16 @@ describe('useMediaQueries — save', () => {
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
     await result.current.save('My query', 'movie', [
-      { ruleKey: 'tagIds', value: '1,2' },
-      { ruleKey: 'hasFile', value: true },
+      { ruleKey: RuleKeys.tagIds, dataType: DataTypes['instance-ids'], value: { ids: [1, 2] } },
+      { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true },
     ]);
 
     expect(body).toEqual({
       name: 'My query',
       contentType: 'movie',
       filters: [
-        { ruleKey: 'tagIds', value: '1,2' },
-        { ruleKey: 'hasFile', value: true },
+        { ruleKey: RuleKeys.tagIds, dataType: DataTypes['instance-ids'], value: { ids: [1, 2] } },
+        { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true },
       ],
     });
   });
@@ -66,13 +66,23 @@ describe('useMediaQueries — save', () => {
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
     await result.current.save('4k query', 'movie', [
-      { ruleKey: 'qualityProfileIds', value: { providerId: 3, ids: [5] } },
+      {
+        ruleKey: RuleKeys.qualityProfileIds,
+        dataType: DataTypes['instance-ids'],
+        value: { providerId: 3, ids: [5] },
+      },
     ]);
 
     expect(body).toEqual({
       name: '4k query',
       contentType: 'movie',
-      filters: [{ ruleKey: 'qualityProfileIds', value: { providerId: 3, ids: [5] } }],
+      filters: [
+        {
+          ruleKey: RuleKeys.qualityProfileIds,
+          dataType: DataTypes['instance-ids'],
+          value: { providerId: 3, ids: [5] },
+        },
+      ],
     });
   });
 });

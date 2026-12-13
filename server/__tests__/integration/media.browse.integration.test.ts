@@ -1,3 +1,4 @@
+import { DataTypes, type Filter, RuleKeys } from '@contract/schemas';
 import { buildContainer } from '@server/container';
 import { MetadataProviderType } from '@server/database/schema';
 import { serveApi } from '@server/kernel/api';
@@ -5,7 +6,7 @@ import { loadConfig } from '@server/kernel/config';
 import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
-import { type Filter, createMediaProcedures } from '@server/modules/media';
+import { createMediaProcedures } from '@server/modules/media';
 import { createMediaQueryProcedures } from '@server/modules/mediaQueries';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
 import { createMockConfig, createRadarrMovie, createSonarrSeries } from '@tests/factories';
@@ -155,8 +156,8 @@ describe('Browse speaks the save encoding', () => {
 
   it('browses movies to exactly what a query saved with the same entries previews', async () => {
     const filters: Filter[] = [
-      { ruleKey: 'title', value: 'batman' },
-      { ruleKey: 'hasFile', value: true },
+      { ruleKey: RuleKeys.title, dataType: DataTypes.string, value: 'batman' },
+      { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true },
     ];
 
     const { titles, browsed, previewed } = await browseAndPreview('movie', filters);
@@ -167,8 +168,8 @@ describe('Browse speaks the save encoding', () => {
 
   it('browses series to exactly what a query saved with the same entries previews', async () => {
     const filters: Filter[] = [
-      { ruleKey: 'monitored', value: true },
-      { ruleKey: 'title', value: 'b' },
+      { ruleKey: RuleKeys.monitored, dataType: DataTypes.boolean, value: true },
+      { ruleKey: RuleKeys.title, dataType: DataTypes.string, value: 'b' },
     ];
 
     const { titles, browsed, previewed } = await browseAndPreview('series', filters);
@@ -178,7 +179,13 @@ describe('Browse speaks the save encoding', () => {
   });
 
   it('browses an instance-qualified entry to exactly what a query saved with it previews', async () => {
-    const filters: Filter[] = [{ ruleKey: 'tagIds', value: { providerId: radarrId, ids: [1] } }];
+    const filters: Filter[] = [
+      {
+        ruleKey: RuleKeys.tagIds,
+        dataType: DataTypes['instance-ids'],
+        value: { providerId: radarrId, ids: [1] },
+      },
+    ];
 
     const { titles, browsed, previewed } = await browseAndPreview('movie', filters);
 
@@ -187,7 +194,9 @@ describe('Browse speaks the save encoding', () => {
   });
 
   it('browses a range entry to exactly what a query saved with it previews', async () => {
-    const filters: Filter[] = [{ ruleKey: 'year', value: { min: 1995, max: 2010 } }];
+    const filters: Filter[] = [
+      { ruleKey: RuleKeys.year, dataType: DataTypes.range, value: { min: 1995, max: 2010 } },
+    ];
 
     const { titles, browsed, previewed } = await browseAndPreview('movie', filters);
 

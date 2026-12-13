@@ -60,7 +60,6 @@ describe('SystemPage', () => {
       libraryVersion: 1,
       page: 1,
       pageSize: 1,
-      yearRange: { min: null, max: null },
       records,
       findings: [],
       mediaPage: 'clear' as const,

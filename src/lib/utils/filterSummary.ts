@@ -1,61 +1,39 @@
-import type { MediaProfile, MediaRuleDescriptor, MediaTag } from '@contract/media';
-import {
-  type Filter,
-  type RangeValue,
-  isInstanceScopedValue,
-  isRangeValue,
-} from '@contract/schemas';
-
-/** The named instance data a filter's ids are shown through. */
-export interface FilterSummaryLookups {
-  tags: MediaTag[];
-  qualityProfiles: MediaProfile[];
-  languageProfiles: MediaProfile[];
-}
+import { ruleFor } from '@app/lib/mediaUrl';
+import type { MediaRuleDescriptor } from '@contract/media';
+import { type ContentType, DataTypes, type Filter, type RangeValue } from '@contract/schemas';
 
 function formatRange({ min, max }: RangeValue): string {
   if (min !== undefined && max !== undefined) return `${min}–${max}`;
   return min !== undefined ? `${min} or more` : `up to ${max}`;
 }
 
+/** The ids' labels from the rule's options, each from the instance the value names; a count when
+ *  any id has no option. */
 function namesOf(
   rule: MediaRuleDescriptor | undefined,
-  { ids, providerId }: { ids: number[]; providerId?: number },
-  lookups: FilterSummaryLookups
+  { ids, providerId }: { ids: number[]; providerId?: number }
 ): string {
-  const entries =
-    rule?.dataType === 'instance-ids'
-      ? (lookups[rule.lookup] as {
-          id: number;
-          providerId: number;
-          label?: string;
-          name?: string;
-        }[])
-      : [];
-  const names = ids.map((id) => {
-    const entry = entries.find(
-      (e) => e.id === id && (providerId === undefined || e.providerId === providerId)
-    );
-    return entry?.label ?? entry?.name;
-  });
+  const options = rule?.dataType === 'instance-ids' ? (rule.options ?? []) : [];
+  const names = ids.map(
+    (id) =>
+      options.find(
+        (o) => o.value === id && (providerId === undefined || o.providerId === providerId)
+      )?.label
+  );
   return names.every(Boolean) ? names.join(', ') : `${ids.length} selected`;
 }
 
-function formatValue(
-  rule: MediaRuleDescriptor | undefined,
-  value: Filter['value'],
-  lookups: FilterSummaryLookups
-): string {
+function formatValue(rule: MediaRuleDescriptor | undefined, filter: Filter): string {
+  if (filter.dataType === DataTypes['instance-ids']) return namesOf(rule, filter.value);
+  if (filter.dataType === DataTypes.range) return formatRange(filter.value);
+  const { value } = filter;
   if (typeof value === 'boolean') {
     const labels = rule?.dataType === 'boolean' ? rule.valueLabels : undefined;
     return labels ? labels[value ? 'true' : 'false'] : value ? 'Yes' : 'No';
   }
-  if (typeof value === 'object') {
-    if (isInstanceScopedValue(value)) return namesOf(rule, value, lookups);
-    if (isRangeValue(value)) return formatRange(value);
-  }
   if ((rule?.dataType === 'string' || rule?.dataType === 'number') && rule.options) {
-    const option = rule.options.find((o) => o.value === String(value));
+    const options: readonly { value: string | number; label: string }[] = rule.options;
+    const option = options.find((o) => o.value === value);
     if (option) return option.label;
   }
   if (rule?.dataType === 'csv-strings') return String(value).split(',').join(', ');
@@ -68,17 +46,18 @@ function labelFromKey(key: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-/** One readable chip per filter, worded from the served rule descriptors. */
+/** One readable chip per filter of a `contentType` query, worded from the rules served for it. */
 export function summarizeFilters(
   filters: Filter[],
-  rules: MediaRuleDescriptor[] = [],
-  lookups: FilterSummaryLookups = { tags: [], qualityProfiles: [], languageProfiles: [] }
+  rules: MediaRuleDescriptor[],
+  contentType: ContentType
 ): string[] {
   // A filter saved with an empty text value selects nothing, so it gets no chip.
   return filters
     .filter(({ value }) => value !== '')
-    .map(({ ruleKey, value }) => {
-      const rule = rules.find((r) => r.key === ruleKey);
-      return `${rule?.label ?? labelFromKey(ruleKey)}: ${formatValue(rule, value, lookups)}`;
+    .map((filter) => {
+      const { ruleKey } = filter;
+      const rule = ruleFor(rules, ruleKey, contentType);
+      return `${rule?.label ?? labelFromKey(ruleKey)}: ${formatValue(rule, filter)}`;
     });
 }

@@ -1,5 +1,5 @@
 import { contract } from '@contract/index';
-import type { Filter } from '@contract/schemas';
+import { DataTypes, type Filter, RuleKeys } from '@contract/schemas';
 import '@testing-library/jest-dom/vitest';
 import { render, screen, setupUser, waitFor } from '@tests/helpers/component';
 import { mockProcedure } from '@tests/mocks/contract';
@@ -27,7 +27,6 @@ const EMPTY_PAGE = {
   libraryVersion: 1,
   page: 1,
   pageSize: 48,
-  yearRange: { min: null, max: null },
   records: [],
   findings: [],
   mediaPage: 'clear' as const,
@@ -102,11 +101,12 @@ describe('MediaPage browse encoding', () => {
     await waitFor(() => expect(rulesServed).toBe(true), { timeout: 3000 });
     await waitFor(() =>
       expect(browsed.at(-1)).toContainEqual({
-        ruleKey: 'tagIds',
+        ruleKey: RuleKeys.tagIds,
+        dataType: DataTypes['instance-ids'],
         value: { providerId: 1, ids: [1, 2] },
       })
     );
-    const tagEntries = browsed.flat().filter((f) => f.ruleKey === 'tagIds');
+    const tagEntries = browsed.flat().filter((f) => f.ruleKey === RuleKeys.tagIds);
     for (const entry of tagEntries) {
       expect(entry.value).toEqual({ providerId: 1, ids: [1, 2] });
     }

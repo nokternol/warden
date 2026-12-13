@@ -128,3 +128,11 @@ export const OnFilterBarPanel: Story = () => (
     </div>
   </div>
 );
+
+/** The library held no values for the rule at its last refresh: the control still shows, and its
+ *  menu says so. */
+export const NoOptions: Story = () => (
+  <div className="bg-surface-bg p-8 min-h-96">
+    <Controlled label="Release Group" options={[]} />
+  </div>
+);

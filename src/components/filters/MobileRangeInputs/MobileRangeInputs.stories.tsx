@@ -1,19 +1,19 @@
 import type { Story } from '@ladle/react';
 import { useState } from 'react';
-import { MobileYearInputs } from './index';
+import { MobileRangeInputs } from './index';
 
 function Controlled({ initialMin, initialMax }: { initialMin?: number; initialMax?: number }) {
   const [yearMin, setYearMin] = useState<number | undefined>(initialMin);
   const [yearMax, setYearMax] = useState<number | undefined>(initialMax);
   return (
     <div className="space-y-3 max-w-sm">
-      <MobileYearInputs
-        yearMin={yearMin}
-        yearMax={yearMax}
-        globalMin={1990}
-        globalMax={2024}
-        setYearMin={setYearMin}
-        setYearMax={setYearMax}
+      <MobileRangeInputs
+        label="Year"
+        min={yearMin}
+        max={yearMax}
+        heldRange={{ min: 1990, max: 2024 }}
+        onMinChange={setYearMin}
+        onMaxChange={setYearMax}
       />
       <p className="text-xs text-text-muted font-mono">
         yearMin: <span className="text-text-secondary">{yearMin ?? 'undefined'}</span> yearMax:{' '}

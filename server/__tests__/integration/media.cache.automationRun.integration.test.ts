@@ -1,3 +1,4 @@
+import { DataTypes, RuleKeys } from '@contract/schemas';
 import { buildContainer } from '@server/container';
 import { MetadataProviderType } from '@server/database/schema';
 /**
@@ -131,7 +132,7 @@ describe('media caches after an automation run', () => {
     const query = await cradle.mediaQueryService.create({
       name: 'On disk',
       contentType: 'movie',
-      filters: [{ ruleKey: 'hasFile', value: true }],
+      filters: [{ ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true }],
     });
     const automation = await cradle.automationService.create({
       name: 'Delete everything on disk',

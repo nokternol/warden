@@ -1,3 +1,4 @@
+import { DataTypes, RuleKeys } from '@contract/schemas';
 import { MetadataProviderType, mediaIdentity, mediaItems } from '@server/database/schema';
 import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
@@ -147,7 +148,13 @@ describe('exclude protection', () => {
     const kept = await mediaQueryService.create({
       name: 'Kept',
       contentType: 'movie',
-      filters: [{ ruleKey: 'tagIds', value: { providerId: keepInstance, ids: [KEEP_TAG] } }],
+      filters: [
+        {
+          ruleKey: RuleKeys.tagIds,
+          dataType: DataTypes['instance-ids'],
+          value: { providerId: keepInstance, ids: [KEEP_TAG] },
+        },
+      ],
     });
     const automation = await automationService.create({
       name: 'Clean Plex',
@@ -266,7 +273,13 @@ describe('exclude protection', () => {
     const keptOnB = await mediaQueryService.create({
       name: 'Kept on B',
       contentType: 'movie',
-      filters: [{ ruleKey: 'tagIds', value: { providerId: b.id, ids: [KEEP_TAG] } }],
+      filters: [
+        {
+          ruleKey: RuleKeys.tagIds,
+          dataType: DataTypes['instance-ids'],
+          value: { providerId: b.id, ids: [KEEP_TAG] },
+        },
+      ],
     });
     const automation = await automationService.create({
       name: 'Clean Radarr A',
@@ -338,8 +351,12 @@ describe('exclude protection', () => {
       name: 'Kept on B, missing a file somewhere',
       contentType: 'movie',
       filters: [
-        { ruleKey: 'tagIds', value: { providerId: b.id, ids: [KEEP_TAG] } },
-        { ruleKey: 'hasFile', value: false },
+        {
+          ruleKey: RuleKeys.tagIds,
+          dataType: DataTypes['instance-ids'],
+          value: { providerId: b.id, ids: [KEEP_TAG] },
+        },
+        { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: false },
       ],
     });
     const automation = await automationService.create({

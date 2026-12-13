@@ -1,15 +1,20 @@
+import { type RuleKey, RuleKeySchema, dataTypeOf } from '@contract/schemas';
+import { scope } from '@contract/scope';
 import { MetadataProviderType } from '@server/database/schema';
+import type { Library } from '@server/modules/media/libraryCache';
 import {
   MEDIA_RULES,
   type MediaRule,
   type NormalizedMovie,
   type NormalizedSeries,
+  describeRule,
   getRule,
   suppliersOf,
-  toDescriptor,
 } from '@server/modules/media/ruleRegistry';
 import { MOCK_RULES } from '@tests/mocks/handlers/media';
-import { describe, expect, it } from 'vitest';
+import { assert, describe, expect, it } from 'vitest';
+
+const ALL_RULES = Object.values(MEDIA_RULES).flat();
 
 // ─── Fixtures ─────────────────────────────────────────────────────────────────
 
@@ -58,7 +63,7 @@ describe('MEDIA_RULES', () => {
   it('has no two rules registering the same key for the same content type', () => {
     const seen = new Set<string>();
     const dupes: string[] = [];
-    for (const rule of MEDIA_RULES) {
+    for (const rule of ALL_RULES) {
       for (const contentType of rule.contentTypes) {
         const id = `${rule.key}:${contentType}`;
         if (seen.has(id)) dupes.push(id);
@@ -69,12 +74,12 @@ describe('MEDIA_RULES', () => {
   });
 
   it('every entry has required fields', () => {
-    for (const rule of MEDIA_RULES) {
+    for (const rule of ALL_RULES) {
       expect(rule.key).toBeTruthy();
       expect(rule.label).toBeTruthy();
       expect(rule.contentTypes.length).toBeGreaterThan(0);
       expect(['boolean', 'number', 'string', 'instance-ids', 'csv-strings', 'range']).toContain(
-        rule.dataType
+        dataTypeOf(rule.key)
       );
       expect(suppliersOf(rule).length).toBeGreaterThan(0);
       expect(typeof rule.predicate).toBe('function');
@@ -108,50 +113,50 @@ describe('suppliersOf', () => {
 
 describe('dataType classification', () => {
   it('genres compares strings — csv-strings, both content types', () => {
-    expect(getRule('genres', 'movie')!.dataType).toBe('csv-strings');
-    expect(getRule('genres', 'series')!.dataType).toBe('csv-strings');
+    expect(dataTypeOf(getRule('genres', 'movie')!.key)).toBe('csv-strings');
+    expect(dataTypeOf(getRule('genres', 'series')!.key)).toBe('csv-strings');
   });
 
   it('certification compares strings — csv-strings', () => {
-    expect(getRule('certification', 'movie')!.dataType).toBe('csv-strings');
+    expect(dataTypeOf(getRule('certification', 'movie')!.key)).toBe('csv-strings');
   });
 
   it('network compares strings — csv-strings', () => {
-    expect(getRule('network', 'series')!.dataType).toBe('csv-strings');
+    expect(dataTypeOf(getRule('network', 'series')!.key)).toBe('csv-strings');
   });
 
   it('tagIds / qualityProfileIds compare numeric ids — instance-ids', () => {
-    expect(getRule('tagIds', 'movie')!.dataType).toBe('instance-ids');
-    expect(getRule('qualityProfileIds', 'movie')!.dataType).toBe('instance-ids');
+    expect(dataTypeOf(getRule('tagIds', 'movie')!.key)).toBe('instance-ids');
+    expect(dataTypeOf(getRule('qualityProfileIds', 'movie')!.key)).toBe('instance-ids');
   });
 
   it('year / addedDaysAgo / imdbRating are bounded — range', () => {
-    expect(getRule('year', 'movie')!.dataType).toBe('range');
-    expect(getRule('addedDaysAgo', 'movie')!.dataType).toBe('range');
-    expect(getRule('imdbRating', 'movie')!.dataType).toBe('range');
+    expect(dataTypeOf(getRule('year', 'movie')!.key)).toBe('range');
+    expect(dataTypeOf(getRule('addedDaysAgo', 'movie')!.key)).toBe('range');
+    expect(dataTypeOf(getRule('imdbRating', 'movie')!.key)).toBe('range');
   });
 
   it('movieFileCount is a range, not a number — no natural small enum for a file count', () => {
-    expect(getRule('movieFileCount', 'movie')!.dataType).toBe('range');
+    expect(dataTypeOf(getRule('movieFileCount', 'movie')!.key)).toBe('range');
   });
 
   it('releaseGroups / collectionName compare strings — csv-strings', () => {
-    expect(getRule('releaseGroups', 'movie')!.dataType).toBe('csv-strings');
-    expect(getRule('collectionName', 'movie')!.dataType).toBe('csv-strings');
+    expect(dataTypeOf(getRule('releaseGroups', 'movie')!.key)).toBe('csv-strings');
+    expect(dataTypeOf(getRule('collectionName', 'movie')!.key)).toBe('csv-strings');
   });
 
   it('inCinemasDaysAgo / physicalReleaseDaysAgo / digitalReleaseDaysAgo are bounded — range', () => {
-    expect(getRule('inCinemasDaysAgo', 'movie')!.dataType).toBe('range');
-    expect(getRule('physicalReleaseDaysAgo', 'movie')!.dataType).toBe('range');
-    expect(getRule('digitalReleaseDaysAgo', 'movie')!.dataType).toBe('range');
+    expect(dataTypeOf(getRule('inCinemasDaysAgo', 'movie')!.key)).toBe('range');
+    expect(dataTypeOf(getRule('physicalReleaseDaysAgo', 'movie')!.key)).toBe('range');
+    expect(dataTypeOf(getRule('digitalReleaseDaysAgo', 'movie')!.key)).toBe('range');
   });
 
   it('isAvailable is a computed availability flag — boolean', () => {
-    expect(getRule('isAvailable', 'movie')!.dataType).toBe('boolean');
+    expect(dataTypeOf(getRule('isAvailable', 'movie')!.key)).toBe('boolean');
   });
 
   it("radarrStatus is Radarr's own release-lifecycle enum — string", () => {
-    expect(getRule('radarrStatus', 'movie')!.dataType).toBe('string');
+    expect(dataTypeOf(getRule('radarrStatus', 'movie')!.key)).toBe('string');
   });
 });
 
@@ -168,10 +173,6 @@ describe('getRule', () => {
     const rule = getRule('tagIds', 'series');
     expect(rule).toBeDefined();
     expect(rule!.contentTypes).toContain('series');
-  });
-
-  it('returns undefined for unknown key', () => {
-    expect(getRule('nonexistent', 'movie')).toBeUndefined();
   });
 
   it('returns undefined when key exists but not for given contentType', () => {
@@ -218,6 +219,12 @@ describe('movie predicates', () => {
     expect(rule.predicate(baseMovie, { max: 2009 })).toBe(false);
     expect(rule.predicate(baseMovie, { min: 2000, max: 2020 })).toBe(true);
     expect(rule.predicate({ ...baseMovie, year: undefined }, { min: 2010 })).toBe(false);
+  });
+
+  it('year — a title with no year, or a placeholder year below 1888, matches no year range', () => {
+    const rule = getRule('year', 'movie')!;
+    expect(rule.predicate({ ...baseMovie, year: undefined }, {})).toBe(false);
+    expect(rule.predicate({ ...baseMovie, year: 0 }, { max: 2000 })).toBe(false);
   });
 
   it('hasFile — matches boolean exactly', () => {
@@ -398,7 +405,7 @@ describe('Radarr movie-only predicates', () => {
       'collectionName',
       'isAvailable',
       'radarrStatus',
-    ]) {
+    ] satisfies RuleKey[]) {
       const rule = getRule(key, 'movie')!;
       expect(rule).toBeDefined();
       expect(rule.contentTypes).toEqual(['movie']);
@@ -590,7 +597,7 @@ describe('series predicates', () => {
     expect([requestStatus.label, hasIssue.label]).toEqual(['Request status', 'Has issue']);
     expect(suppliersOf(requestStatus)).toEqual([MetadataProviderType.SEERR]);
     expect(suppliersOf(hasIssue)).toEqual([MetadataProviderType.SEERR]);
-    expect(MEDIA_RULES.filter((r) => r.key.startsWith('overseerr'))).toEqual([]);
+    expect(ALL_RULES.filter((r) => r.key.startsWith('overseerr'))).toEqual([]);
   });
 
   it('hasIssue — movie: unknown (null/undefined) reads as "no issue" (truthy/falsy)', () => {
@@ -630,10 +637,6 @@ describe('file-tech and release-date predicates', () => {
     const rule = getRule('fileSizeGb', 'series')!;
     expect(rule.predicate({ ...baseSeries, fileSizeBytes: 8_589_934_592 }, { min: 5 })).toBe(true);
     expect(rule.predicate(baseSeries, { min: 0 })).toBe(false);
-  });
-
-  it('offers no byte-denominated file size filter', () => {
-    expect(getRule('fileSizeBytes', 'movie')).toBeUndefined();
   });
 
   it('releaseDaysAgo — movie: passes within min/max bounds', () => {
@@ -710,7 +713,7 @@ describe('favourite predicates', () => {
 
 describe('Sonarr-only predicates', () => {
   it('seasonCount is a range, not a number — no natural small enum for a season count', () => {
-    expect(getRule('seasonCount', 'series')!.dataType).toBe('range');
+    expect(dataTypeOf(getRule('seasonCount', 'series')!.key)).toBe('range');
   });
 
   it('seasonCount — series: passes within min/max bounds', () => {
@@ -723,7 +726,7 @@ describe('Sonarr-only predicates', () => {
   });
 
   it('episodeCount is a range — spans totalEpisodeCount as the practical bound', () => {
-    expect(getRule('episodeCount', 'series')!.dataType).toBe('range');
+    expect(dataTypeOf(getRule('episodeCount', 'series')!.key)).toBe('range');
   });
 
   it('episodeCount — series: reads totalEpisodeCount when present', () => {
@@ -743,7 +746,7 @@ describe('Sonarr-only predicates', () => {
   });
 
   it('nextAiringInDays is a forward-looking range — not the "days ago" convention', () => {
-    expect(getRule('nextAiringInDays', 'series')!.dataType).toBe('range');
+    expect(dataTypeOf(getRule('nextAiringInDays', 'series')!.key)).toBe('range');
   });
 
   it('nextAiringInDays — series: passes within min/max bounds counting forward from now', () => {
@@ -759,7 +762,7 @@ describe('Sonarr-only predicates', () => {
 
   it('languageProfileIds is instance-ids, instance-scoped — same shape as qualityProfileIds', () => {
     const rule = getRule('languageProfileIds', 'series')!;
-    expect(rule.dataType).toBe('instance-ids');
+    expect(dataTypeOf(rule.key)).toBe('instance-ids');
     expect(rule.instanceScoped).toBe(true);
     expect(suppliersOf(rule, 'series')).toEqual([MetadataProviderType.SONARR]);
   });
@@ -778,7 +781,9 @@ describe('MSW media.rules mock', () => {
   it('declares the same instanceScoped class as the registry for every rule it lists', () => {
     for (const mock of MOCK_RULES) {
       for (const contentType of mock.contentTypes) {
-        const rule = getRule(mock.key, contentType);
+        const key = RuleKeySchema.safeParse(mock.key);
+        assert(key.success, mock.key);
+        const rule = getRule(key.data, contentType);
         expect(rule, `${mock.key}/${contentType}`).toBeDefined();
         expect(Boolean(mock.instanceScoped), `${mock.key}/${contentType}`).toBe(
           Boolean(rule!.instanceScoped)
@@ -790,11 +795,35 @@ describe('MSW media.rules mock', () => {
 
 // ─── Descriptors ───────────────────────────────────────────────────────────────
 
-describe('toDescriptor', () => {
-  it('describes every rule that has a control — only certification, with no lookup, has none', () => {
-    const undescribed = (MEDIA_RULES as readonly MediaRule[])
-      .filter((rule) => toDescriptor(rule, []) === undefined)
-      .map((rule) => rule.key);
+describe('describeRule', () => {
+  it('describes every rule that has a control — only certification, with no option reader, has none', () => {
+    const empty: Library = {
+      copies: { movie: [], series: [] },
+      providers: [],
+      records: [],
+      lists: new Map(),
+      version: 0,
+    };
+    const undescribed = ALL_RULES.filter(
+      (rule) => describeRule(rule, empty, scope) === undefined
+    ).map((rule) => rule.key);
     expect(undescribed).toEqual(['certification']);
+  });
+
+  it("serves the year's held range over a library of 200,000 copies", () => {
+    const copies = Array.from({ length: 200_000 }, (_, i) => ({
+      item: { year: 1950 + (i % 75) },
+    })) as unknown as Library['copies']['movie'];
+    const large: Library = {
+      copies: { movie: copies, series: [] },
+      providers: [],
+      records: [],
+      lists: new Map(),
+      version: 0,
+    };
+    const year = ALL_RULES.find((rule) => rule.key === 'year');
+    expect(year && describeRule(year, large, scope)).toMatchObject({
+      heldRange: { min: 1950, max: 2024 },
+    });
   });
 });

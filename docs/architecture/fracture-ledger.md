@@ -452,7 +452,7 @@ Earlier entries in this ledger use the names that were current when they healed 
   keyboard end to end, and has a clear action, pinned below the scrolling list, that empties the selection. Option grouping and the
   qualifying instance are worked out in `MediaFilterBar`, which converts between the stored value and
   the control's arrays at the call site. The bar's other controls (`TextFilter`, `NumberRangeFilter`,
-  `MobileYearInputs`) moved to `src/components/filters/` too. The bar keeps layout, the rule-to-control
+  `MobileRangeInputs`) moved to `src/components/filters/` too. The bar keeps layout, the rule-to-control
   mapping (`RuleControl`), the active-condition chips, the option builders and the range helpers
   (`readRangeBound`, `rangePatch`), and change dispatch.
   `MultiSelectDropdown`, `StringMultiSelectDropdown` and the bar's CSV helpers are deleted. Filter
@@ -980,6 +980,35 @@ Earlier entries in this ledger use the names that were current when they healed 
   runs say only its name.
 
 ## Open
+
+### A range rule's number — declared once for its span, repeated in its predicate (recorded 2026-12-13, MVP slice C22)
+
+- **Departure:** north-star belief 8, "Each idea has one name and one way of working". Year declares
+  the number it reads per title once (`numberOf: yearOf` in
+  [`ruleRegistry.ts`](ref:path:server/modules/media/ruleRegistry.ts)) and tests it through
+  `inRange(yearOf(item), value)`; the other range rules each repeat `inRange(<expression>, value)` with
+  the number written into the predicate, so their held range cannot be read.
+- **Heals by:** each range rule declaring `numberOf` and its predicate built from it, which gives every
+  range control a held range.
+
+### The stored setup lists — read twice (recorded 2026-12-13, MVP slice C22)
+
+- **Departure:** north-star belief 8, as above. A rule's options read each instance's stored tags and
+  profiles through `instanceListOptions` in
+  [`ruleRegistry.ts`](ref:path:server/modules/media/ruleRegistry.ts); a task's choices read the same
+  stored lists again through `storedChoices` in
+  [`providers.procedures.ts`](ref:path:server/modules/providers/providers.procedures.ts), each mapping
+  an entry to its own label.
+- **Heals by:** one reader of an instance's stored list that both consume.
+
+### An id choice's instance — decided by the instances active now (recorded 2026-12-13, #286)
+
+- **Departure:** north-star belief 5, Warden owns what the owner makes in it and must never lose it.
+  Each id option names the instance that minted it, but the filter bar groups id options, and decides
+  whether a choice is stored qualified to one instance, by the instances active now (the `sources`
+  answer in [`MediaFilterBar`](ref:path:src/components/MediaFilterBar/index.tsx)), so the same choice
+  is stored differently as instances come and go.
+- **Heals by:** #286 (MVP slice C23): grouping and storage taken from the options themselves.
 
 ### Two ways of paging a result (recorded 2026-12-07, #281)
 

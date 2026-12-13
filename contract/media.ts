@@ -139,7 +139,6 @@ const browsePage = <T extends z.ZodType>(item: T) =>
     totalCount: z.number(),
     page: z.number(),
     pageSize: z.number(),
-    yearRange: z.object({ min: z.number().nullable(), max: z.number().nullable() }),
     /** The refresh records of the copy the page answers from: how current it is, and what failed. */
     records: z.array(RefreshRecordSchema),
     /** The library version: names the load of the copy the page answers from; a higher one is newer. */
@@ -150,13 +149,6 @@ const browsePage = <T extends z.ZodType>(item: T) =>
     mediaPage: z.enum(['clear', 'warns']),
   });
 
-/** A provider-owned lookup entry, tagged with the instance it came from. */
-const instanceTagged = <T extends z.ZodRawShape>(shape: T) =>
-  z.looseObject({ ...shape, providerId: z.number(), providerName: z.string() });
-
-export const MediaTagSchema = instanceTagged({ id: z.number(), label: z.string() });
-export const MediaProfileSchema = instanceTagged({ id: z.number(), name: z.string() });
-
 export const MediaSourceDescriptorSchema = z.object({
   contentType: ContentTypeSchema,
   ownerType: ProviderTypeSchema,
@@ -165,27 +157,26 @@ export const MediaSourceDescriptorSchema = z.object({
   instances: z.array(z.object({ id: z.number(), name: z.string() })),
 });
 
-/**
- * The lookup a multi-value rule's selectable values come from. Each name is the
- * `media` procedure that serves that lookup (checked below `media`). Id lookups
- * hold provider-minted ids for `instance-ids` rules; string lookups hold library
- * values for `csv-strings` rules.
- */
-export const InstanceIdLookupSchema = z.enum(['tags', 'qualityProfiles', 'languageProfiles']);
-export const StringLookupSchema = z.enum([
-  'genres',
-  'networks',
-  'studio',
-  'releaseGroups',
-  'collectionNames',
-  'fileContainers',
-  'videoCodecs',
-  'audioCodecs',
-  'fileResolutions',
-  'labels',
-]);
-
 const ruleOptionSchema = z.object({ value: z.string(), label: z.string() });
+
+/** One pickable id of an `instance-ids` rule: an id one instance minted, named by that instance. */
+const instanceOptionSchema = z.object({
+  value: z.number().int().positive(),
+  label: z.string(),
+  providerId: z.number(),
+  providerName: z.string(),
+});
+
+/** One pickable value of a `number` rule. */
+const numberOptionSchema = z.object({ value: z.number(), label: z.string() });
+
+/** The shape of one option, for each data type whose values are picked from options. */
+export const RuleOptionSchemas = {
+  string: ruleOptionSchema,
+  number: numberOptionSchema,
+  'csv-strings': ruleOptionSchema,
+  'instance-ids': instanceOptionSchema,
+} as const;
 
 /** The presentation every rule carries, whatever its data type. */
 const ruleDescriptorBase = {
@@ -211,8 +202,10 @@ const ruleDescriptorBase = {
  * Each data type states what its control needs, so every valid descriptor has a
  * control: a boolean may name its value labels (absent means Yes / No), a string
  * with options is an enum and without them is free text, a number is always an
- * enum, and a multi-value rule names the lookup its options come from. A rule
- * that cannot satisfy its variant cannot be described, and is not offered.
+ * enum, and a multi-value rule carries the options read from the library, each id
+ * option naming its instance. A range may carry the span its number takes in the
+ * library. A rule that cannot satisfy its variant cannot be described, and is not
+ * offered.
  */
 export const MediaRuleDescriptorSchema = z.discriminatedUnion('dataType', [
   z.object({
@@ -220,7 +213,13 @@ export const MediaRuleDescriptorSchema = z.discriminatedUnion('dataType', [
     dataType: z.literal('boolean'),
     valueLabels: z.object({ true: z.string(), false: z.string() }).optional(),
   }),
-  z.object({ ...ruleDescriptorBase, dataType: z.literal('range') }),
+  z.object({
+    ...ruleDescriptorBase,
+    dataType: z.literal('range'),
+    /** The span of the rule's number over the library's titles, or null when none holds one;
+     *  absent for a range rule that reads no single number per title. */
+    heldRange: z.object({ min: z.number(), max: z.number() }).nullable().optional(),
+  }),
   z.object({
     ...ruleDescriptorBase,
     dataType: z.literal('string'),
@@ -229,17 +228,17 @@ export const MediaRuleDescriptorSchema = z.discriminatedUnion('dataType', [
   z.object({
     ...ruleDescriptorBase,
     dataType: z.literal('number'),
-    options: z.array(ruleOptionSchema).readonly(),
+    options: z.array(numberOptionSchema).readonly(),
   }),
   z.object({
     ...ruleDescriptorBase,
     dataType: z.literal('csv-strings'),
-    lookup: StringLookupSchema,
+    options: z.array(ruleOptionSchema).readonly(),
   }),
   z.object({
     ...ruleDescriptorBase,
     dataType: z.literal('instance-ids'),
-    lookup: InstanceIdLookupSchema,
+    options: z.array(instanceOptionSchema).readonly(),
   }),
 ]);
 
@@ -260,9 +259,6 @@ const browse = <T extends z.ZodType>(contentType: ContentType, item: T) =>
     .input(BrowseQuerySchema)
     .output(browsePage(item));
 
-const lookup = (path: string) =>
-  base.route({ method: 'GET', path: `/api/media/${path}` }).output(z.array(z.string()));
-
 export const media = {
   /** Every offered rule, whatever is connected, each naming the content types it is supplied for. */
   rules: base
@@ -274,32 +270,6 @@ export const media = {
     movie: browse('movie', ManagedMovieSchema),
     series: browse('series', ManagedSeriesSchema),
   },
-
-  tags: base
-    .route({ method: 'GET', path: '/api/media/tags' })
-    .output(z.object({ radarr: z.array(MediaTagSchema), sonarr: z.array(MediaTagSchema) })),
-
-  qualityProfiles: base
-    .route({ method: 'GET', path: '/api/media/quality-profiles' })
-    .output(z.object({ radarr: z.array(MediaProfileSchema), sonarr: z.array(MediaProfileSchema) })),
-
-  languageProfiles: base
-    .route({ method: 'GET', path: '/api/media/language-profiles' })
-    .output(z.array(MediaProfileSchema)),
-
-  genres: base
-    .route({ method: 'GET', path: '/api/media/genres' })
-    .output(z.object({ movies: z.array(z.string()), series: z.array(z.string()) })),
-
-  networks: lookup('networks'),
-  studio: lookup('studio'),
-  releaseGroups: lookup('release-groups'),
-  collectionNames: lookup('collection-names'),
-  fileContainers: lookup('file-containers'),
-  videoCodecs: lookup('video-codecs'),
-  audioCodecs: lookup('audio-codecs'),
-  fileResolutions: lookup('file-resolutions'),
-  labels: lookup('labels'),
 
   /** Which provider type owns each content type, and its active instances. */
   sources: base
@@ -324,19 +294,9 @@ export const media = {
     .output(z.object({ deletedIdentities: z.number() })),
 };
 
-const _everyLookupIsAProcedure: readonly (keyof typeof media)[] = [
-  ...InstanceIdLookupSchema.options,
-  ...StringLookupSchema.options,
-];
-
 export type ManagedMovie = z.infer<typeof ManagedMovieSchema>;
 export type ManagedSeries = z.infer<typeof ManagedSeriesSchema>;
-export type MediaTag = z.infer<typeof MediaTagSchema>;
-export type MediaProfile = z.infer<typeof MediaProfileSchema>;
 export type MediaSourceDescriptor = z.infer<typeof MediaSourceDescriptorSchema>;
 export type MediaRuleDescriptor = z.infer<typeof MediaRuleDescriptorSchema>;
-export type InstanceIdLookup = z.infer<typeof InstanceIdLookupSchema>;
-export type StringLookup = z.infer<typeof StringLookupSchema>;
-export type MediaLookup = InstanceIdLookup | StringLookup;
 export type SearchResult = z.infer<typeof SearchResultSchema>;
 export type BrowseQuery = z.input<typeof BrowseQuerySchema>;

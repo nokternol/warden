@@ -1,6 +1,12 @@
 import '@testing-library/jest-dom/vitest';
+import {
+  type ServedOptions,
+  instanceOption,
+  servedWith,
+  textOptions,
+} from '@app/components/MediaFilterBar/servedRules';
 import type { MediaRuleDescriptor } from '@contract/media';
-import type { ContentType, Filter, FilterValue } from '@contract/schemas';
+import { type ContentType, type Filter, FilterSchema, RuleKeys } from '@contract/schemas';
 import { fireEvent, render, screen, setupUser, waitFor, within } from '@tests/helpers/component';
 import { describe, expect, it, vi } from 'vitest';
 import { MediaFilterBar } from '../index';
@@ -29,6 +35,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['movie', 'series'],
     suppliedFor: ['movie', 'series'],
     dataType: 'range',
+    heldRange: { min: 1990, max: 2024 },
     providers: ['RADARR', 'SONARR'],
   },
   {
@@ -76,7 +83,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['movie'],
     suppliedFor: ['movie'],
     dataType: 'instance-ids',
-    lookup: 'tags',
+    options: [],
     providers: ['RADARR'],
   },
   {
@@ -86,7 +93,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['movie'],
     suppliedFor: ['movie'],
     dataType: 'instance-ids',
-    lookup: 'qualityProfiles',
+    options: [],
     providers: ['RADARR'],
   },
   {
@@ -96,7 +103,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['movie'],
     suppliedFor: ['movie'],
     dataType: 'csv-strings',
-    lookup: 'genres',
+    options: [],
     providers: ['RADARR'],
   },
   {
@@ -115,7 +122,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['movie'],
     suppliedFor: ['movie'],
     dataType: 'csv-strings',
-    lookup: 'studio',
+    options: [],
     providers: ['PLEX'],
   },
   {
@@ -149,7 +156,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['series'],
     suppliedFor: ['series'],
     dataType: 'instance-ids',
-    lookup: 'tags',
+    options: [],
     providers: ['SONARR'],
   },
   {
@@ -159,7 +166,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['series'],
     suppliedFor: ['series'],
     dataType: 'instance-ids',
-    lookup: 'qualityProfiles',
+    options: [],
     providers: ['SONARR'],
   },
   {
@@ -169,7 +176,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['series'],
     suppliedFor: ['series'],
     dataType: 'csv-strings',
-    lookup: 'genres',
+    options: [],
     providers: ['SONARR'],
   },
   {
@@ -194,7 +201,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['series'],
     suppliedFor: ['series'],
     dataType: 'csv-strings',
-    lookup: 'networks',
+    options: [],
     providers: ['SONARR'],
   },
   {
@@ -204,7 +211,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['series'],
     suppliedFor: ['series'],
     dataType: 'csv-strings',
-    lookup: 'studio',
+    options: [],
     providers: ['PLEX'],
   },
   {
@@ -269,10 +276,10 @@ const ALL_RULES: GatedRule[] = [
     suppliedFor: ['movie', 'series'],
     dataType: 'number',
     options: [
-      { value: '1', label: 'Pending' },
-      { value: '2', label: 'Approved' },
-      { value: '3', label: 'Declined' },
-      { value: '4', label: 'Available' },
+      { value: 1, label: 'Pending' },
+      { value: 2, label: 'Approved' },
+      { value: 3, label: 'Declined' },
+      { value: 4, label: 'Available' },
     ],
     shortLabel: 'Status',
     providers: ['SEERR'],
@@ -303,7 +310,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['movie', 'series'],
     suppliedFor: ['movie', 'series'],
     dataType: 'csv-strings',
-    lookup: 'fileContainers',
+    options: [],
     providers: ['PLEX'],
   },
   {
@@ -313,7 +320,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['movie', 'series'],
     suppliedFor: ['movie', 'series'],
     dataType: 'csv-strings',
-    lookup: 'videoCodecs',
+    options: [],
     providers: ['PLEX'],
   },
   {
@@ -323,7 +330,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['movie', 'series'],
     suppliedFor: ['movie', 'series'],
     dataType: 'csv-strings',
-    lookup: 'audioCodecs',
+    options: [],
     providers: ['PLEX'],
   },
   {
@@ -333,7 +340,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['movie', 'series'],
     suppliedFor: ['movie', 'series'],
     dataType: 'csv-strings',
-    lookup: 'fileResolutions',
+    options: [],
     providers: ['PLEX'],
   },
   {
@@ -343,7 +350,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['movie', 'series'],
     suppliedFor: ['movie', 'series'],
     dataType: 'csv-strings',
-    lookup: 'labels',
+    options: [],
     providers: ['PLEX', 'JELLYFIN'],
   },
   {
@@ -389,7 +396,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['movie'],
     suppliedFor: ['movie'],
     dataType: 'csv-strings',
-    lookup: 'releaseGroups',
+    options: [],
     providers: ['RADARR'],
   },
   {
@@ -426,7 +433,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['movie'],
     suppliedFor: ['movie'],
     dataType: 'csv-strings',
-    lookup: 'collectionNames',
+    options: [],
     providers: ['RADARR'],
   },
   {
@@ -472,7 +479,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['series'],
     suppliedFor: ['series'],
     dataType: 'instance-ids',
-    lookup: 'languageProfiles',
+    options: [],
     providers: ['SONARR'],
     instanceScoped: true,
   },
@@ -487,74 +494,64 @@ function rulesFor(configuredTypes: Set<string>): MediaRuleDescriptor[] {
 
 const NO_FILTERS: Record<ContentType, Filter[]> = { movie: [], series: [] };
 
-const RICH_LOOKUPS: MediaFilterBarProps['lookups'] = {
-  tags: {
-    radarr: [
-      { id: 1, label: '4K', providerId: 1, providerName: 'Radarr' },
-      { id: 2, label: 'Remux', providerId: 1, providerName: 'Radarr' },
+/** Props for the bar, with each rule served with the options `options` states. */
+type BarProps = Partial<MediaFilterBarProps> & { options?: ServedOptions };
+
+const RICH_OPTIONS: ServedOptions = {
+  movie: {
+    tagIds: [instanceOption(1, '4K', 1, 'Radarr'), instanceOption(2, 'Remux', 1, 'Radarr')],
+    qualityProfileIds: [
+      instanceOption(1, 'HD-1080p', 1, 'Radarr'),
+      instanceOption(2, 'Any', 1, 'Radarr'),
     ],
-    sonarr: [
-      { id: 1, label: 'Anime', providerId: 2, providerName: 'Sonarr' },
-      { id: 2, label: 'Ongoing', providerId: 2, providerName: 'Sonarr' },
+    genres: textOptions(['Action', 'Comedy', 'Drama']),
+  },
+  series: {
+    tagIds: [instanceOption(1, 'Anime', 2, 'Sonarr'), instanceOption(2, 'Ongoing', 2, 'Sonarr')],
+    qualityProfileIds: [
+      instanceOption(1, 'HD-1080p', 2, 'Sonarr'),
+      instanceOption(2, 'Any', 2, 'Sonarr'),
+    ],
+    genres: textOptions(['Crime', 'Drama', 'Sci-Fi']),
+  },
+  shared: {
+    network: textOptions(['HBO', 'Netflix']),
+    studio: textOptions(['Legendary Pictures', 'Warner Bros']),
+    fileContainer: textOptions(['mkv', 'mp4']),
+    videoCodec: textOptions(['h264', 'hevc']),
+    audioCodec: textOptions(['aac', 'dts']),
+    fileResolution: textOptions(['1080', '4k']),
+    labels: textOptions(['4K', 'Favorites']),
+    releaseGroups: textOptions(['SPARKS', 'RARBG']),
+    collectionName: textOptions(['The Matrix Collection']),
+    languageProfileIds: [
+      instanceOption(1, 'English', 2, 'Sonarr'),
+      instanceOption(2, 'English/Japanese', 2, 'Sonarr'),
     ],
   },
-  qualityProfiles: {
-    radarr: [
-      { id: 1, name: 'HD-1080p', providerId: 1, providerName: 'Radarr' },
-      { id: 2, name: 'Any', providerId: 1, providerName: 'Radarr' },
-    ],
-    sonarr: [
-      { id: 1, name: 'HD-1080p', providerId: 2, providerName: 'Sonarr' },
-      { id: 2, name: 'Any', providerId: 2, providerName: 'Sonarr' },
-    ],
-  },
-  genres: {
-    movies: ['Action', 'Comedy', 'Drama'],
-    series: ['Crime', 'Drama', 'Sci-Fi'],
-  },
-  networks: ['HBO', 'Netflix'],
-  studio: ['Legendary Pictures', 'Warner Bros'],
-  fileContainers: ['mkv', 'mp4'],
-  videoCodecs: ['h264', 'hevc'],
-  audioCodecs: ['aac', 'dts'],
-  fileResolutions: ['1080', '4k'],
-  labels: ['4K', 'Favorites'],
-  releaseGroups: ['SPARKS', 'RARBG'],
-  collectionNames: ['The Matrix Collection'],
-  languageProfiles: [
-    { id: 1, name: 'English', providerId: 2, providerName: 'Sonarr' },
-    { id: 2, name: 'English/Japanese', providerId: 2, providerName: 'Sonarr' },
-  ],
 };
 
-const EMPTY_LOOKUPS: MediaFilterBarProps['lookups'] = {
-  tags: { radarr: [], sonarr: [] },
-  qualityProfiles: { radarr: [], sonarr: [] },
-  genres: { movies: [], series: [] },
-  networks: [],
-  studio: [],
-  fileContainers: [],
-  videoCodecs: [],
-  audioCodecs: [],
-  fileResolutions: [],
-  labels: [],
-  releaseGroups: [],
-  collectionNames: [],
-  languageProfiles: [],
-};
+/** A library holding no values: every rule keeps the empty options its fixture serves. */
+const NO_OPTIONS: ServedOptions = {};
 
-function makeProps(overrides: Partial<MediaFilterBarProps> = {}): MediaFilterBarProps {
+function makeProps(overrides: BarProps = {}): MediaFilterBarProps {
+  const {
+    options = NO_OPTIONS,
+    rules = rulesFor(new Set(['RADARR', 'SONARR', 'TAUTULLI'])),
+    ...rest
+  } = overrides;
+  return { ...makeBaseProps(rest), rules: servedWith(rules, options) };
+}
+
+function makeBaseProps(overrides: Partial<MediaFilterBarProps>): MediaFilterBarProps {
   return {
-    rules: rulesFor(new Set(['RADARR', 'SONARR', 'TAUTULLI'])),
+    rules: [],
     filters: NO_FILTERS,
     askedFilters: overrides.filters ?? NO_FILTERS,
     onFilterChange: vi.fn(),
     onFilterType: vi.fn(),
     clearAll: vi.fn(),
     isActive: false,
-    movieYearRange: { min: 1990, max: 2024 },
-    seriesYearRange: { min: 2000, max: 2024 },
-    lookups: EMPTY_LOOKUPS,
     mobileOpen: false,
     onMobileClose: vi.fn(),
     ...overrides,
@@ -563,12 +560,12 @@ function makeProps(overrides: Partial<MediaFilterBarProps> = {}): MediaFilterBar
 
 /** Each content type's filters: `shared` values apply to both, `movie` and `series` to their own. */
 function filtersWith(patch: {
-  shared?: Record<string, FilterValue>;
-  movie?: Record<string, FilterValue>;
-  series?: Record<string, FilterValue>;
+  shared?: Record<string, Filter['value']>;
+  movie?: Record<string, Filter['value']>;
+  series?: Record<string, Filter['value']>;
 }): Record<ContentType, Filter[]> {
-  const entries = (values: Record<string, FilterValue> = {}) =>
-    Object.entries(values).map(([ruleKey, value]) => ({ ruleKey, value }));
+  const entries = (values: Record<string, Filter['value']> = {}) =>
+    Object.entries(values).map(([ruleKey, value]) => FilterSchema.parse({ ruleKey, value }));
   return {
     movie: [...entries(patch.shared), ...entries(patch.movie)],
     series: [...entries(patch.shared), ...entries(patch.series)],
@@ -627,14 +624,14 @@ describe('MediaFilterBar — desktop bar renders', () => {
 describe('MediaFilterBar — provider gating', () => {
   it('renders movie filters when RADARR is configured', async () => {
     const user = setupUser();
-    render(<MediaFilterBar {...makeProps({ ...propsFor(['RADARR']), lookups: EMPTY_LOOKUPS })} />);
+    render(<MediaFilterBar {...makeProps({ ...propsFor(['RADARR']), options: NO_OPTIONS })} />);
     await addFilter(user, /has file/i);
     expect(screen.getByRole('button', { name: /downloaded/i })).toBeInTheDocument();
   });
 
   it('renders series filters when SONARR is configured', async () => {
     const user = setupUser();
-    render(<MediaFilterBar {...makeProps({ ...propsFor(['SONARR']), lookups: EMPTY_LOOKUPS })} />);
+    render(<MediaFilterBar {...makeProps({ ...propsFor(['SONARR']), options: NO_OPTIONS })} />);
     await addFilter(user, 'Monitored');
     expect(screen.getByRole('button', { name: 'Monitored' })).toBeInTheDocument();
   });
@@ -643,7 +640,7 @@ describe('MediaFilterBar — provider gating', () => {
     const user = setupUser();
     render(
       <MediaFilterBar
-        {...makeProps({ ...propsFor(['RADARR', 'TAUTULLI']), lookups: EMPTY_LOOKUPS })}
+        {...makeProps({ ...propsFor(['RADARR', 'TAUTULLI']), options: NO_OPTIONS })}
       />
     );
     await addFilter(user, 'Watched');
@@ -651,29 +648,25 @@ describe('MediaFilterBar — provider gating', () => {
   });
 
   it('does not render movie filters when RADARR is not configured', () => {
-    render(<MediaFilterBar {...makeProps({ ...propsFor(['SONARR']), lookups: EMPTY_LOOKUPS })} />);
+    render(<MediaFilterBar {...makeProps({ ...propsFor(['SONARR']), options: NO_OPTIONS })} />);
     expect(screen.queryByRole('button', { name: /downloaded/i })).not.toBeInTheDocument();
   });
 
   it('does not render series filters when SONARR is not configured', () => {
-    render(<MediaFilterBar {...makeProps({ ...propsFor(['RADARR']), lookups: EMPTY_LOOKUPS })} />);
+    render(<MediaFilterBar {...makeProps({ ...propsFor(['RADARR']), options: NO_OPTIONS })} />);
     expect(screen.queryByRole('button', { name: /monitored/i })).not.toBeInTheDocument();
   });
 
   it('does not render tautulli filter when TAUTULLI is not configured', () => {
     render(
-      <MediaFilterBar
-        {...makeProps({ ...propsFor(['RADARR', 'SONARR']), lookups: EMPTY_LOOKUPS })}
-      />
+      <MediaFilterBar {...makeProps({ ...propsFor(['RADARR', 'SONARR']), options: NO_OPTIONS })} />
     );
     expect(screen.queryByRole('button', { name: /watched/i })).not.toBeInTheDocument();
   });
 
   it('renders a shared rule whose sole active supplier is JELLYFIN, reachable via Add filter', async () => {
     const user = setupUser();
-    render(
-      <MediaFilterBar {...makeProps({ ...propsFor(['JELLYFIN']), lookups: EMPTY_LOOKUPS })} />
-    );
+    render(<MediaFilterBar {...makeProps({ ...propsFor(['JELLYFIN']), options: NO_OPTIONS })} />);
     await addFilter(user, 'Favorite');
     expect(screen.getByRole('button', { name: 'Favorited' })).toBeInTheDocument();
   });
@@ -684,7 +677,10 @@ describe('MediaFilterBar — provider gating', () => {
       <MediaFilterBar
         {...makeProps({
           ...propsFor(['JELLYFIN']),
-          lookups: { ...RICH_LOOKUPS, labels: ['Anime'] },
+          options: {
+            ...RICH_OPTIONS,
+            shared: { ...RICH_OPTIONS.shared, labels: textOptions(['Anime']) },
+          },
         })}
       />
     );
@@ -703,7 +699,7 @@ describe('MediaFilterBar — supplied rules', () => {
     ];
     const user = setupUser();
     const { rerender } = render(
-      <MediaFilterBar {...makeProps({ rules, activeTab: 'movie', lookups: EMPTY_LOOKUPS })} />
+      <MediaFilterBar {...makeProps({ rules, activeTab: 'movie', options: NO_OPTIONS })} />
     );
 
     await user.click(screen.getByRole('button', { name: /add filter/i }));
@@ -711,7 +707,7 @@ describe('MediaFilterBar — supplied rules', () => {
     expect(screen.getByRole('option', { name: /has file/i })).toBeInTheDocument();
 
     rerender(
-      <MediaFilterBar {...makeProps({ rules, activeTab: 'series', lookups: EMPTY_LOOKUPS })} />
+      <MediaFilterBar {...makeProps({ rules, activeTab: 'series', options: NO_OPTIONS })} />
     );
     expect(screen.getByRole('option', { name: 'Watched' })).toBeInTheDocument();
   });
@@ -727,7 +723,7 @@ describe('MediaFilterBar — activeTab prop', () => {
         {...makeProps({
           ...propsFor(['RADARR', 'SONARR']),
           activeTab: 'movie',
-          lookups: EMPTY_LOOKUPS,
+          options: NO_OPTIONS,
         })}
       />
     );
@@ -745,7 +741,7 @@ describe('MediaFilterBar — activeTab prop', () => {
         {...makeProps({
           ...propsFor(['RADARR', 'SONARR']),
           activeTab: 'series',
-          lookups: EMPTY_LOOKUPS,
+          options: NO_OPTIONS,
         })}
       />
     );
@@ -762,28 +758,28 @@ describe('MediaFilterBar — activeTab prop', () => {
 describe('MediaFilterBar — multi-value controls', () => {
   it('renders movie tags dropdown when radarr tags are present', async () => {
     const user = setupUser();
-    render(<MediaFilterBar {...makeProps({ lookups: RICH_LOOKUPS })} />);
+    render(<MediaFilterBar {...makeProps({ options: RICH_OPTIONS })} />);
     await addFilter(user, /movie tags/i);
     expect(screen.getByRole('button', { name: /movie tags/i })).toBeInTheDocument();
   });
 
   it('renders series tags dropdown when sonarr tags are present', async () => {
     const user = setupUser();
-    render(<MediaFilterBar {...makeProps({ lookups: RICH_LOOKUPS })} />);
+    render(<MediaFilterBar {...makeProps({ options: RICH_OPTIONS })} />);
     await addFilter(user, /series tags/i);
     expect(screen.getByRole('button', { name: /series tags/i })).toBeInTheDocument();
   });
 
   it('renders movie genres dropdown when movie genres are present', async () => {
     const user = setupUser();
-    render(<MediaFilterBar {...makeProps({ lookups: RICH_LOOKUPS })} />);
+    render(<MediaFilterBar {...makeProps({ options: RICH_OPTIONS })} />);
     await addFilter(user, /movie genres/i);
     expect(screen.getByRole('button', { name: /movie genres/i })).toBeInTheDocument();
   });
 
   it('renders network dropdown when networks are present', async () => {
     const user = setupUser();
-    render(<MediaFilterBar {...makeProps({ lookups: RICH_LOOKUPS })} />);
+    render(<MediaFilterBar {...makeProps({ options: RICH_OPTIONS })} />);
     await addFilter(user, /network/i);
     expect(screen.getByRole('button', { name: /network/i })).toBeInTheDocument();
   });
@@ -793,7 +789,7 @@ describe('MediaFilterBar — multi-value controls', () => {
     render(
       <MediaFilterBar
         {...makeProps({
-          lookups: RICH_LOOKUPS,
+          options: RICH_OPTIONS,
           rules: rulesFor(new Set(['RADARR', 'SONARR', 'TAUTULLI', 'PLEX'])),
         })}
       />
@@ -807,7 +803,7 @@ describe('MediaFilterBar — multi-value controls', () => {
     render(
       <MediaFilterBar
         {...makeProps({
-          lookups: RICH_LOOKUPS,
+          options: RICH_OPTIONS,
           rules: rulesFor(new Set(['RADARR', 'SONARR', 'TAUTULLI', 'PLEX'])),
         })}
       />
@@ -821,7 +817,7 @@ describe('MediaFilterBar — multi-value controls', () => {
     render(
       <MediaFilterBar
         {...makeProps({
-          lookups: RICH_LOOKUPS,
+          options: RICH_OPTIONS,
           rules: rulesFor(new Set(['RADARR', 'SONARR', 'TAUTULLI', 'PLEX'])),
         })}
       />
@@ -832,24 +828,14 @@ describe('MediaFilterBar — multi-value controls', () => {
 
   it('renders language profile dropdown when sonarr language profiles are present', async () => {
     const user = setupUser();
-    render(<MediaFilterBar {...makeProps({ lookups: RICH_LOOKUPS })} />);
+    render(<MediaFilterBar {...makeProps({ options: RICH_OPTIONS })} />);
     await addFilter(user, /language profile/i);
     expect(screen.getByRole('button', { name: /language profile/i })).toBeInTheDocument();
   });
 
-  it('does not render language profile dropdown when no sonarr language profiles', () => {
-    render(<MediaFilterBar {...makeProps({ lookups: EMPTY_LOOKUPS })} />);
-    expect(screen.queryByRole('button', { name: /language profile/i })).not.toBeInTheDocument();
-  });
-
-  it('does not render movie tags dropdown when no radarr tags', () => {
-    render(<MediaFilterBar {...makeProps({ lookups: EMPTY_LOOKUPS })} />);
-    expect(screen.queryByRole('button', { name: /movie tags/i })).not.toBeInTheDocument();
-  });
-
   it('opens the dropdown menu on click', async () => {
     const user = setupUser();
-    render(<MediaFilterBar {...makeProps({ lookups: RICH_LOOKUPS })} />);
+    render(<MediaFilterBar {...makeProps({ options: RICH_OPTIONS })} />);
     await addFilter(user, /movie tags/i);
     await user.click(screen.getByRole('button', { name: /movie tags/i }));
     expect(screen.getByRole('menu', { name: /movie tags/i })).toBeInTheDocument();
@@ -858,18 +844,55 @@ describe('MediaFilterBar — multi-value controls', () => {
 
   it('closes the dropdown on Escape', async () => {
     const user = setupUser();
-    render(<MediaFilterBar {...makeProps({ lookups: RICH_LOOKUPS })} />);
+    render(<MediaFilterBar {...makeProps({ options: RICH_OPTIONS })} />);
     await addFilter(user, /movie tags/i);
     await user.click(screen.getByRole('button', { name: /movie tags/i }));
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('menu', { name: /movie tags/i })).not.toBeInTheDocument();
   });
 
-  it('does not offer a multi-value rule whose lookup has nothing to choose', async () => {
+  it('a picked rule with no options shows its control, saying there are none', async () => {
     const user = setupUser();
-    render(<MediaFilterBar {...makeProps({ lookups: EMPTY_LOOKUPS })} />);
+    render(<MediaFilterBar {...makeProps({ options: NO_OPTIONS })} />);
+    await addFilter(user, /movie tags/i);
+    await user.click(screen.getByRole('button', { name: /movie tags/i }));
+    expect(screen.getByRole('menu', { name: /movie tags/i })).toHaveTextContent(
+      /none in the library as of the last refresh/i
+    );
+  });
+
+  it('a picked rule with no options shows its control on mobile, saying there are none', async () => {
+    const user = setupUser();
+    render(<MediaFilterBar {...makeProps({ mobileOpen: true, options: NO_OPTIONS })} />);
+    const dialog = within(screen.getByRole('dialog'));
+    await addFilter(user, /movie tags/i, dialog);
+    await user.click(dialog.getByRole('button', { name: /movie tags/i }));
+    expect(dialog.getByRole('menu', { name: /movie tags/i })).toHaveTextContent(
+      /none in the library as of the last refresh/i
+    );
+  });
+
+  it("removing a picked rule's chip returns the rule to the filter picker", async () => {
+    const user = setupUser();
+    const onFilterChange = vi.fn();
+    const { rerender } = render(<MediaFilterBar {...makeProps({ onFilterChange })} />);
+    await addFilter(user, 'Has file');
+    const downloaded = filtersWith({ shared: { [RuleKeys.hasFile]: true } });
+    rerender(
+      <MediaFilterBar {...makeProps({ onFilterChange, isActive: true, filters: downloaded })} />
+    );
+    await user.click(screen.getByRole('button', { name: 'Remove filter: Downloaded' }));
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('hasFile'), undefined);
+    rerender(<MediaFilterBar {...makeProps({ onFilterChange })} />);
     await user.click(screen.getByRole('button', { name: /add filter/i }));
-    expect(screen.queryByRole('option', { name: /movie tags/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Has file' })).toBeInTheDocument();
+  });
+
+  it('lists a rule with no options in the filter picker', async () => {
+    const user = setupUser();
+    render(<MediaFilterBar {...makeProps({ options: NO_OPTIONS })} />);
+    await user.click(screen.getByRole('button', { name: /add filter/i }));
+    expect(screen.getByRole('option', { name: /movie tags/i })).toBeInTheDocument();
   });
 
   it('keeps a range filter that was opened and closed with nothing entered', async () => {
@@ -897,7 +920,7 @@ describe('MediaFilterBar — multi-value controls', () => {
   it('calls onFilterChange when a tag is selected', async () => {
     const onFilterChange = vi.fn();
     const user = setupUser();
-    render(<MediaFilterBar {...makeProps({ lookups: RICH_LOOKUPS, onFilterChange })} />);
+    render(<MediaFilterBar {...makeProps({ options: RICH_OPTIONS, onFilterChange })} />);
     await addFilter(user, /movie tags/i);
     await user.click(screen.getByRole('button', { name: /movie tags/i }));
     await user.click(screen.getByRole('menuitemcheckbox', { name: /4k/i }));
@@ -910,9 +933,9 @@ describe('MediaFilterBar — multi-value controls', () => {
     render(
       <MediaFilterBar
         {...makeProps({
-          lookups: RICH_LOOKUPS,
+          options: RICH_OPTIONS,
           onFilterChange,
-          filters: filtersWith({ movie: { tagIds: { ids: [1] } } }),
+          filters: filtersWith({ movie: { [RuleKeys.tagIds]: { ids: [1] } } }),
         })}
       />
     );
@@ -942,17 +965,15 @@ const TWO_RADARRS: NonNullable<MediaFilterBarProps['sources']> = {
   },
 };
 
-const TWO_RADARR_LOOKUPS: MediaFilterBarProps['lookups'] = {
-  ...EMPTY_LOOKUPS,
-  tags: {
-    radarr: [
-      { id: 10, label: 'Remux', providerId: 1, providerName: 'Radarr 4K' },
-      { id: 11, label: 'HDR', providerId: 1, providerName: 'Radarr 4K' },
-      { id: 20, label: 'Kids', providerId: 3, providerName: 'Radarr Standard' },
+const TWO_RADARR_OPTIONS: ServedOptions = {
+  movie: {
+    tagIds: [
+      instanceOption(10, 'Remux', 1, 'Radarr 4K'),
+      instanceOption(11, 'HDR', 1, 'Radarr 4K'),
+      instanceOption(20, 'Kids', 3, 'Radarr Standard'),
     ],
-    sonarr: [],
+    genres: textOptions(['Action', 'Comedy', 'Drama']),
   },
-  genres: { movies: ['Action', 'Comedy', 'Drama'], series: [] },
 };
 
 /** The registry marks id lookups owned by an instance as `instanceScoped`; the
@@ -961,10 +982,10 @@ const instanceScoped = (rules: MediaRuleDescriptor[]): MediaRuleDescriptor[] =>
   rules.map((r) => (r.dataType === 'instance-ids' ? { ...r, instanceScoped: true } : r));
 
 describe('MediaFilterBar — multi-value rules across several instances', () => {
-  const twoRadarrProps = (overrides: Partial<MediaFilterBarProps> = {}) =>
+  const twoRadarrProps = (overrides: BarProps = {}) =>
     makeProps({
       rules: instanceScoped(makeProps().rules),
-      lookups: TWO_RADARR_LOOKUPS,
+      options: TWO_RADARR_OPTIONS,
       sources: TWO_RADARRS,
       ...overrides,
     });
@@ -989,7 +1010,7 @@ describe('MediaFilterBar — multi-value rules across several instances', () => 
       <MediaFilterBar
         {...twoRadarrProps({
           onFilterChange,
-          filters: filtersWith({ movie: { tagIds: { ids: [10] } } }),
+          filters: filtersWith({ movie: { [RuleKeys.tagIds]: { ids: [10] } } }),
         })}
       />
     );
@@ -1003,7 +1024,9 @@ describe('MediaFilterBar — multi-value rules across several instances', () => 
     const user = setupUser();
     render(
       <MediaFilterBar
-        {...twoRadarrProps({ filters: filtersWith({ movie: { tagIds: { ids: [10, 20] } } }) })}
+        {...twoRadarrProps({
+          filters: filtersWith({ movie: { [RuleKeys.tagIds]: { ids: [10, 20] } } }),
+        })}
       />
     );
     await user.click(screen.getByRole('button', { name: /movie tags, 2 selected/i }));
@@ -1017,7 +1040,7 @@ describe('MediaFilterBar — multi-value rules across several instances', () => 
       <MediaFilterBar
         {...makeProps({
           rules: instanceScoped(makeProps().rules),
-          lookups: RICH_LOOKUPS,
+          options: RICH_OPTIONS,
           onFilterChange,
         })}
       />
@@ -1041,7 +1064,7 @@ describe('MediaFilterBar — multi-value rules across several instances', () => 
       <MediaFilterBar
         {...twoRadarrProps({
           onFilterChange,
-          filters: filtersWith({ movie: { genres: 'Comedy' } }),
+          filters: filtersWith({ movie: { [RuleKeys.genres]: 'Comedy' } }),
         })}
       />
     );
@@ -1078,7 +1101,9 @@ describe('MediaFilterBar — multi-value rules across several instances', () => 
 describe('MediaFilterBar — title input', () => {
   it('shows the current title value', () => {
     render(
-      <MediaFilterBar {...makeProps({ filters: filtersWith({ shared: { title: 'batman' } }) })} />
+      <MediaFilterBar
+        {...makeProps({ filters: filtersWith({ shared: { [RuleKeys.title]: 'batman' } }) })}
+      />
     );
     expect(screen.getByRole('searchbox', { name: /filter by title/i })).toHaveValue('batman');
   });
@@ -1118,7 +1143,9 @@ describe('MediaFilterBar — active conditions summary', () => {
       <MediaFilterBar
         {...makeProps({
           isActive: true,
-          filters: filtersWith({ shared: { hasFile: 'true', year: { min: 2010 } } }),
+          filters: filtersWith({
+            shared: { [RuleKeys.hasFile]: true, [RuleKeys.year]: { min: 2010 } },
+          }),
         })}
       />
     );
@@ -1132,7 +1159,10 @@ describe('MediaFilterBar — active conditions summary', () => {
         {...makeProps({
           isActive: true,
           activeTab: 'movie',
-          filters: filtersWith({ movie: { hasFile: 'true' }, series: { monitored: 'true' } }),
+          filters: filtersWith({
+            movie: { [RuleKeys.hasFile]: true },
+            series: { [RuleKeys.monitored]: true },
+          }),
         })}
       />
     );
@@ -1142,7 +1172,10 @@ describe('MediaFilterBar — active conditions summary', () => {
   it('uses the singular noun for a single condition', () => {
     render(
       <MediaFilterBar
-        {...makeProps({ isActive: true, filters: filtersWith({ shared: { hasFile: 'true' } }) })}
+        {...makeProps({
+          isActive: true,
+          filters: filtersWith({ shared: { [RuleKeys.hasFile]: true } }),
+        })}
       />
     );
     expect(screen.getByText(/filtering by 1 condition$/i)).toBeInTheDocument();
@@ -1155,7 +1188,9 @@ describe('MediaFilterBar — active conditions summary', () => {
       <MediaFilterBar
         {...makeProps({
           isActive: true,
-          filters: filtersWith({ shared: { hasFile: 'true', year: { min: 2010 } } }),
+          filters: filtersWith({
+            shared: { [RuleKeys.hasFile]: true, [RuleKeys.year]: { min: 2010 } },
+          }),
           onFilterChange,
         })}
       />
@@ -1173,7 +1208,7 @@ describe('MediaFilterBar — active conditions summary', () => {
       <MediaFilterBar
         {...makeProps({
           isActive: true,
-          filters: filtersWith({ shared: { year: { min: 2010, max: 2020 } } }),
+          filters: filtersWith({ shared: { [RuleKeys.year]: { min: 2010, max: 2020 } } }),
           onFilterChange,
         })}
       />
@@ -1187,7 +1222,10 @@ describe('MediaFilterBar — active conditions summary', () => {
     const onSaveQuery = vi.fn();
     const { rerender } = render(
       <MediaFilterBar
-        {...makeProps({ isActive: true, filters: filtersWith({ shared: { hasFile: 'true' } }) })}
+        {...makeProps({
+          isActive: true,
+          filters: filtersWith({ shared: { [RuleKeys.hasFile]: true } }),
+        })}
       />
     );
     expect(screen.queryByRole('button', { name: /save as query/i })).not.toBeInTheDocument();
@@ -1196,7 +1234,7 @@ describe('MediaFilterBar — active conditions summary', () => {
       <MediaFilterBar
         {...makeProps({
           isActive: true,
-          filters: filtersWith({ shared: { hasFile: 'true' } }),
+          filters: filtersWith({ shared: { [RuleKeys.hasFile]: true } }),
           onSaveQuery,
         })}
       />
@@ -1256,7 +1294,7 @@ describe('MediaFilterBar — mobile sheet', () => {
     const user = setupUser();
     render(
       <MediaFilterBar
-        {...makeProps({ mobileOpen: true, ...propsFor(['RADARR']), lookups: EMPTY_LOOKUPS })}
+        {...makeProps({ mobileOpen: true, ...propsFor(['RADARR']), options: NO_OPTIONS })}
       />
     );
     await addFilter(user, /imdb rating/i, within(screen.getByRole('dialog')));
@@ -1267,7 +1305,7 @@ describe('MediaFilterBar — mobile sheet', () => {
     const user = setupUser();
     render(
       <MediaFilterBar
-        {...makeProps({ mobileOpen: true, ...propsFor(['SONARR']), lookups: EMPTY_LOOKUPS })}
+        {...makeProps({ mobileOpen: true, ...propsFor(['SONARR']), options: NO_OPTIONS })}
       />
     );
     await addFilter(user, 'Monitored', within(screen.getByRole('dialog')));
@@ -1283,12 +1321,12 @@ describe('MediaFilterBar — OptionFilter interactions', () => {
     const user = setupUser();
     render(
       <MediaFilterBar
-        {...makeProps({ ...propsFor(['RADARR']), lookups: EMPTY_LOOKUPS, onFilterChange })}
+        {...makeProps({ ...propsFor(['RADARR']), options: NO_OPTIONS, onFilterChange })}
       />
     );
     await addFilter(user, /has file/i);
     await user.click(screen.getByRole('button', { name: /downloaded/i }));
-    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('hasFile'), 'true');
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('hasFile'), true);
   });
 
   it('clears hasFile when clicking the active option again', async () => {
@@ -1298,9 +1336,9 @@ describe('MediaFilterBar — OptionFilter interactions', () => {
       <MediaFilterBar
         {...makeProps({
           ...propsFor(['RADARR']),
-          lookups: EMPTY_LOOKUPS,
+          options: NO_OPTIONS,
           onFilterChange,
-          filters: filtersWith({ shared: { hasFile: 'true' } }),
+          filters: filtersWith({ shared: { [RuleKeys.hasFile]: true } }),
         })}
       />
     );
@@ -1313,7 +1351,7 @@ describe('MediaFilterBar — OptionFilter interactions', () => {
     const user = setupUser();
     render(
       <MediaFilterBar
-        {...makeProps({ ...propsFor(['SONARR']), lookups: EMPTY_LOOKUPS, onFilterChange })}
+        {...makeProps({ ...propsFor(['SONARR']), options: NO_OPTIONS, onFilterChange })}
       />
     );
     await addFilter(user, 'Status');
@@ -1326,12 +1364,12 @@ describe('MediaFilterBar — OptionFilter interactions', () => {
     const user = setupUser();
     render(
       <MediaFilterBar
-        {...makeProps({ ...propsFor(['TAUTULLI']), lookups: EMPTY_LOOKUPS, onFilterChange })}
+        {...makeProps({ ...propsFor(['TAUTULLI']), options: NO_OPTIONS, onFilterChange })}
       />
     );
     await addFilter(user, 'Watched');
     await user.click(screen.getByRole('button', { name: /unwatched/i }));
-    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('watched'), 'false');
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed(RuleKeys.watched), false);
   });
 });
 
@@ -1386,26 +1424,16 @@ describe('MediaFilterBar — Radarr new-field controls', () => {
 
   it('renders release group dropdown when release group options are present', async () => {
     const user = setupUser();
-    render(<MediaFilterBar {...makeProps({ ...propsFor(['RADARR']), lookups: RICH_LOOKUPS })} />);
+    render(<MediaFilterBar {...makeProps({ ...propsFor(['RADARR']), options: RICH_OPTIONS })} />);
     await addFilter(user, /release group/i);
     expect(screen.getByRole('button', { name: /release group/i })).toBeInTheDocument();
   });
 
-  it('does not render release group dropdown when no release group options', () => {
-    render(<MediaFilterBar {...makeProps({ ...propsFor(['RADARR']), lookups: EMPTY_LOOKUPS })} />);
-    expect(screen.queryByRole('button', { name: /release group/i })).not.toBeInTheDocument();
-  });
-
   it('renders collection dropdown when collection name options are present', async () => {
     const user = setupUser();
-    render(<MediaFilterBar {...makeProps({ ...propsFor(['RADARR']), lookups: RICH_LOOKUPS })} />);
+    render(<MediaFilterBar {...makeProps({ ...propsFor(['RADARR']), options: RICH_OPTIONS })} />);
     await addFilter(user, 'Collection');
     expect(screen.getByRole('button', { name: 'Collection' })).toBeInTheDocument();
-  });
-
-  it('does not render collection dropdown when no collection name options', () => {
-    render(<MediaFilterBar {...makeProps({ ...propsFor(['RADARR']), lookups: EMPTY_LOOKUPS })} />);
-    expect(screen.queryByRole('button', { name: 'Collection' })).not.toBeInTheDocument();
   });
 
   it('renders isAvailable boolean filter with Available/Unavailable labels', async () => {
@@ -1421,12 +1449,12 @@ describe('MediaFilterBar — Radarr new-field controls', () => {
     const user = setupUser();
     render(
       <MediaFilterBar
-        {...makeProps({ ...propsFor(['RADARR']), lookups: EMPTY_LOOKUPS, onFilterChange })}
+        {...makeProps({ ...propsFor(['RADARR']), options: NO_OPTIONS, onFilterChange })}
       />
     );
     await addFilter(user, 'Available');
     await user.click(screen.getByRole('button', { name: 'Available' }));
-    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('isAvailable'), 'true');
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed(RuleKeys.isAvailable), true);
   });
 
   it('renders radarrStatus enum options', async () => {
@@ -1443,7 +1471,7 @@ describe('MediaFilterBar — Radarr new-field controls', () => {
     const user = setupUser();
     render(
       <MediaFilterBar
-        {...makeProps({ ...propsFor(['RADARR']), lookups: EMPTY_LOOKUPS, onFilterChange })}
+        {...makeProps({ ...propsFor(['RADARR']), options: NO_OPTIONS, onFilterChange })}
       />
     );
     await addFilter(user, /radarr status/i);
@@ -1455,29 +1483,27 @@ describe('MediaFilterBar — Radarr new-field controls', () => {
 describe('MediaFilterBar — play history controls', () => {
   it('shows Watched filter when PLEX is configured (not just TAUTULLI)', async () => {
     const user = setupUser();
-    render(<MediaFilterBar {...makeProps({ ...propsFor(['PLEX']), lookups: EMPTY_LOOKUPS })} />);
+    render(<MediaFilterBar {...makeProps({ ...propsFor(['PLEX']), options: NO_OPTIONS })} />);
     await addFilter(user, 'Watched');
     expect(screen.getByRole('button', { name: 'Watched' })).toBeInTheDocument();
   });
 
   it('shows Last Watched range filter when TAUTULLI is configured', async () => {
     const user = setupUser();
-    render(
-      <MediaFilterBar {...makeProps({ ...propsFor(['TAUTULLI']), lookups: EMPTY_LOOKUPS })} />
-    );
+    render(<MediaFilterBar {...makeProps({ ...propsFor(['TAUTULLI']), options: NO_OPTIONS })} />);
     await addFilter(user, /last watched/i);
     expect(screen.getByRole('button', { name: /last watched/i })).toBeInTheDocument();
   });
 
   it('shows Last Watched range filter when PLEX is configured', async () => {
     const user = setupUser();
-    render(<MediaFilterBar {...makeProps({ ...propsFor(['PLEX']), lookups: EMPTY_LOOKUPS })} />);
+    render(<MediaFilterBar {...makeProps({ ...propsFor(['PLEX']), options: NO_OPTIONS })} />);
     await addFilter(user, /last watched/i);
     expect(screen.getByRole('button', { name: /last watched/i })).toBeInTheDocument();
   });
 
   it('does not show play history controls when neither TAUTULLI nor PLEX configured', () => {
-    render(<MediaFilterBar {...makeProps({ ...propsFor(['RADARR']), lookups: EMPTY_LOOKUPS })} />);
+    render(<MediaFilterBar {...makeProps({ ...propsFor(['RADARR']), options: NO_OPTIONS })} />);
     expect(screen.queryByRole('button', { name: /last watched/i })).not.toBeInTheDocument();
   });
 });
@@ -1485,20 +1511,33 @@ describe('MediaFilterBar — play history controls', () => {
 describe('MediaFilterBar — Seerr controls', () => {
   it('shows Has Issue filter when SEERR is configured', async () => {
     const user = setupUser();
-    render(<MediaFilterBar {...makeProps({ ...propsFor(['SEERR']), lookups: EMPTY_LOOKUPS })} />);
+    render(<MediaFilterBar {...makeProps({ ...propsFor(['SEERR']), options: NO_OPTIONS })} />);
     await addFilter(user, /has issue/i);
     expect(screen.getByRole('button', { name: /has issue/i })).toBeInTheDocument();
   });
 
   it('shows Request Status options (e.g. Approved) when SEERR is configured', async () => {
     const user = setupUser();
-    render(<MediaFilterBar {...makeProps({ ...propsFor(['SEERR']), lookups: EMPTY_LOOKUPS })} />);
+    render(<MediaFilterBar {...makeProps({ ...propsFor(['SEERR']), options: NO_OPTIONS })} />);
     await addFilter(user, 'Status');
     expect(screen.getByRole('button', { name: 'Approved' })).toBeInTheDocument();
   });
 
+  it('picking a request status sets the filter to its number', async () => {
+    const user = setupUser();
+    const onFilterChange = vi.fn();
+    render(
+      <MediaFilterBar
+        {...makeProps({ ...propsFor(['SEERR']), options: NO_OPTIONS, onFilterChange })}
+      />
+    );
+    await addFilter(user, 'Status');
+    await user.click(screen.getByRole('button', { name: 'Approved' }));
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('requestStatus'), 2);
+  });
+
   it('does not show Seerr controls when SEERR is not configured', () => {
-    render(<MediaFilterBar {...makeProps({ ...propsFor(['RADARR']), lookups: EMPTY_LOOKUPS })} />);
+    render(<MediaFilterBar {...makeProps({ ...propsFor(['RADARR']), options: NO_OPTIONS })} />);
     expect(screen.queryByRole('button', { name: /has issue/i })).not.toBeInTheDocument();
   });
 });
@@ -1506,13 +1545,13 @@ describe('MediaFilterBar — Seerr controls', () => {
 describe('MediaFilterBar — TMDB controls', () => {
   it('shows Production status options (e.g. Returning Series) when TMDB is configured', async () => {
     const user = setupUser();
-    render(<MediaFilterBar {...makeProps({ ...propsFor(['TMDB']), lookups: EMPTY_LOOKUPS })} />);
+    render(<MediaFilterBar {...makeProps({ ...propsFor(['TMDB']), options: NO_OPTIONS })} />);
     await addFilter(user, /production status/i);
     expect(screen.getByRole('button', { name: 'Returning Series' })).toBeInTheDocument();
   });
 
   it('does not show Production status options when TMDB is not configured', () => {
-    render(<MediaFilterBar {...makeProps({ ...propsFor(['RADARR']), lookups: EMPTY_LOOKUPS })} />);
+    render(<MediaFilterBar {...makeProps({ ...propsFor(['RADARR']), options: NO_OPTIONS })} />);
     expect(screen.queryByRole('button', { name: 'Returning Series' })).not.toBeInTheDocument();
   });
 });
@@ -1599,7 +1638,7 @@ describe('MediaFilterBar — renders a rule it has never seen', () => {
     expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('hdrFormat'), 'dolbyVision');
   });
 
-  it("offers a multi-value rule's options from the lookup its descriptor names", async () => {
+  it("offers a multi-value rule's options from its descriptor, each id option naming its instance", async () => {
     const user = setupUser();
     const codecFamily: MediaRuleDescriptor = {
       key: 'codecFamily',
@@ -1608,7 +1647,10 @@ describe('MediaFilterBar — renders a rule it has never seen', () => {
       contentTypes: ['movie'],
       suppliedFor: ['movie'],
       dataType: 'csv-strings',
-      lookup: 'videoCodecs',
+      options: [
+        { value: 'h264', label: 'h264' },
+        { value: 'hevc', label: 'hevc' },
+      ],
     };
     const preferredProfile: MediaRuleDescriptor = {
       key: 'preferredProfileIds',
@@ -1618,11 +1660,14 @@ describe('MediaFilterBar — renders a rule it has never seen', () => {
       suppliedFor: ['movie'],
       dataType: 'instance-ids',
       instanceScoped: true,
-      lookup: 'qualityProfiles',
+      options: [
+        { value: 1, label: 'HD-1080p', providerId: 1, providerName: 'Radarr 4K' },
+        { value: 2, label: 'Any', providerId: 3, providerName: 'Radarr Standard' },
+      ],
     };
     render(
       <MediaFilterBar
-        {...makeProps({ rules: [codecFamily, preferredProfile], lookups: RICH_LOOKUPS })}
+        {...makeProps({ rules: [codecFamily, preferredProfile], sources: TWO_RADARRS })}
       />
     );
     await addFilter(user, 'Codec family');
@@ -1631,13 +1676,162 @@ describe('MediaFilterBar — renders a rule it has never seen', () => {
 
     await addFilter(user, 'Preferred profile');
     await user.click(screen.getByRole('button', { name: /preferred profile/i }));
-    expect(screen.getByRole('menuitemcheckbox', { name: /HD-1080p/i })).toBeInTheDocument();
+    const menu = screen.getByRole('menu', { name: /preferred profile/i });
+    expect(within(menu).getByRole('menuitemcheckbox', { name: /HD-1080p/i })).toBeInTheDocument();
+    expect(within(menu).getByText('Radarr 4K')).toBeInTheDocument();
+    expect(within(menu).getByText('Radarr Standard')).toBeInTheDocument();
+  });
+
+  const ungroupedRules: MediaRuleDescriptor[] = [
+    {
+      key: RuleKeys.productionStatus,
+      label: 'Edition',
+      contentTypes: ['movie', 'series'],
+      suppliedFor: ['movie', 'series'],
+      dataType: 'string',
+    },
+    {
+      key: 'runtime',
+      label: 'Runtime',
+      contentTypes: ['movie', 'series'],
+      suppliedFor: ['movie', 'series'],
+      dataType: 'range',
+    },
+    {
+      key: 'hasFile',
+      label: 'Has file',
+      group: 'Movies',
+      contentTypes: ['movie'],
+      suppliedFor: ['movie'],
+      dataType: 'boolean',
+    },
+  ];
+  const withGroupedValue = { filters: filtersWith({ movie: { [RuleKeys.hasFile]: true } }) };
+  const precedes = (a: HTMLElement, b: HTMLElement) =>
+    Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  it('renders a rule with no group first, with its data-type control', () => {
+    render(<MediaFilterBar {...makeProps({ rules: ungroupedRules, ...withGroupedValue })} />);
+    const bar = within(screen.getByRole('search'));
+    const edition = bar.getByRole('searchbox', { name: /filter by edition/i });
+    const runtime = bar.getByRole('button', { name: /runtime filter/i });
+    const movies = bar.getByText('Movies');
+    expect(precedes(edition, movies)).toBe(true);
+    expect(precedes(runtime, movies)).toBe(true);
+  });
+
+  it("a free-text rule's chip reads its value quoted", () => {
+    render(
+      <MediaFilterBar
+        {...makeProps({
+          rules: ungroupedRules,
+          isActive: true,
+          filters: filtersWith({ shared: { [RuleKeys.productionStatus]: "Director's Cut" } }),
+        })}
+      />
+    );
+    const chips = within(screen.getByRole('list', { name: /active filters/i }));
+    expect(
+      chips.getByRole('button', { name: "Remove filter: “Director's Cut”" })
+    ).toBeInTheDocument();
+  });
+
+  it('a range filter on mobile shows From and To inputs, each editing one bound', async () => {
+    const user = setupUser();
+    const onFilterType = vi.fn();
+    render(<MediaFilterBar {...makeProps({ mobileOpen: true, onFilterType })} />);
+    const dialog = within(screen.getByRole('dialog'));
+    await addFilter(user, 'Added', dialog);
+    const section = within(dialog.getByRole('heading', { name: 'Library' }).parentElement!);
+    fireEvent.change(section.getByRole('spinbutton', { name: 'From' }), { target: { value: '5' } });
+    const [rule, change] = onFilterType.mock.calls.at(-1)!;
+    expect(rule).toEqual(ruleKeyed('addedDaysAgo'));
+    expect(change({ max: 30 })).toEqual({ min: 5, max: 30 });
+  });
+
+  const heldRangeRules: MediaRuleDescriptor[] = [
+    { ...ungroupedRules[1], heldRange: { min: 1999, max: 2021 } } as MediaRuleDescriptor,
+    {
+      key: 'bitrate',
+      label: 'Bitrate',
+      contentTypes: ['movie', 'series'],
+      suppliedFor: ['movie', 'series'],
+      dataType: 'range',
+      heldRange: null,
+    },
+  ];
+
+  it("a range control's placeholders are its held range, or Min and Max when it has none", async () => {
+    const user = setupUser();
+    render(<MediaFilterBar {...makeProps({ rules: heldRangeRules })} />);
+    await user.click(screen.getByRole('button', { name: /runtime filter/i }));
+    expect(screen.getByRole('spinbutton', { name: /from/i })).toHaveAttribute(
+      'placeholder',
+      '1999'
+    );
+    expect(screen.getByRole('spinbutton', { name: /to/i })).toHaveAttribute('placeholder', '2021');
+    await user.click(screen.getByRole('button', { name: /bitrate filter/i }));
+    expect(screen.getByRole('spinbutton', { name: /from/i })).toHaveAttribute('placeholder', 'Min');
+    expect(screen.getByRole('spinbutton', { name: /to/i })).toHaveAttribute('placeholder', 'Max');
+  });
+
+  it("a range's mobile placeholders are its held range, or Min and Max when it has none", () => {
+    render(<MediaFilterBar {...makeProps({ rules: heldRangeRules, mobileOpen: true })} />);
+    const dialog = within(screen.getByRole('dialog'));
+    const runtime = within(dialog.getByRole('group', { name: 'Runtime' }));
+    expect(runtime.getByRole('spinbutton', { name: 'From' })).toHaveAttribute(
+      'placeholder',
+      '1999'
+    );
+    expect(runtime.getByRole('spinbutton', { name: 'To' })).toHaveAttribute('placeholder', '2021');
+    const bitrate = within(dialog.getByRole('group', { name: 'Bitrate' }));
+    expect(bitrate.getByRole('spinbutton', { name: 'From' })).toHaveAttribute('placeholder', 'Min');
+    expect(bitrate.getByRole('spinbutton', { name: 'To' })).toHaveAttribute('placeholder', 'Max');
+  });
+
+  it('renders a rule with no group at the top of the mobile sheet, under its own label', () => {
+    render(
+      <MediaFilterBar
+        {...makeProps({ rules: ungroupedRules, mobileOpen: true, ...withGroupedValue })}
+      />
+    );
+    const dialog = within(screen.getByRole('dialog'));
+    const edition = dialog.getByRole('searchbox', { name: /filter by edition/i });
+    const runtime = dialog.getByRole('heading', { name: 'Runtime' });
+    const movies = dialog.getByRole('heading', { name: 'Movies' });
+    expect(dialog.getByRole('spinbutton', { name: 'From' })).toBeInTheDocument();
+    expect(precedes(edition, movies)).toBe(true);
+    expect(precedes(runtime, movies)).toBe(true);
+  });
+
+  it('a typed change never returns a picked rule to the filter picker', async () => {
+    const user = setupUser();
+    const edition: MediaRuleDescriptor = {
+      key: RuleKeys.productionStatus,
+      label: 'Edition',
+      group: 'Movies',
+      contentTypes: ['movie'],
+      suppliedFor: ['movie'],
+      dataType: 'string',
+    };
+    const onFilterType = vi.fn();
+    const { rerender } = render(
+      <MediaFilterBar {...makeProps({ rules: [edition], onFilterType })} />
+    );
+    await addFilter(user, 'Edition');
+    const typed = filtersWith({ movie: { [RuleKeys.productionStatus]: 'Final' } });
+    rerender(
+      <MediaFilterBar {...makeProps({ rules: [edition], onFilterType, askedFilters: typed })} />
+    );
+    fireEvent.change(screen.getByRole('textbox', { name: 'Edition' }), { target: { value: '' } });
+    expect(onFilterType).toHaveBeenCalledWith(ruleKeyed(RuleKeys.productionStatus), undefined);
+    expect(screen.getByRole('textbox', { name: 'Edition' })).toBeInTheDocument();
   });
 
   it('renders a string rule with no options as a free-text input', async () => {
     const user = setupUser();
     const edition: MediaRuleDescriptor = {
-      key: 'edition',
+      key: RuleKeys.productionStatus,
       label: 'Edition',
       group: 'Movies',
       contentTypes: ['movie'],
@@ -1650,7 +1844,10 @@ describe('MediaFilterBar — renders a rule it has never seen', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Edition' }), {
       target: { value: "Director's Cut" },
     });
-    expect(onFilterType).toHaveBeenCalledWith(ruleKeyed('edition'), "Director's Cut");
+    expect(onFilterType).toHaveBeenCalledWith(
+      ruleKeyed(RuleKeys.productionStatus),
+      "Director's Cut"
+    );
   });
 
   it('shows a rule under the section heading its descriptor names, on desktop and mobile', async () => {

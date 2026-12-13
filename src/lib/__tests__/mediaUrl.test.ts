@@ -1,5 +1,6 @@
-import { canOpenInMedia, mediaUrlFor, readMediaUrl } from '@app/lib/mediaUrl';
+import { canOpenInMedia, mediaUrlFor, readMediaUrl, withFilterParams } from '@app/lib/mediaUrl';
 import type { MediaRuleDescriptor } from '@contract/media';
+import { DataTypes, type Filter, RuleKeys } from '@contract/schemas';
 import { describe, expect, it } from 'vitest';
 
 const RULES: MediaRuleDescriptor[] = [
@@ -28,7 +29,7 @@ const RULES: MediaRuleDescriptor[] = [
     key: 'tagIds',
     label: 'Tags',
     dataType: 'instance-ids',
-    lookup: 'tags',
+    options: [],
     instanceScoped: true,
     contentTypes: ['movie'],
     suppliedFor: ['movie'],
@@ -37,7 +38,7 @@ const RULES: MediaRuleDescriptor[] = [
     key: 'tagIds',
     label: 'Tags',
     dataType: 'instance-ids',
-    lookup: 'tags',
+    options: [],
     instanceScoped: true,
     contentTypes: ['series'],
     suppliedFor: ['series'],
@@ -47,29 +48,50 @@ const RULES: MediaRuleDescriptor[] = [
 describe('readMediaUrl', () => {
   it('puts the qualifying instance inside an instance-scoped value', () => {
     const { filters } = readMediaUrl({ movieTagIds: '1,2', movieTagIdsProviderId: '3' }, RULES);
-    expect(filters.movie).toEqual([{ ruleKey: 'tagIds', value: { providerId: 3, ids: [1, 2] } }]);
+    expect(filters.movie).toEqual([
+      {
+        ruleKey: RuleKeys.tagIds,
+        dataType: DataTypes['instance-ids'],
+        value: { providerId: 3, ids: [1, 2] },
+      },
+    ]);
+  });
+
+  it('a yes/no filter in the Media URL reads as true or false', () => {
+    const { filters } = readMediaUrl({ watched: 'true' }, RULES);
+    expect(filters.movie).toMatchObject([{ ruleKey: RuleKeys.watched, value: true }]);
   });
 
   it('leaves an unqualified instance-scoped value as just its ids', () => {
     const { filters } = readMediaUrl({ movieTagIds: '5' }, RULES);
-    expect(filters.movie).toEqual([{ ruleKey: 'tagIds', value: { ids: [5] } }]);
+    expect(filters.movie).toEqual([
+      { ruleKey: RuleKeys.tagIds, dataType: DataTypes['instance-ids'], value: { ids: [5] } },
+    ]);
   });
 
   it('keeps the two content types of a key both rules use apart', () => {
     const { filters } = readMediaUrl({ movieTagIds: '1,2', seriesTagIds: '3,4' }, RULES);
-    expect(filters.movie).toEqual([{ ruleKey: 'tagIds', value: { ids: [1, 2] } }]);
-    expect(filters.series).toEqual([{ ruleKey: 'tagIds', value: { ids: [3, 4] } }]);
+    expect(filters.movie).toEqual([
+      { ruleKey: RuleKeys.tagIds, dataType: DataTypes['instance-ids'], value: { ids: [1, 2] } },
+    ]);
+    expect(filters.series).toEqual([
+      { ruleKey: RuleKeys.tagIds, dataType: DataTypes['instance-ids'], value: { ids: [3, 4] } },
+    ]);
   });
 
   it('gives a filter covering both content types to both', () => {
     const { filters } = readMediaUrl({ yearMin: '2000', yearMax: '2020' }, RULES);
-    expect(filters.movie).toEqual([{ ruleKey: 'year', value: { min: 2000, max: 2020 } }]);
+    expect(filters.movie).toEqual([
+      { ruleKey: RuleKeys.year, dataType: DataTypes.range, value: { min: 2000, max: 2020 } },
+    ]);
     expect(filters.series).toEqual(filters.movie);
   });
 
   it('leaves out an empty title search, so a saved query does not carry it', () => {
     const { filters } = readMediaUrl({ title: '', watched: 'true' }, RULES);
-    expect(filters.movie).toEqual([{ ruleKey: 'watched', value: 'true' }]);
+    expect(filters.movie).toEqual([
+      { ruleKey: RuleKeys.watched, dataType: DataTypes.boolean, value: true },
+    ]);
   });
 
   it('drops a parameter naming no offered rule', () => {
@@ -81,13 +103,13 @@ describe('readMediaUrl', () => {
     [
       'an empty instance',
       { movieTagIds: '3', movieTagIdsProviderId: '' },
-      [{ ruleKey: 'tagIds', value: { ids: [3] } }],
+      [{ ruleKey: RuleKeys.tagIds, dataType: DataTypes['instance-ids'], value: { ids: [3] } }],
     ],
     ['ids that are not numbers', { movieTagIds: 'abc' }, []],
     [
       'an empty year bound',
       { yearMin: '', yearMax: '2020' },
-      [{ ruleKey: 'year', value: { max: 2020 } }],
+      [{ ruleKey: RuleKeys.year, dataType: DataTypes.range, value: { max: 2020 } }],
     ],
     ['a year bound that is not a number', { yearMin: 'abc' }, []],
     ['a yes/no value that is neither', { watched: 'maybe' }, []],
@@ -109,9 +131,13 @@ describe('mediaUrlFor', () => {
         tab: 'movie',
         filters: {
           movie: [
-            { ruleKey: 'year', value: { min: 1990 } },
-            { ruleKey: 'watched', value: false },
-            { ruleKey: 'tagIds', value: { providerId: 3, ids: [1, 2] } },
+            { ruleKey: RuleKeys.year, dataType: DataTypes.range, value: { min: 1990 } },
+            { ruleKey: RuleKeys.watched, dataType: DataTypes.boolean, value: false },
+            {
+              ruleKey: RuleKeys.tagIds,
+              dataType: DataTypes['instance-ids'],
+              value: { providerId: 3, ids: [1, 2] },
+            },
           ],
         },
       },
@@ -148,7 +174,10 @@ describe('canOpenInMedia', () => {
   it('is true when every filter has an offered rule for the content type', () => {
     expect(
       canOpenInMedia(
-        { contentType: 'movie', filters: [{ ruleKey: 'watched', value: false }] },
+        {
+          contentType: 'movie',
+          filters: [{ ruleKey: RuleKeys.watched, dataType: DataTypes.boolean, value: false }],
+        },
         RULES
       )
     ).toBe(true);
@@ -157,9 +186,125 @@ describe('canOpenInMedia', () => {
   it('is false when a filter would be lost, since Media would show a wider set', () => {
     expect(
       canOpenInMedia(
-        { contentType: 'series', filters: [{ ruleKey: 'watched', value: false }] },
+        {
+          contentType: 'series',
+          filters: [{ ruleKey: RuleKeys.watched, dataType: DataTypes.boolean, value: false }],
+        },
         RULES
       )
     ).toBe(false);
+  });
+});
+
+describe('every data type in the Media URL', () => {
+  const MORE_RULES: MediaRuleDescriptor[] = [
+    ...RULES,
+    {
+      key: 'requestStatus',
+      label: 'Request status',
+      dataType: 'number',
+      options: [],
+      contentTypes: ['movie'],
+      suppliedFor: ['movie'],
+    },
+    {
+      key: 'genres',
+      label: 'Genres',
+      dataType: 'csv-strings',
+      options: [],
+      contentTypes: ['movie'],
+      suppliedFor: ['movie'],
+    },
+  ];
+
+  it('a filter of each data type, written to the Media URL and read back, is the same filter', () => {
+    const movie: Filter[] = [
+      { ruleKey: RuleKeys.title, dataType: DataTypes.string, value: 'alien' },
+      { ruleKey: RuleKeys.requestStatus, dataType: DataTypes.number, value: 3 },
+      { ruleKey: RuleKeys.watched, dataType: DataTypes.boolean, value: true },
+      { ruleKey: RuleKeys.year, dataType: DataTypes.range, value: { min: 1990, max: 2000 } },
+      {
+        ruleKey: RuleKeys.tagIds,
+        dataType: DataTypes['instance-ids'],
+        value: { providerId: 4, ids: [1, 2] },
+      },
+      { ruleKey: RuleKeys.genres, dataType: DataTypes['csv-strings'], value: 'Drama,Horror' },
+    ];
+    const { query } = mediaUrlFor({ tab: 'movie', filters: { movie } }, MORE_RULES);
+    const read = readMediaUrl(query, MORE_RULES);
+    expect(read.filters.movie).toHaveLength(movie.length);
+    expect(read.filters.movie).toEqual(expect.arrayContaining(movie));
+  });
+
+  it('text a number rule cannot read is dropped', () => {
+    const { filters } = readMediaUrl({ requestStatus: 'abc' }, MORE_RULES);
+    expect(filters.movie).toEqual([]);
+  });
+
+  it('an id past the safe integer range is dropped', () => {
+    const { filters } = readMediaUrl({ movieTagIds: '9007199254740993' }, MORE_RULES);
+    expect(filters.movie).toEqual([]);
+  });
+});
+
+describe('withFilterParams and the Media URL round trip', () => {
+  const yearRule = RULES[1];
+  const titleRule = RULES[0];
+
+  it('changing a range filter removes a bound it no longer sets', () => {
+    const written = withFilterParams(
+      { yearMin: '2000', yearMax: '2010' },
+      yearRule,
+      { min: 2005 },
+      RULES
+    );
+    expect(written.yearMin).toBe('2005');
+    expect('yearMax' in written).toBe(false);
+  });
+
+  it('clearing a text filter to empty text leaves no parameter', () => {
+    const written = withFilterParams({ title: 'abc' }, titleRule, '', RULES);
+    expect('title' in written).toBe(false);
+  });
+
+  it('an id filter holding no ids writes no parameter', () => {
+    const { query } = mediaUrlFor(
+      {
+        tab: 'movie',
+        filters: {
+          movie: [
+            { ruleKey: RuleKeys.tagIds, dataType: DataTypes['instance-ids'], value: { ids: [] } },
+          ],
+        },
+      },
+      RULES
+    );
+    expect('movieTagIds' in query).toBe(false);
+  });
+
+  it('a range with one bound and a provider id above 9 round-trip through the Media URL', () => {
+    const movie: Filter[] = [
+      { ruleKey: RuleKeys.year, dataType: DataTypes.range, value: { max: 2000 } },
+      {
+        ruleKey: RuleKeys.tagIds,
+        dataType: DataTypes['instance-ids'],
+        value: { providerId: 12, ids: [1] },
+      },
+    ];
+    const { query } = mediaUrlFor({ tab: 'movie', filters: { movie } }, RULES);
+    expect(readMediaUrl(query, RULES).filters.movie).toEqual(movie);
+  });
+
+  it('a parameter whose value the contract refuses for its rule is dropped', () => {
+    const served: MediaRuleDescriptor[] = [
+      {
+        key: RuleKeys.requestStatus,
+        label: 'Request status',
+        dataType: 'string',
+        contentTypes: ['movie'],
+        suppliedFor: ['movie'],
+      },
+    ];
+    expect(readMediaUrl({ requestStatus: 'abc' }, served).filters.movie).toEqual([]);
   });
 });

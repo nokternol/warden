@@ -156,8 +156,8 @@ the same reason Radarr's `moveMovie` is not built.
 `ruleRegistry.ts`. `_sourceIds.imdb`/`_sourceIds.tvmaze` are also populated (identity fields, not
 enrichment data), closing the asymmetry with `NormalizedMovie._sourceIds.imdb`. Language profiles are a
 Sonarr-only concept with no Radarr equivalent — `getLanguageProfiles()` backs the `languageProfileIds`
-filter rule and the `GET /api/media/language-profiles` lookup route, both independent of the
-not-yet-built `changeLanguageProfile` task.
+filter rule, whose options the rules answer reads from each instance's stored list, independent of
+the not-yet-built `changeLanguageProfile` task.
 
 ## Tautulli
 

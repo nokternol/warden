@@ -50,7 +50,7 @@ export const scope: Scope = {
       'TVMAZE',
     ],
     rules: [
-      // A multi-value rule with no lookup to choose values from, so it has no control.
+      // A multi-value rule with no option reader to choose values from, so it has no control.
       'certification',
       // Reported only by the metadata provider, TMDB, whose type is deferred.
       'productionStatus',

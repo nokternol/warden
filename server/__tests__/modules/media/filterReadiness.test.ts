@@ -4,6 +4,7 @@
  * Run: vitest run --project server
  */
 import type { ReadinessFinding, ReadinessKind } from '@contract/readiness';
+import { DataTypes, RuleKeys } from '@contract/schemas';
 import { MetadataProviderType } from '@server/database/schema';
 import {
   type FilterList,
@@ -83,43 +84,46 @@ describe('findingsFor', () => {
     expect(kinds(movies([]), inputs([active(1, RADARR)]))).toEqual([]);
   });
 
-  it('raises unknown-rule for a filter naming a rule that is not registered', () => {
-    const [finding] = findingsFor(
-      inputs([active(1, RADARR)]),
-      movies([{ ruleKey: 'retiredRule', value: 'x' }], 7)
-    );
-    expect(finding).toMatchObject({ kind: 'unknown-rule', queryId: 7, ruleKey: 'retiredRule' });
-  });
-
   it('raises no-provider for a reported-fact filter none of whose suppliers is active', () => {
     const [finding] = findingsFor(
       inputs([active(1, RADARR)]),
-      movies([{ ruleKey: 'watched', value: true }])
+      movies([{ ruleKey: RuleKeys.watched, dataType: DataTypes.boolean, value: true }])
     );
     expect(finding).toMatchObject({ kind: 'no-provider', ruleKey: 'watched' });
   });
 
   it('raises nothing for a reported-fact filter when any one of its suppliers is active', () => {
     const f = inputs([active(1, RADARR), active(2, TAUTULLI)]);
-    expect(kinds(movies([{ ruleKey: 'watched', value: true }]), f)).toEqual([]);
+    expect(
+      kinds(movies([{ ruleKey: RuleKeys.watched, dataType: DataTypes.boolean, value: true }]), f)
+    ).toEqual([]);
   });
 
   it('raises only no-library for a movie filter on Monitored when Sonarr is the only source', () => {
     expect(
-      kinds(movies([{ ruleKey: 'monitored', value: true }]), inputs([active(1, SONARR)]))
+      kinds(
+        movies([{ ruleKey: RuleKeys.monitored, dataType: DataTypes.boolean, value: true }]),
+        inputs([active(1, SONARR)])
+      )
     ).toEqual(['no-library']);
   });
 
   it('raises no-provider for a rule only a deferred provider type produces', () => {
     const f = inputs([active(1, RADARR)]);
-    expect(kinds(movies([{ ruleKey: 'productionStatus', value: 'Released' }]), f)).toEqual([
-      'no-provider',
-    ]);
+    expect(
+      kinds(
+        movies([
+          { ruleKey: RuleKeys.productionStatus, dataType: DataTypes.string, value: 'Released' },
+        ]),
+        f
+      )
+    ).toEqual(['no-provider']);
   });
 
   describe('a filter value naming a provider instance', () => {
     const tagsOn = (providerId: number) => ({
-      ruleKey: 'tagIds',
+      ruleKey: RuleKeys.tagIds,
+      dataType: DataTypes['instance-ids'],
       value: { providerId, ids: [1] },
     });
 
@@ -147,7 +151,9 @@ describe('findingsFor', () => {
   });
 
   describe('a reported-fact filter with an active supplier', () => {
-    const watched = movies([{ ruleKey: 'watched', value: true }]);
+    const watched = movies([
+      { ruleKey: RuleKeys.watched, dataType: DataTypes.boolean, value: true },
+    ]);
 
     it('raises data-incomplete, naming the reporters, while no reporter has a good facts refresh', () => {
       const providers = [active(1, RADARR), active(4, PLEX), active(2, TAUTULLI)];
@@ -202,7 +208,8 @@ describe('findingsFor', () => {
 
   it('says each problem once: findings with the same id are merged, different instances are not', () => {
     const tags = (providerId: number, id: number) => ({
-      ruleKey: 'tagIds',
+      ruleKey: RuleKeys.tagIds,
+      dataType: DataTypes['instance-ids'],
       value: { providerId, ids: [id] },
     });
     const f = inputs([active(1, RADARR)]);
@@ -219,10 +226,18 @@ describe('findingsFor', () => {
     const messages = findingsFor(
       f,
       movies([
-        { ruleKey: 'tagIds', value: { providerId: 3, ids: [1] } },
-        { ruleKey: 'tagIds', value: { providerId: 2, ids: [1] } },
-        { ruleKey: 'watched', value: true },
-        { ruleKey: 'productionStatus', value: 'Released' },
+        {
+          ruleKey: RuleKeys.tagIds,
+          dataType: DataTypes['instance-ids'],
+          value: { providerId: 3, ids: [1] },
+        },
+        {
+          ruleKey: RuleKeys.tagIds,
+          dataType: DataTypes['instance-ids'],
+          value: { providerId: 2, ids: [1] },
+        },
+        { ruleKey: RuleKeys.watched, dataType: DataTypes.boolean, value: true },
+        { ruleKey: RuleKeys.productionStatus, dataType: DataTypes.string, value: 'Released' },
       ])
     ).map((x) => x.message);
     expect(messages).toEqual([

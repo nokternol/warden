@@ -1,6 +1,5 @@
 import Badge from '@app/components/Badge';
 import Button from '@app/components/Button';
-import { useFilterSummaryLookups } from '@app/hooks/useMediaLookups';
 import type { MediaQueryRecord } from '@app/hooks/useMediaQueries';
 import { useMediaRules } from '@app/hooks/useMediaRules';
 import { canOpenInMedia } from '@app/lib/mediaUrl';
@@ -26,9 +25,8 @@ export default function QueryRow({
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const { rules } = useMediaRules();
-  const lookups = useFilterSummaryLookups();
-  const parts = summarizeFilters(query.filters, rules, lookups);
+  const { rules, error: rulesError } = useMediaRules();
+  const parts = summarizeFilters(query.filters, rules ?? [], query.contentType);
   // Until the served rules have loaded, whether Media can show the query is not known.
   const openable = rules !== undefined && canOpenInMedia(query, rules);
   const filterLost = rules !== undefined && !openable;
@@ -78,7 +76,7 @@ export default function QueryRow({
               <span className="text-xs text-text-muted">No filters</span>
             )}
           </div>
-          {lookups.failed && (
+          {rulesError && (
             <p className="text-xs text-text-secondary mt-1.5">
               Couldn't load filter names, so some filters show a count instead.
             </p>

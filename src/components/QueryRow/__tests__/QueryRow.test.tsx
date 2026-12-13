@@ -1,5 +1,6 @@
 import type { MediaQueryRecord } from '@app/hooks/useMediaQueries';
 import { contract } from '@contract/index';
+import { DataTypes, RuleKeys } from '@contract/schemas';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { mockProcedure, mockProcedureFailure } from '@tests/mocks/contract';
@@ -13,7 +14,7 @@ const mockQuery: MediaQueryRecord = {
   id: 1,
   name: 'Stale Movies',
   contentType: 'movie',
-  filters: [{ ruleKey: 'year', value: { max: 2020 } }],
+  filters: [{ ruleKey: RuleKeys.year, dataType: DataTypes.range, value: { max: 2020 } }],
   health: {
     findings: [],
     queryList: 'clear',
@@ -38,7 +39,12 @@ describe('QueryRow', () => {
   });
 
   it('will not open in Media when a filter would be lost, and says why', async () => {
-    const query = { ...mockQuery, filters: [{ ruleKey: 'noLongerOffered', value: 'x' }] };
+    const query = {
+      ...mockQuery,
+      filters: [
+        { ruleKey: RuleKeys.certification, dataType: DataTypes['csv-strings'], value: 'PG' },
+      ],
+    };
     render(<QueryRow query={query} onLoad={vi.fn()} onDelete={vi.fn()} />);
     expect(await screen.findByText(/no longer available/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /load/i })).toBeDisabled();
@@ -68,8 +74,8 @@ describe('QueryRow', () => {
     await waitFor(() => expect(load).toBeEnabled());
   });
 
-  it('says so when filter names fail to load', async () => {
-    server.use(mockProcedureFailure(contract.media.tags, 500));
+  it('says it could not load filter names when the rules answer failed', async () => {
+    server.use(mockProcedureFailure(contract.media.rules, 500));
     render(
       <SWRConfig value={{ provider: () => new Map(), errorRetryCount: 0 }}>
         <QueryRow query={mockQuery} onLoad={vi.fn()} onDelete={vi.fn()} />

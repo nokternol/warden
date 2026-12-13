@@ -87,7 +87,8 @@ The contract uses [oRPC](https://orpc.dev) in contract-first mode, with Zod 4 sc
 
 ## Provider records pass through
 
-Media browse rows and provider lookup entries are Radarr and Sonarr records. Their contract schemas
+Media browse rows are Radarr and Sonarr records. A rule's options are not: each is a per-data-type
+option (`RuleOptionSchemas`), read from the library copy and carried on the rule's descriptor. Their contract schemas
 ([`contract/media.ts`](ref:path:contract/media.ts)) declare the fields the client reads and let the rest
 of the provider's record through unchanged (`z.looseObject`), so responses keep every field the
 provider sent. A loose schema only accepts implicitly indexable types, so the provider record shapes in
@@ -113,7 +114,9 @@ value would have anywhere else.
 
 Browse is the case that needs it. `media.browse.movie` and `media.browse.series` answer
 `GET /api/media/{movie|series}` and take `filters` as JSON holding the same `FilterSchema` entries a
-saved query stores, so browse and save share one filter encoding, validated by one schema. A `filters`
+saved query stores, so browse and save share one filter encoding, validated by one schema. A filter is one case per rule
+key; it carries its data type, filled in from its rule when it is not sent, and a value is checked
+only against its own rule's shape. A `filters`
 value that is not JSON, or not an array of `Filter` entries, answers 400 rather than browsing
 unfiltered, and so does any query param the browse input doesn't declare (a filter sent as its own
 param, such as `?monitored=true`). [`mediaPageFetcher`](ref:path:src/lib/mediaPageFetcher.ts) is the one client place that

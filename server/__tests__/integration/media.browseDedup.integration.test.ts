@@ -1,3 +1,4 @@
+import { DataTypes, type Filter, RuleKeys } from '@contract/schemas';
 import { buildContainer } from '@server/container';
 /**
  * Phase 7 — browse display dedup across multiple active instances.
@@ -184,7 +185,11 @@ describe('Browse display dedup — multiple active Radarr instances', () => {
 
     await refreshCatalog(libraryCradle);
     const res = await client.get(
-      browsePath('movie', [{ ruleKey: 'hasFile', value: true }], { pageSize: 100 })
+      browsePath(
+        'movie',
+        [{ ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true }],
+        { pageSize: 100 }
+      )
     );
     const data = expectSuccessResponse(res);
 
@@ -301,9 +306,13 @@ describe('Browse display dedup — multiple active Radarr instances', () => {
     );
 
     await refreshCatalog(libraryCradle);
-    const filters = [
-      { ruleKey: 'tagIds', value: { providerId: radarr4kId, ids: [7] } },
-      { ruleKey: 'hasFile', value: false },
+    const filters: Filter[] = [
+      {
+        ruleKey: RuleKeys.tagIds,
+        dataType: DataTypes['instance-ids'],
+        value: { providerId: radarr4kId, ids: [7] },
+      },
+      { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: false },
     ];
     const data = expectSuccessResponse(
       await client.get(browsePath('movie', filters, { pageSize: 100, sort: 'title_asc' }))

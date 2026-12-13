@@ -3,6 +3,7 @@ import type { ProviderSummary } from '@app/hooks/useProviderSettings';
 import type { ProviderTaskAvailability } from '@app/hooks/useProviderTasks';
 import { contract } from '@contract/index';
 import type { ProviderTaskOptionsAvailability } from '@contract/providers';
+import { DataTypes, RuleKeys } from '@contract/schemas';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
@@ -68,7 +69,7 @@ const mockQuery: MediaQueryRecord = {
   id: 1,
   name: 'Old Movies',
   contentType: 'movie',
-  filters: [{ ruleKey: 'yearMax', value: 2015 }],
+  filters: [{ ruleKey: RuleKeys.year, dataType: DataTypes.range, value: { max: 2015 } }],
   health: {
     findings: [],
     queryList: 'clear',

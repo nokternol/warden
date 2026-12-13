@@ -1,4 +1,5 @@
 import { contract } from '@contract/index';
+import { DataTypes, type Filter, RuleKeys } from '@contract/schemas';
 import { renderHook, waitFor } from '@testing-library/react';
 import { mockProcedure } from '@tests/mocks/contract';
 import { server } from '@tests/mocks/server';
@@ -11,7 +12,6 @@ const EMPTY_PAGE = {
   libraryVersion: 1,
   page: 1,
   pageSize: 48,
-  yearRange: { min: null, max: null },
   records: [],
   findings: [],
   mediaPage: 'clear' as const,
@@ -30,7 +30,7 @@ describe('useMovies', () => {
     ]);
   });
 
-  it("takes the copy's refresh records, findings and year range from the newest answer", async () => {
+  it("takes the copy's refresh records and findings from the newest answer", async () => {
     const records = [
       {
         providerId: 1,
@@ -45,17 +45,13 @@ describe('useMovies', () => {
       mockProcedure(contract.media.browse.movie, () => ({
         ...EMPTY_PAGE,
         records,
-        yearRange: { min: 1990, max: 2020 },
       }))
     );
     const { result } = renderHook(() => useMovies());
 
     await waitFor(() => expect(result.current.records).toEqual(records));
 
-    expect([result.current.yearRange, result.current.findings]).toEqual([
-      { min: 1990, max: 2020 },
-      [],
-    ]);
+    expect(result.current.findings).toEqual([]);
   });
 
   it('sends the filter entries as the JSON filters param, with the sort', async () => {
@@ -66,9 +62,9 @@ describe('useMovies', () => {
         return EMPTY_PAGE;
       })
     );
-    const filters = [
-      { ruleKey: 'hasFile', value: true },
-      { ruleKey: 'year', value: { min: 2010 } },
+    const filters: Filter[] = [
+      { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true },
+      { ruleKey: RuleKeys.year, dataType: DataTypes.range, value: { min: 2010 } },
     ];
 
     const { result } = renderHook(() => useMovies({ filters, sort: 'year_desc' }));

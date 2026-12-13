@@ -1,3 +1,4 @@
+import { DataTypes, type Filter, RuleKeys } from '@contract/schemas';
 import type { LibraryCopy } from '@server/modules/media/libraryCache';
 import { MediaQueryEngine } from '@server/modules/media/mediaQueryEngine';
 import { normalizeRadarrMovie } from '@server/modules/media/normalizeMedia';
@@ -23,7 +24,7 @@ function copyOf(title: number, providerId: number, movie: Partial<RadarrMovie> =
   };
 }
 
-const HAS_FILE = { ruleKey: 'hasFile', value: true };
+const HAS_FILE: Filter = { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true };
 
 describe('MediaQueryEngine.select — which titles conditions select', () => {
   const engine = new MediaQueryEngine();
@@ -51,7 +52,15 @@ describe('MediaQueryEngine.select — which titles conditions select', () => {
 
     const selected = engine.select([taggedOnA, untaggedOnB, taggedOnB], {
       contentType: 'movie',
-      include: [[{ ruleKey: 'tagIds', value: { providerId: 2, ids: [7] } }]],
+      include: [
+        [
+          {
+            ruleKey: RuleKeys.tagIds,
+            dataType: DataTypes['instance-ids'],
+            value: { providerId: 2, ids: [7] },
+          },
+        ],
+      ],
       exclude: [],
     });
 
@@ -67,8 +76,12 @@ describe('MediaQueryEngine.select — which titles conditions select', () => {
       contentType: 'movie',
       include: [
         [
-          { ruleKey: 'tagIds', value: { providerId: 2, ids: [7] } },
-          { ruleKey: 'hasFile', value: false },
+          {
+            ruleKey: RuleKeys.tagIds,
+            dataType: DataTypes['instance-ids'],
+            value: { providerId: 2, ids: [7] },
+          },
+          { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: false },
         ],
       ],
       exclude: [],
@@ -98,7 +111,15 @@ describe('MediaQueryEngine.select — which titles conditions select', () => {
     const selected = engine.select([downloadedOnA, keptOnB, plain], {
       contentType: 'movie',
       include: [[HAS_FILE]],
-      exclude: [[{ ruleKey: 'tagIds', value: { providerId: 2, ids: [7] } }]],
+      exclude: [
+        [
+          {
+            ruleKey: RuleKeys.tagIds,
+            dataType: DataTypes['instance-ids'],
+            value: { providerId: 2, ids: [7] },
+          },
+        ],
+      ],
     });
 
     expect(selected.map((t) => t.mediaIdentityId)).toEqual([2]);
@@ -113,23 +134,16 @@ describe('MediaQueryEngine.select — which titles conditions select', () => {
       include: [[]],
       exclude: [
         [
-          { ruleKey: 'tagIds', value: { providerId: 2, ids: [7] } },
-          { ruleKey: 'hasFile', value: false },
+          {
+            ruleKey: RuleKeys.tagIds,
+            dataType: DataTypes['instance-ids'],
+            value: { providerId: 2, ids: [7] },
+          },
+          { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: false },
         ],
       ],
     });
 
     expect(selected).toEqual([]);
-  });
-
-  it('fails on a filter naming no rule before reading any copy, even over no copies', () => {
-    for (const conditions of [
-      { include: [[{ ruleKey: 'retiredRule', value: 'x' }]], exclude: [] },
-      { include: [[]], exclude: [[{ ruleKey: 'retiredRule', value: 'x' }]] },
-    ]) {
-      expect(() => engine.select([], { contentType: 'movie', ...conditions })).toThrow(
-        /no longer exists: retiredRule/
-      );
-    }
   });
 });

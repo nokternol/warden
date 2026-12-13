@@ -91,11 +91,13 @@ describe('MultiSelectFilter — keyboard', () => {
 });
 
 describe('MultiSelectFilter — boundaries', () => {
-  it('renders nothing when there are no options', () => {
-    const { container } = render(
-      <MultiSelectFilter label="Tags" options={[]} selected={[]} onChange={vi.fn()} />
+  it('says there are none when it has no options', async () => {
+    const user = setupUser();
+    render(<MultiSelectFilter label="Tags" options={[]} selected={[]} onChange={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'Tags' }));
+    expect(screen.getByRole('menu', { name: 'Tags' })).toHaveTextContent(
+      /none in the library as of the last refresh/i
     );
-    expect(container).toBeEmptyDOMElement();
   });
 
   it('keeps string and numeric values as given, never coercing one to the other', async () => {

@@ -6,14 +6,12 @@ function Controlled({
   label,
   initialMin,
   initialMax,
-  dataMin,
-  dataMax,
+  heldRange,
 }: {
   label: string;
   initialMin?: number;
   initialMax?: number;
-  dataMin?: number | null;
-  dataMax?: number | null;
+  heldRange?: { min: number; max: number } | null;
 }) {
   const [min, setMin] = useState<number | undefined>(initialMin);
   const [max, setMax] = useState<number | undefined>(initialMax);
@@ -23,8 +21,7 @@ function Controlled({
         label={label}
         min={min}
         max={max}
-        dataMin={dataMin}
-        dataMax={dataMax}
+        heldRange={heldRange}
         onChange={(range) => {
           setMin(range.min);
           setMax(range.max);
@@ -46,7 +43,7 @@ export const Inactive: Story = () => (
 
 export const DataRangeHints: Story = () => (
   <div className="bg-surface-bg p-8">
-    <Controlled label="Year" dataMin={1990} dataMax={2024} />
+    <Controlled label="Year" heldRange={{ min: 1990, max: 2024 }} />
   </div>
 );
 

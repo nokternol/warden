@@ -4,7 +4,6 @@
  */
 import { buildContainer } from '@server/container';
 import { MetadataProviderType } from '@server/database/schema';
-import { mediaItems } from '@server/database/schema';
 import { serveApi } from '@server/kernel/api';
 import { loadConfig } from '@server/kernel/config';
 import { closeDatabase, initializeDatabase } from '@server/kernel/db';
@@ -15,11 +14,11 @@ import { EnrichmentQueries } from '@server/modules/media/enrichment/enrichment.q
 import { readRefreshRecords } from '@server/modules/providers';
 import { createMockConfig, createRadarrMovie } from '@tests/factories';
 import { browsePath, createApiClient, expectSuccessResponse } from '@tests/helpers/api';
-import { refreshCatalog, seedFacts } from '@tests/helpers/library';
+import { refreshCatalog } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
 import express from 'express';
-import { http, HttpResponse, passthrough } from 'msw';
+import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 const RADARR_URL = 'http://localhost:7878';
@@ -148,53 +147,6 @@ describe('the library copy', () => {
     });
   });
 
-  it('answers filter choices from the stored lists and facts, without reading any provider', async () => {
-    server.use(
-      http.get(`${RADARR_URL}/api/v3/movie`, () =>
-        HttpResponse.json([
-          createRadarrMovie({ id: 1, title: 'Heat', tmdbId: 949, genres: ['Crime'] }),
-        ])
-      ),
-      http.get(`${RADARR_URL}/api/v3/tag`, () => HttpResponse.json([{ id: 3, label: 'keep' }])),
-      http.get(`${RADARR_URL}/api/v3/qualityprofile`, () =>
-        HttpResponse.json([{ id: 4, name: 'HD' }])
-      )
-    );
-    await refreshCatalog(ctx.cradle);
-    const [copy] = await ctx.db.select().from(mediaItems);
-    await seedFacts(ctx.db, copy.mediaIdentityId, {
-      studio: 'Warner Bros.',
-      videoCodec: 'hevc',
-      labels: ['4K', 'Favourite'],
-    });
-    ctx.cradle.eventBus.emit('media:changed', {});
-    let providerReads = 0;
-    server.use(
-      http.all('*', ({ request }) => {
-        if (new URL(request.url).hostname !== 'localhost') return passthrough();
-        providerReads++;
-        return HttpResponse.json([]);
-      })
-    );
-
-    const choices = async (path: string) =>
-      expectSuccessResponse(await ctx.client.get(`/api/media/${path}`));
-
-    expect(await choices('tags')).toEqual({
-      radarr: [{ id: 3, label: 'keep', providerId: ctx.radarrId, providerName: 'Radarr' }],
-      sonarr: [],
-    });
-    expect(await choices('quality-profiles')).toEqual({
-      radarr: [{ id: 4, name: 'HD', providerId: ctx.radarrId, providerName: 'Radarr' }],
-      sonarr: [],
-    });
-    expect(await choices('studio')).toEqual(['Warner Bros.']);
-    expect(await choices('video-codecs')).toEqual(['hevc']);
-    expect(await choices('labels')).toEqual(['4K', 'Favourite']);
-    expect(await choices('genres')).toEqual({ movies: ['Crime'], series: [] });
-    expect(providerReads).toBe(0);
-  });
-
   it('after a media reset shows no titles and says the copy is not refreshed yet', async () => {
     server.use(
       http.get(`${RADARR_URL}/api/v3/movie`, () =>
@@ -215,10 +167,6 @@ describe('the library copy', () => {
     expect(page.items).toEqual([]);
     expect(page.records.length).toBeGreaterThan(0);
     expect(page.records.every((r) => r.refreshedAt === null && r.failedAt === null)).toBe(true);
-    expect(expectSuccessResponse(await ctx.client.get('/api/media/tags'))).toEqual({
-      radarr: [],
-      sonarr: [],
-    });
   });
 
   it('a Plex run addresses a title re-added to Radarr after the next catalog refresh', async () => {

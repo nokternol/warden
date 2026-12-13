@@ -1,3 +1,4 @@
+import { DataTypes, RuleKeys } from '@contract/schemas';
 /**
  * The Media page's browse carries filter readiness findings beside its results, apart from the
  * provider failures in `errors`.
@@ -101,7 +102,11 @@ describe('Media browse — filter readiness', () => {
     cradle.eventBus.emit('media:changed', {});
 
     const data = expectSuccessResponse(
-      await client.get(browsePath('movie', [{ ruleKey: 'watched', value: true }]))
+      await client.get(
+        browsePath('movie', [
+          { ruleKey: RuleKeys.watched, dataType: DataTypes.boolean, value: true },
+        ])
+      )
     );
 
     expect(data.findings).toEqual([]);
@@ -113,7 +118,11 @@ describe('Media browse — filter readiness', () => {
     cradle.eventBus.emit('media:changed', {});
 
     const data = expectSuccessResponse(
-      await client.get(browsePath('movie', [{ ruleKey: 'watched', value: true }]))
+      await client.get(
+        browsePath('movie', [
+          { ruleKey: RuleKeys.watched, dataType: DataTypes.boolean, value: true },
+        ])
+      )
     );
 
     expect(data.findings).toMatchObject([

@@ -48,30 +48,237 @@ export const InstanceScopedValueSchema = z
   .strict();
 export type InstanceScopedValue = z.infer<typeof InstanceScopedValueSchema>;
 
-export const FilterValueSchema = z.union([
-  z.string(),
-  z.number(),
-  z.boolean(),
-  RangeValueSchema,
-  InstanceScopedValueSchema,
-]);
-export type FilterValue = z.infer<typeof FilterValueSchema>;
+/** The data types a filter's value can take. */
+export const DataTypes = {
+  string: 'string',
+  number: 'number',
+  boolean: 'boolean',
+  range: 'range',
+  'csv-strings': 'csv-strings',
+  'instance-ids': 'instance-ids',
+} as const;
 
-export function isInstanceScopedValue(value: FilterValue): value is InstanceScopedValue {
-  return typeof value === 'object' && 'ids' in value;
+/** Every rule key, in registry order. */
+export const RuleKeys = {
+  title: 'title',
+  year: 'year',
+  watched: 'watched',
+  addedDaysAgo: 'addedDaysAgo',
+  addedToMediaServerDaysAgo: 'addedToMediaServerDaysAgo',
+  sizeOnDiskGb: 'sizeOnDiskGb',
+  certification: 'certification',
+  hasFile: 'hasFile',
+  fileSizeGb: 'fileSizeGb',
+  releaseDaysAgo: 'releaseDaysAgo',
+  fileContainer: 'fileContainer',
+  videoCodec: 'videoCodec',
+  audioCodec: 'audioCodec',
+  fileResolution: 'fileResolution',
+  labels: 'labels',
+  monitored: 'monitored',
+  isFavorite: 'isFavorite',
+  tagIds: 'tagIds',
+  qualityProfileIds: 'qualityProfileIds',
+  genres: 'genres',
+  studio: 'studio',
+  runtimeMinutes: 'runtimeMinutes',
+  imdbRating: 'imdbRating',
+  movieFileCount: 'movieFileCount',
+  releaseGroups: 'releaseGroups',
+  inCinemasDaysAgo: 'inCinemasDaysAgo',
+  physicalReleaseDaysAgo: 'physicalReleaseDaysAgo',
+  digitalReleaseDaysAgo: 'digitalReleaseDaysAgo',
+  collectionName: 'collectionName',
+  isAvailable: 'isAvailable',
+  radarrStatus: 'radarrStatus',
+  seriesStatus: 'seriesStatus',
+  seriesType: 'seriesType',
+  network: 'network',
+  communityRating: 'communityRating',
+  ended: 'ended',
+  lastAiredDaysAgo: 'lastAiredDaysAgo',
+  episodePercentage: 'episodePercentage',
+  seasonCount: 'seasonCount',
+  episodeCount: 'episodeCount',
+  nextAiringInDays: 'nextAiringInDays',
+  languageProfileIds: 'languageProfileIds',
+  productionStatus: 'productionStatus',
+  requestStatus: 'requestStatus',
+  hasIssue: 'hasIssue',
+  lastWatchedDaysAgo: 'lastWatchedDaysAgo',
+} as const;
+
+const STRING = { dataType: DataTypes.string, value: z.string() } as const;
+const NUMBER = { dataType: DataTypes.number, value: z.number() } as const;
+const BOOLEAN = { dataType: DataTypes.boolean, value: z.boolean() } as const;
+const RANGE = { dataType: DataTypes.range, value: RangeValueSchema } as const;
+const CSV_STRINGS = { dataType: DataTypes['csv-strings'], value: z.string() } as const;
+const INSTANCE_IDS = {
+  dataType: DataTypes['instance-ids'],
+  value: InstanceScopedValueSchema,
+} as const;
+
+/** A data type's name, as `DataTypes` declares it. */
+export type DataTypeName = (typeof DataTypes)[keyof typeof DataTypes];
+/** A rule key, as `RuleKeys` declares it. */
+export type RuleKey = (typeof RuleKeys)[keyof typeof RuleKeys];
+/** A rule key read from text, such as a stored one: it must be one of `RuleKeys`. */
+export const RuleKeySchema = z.enum(RuleKeys);
+
+/**
+ * Every filter's shape, by rule key: its data type and the schema of its value. The one place a
+ * rule key's data type is stated; the filter type, its parser and the data type lookup derive from it.
+ */
+const FILTER_SHAPES = {
+  [RuleKeys.title]: STRING,
+  [RuleKeys.year]: RANGE,
+  [RuleKeys.watched]: BOOLEAN,
+  [RuleKeys.addedDaysAgo]: RANGE,
+  [RuleKeys.addedToMediaServerDaysAgo]: RANGE,
+  [RuleKeys.sizeOnDiskGb]: RANGE,
+  [RuleKeys.certification]: CSV_STRINGS,
+  [RuleKeys.hasFile]: BOOLEAN,
+  [RuleKeys.fileSizeGb]: RANGE,
+  [RuleKeys.releaseDaysAgo]: RANGE,
+  [RuleKeys.fileContainer]: CSV_STRINGS,
+  [RuleKeys.videoCodec]: CSV_STRINGS,
+  [RuleKeys.audioCodec]: CSV_STRINGS,
+  [RuleKeys.fileResolution]: CSV_STRINGS,
+  [RuleKeys.labels]: CSV_STRINGS,
+  [RuleKeys.monitored]: BOOLEAN,
+  [RuleKeys.isFavorite]: BOOLEAN,
+  [RuleKeys.tagIds]: INSTANCE_IDS,
+  [RuleKeys.qualityProfileIds]: INSTANCE_IDS,
+  [RuleKeys.genres]: CSV_STRINGS,
+  [RuleKeys.studio]: CSV_STRINGS,
+  [RuleKeys.runtimeMinutes]: RANGE,
+  [RuleKeys.imdbRating]: RANGE,
+  [RuleKeys.movieFileCount]: RANGE,
+  [RuleKeys.releaseGroups]: CSV_STRINGS,
+  [RuleKeys.inCinemasDaysAgo]: RANGE,
+  [RuleKeys.physicalReleaseDaysAgo]: RANGE,
+  [RuleKeys.digitalReleaseDaysAgo]: RANGE,
+  [RuleKeys.collectionName]: CSV_STRINGS,
+  [RuleKeys.isAvailable]: BOOLEAN,
+  [RuleKeys.radarrStatus]: STRING,
+  [RuleKeys.seriesStatus]: STRING,
+  [RuleKeys.seriesType]: STRING,
+  [RuleKeys.network]: CSV_STRINGS,
+  [RuleKeys.communityRating]: RANGE,
+  [RuleKeys.ended]: BOOLEAN,
+  [RuleKeys.lastAiredDaysAgo]: RANGE,
+  [RuleKeys.episodePercentage]: RANGE,
+  [RuleKeys.seasonCount]: RANGE,
+  [RuleKeys.episodeCount]: RANGE,
+  [RuleKeys.nextAiringInDays]: RANGE,
+  [RuleKeys.languageProfileIds]: INSTANCE_IDS,
+  [RuleKeys.productionStatus]: STRING,
+  [RuleKeys.requestStatus]: NUMBER,
+  [RuleKeys.hasIssue]: BOOLEAN,
+  [RuleKeys.lastWatchedDaysAgo]: RANGE,
+} as const satisfies { [K in RuleKey]: { dataType: DataTypeName; value: z.ZodType } };
+
+type Shapes = typeof FILTER_SHAPES;
+/** A rule's data type. */
+export type DataTypeOf<K extends RuleKey> = Shapes[K]['dataType'];
+/** The value a filter of a rule holds. */
+export type RuleValue<K extends RuleKey> = z.output<Shapes[K]['value']>;
+type ValueInputOf<K extends RuleKey> = z.input<Shapes[K]['value']>;
+
+/**
+ * The filter shapes read key by key. A plain annotation the compiler checks, so indexing with a generic
+ * key gives that key's own entry rather than the union of every entry.
+ */
+const SHAPES_BY_KEY: {
+  [K in RuleKey]: { dataType: DataTypeOf<K>; value: z.ZodType<RuleValue<K>, ValueInputOf<K>> };
+} = FILTER_SHAPES;
+
+/** A rule's data type, read from its entry. */
+export function dataTypeOf<K extends RuleKey>(ruleKey: K): DataTypeOf<K> {
+  return SHAPES_BY_KEY[ruleKey].dataType;
 }
 
-export function isRangeValue(value: FilterValue): value is RangeValue {
-  return typeof value === 'object' && !('ids' in value);
+/**
+ * One rule's filter: its key as a literal, its data type as its own literal (filled in from the
+ * entry when not sent, refused when another), and its value under the entry's schema.
+ */
+function memberOf<K extends RuleKey>(ruleKey: K) {
+  const rule = SHAPES_BY_KEY[ruleKey];
+  return z
+    .object({
+      ruleKey: z.literal(ruleKey),
+      dataType: z.literal(rule.dataType).default(rule.dataType),
+      value: rule.value,
+    })
+    .strict();
 }
 
-export const FilterSchema = z
-  .object({
-    ruleKey: z.string(),
-    value: FilterValueSchema,
-  })
-  .strict();
+export const FilterSchema = z.discriminatedUnion(
+  'ruleKey',
+  [
+    memberOf(RuleKeys.title),
+    memberOf(RuleKeys.year),
+    memberOf(RuleKeys.watched),
+    memberOf(RuleKeys.addedDaysAgo),
+    memberOf(RuleKeys.addedToMediaServerDaysAgo),
+    memberOf(RuleKeys.sizeOnDiskGb),
+    memberOf(RuleKeys.certification),
+    memberOf(RuleKeys.hasFile),
+    memberOf(RuleKeys.fileSizeGb),
+    memberOf(RuleKeys.releaseDaysAgo),
+    memberOf(RuleKeys.fileContainer),
+    memberOf(RuleKeys.videoCodec),
+    memberOf(RuleKeys.audioCodec),
+    memberOf(RuleKeys.fileResolution),
+    memberOf(RuleKeys.labels),
+    memberOf(RuleKeys.monitored),
+    memberOf(RuleKeys.isFavorite),
+    memberOf(RuleKeys.tagIds),
+    memberOf(RuleKeys.qualityProfileIds),
+    memberOf(RuleKeys.genres),
+    memberOf(RuleKeys.studio),
+    memberOf(RuleKeys.runtimeMinutes),
+    memberOf(RuleKeys.imdbRating),
+    memberOf(RuleKeys.movieFileCount),
+    memberOf(RuleKeys.releaseGroups),
+    memberOf(RuleKeys.inCinemasDaysAgo),
+    memberOf(RuleKeys.physicalReleaseDaysAgo),
+    memberOf(RuleKeys.digitalReleaseDaysAgo),
+    memberOf(RuleKeys.collectionName),
+    memberOf(RuleKeys.isAvailable),
+    memberOf(RuleKeys.radarrStatus),
+    memberOf(RuleKeys.seriesStatus),
+    memberOf(RuleKeys.seriesType),
+    memberOf(RuleKeys.network),
+    memberOf(RuleKeys.communityRating),
+    memberOf(RuleKeys.ended),
+    memberOf(RuleKeys.lastAiredDaysAgo),
+    memberOf(RuleKeys.episodePercentage),
+    memberOf(RuleKeys.seasonCount),
+    memberOf(RuleKeys.episodeCount),
+    memberOf(RuleKeys.nextAiringInDays),
+    memberOf(RuleKeys.languageProfileIds),
+    memberOf(RuleKeys.productionStatus),
+    memberOf(RuleKeys.requestStatus),
+    memberOf(RuleKeys.hasIssue),
+    memberOf(RuleKeys.lastWatchedDaysAgo),
+  ],
+  {
+    // A filter naming no rule, or one the contract does not know, is refused with a message
+    // saying which, not a bare "Invalid input". Non-objects keep Zod's own message.
+    error: (issue) => {
+      const { input } = issue;
+      if (typeof input !== 'object' || input === null) return null;
+      if (!('ruleKey' in input)) return 'Filter is missing its rule key';
+      return `Unknown filter rule key: ${String(input.ruleKey)}`;
+    },
+  }
+);
 export type Filter = z.infer<typeof FilterSchema>;
+
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+/** Compile check: the parser's list names every rule key. */
+const _everyRuleParsed: Same<Filter['ruleKey'], RuleKey> = true;
 
 export const QueryHealthSchema = z
   .object({

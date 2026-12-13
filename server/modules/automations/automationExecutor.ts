@@ -8,8 +8,8 @@ import { type ReadinessFinding, instanceName } from '@contract/readiness';
 import {
   type AutomationRunStatus,
   type ContentType,
+  DataTypes,
   type RunTask,
-  isInstanceScopedValue,
 } from '@contract/schemas';
 import type { Scope } from '@contract/scope';
 import type { MetadataProvider, MetadataProviderType } from '../../database/schema';
@@ -641,11 +641,14 @@ export class AutomationExecutor {
     const everySource = library.providers.filter((p) => p.type === sourceType).map((p) => p.id);
     const acting = isMediaSourceType(providerSettings.type) ? [providerSettings.id] : everySource;
     const filtered = queries.flatMap(({ record }) =>
-      record.filters.flatMap(({ ruleKey, value }) => {
-        if (isInstanceScopedValue(value) && value.providerId !== undefined) {
-          return [value.providerId];
+      record.filters.flatMap((filter) => {
+        if (
+          filter.dataType === DataTypes['instance-ids'] &&
+          filter.value.providerId !== undefined
+        ) {
+          return [filter.value.providerId];
         }
-        return getRule(ruleKey, contentType)?.reads === 'catalog' ? everySource : [];
+        return getRule(filter.ruleKey, contentType)?.reads === 'catalog' ? everySource : [];
       })
     );
     return [...acting, ...filtered].map((providerId) => ({

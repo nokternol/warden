@@ -763,18 +763,39 @@ names, so nothing is renamed twice.
   finds title and year by key. C14 makes the server serve every offered rule whatever is connected,
   so this slice builds on a stable rule list. Split out of C14: its diagnosis found this a separate
   root from the page holding its own copy of the URL.
-- **Behaviours** (starting design `docs/in_progress/mvp/c22-filter-options.md`, from the C14 spec's
-  Draft 8, hardened again in this slice's own spec loop):
+- **Behaviours** (design from the C14 spec's Draft 8, hardened again in this slice's own spec loop;
+  the design and spec were deleted when the slice was built):
   - A multi-value rule is served with its options; with two instances, each option names its instance.
   - A saved query's summary names its tags from its own content type's instance.
   - A filter whose rule holds no values in the library still shows its control, saying there are none.
-  - A selected value no longer among a filter's options still shows and can be cleared.
   - The year control's bounds come from the year rule; the filter bar finds no rule by key.
 - **Deletes:** the 13 lookup procedures, `useMediaLookups`, `useFilterSummaryLookups`, both `Lookups`
   declarations, `bySource`, `hasChoices`, the descriptor's `lookup` field, `yearRange` in the browse
   response.
 - **Done when:** the filter bar renders every rule from its descriptor alone, and
   `docs/architecture/media-page.md` says so.
+- **Scope change (owner, 2026-12-08):** showing a chosen value its rule no longer lists moved to C23,
+  which first fixes how a choice is stored.
+- **Filter values** (built; their design and spec were deleted when built): a filter is one case per
+  rule key, carrying its rule's data type, checked by the compiler where it is written and by the
+  contract where it arrives; the Media URL reads and writes each data type through one two-way codec.
+
+**C23 · A chosen tag or profile remembers its instance** (after C22; split out of C22)
+- **Model:** Opus 5.5 (the stored filter value, its migration, the query engine and the Media URL).
+- **Why:** north-star belief 5 ("It must never lose these") and belief 7 (an action acts only on titles
+  the owner chose). A stored instance-minted choice names at most one instance, so a choice spanning
+  instances is narrowed: with two Radarr instances that share tag numbers (the norm), ticking different
+  tags in each silently drops the first; with three, an untick can remove the whole filter. Owner
+  decision (2026-12-08): each chosen id remembers its own instance; this is the final shape.
+- **Behaviours:**
+  - Different tags or profiles chosen in different instances are all kept and each matches only in its
+    own instance.
+  - No edit drops a choice the owner did not untick, or removes a filter that still has a choice.
+  - Saved queries keep meaning what they meant after the migration.
+  - A chosen value its rule no longer lists still shows, marked unlisted, and can be cleared (starting
+    spec `docs/in_progress/mvp/c23-spec-stale-choices.md`, whose storage rules this shape replaces).
+- **Done when:** a stored choice names each id's instance and nothing narrows it, and
+  `docs/architecture/provider-roles-and-identity.md` says so.
 
 ### Track D — Finish the in-scope features
 

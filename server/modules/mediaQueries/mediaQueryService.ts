@@ -1,22 +1,30 @@
 import type { ReadinessFinding } from '@contract/readiness';
-import { type ContentType, isInstanceScopedValue, isRangeValue } from '@contract/schemas';
+import {
+  type ContentType,
+  DataTypes,
+  type Filter,
+  FilterSchema,
+  InstanceScopedValueSchema,
+  RangeValueSchema,
+  type RuleKey,
+  RuleKeySchema,
+  dataTypeOf,
+} from '@contract/schemas';
 import { isOfferedRule, scope } from '@contract/scope';
 import { eq } from 'drizzle-orm';
 import { mediaQueries, mediaQueryFilterValues } from '../../database/schema';
 import type { DrizzleDb } from '../../kernel/db';
 import { ConflictError, NotFoundError, ValidationError } from '../../kernel/errors';
 import {
-  type Filter,
   type FilterAnswer,
   type FilterReadiness,
-  type FilterValue,
   type ReadinessInputs,
   filterAnswer,
   findingsFor,
   getRule,
 } from '../media';
 
-export type { FilterValue, Filter };
+export type { Filter };
 
 export interface MediaQueryValue {
   name: string;
@@ -47,15 +55,68 @@ export interface MediaQueryRecord {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function coerceValue(raw: string, dataType: string): FilterValue {
-  if (dataType === 'boolean') return raw === 'true' || raw === '1';
-  if (dataType === 'number') return Number(raw);
-  if (dataType === 'range' || dataType === 'instance-ids') return JSON.parse(raw) as FilterValue;
-  return raw;
+/** One data type's filter value as a stored filter row's text: written on save, read back exactly. */
+interface StoredValueCodec {
+  read: (text: string) => Filter['value'];
+  write: (value: Filter['value']) => string;
 }
 
-function serializeValue(value: FilterValue): string {
-  return typeof value === 'object' ? JSON.stringify(value) : String(value);
+/** A stored value its data type cannot read is a defect in stored data, not a caller's mistake. */
+function invalidStoredValue(text: string): Error {
+  return new Error(`Stored filter value '${text}' does not read back as its rule's value`);
+}
+
+/**
+ * Each data type's stored value codec. Reading is exact — a boolean reads only `'true'`/`'false'`,
+ * a number only non-empty finite numeric text, a range or instance-scoped value only JSON that its
+ * schema accepts, text as stored — so anything else is a defect and errors.
+ */
+const STORED_VALUE_CODECS: { [T in keyof typeof DataTypes]: StoredValueCodec } = {
+  [DataTypes.string]: { read: (text) => text, write: (value) => String(value) },
+  [DataTypes['csv-strings']]: { read: (text) => text, write: (value) => String(value) },
+  [DataTypes.boolean]: {
+    read: (text) => {
+      if (text !== 'true' && text !== 'false') throw invalidStoredValue(text);
+      return text === 'true';
+    },
+    write: (value) => String(value),
+  },
+  [DataTypes.number]: {
+    read: (text) => {
+      if (text.trim() === '' || !Number.isFinite(Number(text))) throw invalidStoredValue(text);
+      return Number(text);
+    },
+    write: (value) => String(value),
+  },
+  [DataTypes.range]: {
+    read: (text) => RangeValueSchema.parse(JSON.parse(text)),
+    write: (value) => JSON.stringify(value),
+  },
+  [DataTypes['instance-ids']]: {
+    read: (text) => InstanceScopedValueSchema.parse(JSON.parse(text)),
+    write: (value) => JSON.stringify(value),
+  },
+};
+
+/** The stored codec for a filter's rule's data type. A rule that does not apply to the query's
+ *  content type is a data defect, like a value that does not read back. */
+function storedCodecFor(ruleKey: RuleKey, contentType: ContentType): StoredValueCodec {
+  const rule = getRule(ruleKey, contentType);
+  if (!rule) throw new Error(`Stored filter rule '${ruleKey}' does not apply to '${contentType}'`);
+  return STORED_VALUE_CODECS[dataTypeOf(rule.key)];
+}
+
+/** A stored row read back as a filter: its value decoded exactly by its data type's codec, then the
+ *  filter parsed through the contract's schema. */
+function decodeStoredFilter(
+  stored: { ruleKey: string; value: string },
+  contentType: ContentType
+): Filter {
+  const ruleKey = RuleKeySchema.parse(stored.ruleKey);
+  return FilterSchema.parse({
+    ruleKey,
+    value: storedCodecFor(ruleKey, contentType).read(stored.value),
+  });
 }
 
 function computeHealth(
@@ -99,9 +160,8 @@ export class MediaQueryService {
     const filtersByQueryId = new Map<number, Filter[]>();
     for (const fv of fvRows) {
       const contentType = contentTypeByQueryId.get(fv.mediaQueryId);
-      const rule = contentType ? getRule(fv.ruleKey, contentType) : undefined;
-      const dataType = rule?.dataType ?? 'string';
-      const entry: Filter = { ruleKey: fv.ruleKey, value: coerceValue(fv.value, dataType) };
+      if (!contentType) continue;
+      const entry = decodeStoredFilter(fv, contentType);
       const arr = filtersByQueryId.get(fv.mediaQueryId) ?? [];
       arr.push(entry);
       filtersByQueryId.set(fv.mediaQueryId, arr);
@@ -126,38 +186,16 @@ export class MediaQueryService {
   }
 
   async create(draft: MediaQueryValue): Promise<MediaQueryRecord> {
-    // Validate all filter keys exist in the registry for this contentType, and that
-    // each value's shape matches the rule's dataType (a bare scalar destructures to
-    // `{ min: undefined, max: undefined }` for a range rule, so `inRange` would
-    // silently match every item instead of rejecting or filtering correctly; a bare
-    // csv string for an instance-scoped rule carries no instance and no parsed ids).
-    for (const { ruleKey, value } of draft.filters) {
-      const rule = getRule(ruleKey, draft.contentType);
-      if (!rule) {
+    // The contract has already checked each filter's shape. Saving adds only what is not shape:
+    // the rule applies to this content type, and it is offered.
+    for (const { ruleKey } of draft.filters) {
+      if (!getRule(ruleKey, draft.contentType)) {
         throw new ValidationError(
           `Filter key '${ruleKey}' is not valid for contentType '${draft.contentType}'`
         );
       }
       if (!isOfferedRule(scope, ruleKey)) {
         throw new ValidationError(`Filter key '${ruleKey}' is not offered`);
-      }
-      const instanceScoped = isInstanceScopedValue(value);
-      const rangeShaped = isRangeValue(value);
-      if (rule.dataType === 'instance-ids' && !instanceScoped) {
-        throw new ValidationError(
-          `Filter key '${ruleKey}' expects an { ids, providerId? } instance-scoped value`
-        );
-      }
-      if (rule.dataType !== 'instance-ids' && instanceScoped) {
-        throw new ValidationError(
-          `Filter key '${ruleKey}' does not accept an instance-scoped value`
-        );
-      }
-      if (rule.dataType === 'range' && !rangeShaped) {
-        throw new ValidationError(`Filter key '${ruleKey}' expects a { min?, max? } range value`);
-      }
-      if (rule.dataType !== 'range' && rangeShaped) {
-        throw new ValidationError(`Filter key '${ruleKey}' does not accept a range value`);
       }
     }
 
@@ -171,7 +209,7 @@ export class MediaQueryService {
         draft.filters.map(({ ruleKey, value }) => ({
           mediaQueryId: row.id,
           ruleKey,
-          value: serializeValue(value),
+          value: storedCodecFor(ruleKey, draft.contentType).write(value),
         }))
       );
     }
@@ -201,11 +239,9 @@ export class MediaQueryService {
       .from(mediaQueryFilterValues)
       .where(eq(mediaQueryFilterValues.mediaQueryId, id));
 
-    const filters: Filter[] = fvRows.map((fv) => {
-      const rule = getRule(fv.ruleKey, row.contentType as ContentType);
-      const dataType = rule?.dataType ?? 'string';
-      return { ruleKey: fv.ruleKey, value: coerceValue(fv.value, dataType) };
-    });
+    const filters: Filter[] = fvRows.map((fv) =>
+      decodeStoredFilter(fv, row.contentType as ContentType)
+    );
 
     const health = computeHealth(await this.filterReadiness.readInputs(), {
       queryId: row.id,

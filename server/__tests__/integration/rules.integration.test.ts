@@ -1,3 +1,5 @@
+import { MediaRuleDescriptorSchema } from '@contract/media';
+import { ContentTypeSchema, RuleKeys, dataTypeOf } from '@contract/schemas';
 import { buildContainer } from '@server/container';
 import { MetadataProviderType } from '@server/database/schema';
 import type { AppConfig } from '@server/kernel/config';
@@ -7,7 +9,8 @@ import type { ProviderSettingsService } from '@server/modules/providers';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import express from 'express';
 import supertest from 'supertest';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { assert, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 const testConfig: AppConfig = {
   NODE_ENV: 'test',
@@ -169,6 +172,23 @@ describe('GET /api/rules', () => {
     }
   });
 
+  it("every served rule's data type is its key's data type in the contract", async () => {
+    const res = await supertest(app).get('/api/rules');
+    expect(res.status).toBe(200);
+    const body = z.array(MediaRuleDescriptorSchema).safeParse(res.body.data);
+    assert(body.success);
+    const { movie, series } = ContentTypeSchema.enum;
+
+    expect(new Set(body.data.flatMap((rule) => rule.contentTypes))).toEqual(
+      new Set([movie, series])
+    );
+    for (const rule of body.data) {
+      const key = z.enum(RuleKeys).safeParse(rule.key);
+      assert(key.success);
+      expect(rule.dataType).toBe(dataTypeOf(key.data));
+    }
+  });
+
   it('reflects a provider created between two requests — cache invalidates on provider:changed', async () => {
     expect(await suppliedForOf('monitored')).toEqual([]);
 
@@ -213,12 +233,6 @@ describe('GET /api/rules', () => {
       expect(seriesStatus?.shortLabel).toBe('Status');
     });
 
-    it('serves a multi-value rule naming the lookup its options come from', async () => {
-      const rules = await rulesServedWith(MetadataProviderType.RADARR);
-      expect(rules.find((r) => r.key === 'genres')?.lookup).toBe('genres');
-      expect(rules.find((r) => r.key === 'tagIds')?.lookup).toBe('tags');
-    });
-
     it("serves each rule's section heading, and none for the universal title and year", async () => {
       const rules = await rulesServedWith(MetadataProviderType.RADARR, MetadataProviderType.PLEX);
       const groupOf = (key: string) => rules.find((r) => r.key === key)?.group;
@@ -249,8 +263,8 @@ describe('GET /api/rules', () => {
         'instanceScoped',
         'valueLabels',
         'options',
+        'heldRange',
         'shortLabel',
-        'lookup',
         'group',
       ];
       for (const rule of rules) {
