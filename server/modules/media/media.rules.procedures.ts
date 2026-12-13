@@ -5,12 +5,7 @@ import type { MediaCradle } from './media.registrations';
 import { MEDIA_RULES, describeRule } from './ruleRegistry';
 import type { MediaRule, MediaRuleDescriptor } from './ruleRegistry';
 
-// Widened for iteration: MEDIA_RULES's literal-narrowed export type (needed for the
-// derived range-param-name types in ruleRegistry.ts) breaks `.includes()`'s overload
-// resolution when iterated directly — a union of differently-typed readonly tuples has
-// no single well-typed `includes` signature. The general `MediaRule` shape is all this
-// handler needs.
-const RULES: readonly MediaRule[] = MEDIA_RULES;
+const RULES: readonly MediaRule[] = Object.values(MEDIA_RULES).flat();
 
 export function createRulesProcedures(
   cradle: Pick<MediaCradle, 'libraryCache'> & Pick<KernelCradle, 'scope'>

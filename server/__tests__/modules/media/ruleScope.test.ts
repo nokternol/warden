@@ -4,7 +4,7 @@ import type { Library } from '@server/modules/media/libraryCache';
 import { describeRule, suppliersOf } from '@server/modules/media/ruleRegistry';
 import { describe, expect, it } from 'vitest';
 
-const RULES: readonly MediaRule[] = MEDIA_RULES;
+const RULES: readonly MediaRule[] = Object.values(MEDIA_RULES).flat();
 
 /** A library copy holding nothing: no providers, titles or lists. */
 const EMPTY_LIBRARY: Library = {

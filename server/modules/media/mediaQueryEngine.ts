@@ -1,7 +1,6 @@
-import { type ContentType, isInstanceScopedValue } from '@contract/schemas';
+import { type ContentType, type Filter, isInstanceScopedValue } from '@contract/schemas';
 import { ValidationError } from '../../kernel/errors';
 import type { LibraryCopy } from './libraryCache';
-import type { Filter } from './ruleRegistry';
 import { getRule } from './ruleRegistry';
 
 /**

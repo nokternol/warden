@@ -6,6 +6,9 @@ import {
   FilterSchema,
   InstanceScopedValueSchema,
   RangeValueSchema,
+  type RuleKey,
+  RuleKeySchema,
+  dataTypeOf,
 } from '@contract/schemas';
 import { isOfferedRule, scope } from '@contract/scope';
 import { eq } from 'drizzle-orm';
@@ -97,8 +100,9 @@ const STORED_VALUE_CODECS: { [T in keyof typeof DataTypes]: StoredValueCodec } =
 };
 
 /** The stored codec for a filter's rule's data type, found through the registry. */
-function storedCodecFor(ruleKey: string, contentType: ContentType): StoredValueCodec {
-  return STORED_VALUE_CODECS[getRule(ruleKey, contentType)?.dataType ?? DataTypes.string];
+function storedCodecFor(ruleKey: RuleKey, contentType: ContentType): StoredValueCodec {
+  const rule = getRule(ruleKey, contentType);
+  return STORED_VALUE_CODECS[rule ? dataTypeOf(rule.key) : DataTypes.string];
 }
 
 /** A stored row read back as a filter: its value decoded exactly by its data type's codec, then the
@@ -107,9 +111,10 @@ function decodeStoredFilter(
   stored: { ruleKey: string; value: string },
   contentType: ContentType
 ): Filter {
+  const ruleKey = RuleKeySchema.parse(stored.ruleKey);
   return FilterSchema.parse({
-    ruleKey: stored.ruleKey,
-    value: storedCodecFor(stored.ruleKey, contentType).read(stored.value),
+    ruleKey,
+    value: storedCodecFor(ruleKey, contentType).read(stored.value),
   });
 }
 

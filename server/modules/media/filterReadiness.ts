@@ -4,13 +4,12 @@ import {
   describeFinding,
   isInformational,
 } from '@contract/readiness';
-import { type ContentType, isInstanceScopedValue } from '@contract/schemas';
+import { type ContentType, type Filter, isInstanceScopedValue } from '@contract/schemas';
 import { scope } from '@contract/scope';
 import type { MetadataProviderType } from '../../database/schema';
 import { SOURCE_OWNER, providerTypeLabel } from '../providers';
 import { type Library, type LibraryCache, reporterReliability } from './libraryCache';
 import {
-  type Filter,
   type FilterValue,
   type MediaRule,
   getRule,

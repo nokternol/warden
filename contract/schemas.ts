@@ -139,6 +139,8 @@ const INSTANCE_IDS = {
 type DataTypeName = (typeof DataTypes)[keyof typeof DataTypes];
 /** A rule key, as `RuleKeys` declares it. */
 export type RuleKey = (typeof RuleKeys)[keyof typeof RuleKeys];
+/** A rule key read from text, such as a stored one: it must be one of `RuleKeys`. */
+export const RuleKeySchema = z.enum(RuleKeys);
 
 /**
  * Every filter rule: its key, its data type and the schema of its value. The one place a rule

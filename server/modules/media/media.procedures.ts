@@ -1,5 +1,5 @@
 import type { Sort } from '@contract/media';
-import type { ContentType } from '@contract/schemas';
+import type { ContentType, Filter } from '@contract/schemas';
 import type { MetadataProviderType } from '@server/database/schema';
 import { api } from '@server/kernel/api';
 import type { KernelCradle } from '@server/kernel/container';
@@ -20,7 +20,6 @@ import { sortMedia } from './media.sort';
 import type { SelectedTitle } from './mediaQueryEngine';
 import { resetMediaData } from './mediaReset';
 import { sourceOwnership } from './mediaSourceFactory';
-import type { Filter } from './ruleRegistry';
 
 const log = getChildLogger('MediaProcedures');
 
