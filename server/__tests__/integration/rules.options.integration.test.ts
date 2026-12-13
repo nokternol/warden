@@ -223,4 +223,12 @@ describe('GET /api/rules — options', () => {
       { value: 1, label: 'English', ...fromSonarr },
     ]);
   });
+
+  it('a rule whose reader finds no values is still served, with no options', async () => {
+    await addRadarr('Radarr A', RADARR_A);
+    server.use(http.get(`${RADARR_A}/api/v3/movie`, () => HttpResponse.json([])));
+    await refreshCatalog(ctx.cradle);
+
+    expect((await servedRule('genres', 'movie'))?.options).toEqual([]);
+  });
 });
