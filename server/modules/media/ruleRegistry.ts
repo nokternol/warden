@@ -57,8 +57,8 @@ export interface MediaRule<
    *  Absent means the generic *Yes* / *No*. */
   valueLabels?: { true: string; false: string };
   /** The fixed values an enum-shaped `string`/`number` rule accepts, each with its display
-   *  label. A `number` rule's values are its numbers as strings. */
-  options?: readonly { value: string; label: string }[];
+   *  label; each value has the rule's own type. */
+  options?: readonly { value: string | number; label: string }[];
   /** A shorter label for places the rule's section heading already gives context
    *  ("Status" under a "Series" heading). Absent means `label`. */
   shortLabel?: string;
@@ -845,15 +845,14 @@ export const MEDIA_RULES = [
     dataType: 'number',
     reads: 'requestStatus',
     options: [
-      { value: '1', label: 'Pending' },
-      { value: '2', label: 'Approved' },
-      { value: '3', label: 'Declined' },
-      { value: '4', label: 'Available' },
+      { value: 1, label: 'Pending' },
+      { value: 2, label: 'Approved' },
+      { value: 3, label: 'Declined' },
+      { value: 4, label: 'Available' },
     ],
     shortLabel: 'Status',
     predicate: (item, value) => {
-      if (item.requestStatus === undefined) return false;
-      return item.requestStatus === Number(value);
+      return item.requestStatus !== undefined && item.requestStatus === value;
     },
   },
   {

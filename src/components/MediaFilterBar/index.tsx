@@ -258,9 +258,9 @@ function conditionLabel(rule: MediaRuleDescriptor, value: FilterValue): string |
     }
     case 'string':
     case 'number': {
-      const options = rule.options;
-      const strValue = String(value);
-      return options ? (options.find((o) => o.value === strValue)?.label ?? null) : strValue;
+      const options: readonly { value: string | number; label: string }[] | undefined =
+        rule.options;
+      return options ? (options.find((o) => o.value === value)?.label ?? null) : String(value);
     }
     case 'instance-ids':
     case 'csv-strings': {
@@ -358,10 +358,8 @@ function RuleControl({
           variant={variant}
           label={variant === 'segment' ? label : undefined}
           options={options}
-          value={value !== undefined ? String(value) : undefined}
-          onChange={(v) =>
-            onChange(v === undefined ? undefined : rule.dataType === 'number' ? Number(v) : v)
-          }
+          value={value as string | number | undefined}
+          onChange={onChange}
         />
       );
       // Chips variant has no inline label slot (unlike segment) — mirror the

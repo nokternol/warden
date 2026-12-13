@@ -55,7 +55,8 @@ function formatValue(
     if (isRangeValue(value)) return formatRange(value);
   }
   if ((rule?.dataType === 'string' || rule?.dataType === 'number') && rule.options) {
-    const option = rule.options.find((o) => o.value === String(value));
+    const options: readonly { value: string | number; label: string }[] = rule.options;
+    const option = options.find((o) => o.value === value);
     if (option) return option.label;
   }
   if (rule?.dataType === 'csv-strings') return String(value).split(',').join(', ');

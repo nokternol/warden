@@ -195,10 +195,13 @@ const instanceOptionSchema = z.object({
   providerName: z.string(),
 });
 
+/** One pickable value of a `number` rule. */
+const numberOptionSchema = z.object({ value: z.number(), label: z.string() });
+
 /** The shape of one option, for each data type whose values are picked from options. */
 export const RuleOptionSchemas = {
   string: ruleOptionSchema,
-  number: ruleOptionSchema,
+  number: numberOptionSchema,
   'csv-strings': ruleOptionSchema,
   'instance-ids': instanceOptionSchema,
 } as const;
@@ -245,7 +248,7 @@ export const MediaRuleDescriptorSchema = z.discriminatedUnion('dataType', [
   z.object({
     ...ruleDescriptorBase,
     dataType: z.literal('number'),
-    options: z.array(ruleOptionSchema).readonly(),
+    options: z.array(numberOptionSchema).readonly(),
   }),
   z.object({
     ...ruleDescriptorBase,

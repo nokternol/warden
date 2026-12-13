@@ -26,12 +26,12 @@ function XIcon({ size }: { size: 'sm' | 'md' }) {
 // variant="segment" — unified bordered pill, h-7 (28px). Desktop filter bars.
 // variant="chips"   — loose wrapping pills, min-h-[44px]. Mobile modals.
 
-export interface OptionFilterOption<T extends string> {
+export interface OptionFilterOption<T extends string | number> {
   value: T;
   label: string;
 }
 
-export interface OptionFilterProps<T extends string> {
+export interface OptionFilterProps<T extends string | number> {
   /** Dimension label displayed before the control. Omit when context is clear. */
   label?: string;
   /** Non-default options. Do not include an "All" entry — that state is implicit. */
@@ -43,7 +43,7 @@ export interface OptionFilterProps<T extends string> {
   variant?: 'segment' | 'chips';
 }
 
-export function OptionFilter<T extends string>({
+export function OptionFilter<T extends string | number>({
   label,
   options,
   value,

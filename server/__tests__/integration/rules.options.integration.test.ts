@@ -246,4 +246,10 @@ describe('GET /api/rules — options', () => {
       { value: 3, label: 'keep', providerId: a.id, providerName: 'Radarr A' },
     ]);
   });
+
+  it("a number rule's options carry numbers", async () => {
+    const options = (await servedRule('requestStatus', 'movie'))?.options as { value: unknown }[];
+
+    expect(options.map((o) => typeof o.value)).toEqual(['number', 'number', 'number', 'number']);
+  });
 });
