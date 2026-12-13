@@ -143,10 +143,10 @@ export type RuleKey = (typeof RuleKeys)[keyof typeof RuleKeys];
 export const RuleKeySchema = z.enum(RuleKeys);
 
 /**
- * Every filter rule: its key, its data type and the schema of its value. The one place a rule
- * key's data type is stated; the filter type, its parser and the data type lookup derive from it.
+ * Every filter's shape, by rule key: its data type and the schema of its value. The one place a
+ * rule key's data type is stated; the filter type, its parser and the data type lookup derive from it.
  */
-const FILTER_RULES = {
+const FILTER_SHAPES = {
   [RuleKeys.title]: STRING,
   [RuleKeys.year]: RANGE,
   [RuleKeys.watched]: BOOLEAN,
@@ -195,24 +195,24 @@ const FILTER_RULES = {
   [RuleKeys.lastWatchedDaysAgo]: RANGE,
 } as const satisfies { [K in RuleKey]: { dataType: DataTypeName; value: z.ZodType } };
 
-type Rules = typeof FILTER_RULES;
+type Shapes = typeof FILTER_SHAPES;
 /** A rule's data type. */
-export type DataTypeOf<K extends RuleKey> = Rules[K]['dataType'];
+export type DataTypeOf<K extends RuleKey> = Shapes[K]['dataType'];
 /** The value a filter of a rule holds. */
-export type RuleValue<K extends RuleKey> = z.output<Rules[K]['value']>;
-type ValueInputOf<K extends RuleKey> = z.input<Rules[K]['value']>;
+export type RuleValue<K extends RuleKey> = z.output<Shapes[K]['value']>;
+type ValueInputOf<K extends RuleKey> = z.input<Shapes[K]['value']>;
 
 /**
- * The rules read key by key. A plain annotation the compiler checks, so indexing with a generic
+ * The filter shapes read key by key. A plain annotation the compiler checks, so indexing with a generic
  * key gives that key's own entry rather than the union of every entry.
  */
-const RULES_BY_KEY: {
+const SHAPES_BY_KEY: {
   [K in RuleKey]: { dataType: DataTypeOf<K>; value: z.ZodType<RuleValue<K>, ValueInputOf<K>> };
-} = FILTER_RULES;
+} = FILTER_SHAPES;
 
 /** A rule's data type, read from its entry. */
 export function dataTypeOf<K extends RuleKey>(ruleKey: K): DataTypeOf<K> {
-  return RULES_BY_KEY[ruleKey].dataType;
+  return SHAPES_BY_KEY[ruleKey].dataType;
 }
 
 /**
@@ -220,7 +220,7 @@ export function dataTypeOf<K extends RuleKey>(ruleKey: K): DataTypeOf<K> {
  * entry when not sent, refused when another), and its value under the entry's schema.
  */
 function memberOf<K extends RuleKey>(ruleKey: K) {
-  const rule = RULES_BY_KEY[ruleKey];
+  const rule = SHAPES_BY_KEY[ruleKey];
   return z
     .object({
       ruleKey: z.literal(ruleKey),
