@@ -276,4 +276,19 @@ describe('GET /api/rules — options', () => {
 
     expect((await servedRule('year', 'movie'))?.heldRange).toEqual({ min: 1999, max: 2021 });
   });
+
+  it('a year below 1888 is left out of the year span', async () => {
+    await addRadarr('Radarr A', RADARR_A);
+    server.use(
+      http.get(`${RADARR_A}/api/v3/movie`, () =>
+        HttpResponse.json([
+          createRadarrMovie({ id: 1, tmdbId: 1, year: 0 }),
+          createRadarrMovie({ id: 2, tmdbId: 2, year: 2004 }),
+        ])
+      )
+    );
+    await refreshCatalog(ctx.cradle);
+
+    expect((await servedRule('year', 'movie'))?.heldRange).toEqual({ min: 2004, max: 2004 });
+  });
 });

@@ -201,6 +201,14 @@ function asBool(value: FilterValue): boolean {
   return String(value).toLowerCase() === 'true';
 }
 
+/** The earliest year a film was made; a year before it is a provider's placeholder, not a year. */
+const FIRST_FILM_YEAR = 1888;
+
+/** A title's year, or undefined when it holds none or only a placeholder. */
+function yearOf(item: MediaItem): number | undefined {
+  return item.year !== undefined && item.year >= FIRST_FILM_YEAR ? item.year : undefined;
+}
+
 /** Tests `actual` against a `{ min?, max? }` range value — either bound may be omitted. */
 function inRange(actual: number, value: FilterValue): boolean {
   const { min, max } = value as RangeValue;
@@ -227,7 +235,7 @@ export const MEDIA_RULES = [
     contentTypes: ['movie', 'series'],
     dataType: 'range',
     reads: 'catalog',
-    numberOf: (item) => item.year,
+    numberOf: yearOf,
     predicate: (item, value) => item.year !== undefined && inRange(item.year, value),
   },
   {
