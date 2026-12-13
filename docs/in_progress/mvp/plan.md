@@ -776,6 +776,9 @@ names, so nothing is renamed twice.
   `docs/architecture/media-page.md` says so.
 - **Scope change (owner, 2026-12-08):** showing a chosen value its rule no longer lists moved to C23,
   which first fixes how a choice is stored.
+- **Filter values** (built; their design and spec were deleted when built): a filter is one case per
+  rule key, carrying its rule's data type, checked by the compiler where it is written and by the
+  contract where it arrives; the Media URL reads and writes each data type through one two-way codec.
 
 **C23 · A chosen tag or profile remembers its instance** (after C22; split out of C22)
 - **Model:** Opus 5.5 (the stored filter value, its migration, the query engine and the Media URL).
