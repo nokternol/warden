@@ -2,60 +2,53 @@ import type { MediaSourceDescriptor } from '@app/hooks/useMediaSources';
 import type { MediaRuleDescriptor } from '@contract/media';
 import type { ContentType } from '@contract/schemas';
 import type { Story } from '@ladle/react';
+import {
+  type ServedOptions,
+  instanceOption,
+  servedWith,
+  textOptions,
+} from '@tests/fixtures/servedRules';
 import { useState } from 'react';
 import { MediaFilterBar } from './index';
-import { type LibraryLists, withOptions } from './servedOptions';
 import { storyFilters, useStoryFilters } from './storyFilters';
 
 // ─── Mock data ────────────────────────────────────────────────────────────────
 
-const TAGS = {
-  radarr: [
-    { id: 1, label: '4K', providerId: 1, providerName: 'Radarr' },
-    { id: 2, label: 'Remux', providerId: 1, providerName: 'Radarr' },
-    { id: 3, label: 'HDR', providerId: 1, providerName: 'Radarr' },
-    { id: 4, label: 'BluRay', providerId: 1, providerName: 'Radarr' },
-  ],
-  sonarr: [
-    { id: 1, label: 'Anime', providerId: 2, providerName: 'Sonarr' },
-    { id: 2, label: 'Ongoing', providerId: 2, providerName: 'Sonarr' },
-    { id: 3, label: 'Kids', providerId: 2, providerName: 'Sonarr' },
-  ],
-};
-
-const QUALITY_PROFILES = {
-  radarr: [
-    { id: 1, name: 'Ultra-HD', providerId: 1, providerName: 'Radarr' },
-    { id: 2, name: 'HD-1080p', providerId: 1, providerName: 'Radarr' },
-    { id: 3, name: 'SD', providerId: 1, providerName: 'Radarr' },
-  ],
-  sonarr: [
-    { id: 1, name: 'Ultra-HD', providerId: 2, providerName: 'Sonarr' },
-    { id: 2, name: 'HD-720p/1080p', providerId: 2, providerName: 'Sonarr' },
-  ],
-};
+const MOVIE_TAGS = [
+  instanceOption(1, '4K', 1, 'Radarr'),
+  instanceOption(2, 'Remux', 1, 'Radarr'),
+  instanceOption(3, 'HDR', 1, 'Radarr'),
+  instanceOption(4, 'BluRay', 1, 'Radarr'),
+];
+const SERIES_TAGS = [
+  instanceOption(1, 'Anime', 2, 'Sonarr'),
+  instanceOption(2, 'Ongoing', 2, 'Sonarr'),
+  instanceOption(3, 'Kids', 2, 'Sonarr'),
+];
+const MOVIE_QUALITY_PROFILES = [
+  instanceOption(1, 'Ultra-HD', 1, 'Radarr'),
+  instanceOption(2, 'HD-1080p', 1, 'Radarr'),
+  instanceOption(3, 'SD', 1, 'Radarr'),
+];
+const SERIES_QUALITY_PROFILES = [
+  instanceOption(1, 'Ultra-HD', 2, 'Sonarr'),
+  instanceOption(2, 'HD-720p/1080p', 2, 'Sonarr'),
+];
 
 // Two active Radarr instances — a 4k-only library and a standard-quality one —
 // exercising the grouped, instance-qualified dropdown (§10). Sonarr stays
 // single-instance so the Series group renders exactly as it does today.
-const MULTI_INSTANCE_TAGS = {
-  radarr: [
-    { id: 1, label: '4K', providerId: 1, providerName: 'Radarr 4K' },
-    { id: 2, label: 'Remux', providerId: 1, providerName: 'Radarr 4K' },
-    { id: 1, label: 'Anime', providerId: 3, providerName: 'Radarr Standard' },
-    { id: 2, label: 'Kids', providerId: 3, providerName: 'Radarr Standard' },
-  ],
-  sonarr: TAGS.sonarr,
-};
-
-const MULTI_INSTANCE_QUALITY_PROFILES = {
-  radarr: [
-    { id: 1, name: 'Ultra-HD', providerId: 1, providerName: 'Radarr 4K' },
-    { id: 2, name: 'HD-1080p', providerId: 3, providerName: 'Radarr Standard' },
-    { id: 3, name: 'SD', providerId: 3, providerName: 'Radarr Standard' },
-  ],
-  sonarr: QUALITY_PROFILES.sonarr,
-};
+const MULTI_INSTANCE_MOVIE_TAGS = [
+  instanceOption(1, '4K', 1, 'Radarr 4K'),
+  instanceOption(2, 'Remux', 1, 'Radarr 4K'),
+  instanceOption(1, 'Anime', 3, 'Radarr Standard'),
+  instanceOption(2, 'Kids', 3, 'Radarr Standard'),
+];
+const MULTI_INSTANCE_MOVIE_QUALITY_PROFILES = [
+  instanceOption(1, 'Ultra-HD', 1, 'Radarr 4K'),
+  instanceOption(2, 'HD-1080p', 3, 'Radarr Standard'),
+  instanceOption(3, 'SD', 3, 'Radarr Standard'),
+];
 
 const SINGLE_INSTANCE_SOURCES: Record<ContentType, MediaSourceDescriptor> = {
   movie: {
@@ -85,73 +78,68 @@ const MULTI_INSTANCE_SOURCES: Record<ContentType, MediaSourceDescriptor> = {
   series: SINGLE_INSTANCE_SOURCES.series,
 };
 
-const GENRES = {
-  movies: ['Action', 'Comedy', 'Crime', 'Drama', 'Horror', 'Sci-Fi', 'Thriller', 'Western'],
-  series: ['Animation', 'Comedy', 'Crime', 'Drama', 'Reality', 'Sci-Fi', 'Talk'],
+const SHARED_OPTIONS: ServedOptions['shared'] = {
+  network: textOptions([
+    'Netflix',
+    'HBO',
+    'Apple TV+',
+    'Disney+',
+    'Hulu',
+    'Prime Video',
+    'Peacock',
+  ]),
+  studio: textOptions(['Legendary Pictures', 'Warner Bros', 'Universal', 'A24', 'AMC Studios']),
+  fileContainer: textOptions(['mkv', 'mp4', 'avi']),
+  videoCodec: textOptions(['h264', 'hevc', 'mpeg2video']),
+  audioCodec: textOptions(['aac', 'dts', 'ac3']),
+  fileResolution: textOptions(['2160', '1080', '720', 'sd']),
+  labels: textOptions(['4K', 'HDR', 'Favorites']),
+  releaseGroups: textOptions(['SPARKS', 'RARBG', 'FraMeSToR', 'CMRG']),
+  collectionName: textOptions([
+    'The Matrix Collection',
+    'Rocky Collection',
+    'James Bond Collection',
+  ]),
+  languageProfileIds: [
+    instanceOption(1, 'English', 2, 'Sonarr'),
+    instanceOption(2, 'English/Japanese', 2, 'Sonarr'),
+  ],
 };
-
-const NETWORKS = ['Netflix', 'HBO', 'Apple TV+', 'Disney+', 'Hulu', 'Prime Video', 'Peacock'];
-const STUDIOS = ['Legendary Pictures', 'Warner Bros', 'Universal', 'A24', 'AMC Studios'];
-const FILE_CONTAINERS = ['mkv', 'mp4', 'avi'];
-const VIDEO_CODECS = ['h264', 'hevc', 'mpeg2video'];
-const AUDIO_CODECS = ['aac', 'dts', 'ac3'];
-const FILE_RESOLUTIONS = ['2160', '1080', '720', 'sd'];
-const LABELS = ['4K', 'HDR', 'Favorites'];
-const RELEASE_GROUPS = ['SPARKS', 'RARBG', 'FraMeSToR', 'CMRG'];
-const COLLECTION_NAMES = ['The Matrix Collection', 'Rocky Collection', 'James Bond Collection'];
-const LANGUAGE_PROFILES = [
-  { id: 1, name: 'English', providerId: 2, providerName: 'Sonarr' },
-  { id: 2, name: 'English/Japanese', providerId: 2, providerName: 'Sonarr' },
-];
+const MOVIE_GENRES = textOptions([
+  'Action',
+  'Comedy',
+  'Crime',
+  'Drama',
+  'Horror',
+  'Sci-Fi',
+  'Thriller',
+  'Western',
+]);
+const SERIES_OPTIONS: ServedOptions['series'] = {
+  tagIds: SERIES_TAGS,
+  qualityProfileIds: SERIES_QUALITY_PROFILES,
+  genres: textOptions(['Animation', 'Comedy', 'Crime', 'Drama', 'Reality', 'Sci-Fi', 'Talk']),
+};
 
 const YEAR_RANGE = { min: 1980, max: 2024 };
 
-const EMPTY_LISTS: LibraryLists = {
-  tags: { radarr: [], sonarr: [] },
-  qualityProfiles: { radarr: [], sonarr: [] },
-  genres: { movies: [], series: [] },
-  networks: [],
-  studio: [],
-  fileContainers: [],
-  videoCodecs: [],
-  audioCodecs: [],
-  fileResolutions: [],
-  labels: [],
-  releaseGroups: [],
-  collectionNames: [],
-  languageProfiles: [],
+/** A library holding no values: every rule keeps the empty options its fixture serves. */
+const NO_OPTIONS: ServedOptions = {};
+
+const RICH_OPTIONS: ServedOptions = {
+  movie: { tagIds: MOVIE_TAGS, qualityProfileIds: MOVIE_QUALITY_PROFILES, genres: MOVIE_GENRES },
+  series: SERIES_OPTIONS,
+  shared: SHARED_OPTIONS,
 };
 
-const RICH_LISTS: LibraryLists = {
-  tags: TAGS,
-  qualityProfiles: QUALITY_PROFILES,
-  genres: GENRES,
-  networks: NETWORKS,
-  studio: STUDIOS,
-  fileContainers: FILE_CONTAINERS,
-  videoCodecs: VIDEO_CODECS,
-  audioCodecs: AUDIO_CODECS,
-  fileResolutions: FILE_RESOLUTIONS,
-  labels: LABELS,
-  releaseGroups: RELEASE_GROUPS,
-  collectionNames: COLLECTION_NAMES,
-  languageProfiles: LANGUAGE_PROFILES,
-};
-
-const MULTI_INSTANCE_LISTS: LibraryLists = {
-  tags: MULTI_INSTANCE_TAGS,
-  qualityProfiles: MULTI_INSTANCE_QUALITY_PROFILES,
-  genres: GENRES,
-  networks: NETWORKS,
-  studio: STUDIOS,
-  fileContainers: FILE_CONTAINERS,
-  videoCodecs: VIDEO_CODECS,
-  audioCodecs: AUDIO_CODECS,
-  fileResolutions: FILE_RESOLUTIONS,
-  labels: LABELS,
-  releaseGroups: RELEASE_GROUPS,
-  collectionNames: COLLECTION_NAMES,
-  languageProfiles: LANGUAGE_PROFILES,
+const MULTI_INSTANCE_OPTIONS: ServedOptions = {
+  movie: {
+    tagIds: MULTI_INSTANCE_MOVIE_TAGS,
+    qualityProfileIds: MULTI_INSTANCE_MOVIE_QUALITY_PROFILES,
+    genres: MOVIE_GENRES,
+  },
+  series: SERIES_OPTIONS,
+  shared: SHARED_OPTIONS,
 };
 
 // The full rule set — mirrors `MEDIA_RULES` (server/modules/media/ruleRegistry.ts).
@@ -633,7 +621,7 @@ function FilterBarWrapper({
 
   const types =
     CONFIGURED_TYPE_OPTIONS[configuredTypes] ?? CONFIGURED_TYPE_OPTIONS['All providers'];
-  const lists = multiInstance ? MULTI_INSTANCE_LISTS : richLists ? RICH_LISTS : EMPTY_LISTS;
+  const options = multiInstance ? MULTI_INSTANCE_OPTIONS : richLists ? RICH_OPTIONS : NO_OPTIONS;
   const sources = multiInstance ? MULTI_INSTANCE_SOURCES : SINGLE_INSTANCE_SOURCES;
 
   const activeQualifier = filters.movie
@@ -662,7 +650,7 @@ function FilterBarWrapper({
       </div>
 
       <MediaFilterBar
-        rules={withOptions(rulesFor(types), lists)}
+        rules={servedWith(rulesFor(types), options)}
         filters={filters}
         askedFilters={filters}
         sources={sources}
@@ -762,7 +750,7 @@ export const WithActiveFilters: Story = () => {
         </span>
       </div>
       <MediaFilterBar
-        rules={withOptions(ALL_RULES, RICH_LISTS)}
+        rules={servedWith(ALL_RULES, RICH_OPTIONS)}
         filters={filters}
         askedFilters={filters}
         onFilterChange={onFilterChange}
@@ -821,7 +809,7 @@ const DESCRIPTOR_ONLY_RULES: MediaRuleDescriptor[] = [
     contentTypes: ['movie'],
     suppliedFor: ['movie'],
     dataType: 'csv-strings',
-    options: VIDEO_CODECS.map((codec) => ({ value: codec, label: codec })),
+    options: textOptions(['h264', 'hevc', 'mpeg2video']),
   },
   {
     key: 'edition',

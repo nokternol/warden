@@ -1,6 +1,5 @@
 import AppLayout from '@app/components/AppLayout';
 import type { MediaSlice } from '@app/components/BrowseResults';
-import { type LibraryLists, withOptions } from '@app/components/MediaFilterBar/servedOptions';
 import { useStoryFilters } from '@app/components/MediaFilterBar/storyFilters';
 import { Tabs } from '@app/components/Tabs';
 import TopBar from '@app/components/TopBar';
@@ -10,6 +9,12 @@ import { type ManagedSeries, useSeries } from '@app/hooks/useSeries';
 import { type MediaRuleDescriptor, SORT_DEFAULT, type Sort } from '@contract/media';
 import type { ContentType } from '@contract/schemas';
 import type { Story } from '@ladle/react';
+import {
+  type ServedOptions,
+  instanceOption,
+  servedWith,
+  textOptions,
+} from '@tests/fixtures/servedRules';
 import { useState } from 'react';
 import { MediaContent } from './index.page';
 
@@ -228,45 +233,42 @@ function emptySlice<T>(): MediaSlice<T> {
   };
 }
 
-const LISTS: LibraryLists = {
-  tags: {
-    radarr: [
-      { id: 1, label: '4K', providerId: 1, providerName: 'Radarr' },
-      { id: 2, label: 'Remux', providerId: 1, providerName: 'Radarr' },
-      { id: 3, label: 'HDR', providerId: 1, providerName: 'Radarr' },
+const OPTIONS: ServedOptions = {
+  movie: {
+    tagIds: [
+      instanceOption(1, '4K', 1, 'Radarr'),
+      instanceOption(2, 'Remux', 1, 'Radarr'),
+      instanceOption(3, 'HDR', 1, 'Radarr'),
     ],
-    sonarr: [
-      { id: 1, label: 'Anime', providerId: 2, providerName: 'Sonarr' },
-      { id: 2, label: 'Ongoing', providerId: 2, providerName: 'Sonarr' },
+    qualityProfileIds: [
+      instanceOption(1, 'Ultra-HD', 1, 'Radarr'),
+      instanceOption(2, 'HD-1080p', 1, 'Radarr'),
+    ],
+    genres: textOptions(['Action', 'Comedy', 'Crime', 'Drama', 'Horror', 'Sci-Fi', 'Thriller']),
+  },
+  series: {
+    tagIds: [instanceOption(1, 'Anime', 2, 'Sonarr'), instanceOption(2, 'Ongoing', 2, 'Sonarr')],
+    qualityProfileIds: [
+      instanceOption(1, 'Ultra-HD', 2, 'Sonarr'),
+      instanceOption(2, 'HD-720p/1080p', 2, 'Sonarr'),
+    ],
+    genres: textOptions(['Animation', 'Comedy', 'Crime', 'Drama', 'Reality', 'Sci-Fi']),
+  },
+  shared: {
+    network: textOptions(['Netflix', 'HBO', 'Apple TV+', 'Disney+', 'Hulu']),
+    studio: textOptions(['Legendary Pictures', 'Warner Bros', 'Universal']),
+    fileContainer: textOptions(['mkv', 'mp4']),
+    videoCodec: textOptions(['h264', 'hevc']),
+    audioCodec: textOptions(['aac', 'dts']),
+    fileResolution: textOptions(['2160', '1080']),
+    labels: textOptions(['4K', 'HDR']),
+    releaseGroups: textOptions(['SPARKS', 'RARBG']),
+    collectionName: textOptions(['The Matrix Collection', 'Rocky Collection']),
+    languageProfileIds: [
+      instanceOption(1, 'English', 2, 'Sonarr'),
+      instanceOption(2, 'English/Japanese', 2, 'Sonarr'),
     ],
   },
-  qualityProfiles: {
-    radarr: [
-      { id: 1, name: 'Ultra-HD', providerId: 1, providerName: 'Radarr' },
-      { id: 2, name: 'HD-1080p', providerId: 1, providerName: 'Radarr' },
-    ],
-    sonarr: [
-      { id: 1, name: 'Ultra-HD', providerId: 2, providerName: 'Sonarr' },
-      { id: 2, name: 'HD-720p/1080p', providerId: 2, providerName: 'Sonarr' },
-    ],
-  },
-  genres: {
-    movies: ['Action', 'Comedy', 'Crime', 'Drama', 'Horror', 'Sci-Fi', 'Thriller'],
-    series: ['Animation', 'Comedy', 'Crime', 'Drama', 'Reality', 'Sci-Fi'],
-  },
-  networks: ['Netflix', 'HBO', 'Apple TV+', 'Disney+', 'Hulu'],
-  studio: ['Legendary Pictures', 'Warner Bros', 'Universal'],
-  fileContainers: ['mkv', 'mp4'],
-  videoCodecs: ['h264', 'hevc'],
-  audioCodecs: ['aac', 'dts'],
-  fileResolutions: ['2160', '1080'],
-  labels: ['4K', 'HDR'],
-  releaseGroups: ['SPARKS', 'RARBG'],
-  collectionNames: ['The Matrix Collection', 'Rocky Collection'],
-  languageProfiles: [
-    { id: 1, name: 'English', providerId: 2, providerName: 'Sonarr' },
-    { id: 2, name: 'English/Japanese', providerId: 2, providerName: 'Sonarr' },
-  ],
 };
 
 // ─── Controlled wrapper ───────────────────────────────────────────────────────
@@ -293,7 +295,7 @@ function Controlled({
 
   return (
     <MediaContent
-      rules={withOptions(FIXTURE_RULES, LISTS)}
+      rules={servedWith(FIXTURE_RULES, OPTIONS)}
       filters={filters}
       askedFilters={filters}
       onFilterChange={onFilterChange}
@@ -402,7 +404,7 @@ export const LargeLibrary: Story = () => {
         </p>
       )}
       <MediaContent
-        rules={withOptions(FIXTURE_RULES, LISTS)}
+        rules={servedWith(FIXTURE_RULES, OPTIONS)}
         filters={filters}
         askedFilters={filters}
         onFilterChange={onFilterChange}
