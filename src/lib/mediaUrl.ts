@@ -95,7 +95,7 @@ export function computeFieldIndex(rules: MediaRuleDescriptor[]): FieldIndex {
 }
 
 /** The offered rule a filter of this content type is read by, if any. */
-function ruleFor(rules: MediaRuleDescriptor[], ruleKey: string, contentType: ContentType) {
+export function ruleFor(rules: MediaRuleDescriptor[], ruleKey: string, contentType: ContentType) {
   return rules.find((r) => r.key === ruleKey && r.contentTypes.includes(contentType));
 }
 

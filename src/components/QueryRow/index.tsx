@@ -28,7 +28,7 @@ export default function QueryRow({
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const { rules } = useMediaRules();
   const lookups = useFilterSummaryLookups();
-  const parts = summarizeFilters(query.filters, rules, lookups);
+  const parts = summarizeFilters(query.filters, rules ?? [], query.contentType);
   // Until the served rules have loaded, whether Media can show the query is not known.
   const openable = rules !== undefined && canOpenInMedia(query, rules);
   const filterLost = rules !== undefined && !openable;
