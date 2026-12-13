@@ -651,7 +651,7 @@ export function MediaFilterBar({
     activeConditions.push({
       key: `${scope}:${rule.key}`,
       label,
-      onClear: () => onFilterChange(rule, undefined),
+      onClear: () => handleRuleChange(rule, undefined),
     });
   }
 

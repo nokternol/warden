@@ -880,6 +880,22 @@ describe('MediaFilterBar — multi-value controls', () => {
     );
   });
 
+  it("removing a picked rule's chip returns the rule to the filter picker", async () => {
+    const user = setupUser();
+    const onFilterChange = vi.fn();
+    const { rerender } = render(<MediaFilterBar {...makeProps({ onFilterChange })} />);
+    await addFilter(user, 'Has file');
+    const downloaded = filtersWith({ shared: { hasFile: 'true' } });
+    rerender(
+      <MediaFilterBar {...makeProps({ onFilterChange, isActive: true, filters: downloaded })} />
+    );
+    await user.click(screen.getByRole('button', { name: 'Remove filter: Downloaded' }));
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('hasFile'), undefined);
+    rerender(<MediaFilterBar {...makeProps({ onFilterChange })} />);
+    await user.click(screen.getByRole('button', { name: /add filter/i }));
+    expect(screen.getByRole('option', { name: 'Has file' })).toBeInTheDocument();
+  });
+
   it('lists a rule with no options in the filter picker', async () => {
     const user = setupUser();
     render(<MediaFilterBar {...makeProps({ lists: EMPTY_LISTS })} />);
