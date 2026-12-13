@@ -203,13 +203,13 @@ const FILTER_SHAPES = [
 ] as const;
 
 export const FilterSchema = z.discriminatedUnion('ruleKey', FILTER_SHAPES, {
-  // A key the contract does not know is refused with a message naming it, not a bare "Invalid input".
+  // A filter naming no rule, or one the contract does not know, is refused with a message
+  // saying which, not a bare "Invalid input". Non-objects keep Zod's own message.
   error: (issue) => {
     const { input } = issue;
-    if (typeof input === 'object' && input !== null && 'ruleKey' in input) {
-      return `Unknown filter rule key: ${String(input.ruleKey)}`;
-    }
-    return null;
+    if (typeof input !== 'object' || input === null) return null;
+    if (!('ruleKey' in input)) return 'Filter is missing its rule key';
+    return `Unknown filter rule key: ${String(input.ruleKey)}`;
   },
 });
 export type Filter = z.infer<typeof FilterSchema>;

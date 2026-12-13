@@ -79,4 +79,12 @@ describe('a filter', () => {
       expect(message).toContain('object');
     }
   });
+
+  it('with no rule key is refused with an error saying its rule key is missing', () => {
+    const result = FilterSchema.safeParse({ value: 2 });
+    expect(result.success).toBe(false);
+    const message = result.error?.issues.map((issue) => issue.message).join(' ');
+    expect(message).toContain('rule key');
+    expect(message).not.toContain('Unknown');
+  });
 });
