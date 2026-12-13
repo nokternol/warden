@@ -34,4 +34,13 @@ describe('a filter', () => {
     });
     expect(result.success).toBe(false);
   });
+
+  it('a field its rule does not have is refused', () => {
+    const result = FilterSchema.safeParse({
+      ruleKey: RuleKeys.requestStatus,
+      value: 2,
+      extra: true,
+    });
+    expect(result.success).toBe(false);
+  });
 });
