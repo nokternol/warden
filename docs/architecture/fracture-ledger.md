@@ -452,7 +452,7 @@ Earlier entries in this ledger use the names that were current when they healed 
   keyboard end to end, and has a clear action, pinned below the scrolling list, that empties the selection. Option grouping and the
   qualifying instance are worked out in `MediaFilterBar`, which converts between the stored value and
   the control's arrays at the call site. The bar's other controls (`TextFilter`, `NumberRangeFilter`,
-  `MobileYearInputs`) moved to `src/components/filters/` too. The bar keeps layout, the rule-to-control
+  `MobileRangeInputs`) moved to `src/components/filters/` too. The bar keeps layout, the rule-to-control
   mapping (`RuleControl`), the active-condition chips, the option builders and the range helpers
   (`readRangeBound`, `rangePatch`), and change dispatch.
   `MultiSelectDropdown`, `StringMultiSelectDropdown` and the bar's CSV helpers are deleted. Filter

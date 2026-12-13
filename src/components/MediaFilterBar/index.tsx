@@ -12,7 +12,7 @@ import {
   isInstanceScopedValue,
 } from '@contract/schemas';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { MobileYearInputs } from '../filters/MobileYearInputs';
+import { MobileRangeInputs } from '../filters/MobileRangeInputs';
 import { MultiSelectFilter } from '../filters/MultiSelectFilter';
 import { NumberRangeFilter } from '../filters/NumberRangeFilter';
 import { OptionFilter } from '../filters/OptionFilter';
@@ -315,19 +315,30 @@ function RuleControl({
   switch (rule.dataType) {
     case 'range':
       if (variant === 'chips') {
-        return (
-          <MobileYearInputs
-            yearMin={readRangeBound(typedValue, 'min')}
-            yearMax={readRangeBound(typedValue, 'max')}
-            globalMin={dataMin ?? 1888}
-            globalMax={dataMax ?? new Date().getFullYear()}
-            setYearMin={(v) =>
+        const inputs = (
+          <MobileRangeInputs
+            label={rule.label}
+            min={readRangeBound(typedValue, 'min')}
+            max={readRangeBound(typedValue, 'max')}
+            heldRange={{
+              min: dataMin ?? 1888,
+              max: dataMax ?? new Date().getFullYear(),
+            }}
+            onMinChange={(v) =>
               onType((current) => rangePatch(current as RangeValue | undefined, 'min', v))
             }
-            setYearMax={(v) =>
+            onMaxChange={(v) =>
               onType((current) => rangePatch(current as RangeValue | undefined, 'max', v))
             }
           />
+        );
+        // In a section the inputs need the rule's label; outside one, its heading gives it.
+        if (!rule.group) return inputs;
+        return (
+          <div>
+            <span className="text-xs text-text-muted mb-2 block">{rule.label}</span>
+            {inputs}
+          </div>
         );
       }
       return (
@@ -795,7 +806,8 @@ export function MediaFilterBar({
                       variant={
                         rule.dataType === 'boolean' ||
                         rule.dataType === 'string' ||
-                        rule.dataType === 'number'
+                        rule.dataType === 'number' ||
+                        rule.dataType === 'range'
                           ? 'chips'
                           : 'segment'
                       }

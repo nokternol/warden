@@ -1731,6 +1731,19 @@ describe('MediaFilterBar — renders a rule it has never seen', () => {
     ).toBeInTheDocument();
   });
 
+  it('a range filter on mobile shows From and To inputs, each editing one bound', async () => {
+    const user = setupUser();
+    const onFilterType = vi.fn();
+    render(<MediaFilterBar {...makeProps({ mobileOpen: true, onFilterType })} />);
+    const dialog = within(screen.getByRole('dialog'));
+    await addFilter(user, 'Added', dialog);
+    const section = within(dialog.getByRole('heading', { name: 'Library' }).parentElement!);
+    fireEvent.change(section.getByRole('spinbutton', { name: 'From' }), { target: { value: '5' } });
+    const [rule, change] = onFilterType.mock.calls.at(-1)!;
+    expect(rule).toEqual(ruleKeyed('addedDaysAgo'));
+    expect(change({ max: 30 })).toEqual({ min: 5, max: 30 });
+  });
+
   it('renders a rule with no group at the top of the mobile sheet, under its own label', () => {
     render(
       <MediaFilterBar
