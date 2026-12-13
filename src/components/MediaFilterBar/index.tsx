@@ -475,11 +475,12 @@ export function MediaFilterBar({
   // At ~70 possible fields across providers, rendering every configured rule
   // unconditionally overruns the bar. A rule renders only once it has an
   // active value (existing/deep-linked filters never silently disappear) or
-  // the user explicitly added it via FilterPicker. Clearing a filter's value
-  // through its own control returns an explicitly-added rule to the pool.
+  // the user explicitly added it via FilterPicker. A committed clear, through
+  // the rule's own control or its chip, returns an explicitly-added rule to the
+  // pool; typing never does, so an emptied input stays on screen.
   const [visibleKeys, setVisibleKeys] = useState<Set<string>>(() => new Set());
 
-  /** An explicitly added rule whose value is cleared through its own control returns to the pool. */
+  /** An explicitly added rule whose value is cleared, by its control or its chip, returns to the pool. */
   const returnToPoolIfCleared = (rule: MediaRuleDescriptor, value: FilterValue | undefined) => {
     if (value === undefined) {
       setVisibleKeys((prev) => {
@@ -495,9 +496,9 @@ export function MediaFilterBar({
     onFilterChange(rule, value);
     returnToPoolIfCleared(rule, value);
   };
+  /** A typed change never returns a picked rule to the pool: emptying an input mid-edit keeps it. */
   const handleRuleType = (rule: MediaRuleDescriptor, change: FilterChange) => {
     onFilterType(rule, change);
-    if (typeof change !== 'function') returnToPoolIfCleared(rule, change);
   };
 
   const isRuleVisible = useCallback(

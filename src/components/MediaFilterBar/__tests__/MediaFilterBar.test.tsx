@@ -1746,6 +1746,30 @@ describe('MediaFilterBar — renders a rule it has never seen', () => {
     expect(precedes(runtime, movies)).toBe(true);
   });
 
+  it('a typed change never returns a picked rule to the filter picker', async () => {
+    const user = setupUser();
+    const edition: MediaRuleDescriptor = {
+      key: 'edition',
+      label: 'Edition',
+      group: 'Movies',
+      contentTypes: ['movie'],
+      suppliedFor: ['movie'],
+      dataType: 'string',
+    };
+    const onFilterType = vi.fn();
+    const { rerender } = render(
+      <MediaFilterBar {...makeProps({ rules: [edition], onFilterType })} />
+    );
+    await addFilter(user, 'Edition');
+    const typed = filtersWith({ movie: { edition: 'Final' } });
+    rerender(
+      <MediaFilterBar {...makeProps({ rules: [edition], onFilterType, askedFilters: typed })} />
+    );
+    fireEvent.change(screen.getByRole('textbox', { name: 'Edition' }), { target: { value: '' } });
+    expect(onFilterType).toHaveBeenCalledWith(ruleKeyed('edition'), undefined);
+    expect(screen.getByRole('textbox', { name: 'Edition' })).toBeInTheDocument();
+  });
+
   it('renders a string rule with no options as a free-text input', async () => {
     const user = setupUser();
     const edition: MediaRuleDescriptor = {
