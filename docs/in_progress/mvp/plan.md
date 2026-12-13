@@ -763,8 +763,8 @@ names, so nothing is renamed twice.
   finds title and year by key. C14 makes the server serve every offered rule whatever is connected,
   so this slice builds on a stable rule list. Split out of C14: its diagnosis found this a separate
   root from the page holding its own copy of the URL.
-- **Behaviours** (starting design `docs/in_progress/mvp/c22-filter-options.md`, from the C14 spec's
-  Draft 8, hardened again in this slice's own spec loop):
+- **Behaviours** (design from the C14 spec's Draft 8, hardened again in this slice's own spec loop;
+  the design and spec were deleted when the slice was built):
   - A multi-value rule is served with its options; with two instances, each option names its instance.
   - A saved query's summary names its tags from its own content type's instance.
   - A filter whose rule holds no values in the library still shows its control, saying there are none.
@@ -790,7 +790,7 @@ names, so nothing is renamed twice.
   - No edit drops a choice the owner did not untick, or removes a filter that still has a choice.
   - Saved queries keep meaning what they meant after the migration.
   - A chosen value its rule no longer lists still shows, marked unlisted, and can be cleared (starting
-    spec `docs/in_progress/mvp/c22-spec-stale-choices.md`, whose storage rules this shape replaces).
+    spec `docs/in_progress/mvp/c23-spec-stale-choices.md`, whose storage rules this shape replaces).
 - **Done when:** a stored choice names each id's instance and nothing narrows it, and
   `docs/architecture/provider-roles-and-identity.md` says so.
 

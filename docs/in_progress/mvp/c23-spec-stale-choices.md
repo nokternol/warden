@@ -1,7 +1,11 @@
-# C22 spec 2 of 2: a chosen value shows even when no longer offered (log)
+# C23 starting spec: a chosen value shows even when no longer offered (log)
 
-Append-only spec log for issue #274, root R2. Design: `docs/in_progress/mvp/c22-filter-options.md`
-(agreed 2026-12-08). Built after spec 1 (`c22-spec-options.md`), whose descriptor options it reads.
+Starting spec for issue #286 (C23), moved from issue #274 (C22, root R2) when its scope changed. Its
+storage rules are replaced by C23's design, where each chosen id remembers its instance. It reads the
+options every pickable rule now carries on its descriptor (built in C22).
+
+The drafts below cite C22's design, `docs/in_progress/mvp/c22-filter-options.md`, deleted when C22
+was built; read it with `git show 67e0fa9:docs/in_progress/mvp/c22-filter-options.md`.
 
 ## Draft 1
 
