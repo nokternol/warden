@@ -713,9 +713,9 @@ export const SeriesOnly: Story<WrapperArgs> = (args) => <FilterBarWrapper {...ar
 SeriesOnly.args = { configuredTypes: 'Series only (Sonarr)', richLists: true, mobileOpen: false };
 SeriesOnly.argTypes = sharedArgTypes;
 
-export const NoLookups: Story<WrapperArgs> = (args) => <FilterBarWrapper {...args} />;
-NoLookups.args = { configuredTypes: 'All providers', richLists: false, mobileOpen: false };
-NoLookups.argTypes = sharedArgTypes;
+export const EmptyLibrary: Story<WrapperArgs> = (args) => <FilterBarWrapper {...args} />;
+EmptyLibrary.args = { configuredTypes: 'All providers', richLists: false, mobileOpen: false };
+EmptyLibrary.argTypes = sharedArgTypes;
 
 export const MobileSheet: Story<WrapperArgs> = (args) => <FilterBarWrapper {...args} />;
 MobileSheet.args = { configuredTypes: 'All providers', richLists: true, mobileOpen: true };
