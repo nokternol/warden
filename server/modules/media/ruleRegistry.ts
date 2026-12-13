@@ -209,8 +209,10 @@ function yearOf(item: MediaItem): number | undefined {
   return item.year !== undefined && item.year >= FIRST_FILM_YEAR ? item.year : undefined;
 }
 
-/** Tests `actual` against a `{ min?, max? }` range value — either bound may be omitted. */
-function inRange(actual: number, value: FilterValue): boolean {
+/** Tests `actual` against a `{ min?, max? }` range value — either bound may be omitted. A title
+ *  holding no number matches no range. */
+function inRange(actual: number | undefined, value: FilterValue): boolean {
+  if (actual === undefined) return false;
   const { min, max } = value as RangeValue;
   if (min !== undefined && actual < min) return false;
   if (max !== undefined && actual > max) return false;
@@ -236,7 +238,7 @@ export const MEDIA_RULES = [
     dataType: 'range',
     reads: 'catalog',
     numberOf: yearOf,
-    predicate: (item, value) => item.year !== undefined && inRange(item.year, value),
+    predicate: (item, value) => inRange(yearOf(item), value),
   },
   {
     key: 'watched',

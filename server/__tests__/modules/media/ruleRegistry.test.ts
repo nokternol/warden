@@ -220,6 +220,12 @@ describe('movie predicates', () => {
     expect(rule.predicate({ ...baseMovie, year: undefined }, { min: 2010 })).toBe(false);
   });
 
+  it('year — a title with no year, or a placeholder year below 1888, matches no year range', () => {
+    const rule = getRule('year', 'movie')!;
+    expect(rule.predicate({ ...baseMovie, year: undefined }, {})).toBe(false);
+    expect(rule.predicate({ ...baseMovie, year: 0 }, { max: 2000 })).toBe(false);
+  });
+
   it('hasFile — matches boolean exactly', () => {
     const rule = getRule('hasFile', 'movie')!;
     expect(rule.predicate(baseMovie, true)).toBe(true);
