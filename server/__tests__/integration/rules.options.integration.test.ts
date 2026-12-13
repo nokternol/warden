@@ -7,7 +7,7 @@ import { MetadataProviderType } from '@server/database/schema';
 import { loadConfig } from '@server/kernel/config';
 import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { createApiRouter } from '@server/modules';
-import { createMockConfig, createRadarrMovie } from '@tests/factories';
+import { createMockConfig, createRadarrMovie, createSonarrSeries } from '@tests/factories';
 import { refreshCatalog } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 const RADARR_A = 'http://localhost:7878';
 const RADARR_B = 'http://localhost:7879';
+const SONARR = 'http://localhost:8989';
 
 async function setUp() {
   for (const [key, value] of Object.entries(
@@ -55,6 +56,15 @@ describe('GET /api/rules — options', () => {
   async function addRadarr(name: string, url: string) {
     return ctx.cradle.providerSettingsService.create({
       type: MetadataProviderType.RADARR,
+      name,
+      ...serviceAt(url),
+      apiKey: 'k',
+    });
+  }
+
+  async function addSonarr(name: string, url: string) {
+    return ctx.cradle.providerSettingsService.create({
+      type: MetadataProviderType.SONARR,
       name,
       ...serviceAt(url),
       apiKey: 'k',
@@ -104,5 +114,26 @@ describe('GET /api/rules — options', () => {
       providerId: a.id,
       providerName: 'Radarr A',
     });
+  });
+
+  it("a movie rule's text options come only from movie titles, a series rule's only from series titles", async () => {
+    await addRadarr('Radarr A', RADARR_A);
+    await addSonarr('Sonarr', SONARR);
+    server.use(
+      http.get(`${RADARR_A}/api/v3/movie`, () =>
+        HttpResponse.json([createRadarrMovie({ id: 1, genres: ['Action'] })])
+      ),
+      http.get(`${SONARR}/api/v3/series`, () =>
+        HttpResponse.json([createSonarrSeries({ id: 1, genres: ['Drama'] })])
+      )
+    );
+    await refreshCatalog(ctx.cradle);
+
+    expect((await servedRule('genres', 'movie'))?.options).toEqual([
+      { value: 'Action', label: 'Action' },
+    ]);
+    expect((await servedRule('genres', 'series'))?.options).toEqual([
+      { value: 'Drama', label: 'Drama' },
+    ]);
   });
 });

@@ -243,6 +243,7 @@ export const MediaRuleDescriptorSchema = z.discriminatedUnion('dataType', [
     ...ruleDescriptorBase,
     dataType: z.literal('csv-strings'),
     lookup: StringLookupSchema,
+    options: z.array(ruleOptionSchema).readonly().optional(),
   }),
   z.object({
     ...ruleDescriptorBase,

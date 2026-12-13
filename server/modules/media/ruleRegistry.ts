@@ -6,6 +6,7 @@ import { type Scope, isOfferedProviderType } from '@contract/scope';
 import type { MetadataProviderType } from '../../database/schema';
 import { type ReportedFactKey, type ReportedFacts, SOURCE_OWNER, reportersOf } from '../providers';
 import type { Library } from './libraryCache';
+import type { MediaItem } from './mediaItem';
 import type { NormalizedMovie } from './movie';
 import type { NormalizedSeries } from './series';
 
@@ -123,6 +124,20 @@ export function describeRule(
   );
   const options = rule.readOptions?.(library, rule.contentTypes) ?? rule.options;
   return toDescriptor(rule, suppliedFor, options);
+}
+
+/** Reads the distinct values `pick` gives over the copies of the rule's content types, sorted;
+ *  an array contributes each element. Each value is its own label. */
+function distinctValues(pick: (item: MediaItem) => string | string[] | undefined): OptionReader {
+  return (library, contentTypes) =>
+    [
+      ...new Set(
+        contentTypes.flatMap((c) => library.copies[c].flatMap((copy) => pick(copy.item) ?? []))
+      ),
+    ]
+      .filter(Boolean)
+      .sort()
+      .map((value) => ({ value, label: value }));
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -407,6 +422,7 @@ export const MEDIA_RULES = [
     dataType: 'csv-strings',
     reads: 'catalog',
     lookup: 'genres',
+    readOptions: distinctValues((item) => item.genres),
     predicate: (item, value) => {
       const genres = parseCsvStrings(value);
       return (item.genres ?? []).some((g) => genres.includes(g));
@@ -619,6 +635,7 @@ export const MEDIA_RULES = [
     dataType: 'csv-strings',
     reads: 'catalog',
     lookup: 'genres',
+    readOptions: distinctValues((item) => item.genres),
     predicate: (item, value) => {
       const genres = parseCsvStrings(value);
       return (item.genres ?? []).some((g) => genres.includes(g));
