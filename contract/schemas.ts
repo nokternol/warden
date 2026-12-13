@@ -196,7 +196,8 @@ const FILTER_RULES = {
 type Rules = typeof FILTER_RULES;
 /** A rule's data type. */
 export type DataTypeOf<K extends RuleKey> = Rules[K]['dataType'];
-type ValueOf<K extends RuleKey> = z.output<Rules[K]['value']>;
+/** The value a filter of a rule holds. */
+export type RuleValue<K extends RuleKey> = z.output<Rules[K]['value']>;
 type ValueInputOf<K extends RuleKey> = z.input<Rules[K]['value']>;
 
 /**
@@ -204,7 +205,7 @@ type ValueInputOf<K extends RuleKey> = z.input<Rules[K]['value']>;
  * key gives that key's own entry rather than the union of every entry.
  */
 const RULES_BY_KEY: {
-  [K in RuleKey]: { dataType: DataTypeOf<K>; value: z.ZodType<ValueOf<K>, ValueInputOf<K>> };
+  [K in RuleKey]: { dataType: DataTypeOf<K>; value: z.ZodType<RuleValue<K>, ValueInputOf<K>> };
 } = FILTER_RULES;
 
 /** A rule's data type, read from its entry. */

@@ -1,3 +1,4 @@
+import { ContentTypeSchema, RuleKeys } from '@contract/schemas';
 import { scope } from '@contract/scope';
 import { MetadataProviderType } from '@server/database/schema';
 import type { Library } from '@server/modules/media/libraryCache';
@@ -6,6 +7,7 @@ import {
   type MediaRule,
   type NormalizedMovie,
   type NormalizedSeries,
+  type RuleOf,
   type RulesByKey,
   describeRule,
   getRule,
@@ -838,5 +840,17 @@ describe('the rule registry', () => {
     // @ts-expect-error a registry must hold an entry for every rule key
     const missingKeys: RulesByKey = {};
     expect(missingKeys).toBeDefined();
+  });
+
+  it("a rule whose test takes another data type's value does not compile", () => {
+    const yearRule: RuleOf<typeof RuleKeys.year> = {
+      key: RuleKeys.year,
+      label: 'Year',
+      contentTypes: [ContentTypeSchema.enum.movie],
+      reads: 'catalog',
+      // @ts-expect-error year is a range rule, so its test cannot take a boolean value
+      predicate: (_item, value: boolean) => value,
+    };
+    expect(yearRule.key).toBe(RuleKeys.year);
   });
 });

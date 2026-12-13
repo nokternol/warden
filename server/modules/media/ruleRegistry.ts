@@ -6,6 +6,7 @@ import type {
   InstanceScopedValue,
   RangeValue,
   RuleKey,
+  RuleValue,
 } from '@contract/schemas';
 import { isInstanceScopedValue } from '@contract/schemas';
 import { type Scope, isOfferedProviderType } from '@contract/scope';
@@ -20,6 +21,16 @@ export type { NormalizedMovie } from './movie';
 export type { NormalizedSeries } from './series';
 
 export type { FilterValue, InstanceScopedValue, RangeValue };
+
+/** One rule for rule key K. It declares no data type: that comes from the contract by its key,
+ *  and its test takes exactly the value a filter of K holds. */
+export type RuleOf<
+  K extends RuleKey,
+  T extends NormalizedMovie | NormalizedSeries = NormalizedMovie | NormalizedSeries,
+> = Omit<MediaRule<T>, 'key' | 'dataType' | 'predicate'> & {
+  key: K;
+  predicate: (item: T, value: RuleValue<K>) => boolean;
+};
 
 /** The registry keyed by rule key: each key holds its rules, one per content type. A missing key
  *  fails to compile. */
