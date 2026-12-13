@@ -85,6 +85,22 @@ describe('summarizeFilters', () => {
     expect(one('status', 'ended')).toBe('Status: Ended');
   });
 
+  it("names a number rule's value from its options", () => {
+    const requestStatus: MediaRuleDescriptor = {
+      ...base,
+      key: 'requestStatus',
+      label: 'Request status',
+      dataType: 'number',
+      options: [
+        { value: 1, label: 'Pending' },
+        { value: 2, label: 'Approved' },
+      ],
+    };
+    expect(
+      summarizeFilters([{ ruleKey: 'requestStatus', value: 2 }], [requestStatus], 'movie')
+    ).toEqual(['Request status: Approved']);
+  });
+
   it('spaces a multi-value list', () => {
     expect(one('genres', 'Drama,Comedy')).toBe('Genres: Drama, Comedy');
   });
