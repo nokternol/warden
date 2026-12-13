@@ -1,4 +1,4 @@
-import { DataTypes, FilterSchema, RuleKeys } from '@contract/schemas';
+import { DataTypes, type Filter, FilterSchema, RuleKeys } from '@contract/schemas';
 import { describe, expect, it } from 'vitest';
 
 describe('a filter', () => {
@@ -42,5 +42,24 @@ describe('a filter', () => {
       extra: true,
     });
     expect(result.success).toBe(false);
+  });
+
+  // The typecheck in the git hook is what enforces this block.
+  it("is checked against its rule's value type when written in code", () => {
+    // @ts-expect-error a text value does not fit a rule that takes a number
+    const textForNumber: Filter = {
+      ruleKey: RuleKeys.requestStatus,
+      dataType: DataTypes.number,
+      value: '2',
+    };
+    // @ts-expect-error a rule key that names no rule is not a filter
+    const unknownKey: Filter = { ruleKey: 'notARule', dataType: DataTypes.number, value: 2 };
+    const valid: Filter = {
+      ruleKey: RuleKeys.requestStatus,
+      dataType: DataTypes.number,
+      value: 2,
+    };
+    expect(valid.value).toBe(2);
+    expect([textForNumber, unknownKey]).toHaveLength(2);
   });
 });
