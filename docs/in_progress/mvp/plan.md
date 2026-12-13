@@ -791,7 +791,7 @@ names, so nothing is renamed twice.
   - Different tags or profiles chosen in different instances are all kept and each matches only in its
     own instance.
   - No edit drops a choice the owner did not untick, or removes a filter that still has a choice.
-  - Saved queries keep meaning what they meant after the migration.
+  - Stored queries, the Media URL and the summary read the new shape (no data migration: unreleased).
   - A chosen value its rule no longer lists still shows, marked unlisted, and can be cleared (starting
     spec `docs/in_progress/mvp/c23-spec-stale-choices.md`, whose storage rules this shape replaces).
 - **Done when:** a stored choice names each id's instance and nothing narrows it, and
