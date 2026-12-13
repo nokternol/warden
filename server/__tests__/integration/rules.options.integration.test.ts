@@ -231,4 +231,19 @@ describe('GET /api/rules — options', () => {
 
     expect((await servedRule('genres', 'movie'))?.options).toEqual([]);
   });
+
+  it('a malformed entry in a stored list is left out, and its rule is served with the rest', async () => {
+    const a = await addRadarr('Radarr A', RADARR_A);
+    server.use(
+      http.get(`${RADARR_A}/api/v3/movie`, () => HttpResponse.json([])),
+      http.get(`${RADARR_A}/api/v3/tag`, () =>
+        HttpResponse.json([{ id: 3, label: 'keep' }, { id: 4 }])
+      )
+    );
+    await refreshCatalog(ctx.cradle);
+
+    expect((await servedRule('tagIds', 'movie'))?.options).toEqual([
+      { value: 3, label: 'keep', providerId: a.id, providerName: 'Radarr A' },
+    ]);
+  });
 });

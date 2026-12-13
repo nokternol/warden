@@ -1,5 +1,5 @@
 import type { MediaLookup, MediaRuleDescriptor } from '@contract/media';
-import { MediaRuleDescriptorSchema } from '@contract/media';
+import { MediaRuleDescriptorSchema, RuleOptionSchemas } from '@contract/media';
 import type { ContentType, FilterValue, InstanceScopedValue, RangeValue } from '@contract/schemas';
 import { isInstanceScopedValue } from '@contract/schemas';
 import { type Scope, isOfferedProviderType } from '@contract/scope';
@@ -122,8 +122,17 @@ export function describeRule(
   const suppliedFor = rule.contentTypes.filter((c) =>
     offeredSuppliersOf(rule, c, scope).some((type) => activeTypes.has(type))
   );
-  const options = rule.readOptions?.(library, rule.contentTypes) ?? rule.options;
-  return toDescriptor(rule, suppliedFor, options);
+  return toDescriptor(rule, suppliedFor, optionsOf(rule, library));
+}
+
+/** The options a rule reads from the copy, each kept only if it has its data type's option shape,
+ *  so one malformed stored entry never removes the rule; a rule with no reader keeps its own. */
+function optionsOf(rule: MediaRule, library: Library): readonly unknown[] | undefined {
+  if (!rule.readOptions) return rule.options;
+  const schema = RuleOptionSchemas[rule.dataType as keyof typeof RuleOptionSchemas];
+  return rule
+    .readOptions(library, rule.contentTypes)
+    .filter((option) => schema?.safeParse(option).success);
 }
 
 /** Reads the distinct values `pick` gives over the copies of the rule's content types, sorted;

@@ -195,6 +195,14 @@ const instanceOptionSchema = z.object({
   providerName: z.string(),
 });
 
+/** The shape of one option, for each data type whose values are picked from options. */
+export const RuleOptionSchemas = {
+  string: ruleOptionSchema,
+  number: ruleOptionSchema,
+  'csv-strings': ruleOptionSchema,
+  'instance-ids': instanceOptionSchema,
+} as const;
+
 /** The presentation every rule carries, whatever its data type. */
 const ruleDescriptorBase = {
   key: z.string(),
