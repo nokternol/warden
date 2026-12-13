@@ -1,5 +1,6 @@
 import AppLayout from '@app/components/AppLayout';
 import type { MediaSlice } from '@app/components/BrowseResults';
+import { type LibraryLists, withOptions } from '@app/components/MediaFilterBar/servedOptions';
 import { useStoryFilters } from '@app/components/MediaFilterBar/storyFilters';
 import { Tabs } from '@app/components/Tabs';
 import TopBar from '@app/components/TopBar';
@@ -227,7 +228,7 @@ function emptySlice<T>(): MediaSlice<T> {
   };
 }
 
-const LOOKUPS = {
+const LISTS: LibraryLists = {
   tags: {
     radarr: [
       { id: 1, label: '4K', providerId: 1, providerName: 'Radarr' },
@@ -292,7 +293,7 @@ function Controlled({
 
   return (
     <MediaContent
-      rules={FIXTURE_RULES}
+      rules={withOptions(FIXTURE_RULES, LISTS)}
       filters={filters}
       askedFilters={filters}
       onFilterChange={onFilterChange}
@@ -308,7 +309,6 @@ function Controlled({
       onFiltersClose={onFiltersClose}
       movies={movies}
       series={emptySlice<ManagedSeries>()}
-      lookups={LOOKUPS}
       sources={{
         movie: {
           contentType: 'movie',
@@ -402,7 +402,7 @@ export const LargeLibrary: Story = () => {
         </p>
       )}
       <MediaContent
-        rules={FIXTURE_RULES}
+        rules={withOptions(FIXTURE_RULES, LISTS)}
         filters={filters}
         askedFilters={filters}
         onFilterChange={onFilterChange}
@@ -418,7 +418,6 @@ export const LargeLibrary: Story = () => {
         onFiltersClose={() => {}}
         movies={movies}
         series={series}
-        lookups={LOOKUPS}
         sources={{
           movie: {
             contentType: 'movie',

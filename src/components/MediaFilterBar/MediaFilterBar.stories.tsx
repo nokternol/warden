@@ -4,6 +4,7 @@ import type { ContentType } from '@contract/schemas';
 import type { Story } from '@ladle/react';
 import { useState } from 'react';
 import { MediaFilterBar } from './index';
+import { type LibraryLists, withOptions } from './servedOptions';
 import { storyFilters, useStoryFilters } from './storyFilters';
 
 // ─── Mock data ────────────────────────────────────────────────────────────────
@@ -105,7 +106,7 @@ const LANGUAGE_PROFILES = [
 
 const YEAR_RANGE = { min: 1980, max: 2024 };
 
-const EMPTY_LOOKUPS = {
+const EMPTY_LISTS: LibraryLists = {
   tags: { radarr: [], sonarr: [] },
   qualityProfiles: { radarr: [], sonarr: [] },
   genres: { movies: [], series: [] },
@@ -121,7 +122,7 @@ const EMPTY_LOOKUPS = {
   languageProfiles: [],
 };
 
-const RICH_LOOKUPS = {
+const RICH_LISTS: LibraryLists = {
   tags: TAGS,
   qualityProfiles: QUALITY_PROFILES,
   genres: GENRES,
@@ -137,7 +138,7 @@ const RICH_LOOKUPS = {
   languageProfiles: LANGUAGE_PROFILES,
 };
 
-const MULTI_INSTANCE_LOOKUPS = {
+const MULTI_INSTANCE_LISTS: LibraryLists = {
   tags: MULTI_INSTANCE_TAGS,
   qualityProfiles: MULTI_INSTANCE_QUALITY_PROFILES,
   genres: GENRES,
@@ -615,14 +616,14 @@ const CONFIGURED_TYPE_OPTIONS = {
 
 type WrapperArgs = {
   configuredTypes: keyof typeof CONFIGURED_TYPE_OPTIONS;
-  richLookups: boolean;
+  richLists: boolean;
   mobileOpen: boolean;
   multiInstance?: boolean;
 };
 
 function FilterBarWrapper({
   configuredTypes = 'All providers',
-  richLookups = true,
+  richLists = true,
   mobileOpen: initialMobileOpen = false,
   multiInstance = false,
 }: WrapperArgs) {
@@ -631,11 +632,7 @@ function FilterBarWrapper({
 
   const types =
     CONFIGURED_TYPE_OPTIONS[configuredTypes] ?? CONFIGURED_TYPE_OPTIONS['All providers'];
-  const lookups = multiInstance
-    ? MULTI_INSTANCE_LOOKUPS
-    : richLookups
-      ? RICH_LOOKUPS
-      : EMPTY_LOOKUPS;
+  const lists = multiInstance ? MULTI_INSTANCE_LISTS : richLists ? RICH_LISTS : EMPTY_LISTS;
   const sources = multiInstance ? MULTI_INSTANCE_SOURCES : SINGLE_INSTANCE_SOURCES;
 
   const activeQualifier = filters.movie
@@ -664,7 +661,7 @@ function FilterBarWrapper({
       </div>
 
       <MediaFilterBar
-        rules={rulesFor(types)}
+        rules={withOptions(rulesFor(types), lists)}
         filters={filters}
         askedFilters={filters}
         sources={sources}
@@ -674,7 +671,6 @@ function FilterBarWrapper({
         isActive={isActive}
         movieYearRange={YEAR_RANGE}
         seriesYearRange={YEAR_RANGE}
-        lookups={lookups}
         mobileOpen={mobileOpen}
         onMobileClose={() => setMobileOpen(false)}
       />
@@ -690,9 +686,9 @@ const sharedArgTypes = {
     options: Object.keys(CONFIGURED_TYPE_OPTIONS),
     description: 'Which media providers are configured',
   },
-  richLookups: {
+  richLists: {
     control: { type: 'boolean' as const },
-    description: 'Populate tags, quality profiles, genres, and networks',
+    description: 'Give multi-value rules options: tags, profiles, genres, networks and the rest',
   },
   mobileOpen: {
     control: { type: 'boolean' as const },
@@ -707,23 +703,23 @@ const sharedArgTypes = {
 // ─── Stories ──────────────────────────────────────────────────────────────────
 
 export const Interactive: Story<WrapperArgs> = (args) => <FilterBarWrapper {...args} />;
-Interactive.args = { configuredTypes: 'All providers', richLookups: true, mobileOpen: false };
+Interactive.args = { configuredTypes: 'All providers', richLists: true, mobileOpen: false };
 Interactive.argTypes = sharedArgTypes;
 
 export const MoviesOnly: Story<WrapperArgs> = (args) => <FilterBarWrapper {...args} />;
-MoviesOnly.args = { configuredTypes: 'Movies only (Radarr)', richLookups: true, mobileOpen: false };
+MoviesOnly.args = { configuredTypes: 'Movies only (Radarr)', richLists: true, mobileOpen: false };
 MoviesOnly.argTypes = sharedArgTypes;
 
 export const SeriesOnly: Story<WrapperArgs> = (args) => <FilterBarWrapper {...args} />;
-SeriesOnly.args = { configuredTypes: 'Series only (Sonarr)', richLookups: true, mobileOpen: false };
+SeriesOnly.args = { configuredTypes: 'Series only (Sonarr)', richLists: true, mobileOpen: false };
 SeriesOnly.argTypes = sharedArgTypes;
 
 export const NoLookups: Story<WrapperArgs> = (args) => <FilterBarWrapper {...args} />;
-NoLookups.args = { configuredTypes: 'All providers', richLookups: false, mobileOpen: false };
+NoLookups.args = { configuredTypes: 'All providers', richLists: false, mobileOpen: false };
 NoLookups.argTypes = sharedArgTypes;
 
 export const MobileSheet: Story<WrapperArgs> = (args) => <FilterBarWrapper {...args} />;
-MobileSheet.args = { configuredTypes: 'All providers', richLookups: true, mobileOpen: true };
+MobileSheet.args = { configuredTypes: 'All providers', richLists: true, mobileOpen: true };
 MobileSheet.argTypes = sharedArgTypes;
 
 // Two active Radarr instances ("Radarr 4K" / "Radarr Standard") — Tags and
@@ -735,7 +731,7 @@ MobileSheet.argTypes = sharedArgTypes;
 export const MultiInstance: Story<WrapperArgs> = (args) => <FilterBarWrapper {...args} />;
 MultiInstance.args = {
   configuredTypes: 'All providers',
-  richLookups: true,
+  richLists: true,
   mobileOpen: false,
   multiInstance: true,
 };
@@ -767,7 +763,7 @@ export const WithActiveFilters: Story = () => {
         </span>
       </div>
       <MediaFilterBar
-        rules={ALL_RULES}
+        rules={withOptions(ALL_RULES, RICH_LISTS)}
         filters={filters}
         askedFilters={filters}
         onFilterChange={onFilterChange}
@@ -776,7 +772,6 @@ export const WithActiveFilters: Story = () => {
         isActive={true}
         movieYearRange={YEAR_RANGE}
         seriesYearRange={YEAR_RANGE}
-        lookups={RICH_LOOKUPS}
         sources={SINGLE_INSTANCE_SOURCES}
         mobileOpen={false}
         onMobileClose={() => {}}
@@ -785,10 +780,10 @@ export const WithActiveFilters: Story = () => {
   );
 };
 
-// Rules the client has no knowledge of — keys, headings, labels, options and
-// lookups that appear nowhere in the filter bar's code. Each renders from its
-// descriptor alone: a boolean with its own value labels, an enum with its own
-// options and short label, a multi-value rule reading a named lookup, and a
+// Rules the client has no knowledge of — keys, headings, labels and options that
+// appear nowhere in the filter bar's code. Each renders from its descriptor
+// alone: a boolean with its own value labels, an enum with its own options and
+// short label, a multi-value rule with its own options, and a
 // free-text rule, under the "Audio", "Video" and "Release" headings the
 // descriptors name.
 const DESCRIPTOR_ONLY_RULES: MediaRuleDescriptor[] = [
@@ -830,6 +825,7 @@ const DESCRIPTOR_ONLY_RULES: MediaRuleDescriptor[] = [
     suppliedFor: ['movie'],
     dataType: 'csv-strings',
     lookup: 'videoCodecs',
+    options: VIDEO_CODECS.map((codec) => ({ value: codec, label: codec })),
   },
   {
     key: 'edition',
@@ -865,7 +861,6 @@ export const DescriptorOnlyRules: Story = () => {
         isActive={true}
         movieYearRange={YEAR_RANGE}
         seriesYearRange={YEAR_RANGE}
-        lookups={RICH_LOOKUPS}
         sources={SINGLE_INSTANCE_SOURCES}
         mobileOpen={false}
         onMobileClose={() => {}}

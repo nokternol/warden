@@ -119,6 +119,10 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     suppliedFor: ['movie'],
     dataType: 'instance-ids',
     lookup: 'tags',
+    options: [
+      { value: 1, label: 'action', providerId: 1, providerName: 'Radarr' },
+      { value: 2, label: 'sci-fi', providerId: 1, providerName: 'Radarr' },
+    ],
     instanceScoped: true,
   },
   {
@@ -129,6 +133,10 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     suppliedFor: ['movie'],
     dataType: 'instance-ids',
     lookup: 'qualityProfiles',
+    options: [
+      { value: 1, label: 'HD-1080p', providerId: 1, providerName: 'Radarr' },
+      { value: 2, label: 'Any', providerId: 1, providerName: 'Radarr' },
+    ],
     instanceScoped: true,
   },
   {
@@ -139,6 +147,7 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     suppliedFor: ['movie'],
     dataType: 'csv-strings',
     lookup: 'genres',
+    options: ['Action', 'Comedy', 'Crime', 'Drama', 'Horror', 'Sci-Fi', 'Thriller'].map(asOption),
   },
   {
     key: 'imdbRating',
@@ -178,6 +187,7 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     suppliedFor: ['series'],
     dataType: 'instance-ids',
     lookup: 'tags',
+    options: [{ value: 1, label: 'drama', providerId: 2, providerName: 'Sonarr' }],
     instanceScoped: true,
   },
   {
@@ -188,6 +198,10 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     suppliedFor: ['series'],
     dataType: 'instance-ids',
     lookup: 'qualityProfiles',
+    options: [
+      { value: 1, label: 'HD-1080p', providerId: 2, providerName: 'Sonarr' },
+      { value: 2, label: 'Any', providerId: 2, providerName: 'Sonarr' },
+    ],
     instanceScoped: true,
   },
   {
@@ -198,6 +212,7 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     suppliedFor: ['series'],
     dataType: 'csv-strings',
     lookup: 'genres',
+    options: ['Animation', 'Comedy', 'Crime', 'Drama', 'Reality', 'Sci-Fi'].map(asOption),
   },
   {
     key: 'seriesType',
@@ -221,6 +236,7 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     suppliedFor: ['series'],
     dataType: 'csv-strings',
     lookup: 'networks',
+    options: ['HBO', 'Netflix', 'Apple TV+', 'Disney+', 'AMC'].map(asOption),
   },
   {
     key: 'communityRating',
@@ -304,6 +320,11 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     dataType: 'range',
   },
 ];
+
+/** A library value as a rule option: the value is its own label. */
+function asOption(value: string) {
+  return { value, label: value };
+}
 
 export const mediaHandlers = [
   mockProcedure(contract.media.browse.movie, ({ request }) =>

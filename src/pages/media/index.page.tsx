@@ -11,8 +11,6 @@ import { Tabs } from '@app/components/Tabs';
 import TopBar from '@app/components/TopBar';
 import type { CardDensity } from '@app/hooks/useCardDensity';
 import { useCardDensity } from '@app/hooks/useCardDensity';
-import { useMediaLookups } from '@app/hooks/useMediaLookups';
-import type { MediaQualityProfile, MediaTag } from '@app/hooks/useMediaLookups';
 import { useMediaQueries } from '@app/hooks/useMediaQueries';
 import { useMediaRules } from '@app/hooks/useMediaRules';
 import type { MediaSourceDescriptor } from '@app/hooks/useMediaSources';
@@ -50,22 +48,6 @@ interface SelectedMedia {
   ratings: TitleRating[];
 }
 
-interface Lookups {
-  tags: { radarr: MediaTag[]; sonarr: MediaTag[] };
-  qualityProfiles: { radarr: MediaQualityProfile[]; sonarr: MediaQualityProfile[] };
-  genres: { movies: string[]; series: string[] };
-  networks: string[];
-  studio: string[];
-  fileContainers: string[];
-  videoCodecs: string[];
-  audioCodecs: string[];
-  fileResolutions: string[];
-  labels: string[];
-  releaseGroups: string[];
-  collectionNames: string[];
-  languageProfiles: MediaQualityProfile[];
-}
-
 export interface MediaContentProps {
   // filter bar
   rules: MediaRuleDescriptor[];
@@ -91,7 +73,6 @@ export interface MediaContentProps {
   // data
   movies: MediaSlice<ManagedMovie>;
   series: MediaSlice<ManagedSeries>;
-  lookups: Lookups;
   sources: Record<ContentType, MediaSourceDescriptor> | undefined;
   // card density
   density: CardDensity;
@@ -118,7 +99,6 @@ export function MediaContent({
   onFiltersClose,
   movies,
   series,
-  lookups,
   sources,
   density,
   onDensityChange,
@@ -141,7 +121,6 @@ export function MediaContent({
         isActive={isActive}
         movieYearRange={movies.yearRange}
         seriesYearRange={series.yearRange}
-        lookups={lookups}
         sources={sources}
         activeTab={activeTab}
         mobileOpen={filtersOpen}
@@ -282,7 +261,6 @@ export default function MediaPage() {
     view.ready ? { filters: view.filtersOf(contentType), sort: view.sortOf(contentType) } : null;
   const movies = useMovies(browseOf('movie'));
   const series = useSeries(browseOf('series'));
-  const lookups = useMediaLookups();
   const { sources, error: sourcesError, refresh: refreshSources } = useMediaSources();
 
   const { save: saveQuery } = useMediaQueries();
@@ -302,7 +280,6 @@ export default function MediaPage() {
   const loadFailures = [
     { what: 'media sources', error: sourcesError, onRetry: refreshSources },
     { what: 'filters', error: rulesError, onRetry: refreshRules },
-    { what: 'filter options', error: lookups.error, onRetry: lookups.refresh },
   ].filter((failure) => failure.error);
 
   return (
@@ -389,7 +366,6 @@ export default function MediaPage() {
           onFiltersClose={() => setFiltersOpen(false)}
           movies={movies}
           series={series}
-          lookups={lookups}
           sources={sources}
           density={density}
           onDensityChange={setDensity}

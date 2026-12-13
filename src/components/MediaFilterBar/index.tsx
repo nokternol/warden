@@ -1,10 +1,9 @@
-import type { MediaQualityProfile, MediaTag } from '@app/hooks/useMediaLookups';
 import type { MediaSourceDescriptor } from '@app/hooks/useMediaSources';
 import type { FilterChange } from '@app/hooks/useMediaView';
 import { type ContentScope, scopeOf } from '@app/lib/mediaUrl';
 import { parseStrings, toCsv } from '@app/lib/multiValueFilter';
 import { cn } from '@app/lib/utils/cn';
-import type { InstanceIdLookup, MediaRuleDescriptor, StringLookup } from '@contract/media';
+import type { MediaRuleDescriptor } from '@contract/media';
 import {
   type ContentType,
   type Filter,
@@ -29,22 +28,6 @@ interface YearRange {
   max: number | null;
 }
 
-interface Lookups {
-  tags: { radarr: MediaTag[]; sonarr: MediaTag[] };
-  qualityProfiles: { radarr: MediaQualityProfile[]; sonarr: MediaQualityProfile[] };
-  genres: { movies: string[]; series: string[] };
-  networks: string[];
-  studio: string[];
-  fileContainers: string[];
-  videoCodecs: string[];
-  audioCodecs: string[];
-  fileResolutions: string[];
-  labels: string[];
-  releaseGroups: string[];
-  collectionNames: string[];
-  languageProfiles: MediaQualityProfile[];
-}
-
 export interface MediaFilterBarProps {
   /** Every offered rule's descriptor from `useMediaRules()` — the single source of what controls exist. */
   rules: MediaRuleDescriptor[];
@@ -61,7 +44,6 @@ export interface MediaFilterBarProps {
   isActive: boolean;
   movieYearRange: YearRange | null;
   seriesYearRange: YearRange | null;
-  lookups: Lookups;
   /** Active-instance counts per content type — drives grouped, instance-qualified rendering
    *  for `instanceScoped` rules (§10). With zero or one instance every rule renders exactly
    *  as it did before this existed. */
@@ -159,37 +141,16 @@ function booleanOptions(rule: DescriptorOf<'boolean'>) {
   ];
 }
 
-// instance-ids / csv-strings rules need an option *list*. The values are library
-// data (tags, profiles, genres, codecs …), so the descriptor names the `lookup`
-// they come from rather than carrying them. Lookups served once per source type
-// (Radarr for movies, Sonarr for series) are picked by the rule's content scope.
-
-function bySource<T>(pair: { radarr: T; sonarr: T }, scope: ContentScope): T {
-  return scope === 'movie' ? pair.radarr : pair.sonarr;
-}
-
-/** An id option from an instance's lookup, carrying the instance it belongs to. */
-function tagOption(t: MediaTag): InstanceOption {
-  return { id: t.id, displayName: t.label, providerId: t.providerId, providerName: t.providerName };
-}
-
-function profileOption(p: MediaQualityProfile): InstanceOption {
-  return { id: p.id, displayName: p.name, providerId: p.providerId, providerName: p.providerName };
-}
-
+/** An id rule's options as instance options: each id with its label and the instance it names. */
 function idOptions(
-  lookup: InstanceIdLookup,
-  scope: ContentScope,
-  lookups: Lookups
+  rule: Extract<MediaRuleDescriptor, { dataType: 'instance-ids' }>
 ): InstanceOption[] {
-  switch (lookup) {
-    case 'tags':
-      return bySource(lookups.tags, scope).map(tagOption);
-    case 'qualityProfiles':
-      return bySource(lookups.qualityProfiles, scope).map(profileOption);
-    case 'languageProfiles':
-      return lookups.languageProfiles.map(profileOption);
-  }
+  return (rule.options ?? []).map((o) => ({
+    id: o.value,
+    displayName: o.label,
+    providerId: o.providerId,
+    providerName: o.providerName,
+  }));
 }
 
 const SPANS_INSTANCES_NOTE = "Spans multiple instances — matches within each item's own instance.";
@@ -204,15 +165,10 @@ function hasMultipleInstances(
   return (sources?.[scope]?.instances.length ?? 0) > 1;
 }
 
-function stringOptions(lookup: StringLookup, scope: ContentScope, lookups: Lookups): string[] {
-  if (lookup === 'genres') return scope === 'movie' ? lookups.genres.movies : lookups.genres.series;
-  return lookups[lookup];
-}
-
-/** A multi-value rule whose lookup returned nothing has no value to choose, so it isn't offered. */
-function hasChoices(rule: MediaRuleDescriptor, scope: ContentScope, lookups: Lookups): boolean {
-  if (rule.dataType === 'instance-ids') return idOptions(rule.lookup, scope, lookups).length > 0;
-  if (rule.dataType === 'csv-strings') return stringOptions(rule.lookup, scope, lookups).length > 0;
+/** A multi-value rule with no options has no value to choose, so it isn't offered. */
+function hasChoices(rule: MediaRuleDescriptor): boolean {
+  if (rule.dataType === 'instance-ids' || rule.dataType === 'csv-strings')
+    return (rule.options?.length ?? 0) > 0;
   return true;
 }
 
@@ -294,7 +250,6 @@ function RuleControl({
   typedValue,
   onChange,
   onType,
-  lookups,
   sources,
   variant = 'segment',
   dataMin,
@@ -308,7 +263,6 @@ function RuleControl({
   onChange: (value: FilterValue | undefined) => void;
   /** Changes the value once the owner pauses typing it. */
   onType: (value: FilterValue | undefined) => void;
-  lookups: Lookups;
   sources: MediaFilterBarProps['sources'];
   variant?: 'segment' | 'chips';
   dataMin?: number | null;
@@ -375,7 +329,7 @@ function RuleControl({
     }
 
     case 'instance-ids': {
-      const options = idOptions(rule.lookup, scope, lookups);
+      const options = idOptions(rule);
       const grouped = rule.instanceScoped === true && hasMultipleInstances(scope, sources);
       const stored = value !== undefined && isInstanceScopedValue(value) ? value : undefined;
       const selected = selectedKeys(options, stored?.ids ?? [], stored?.providerId);
@@ -402,7 +356,7 @@ function RuleControl({
       return (
         <MultiSelectFilter
           label={rule.label}
-          options={stringOptions(rule.lookup, scope, lookups).map((v) => ({ value: v, label: v }))}
+          options={rule.options ?? []}
           selected={parseStrings(value as string | undefined)}
           onChange={(v) => onChange(toCsv(v))}
         />
@@ -426,7 +380,6 @@ export function MediaFilterBar({
   isActive,
   movieYearRange,
   seriesYearRange,
-  lookups,
   sources,
   activeTab,
   mobileOpen = false,
@@ -504,13 +457,11 @@ export function MediaFilterBar({
         .map(([heading, entries]): [string, PickerEntry[]] => [
           heading,
           entries
-            .filter(
-              ({ rule, scope }) => !isRuleVisible(rule, scope) && hasChoices(rule, scope, lookups)
-            )
+            .filter(({ rule, scope }) => !isRuleVisible(rule, scope) && hasChoices(rule))
             .map(({ rule, scope }) => ({ rule, scope, group: heading })),
         ])
         .filter(([, entries]) => entries.length > 0),
-    [sections, isRuleVisible, lookups]
+    [sections, isRuleVisible]
   );
 
   const handlePick = (entry: PickerEntry) => {
@@ -613,7 +564,6 @@ export function MediaFilterBar({
       onChange={(value) => onFilterChange(yearRule, value)}
       onType={(value) => onFilterType(yearRule, value)}
       sources={sources}
-      lookups={lookups}
       dataMin={dataMin}
       dataMax={dataMax}
     />
@@ -631,7 +581,6 @@ export function MediaFilterBar({
           onChange={(value) => handleRuleChange(rule, value)}
           onType={(value) => handleRuleType(rule, value)}
           sources={sources}
-          lookups={lookups}
         />
       ))}
     </FilterGroup>
@@ -828,7 +777,6 @@ export function MediaFilterBar({
                       onChange={(value) => handleRuleChange(rule, value)}
                       onType={(value) => handleRuleType(rule, value)}
                       sources={sources}
-                      lookups={lookups}
                       variant={
                         rule.dataType === 'boolean' ||
                         rule.dataType === 'string' ||
