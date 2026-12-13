@@ -119,7 +119,7 @@ const INSTANCE_IDS = {
 } as const;
 
 /** A data type's name, as `DataTypes` declares it. */
-type DataTypeName = (typeof DataTypes)[keyof typeof DataTypes];
+export type DataTypeName = (typeof DataTypes)[keyof typeof DataTypes];
 /** A rule key, as `RuleKeys` declares it. */
 export type RuleKey = (typeof RuleKeys)[keyof typeof RuleKeys];
 /** A rule key read from text, such as a stored one: it must be one of `RuleKeys`. */

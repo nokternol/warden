@@ -1,7 +1,8 @@
-import { parseIds, toCsv } from '@app/lib/multiValueFilter';
+import { parseIds } from '@app/lib/multiValueFilter';
 import { type MediaRuleDescriptor, SORT_DEFAULT, type Sort, SortSchema } from '@contract/media';
 import {
   type ContentType,
+  type DataTypeName,
   DataTypes,
   type Filter,
   FilterSchema,
@@ -23,14 +24,28 @@ import { z } from 'zod';
 
 const QUALIFIER_SUFFIX = 'ProviderId';
 
-// What a parameter's text must be for its rule to take it. A value that fails is not a filter.
-const UrlNumber = z.string().trim().min(1).pipe(z.coerce.number<string>());
-const UrlInstance = z.string().trim().min(1).pipe(z.coerce.number<string>().int().positive());
-const URL_VALUE: Partial<Record<MediaRuleDescriptor['dataType'], z.ZodType<Filter['value']>>> = {
+// A parameter's text and the value it holds, both ways: the app writes the Media URL and reads it
+// back, so each data type has one two-way codec. Text a codec cannot decode is not a filter.
+const UrlNumber = z.codec(z.string().trim().min(1), z.number(), {
+  decode: Number,
+  encode: String,
+});
+const UrlInstance = z.codec(z.string().trim().min(1), z.number().int().positive(), {
+  decode: Number,
+  encode: String,
+});
+const URL_TEXT = {
+  string: z.string(),
   number: UrlNumber,
-  boolean: z.enum(['true', 'false']).transform((v) => v === 'true'),
-  'instance-ids': z.string().refine((csv) => parseIds(csv).length > 0),
-};
+  boolean: z.stringbool({ truthy: ['true'], falsy: ['false'] }),
+  /** Each bound of a range is its own parameter. */
+  range: UrlNumber,
+  'csv-strings': z.string(),
+  'instance-ids': z.codec(z.string(), z.array(z.number().int().positive()).min(1), {
+    decode: parseIds,
+    encode: (ids) => ids.join(','),
+  }),
+} as const satisfies { [D in DataTypeName]: z.ZodType };
 const CONTENT_TYPES: readonly ContentType[] = ['movie', 'series'];
 
 export type ContentScope = 'shared' | ContentType;
@@ -105,7 +120,7 @@ export function ruleFor(rules: MediaRuleDescriptor[], ruleKey: string, contentTy
  */
 export function readMediaUrl(query: Query, rules: MediaRuleDescriptor[]): MediaChoice {
   const index = computeFieldIndex(rules);
-  const values = new Map<MediaRuleDescriptor, Filter['value']>();
+  const values = new Map<MediaRuleDescriptor, unknown>();
   const ranges = new Map<MediaRuleDescriptor, RangeValue>();
   const qualifiers = new Map<MediaRuleDescriptor, number>();
   const sort: Record<ContentType, Sort> = { movie: SORT_DEFAULT, series: SORT_DEFAULT };
@@ -118,7 +133,7 @@ export function readMediaUrl(query: Query, rules: MediaRuleDescriptor[]): MediaC
       if (known.success) sort[param === 'movieSort' ? 'movie' : 'series'] = known.data;
     } else if (param.endsWith(QUALIFIER_SUFFIX)) {
       const meta = index.reverse.get(param.slice(0, -QUALIFIER_SUFFIX.length));
-      const instance = UrlInstance.safeParse(raw);
+      const instance = z.safeDecode(UrlInstance, raw);
       if (meta && scopeOf(meta.rule) !== 'shared' && instance.success) {
         qualifiers.set(meta.rule, instance.data);
       }
@@ -126,7 +141,7 @@ export function readMediaUrl(query: Query, rules: MediaRuleDescriptor[]): MediaC
       const meta = index.reverse.get(param);
       if (!meta) continue;
       if (meta.bound) {
-        const n = UrlNumber.safeParse(raw);
+        const n = z.safeDecode(URL_TEXT.range, raw);
         if (n.success) {
           const range = { ...ranges.get(meta.rule), [meta.bound]: n.data };
           ranges.set(meta.rule, range);
@@ -152,20 +167,20 @@ export function readMediaUrl(query: Query, rules: MediaRuleDescriptor[]): MediaC
   return { tab: query.tab === 'series' ? 'series' : 'movie', filters, sort };
 }
 
-function readValue(rule: MediaRuleDescriptor, raw: string): Filter['value'] | undefined {
-  const read = URL_VALUE[rule.dataType]?.safeParse(raw) ?? { success: true, data: raw };
+/** The value a parameter's text holds for its rule, or undefined when the text cannot be read. */
+function readValue(rule: MediaRuleDescriptor, raw: string): unknown {
+  const read = z.safeDecode(URL_TEXT[rule.dataType], raw);
   return read.success ? read.data : undefined;
 }
 
-/** An instance-scoped rule's comma-separated ids become `{ ids }`, qualified by the instance the URL names. */
+/** An instance-scoped rule's ids, qualified by the instance the URL names. */
 function asContractValue(
   rule: MediaRuleDescriptor,
-  value: Filter['value'],
+  value: unknown,
   providerId: number | undefined
-): Filter['value'] {
-  if (!rule.instanceScoped) return value;
-  const ids = parseIds(String(value));
-  return providerId === undefined ? { ids } : { providerId, ids };
+) {
+  if (rule.dataType !== DataTypes['instance-ids']) return value;
+  return providerId === undefined ? { ids: value } : { providerId, ids: value };
 }
 
 /**
@@ -203,27 +218,31 @@ export function mediaUrlFor(
 function filterParams(paramBase: string, filter: Filter): Record<string, string> {
   switch (filter.dataType) {
     case DataTypes['instance-ids']: {
-      const { ids: idList, providerId } = filter.value;
-      const ids = toCsv(idList);
-      if (ids === undefined) return {};
-      if (providerId === undefined) return { [paramBase]: ids };
-      return { [paramBase]: ids, [`${paramBase}${QUALIFIER_SUFFIX}`]: String(providerId) };
+      const ids = z.safeEncode(URL_TEXT['instance-ids'], filter.value.ids);
+      if (!ids.success) return {};
+      const { providerId } = filter.value;
+      if (providerId === undefined) return { [paramBase]: ids.data };
+      return {
+        [paramBase]: ids.data,
+        [`${paramBase}${QUALIFIER_SUFFIX}`]: z.encode(UrlInstance, providerId),
+      };
     }
     case DataTypes.range: {
       const params: Record<string, string> = {};
-      if (filter.value.min !== undefined) params[`${paramBase}Min`] = String(filter.value.min);
-      if (filter.value.max !== undefined) params[`${paramBase}Max`] = String(filter.value.max);
+      const { min, max } = filter.value;
+      if (min !== undefined) params[`${paramBase}Min`] = z.encode(URL_TEXT.range, min);
+      if (max !== undefined) params[`${paramBase}Max`] = z.encode(URL_TEXT.range, max);
       return params;
     }
-    default:
-      return textParams(paramBase, filter.value);
+    case DataTypes.number:
+      return { [paramBase]: z.encode(URL_TEXT.number, filter.value) };
+    case DataTypes.boolean:
+      return { [paramBase]: z.encode(URL_TEXT.boolean, filter.value) };
+    case DataTypes.string:
+    case DataTypes['csv-strings']:
+      // An empty text value (a cleared title search) selects nothing, so it is not a filter.
+      return filter.value === '' ? {} : { [paramBase]: filter.value };
   }
-}
-
-/** The parameter writing a text, number or boolean value; none for an empty text. */
-function textParams(paramBase: string, value: string | number | boolean): Record<string, string> {
-  // An empty text value (a cleared title search) selects nothing, so it is not a filter.
-  return value === '' ? {} : { [paramBase]: String(value) };
 }
 
 /**

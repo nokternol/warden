@@ -1,6 +1,6 @@
 import { canOpenInMedia, mediaUrlFor, readMediaUrl } from '@app/lib/mediaUrl';
 import type { MediaRuleDescriptor } from '@contract/media';
-import { DataTypes, RuleKeys } from '@contract/schemas';
+import { DataTypes, type Filter, RuleKeys } from '@contract/schemas';
 import { describe, expect, it } from 'vitest';
 
 const RULES: MediaRuleDescriptor[] = [
@@ -193,5 +193,56 @@ describe('canOpenInMedia', () => {
         RULES
       )
     ).toBe(false);
+  });
+});
+
+describe('every data type in the Media URL', () => {
+  const MORE_RULES: MediaRuleDescriptor[] = [
+    ...RULES,
+    {
+      key: 'requestStatus',
+      label: 'Request status',
+      dataType: 'number',
+      options: [],
+      contentTypes: ['movie'],
+      suppliedFor: ['movie'],
+    },
+    {
+      key: 'genres',
+      label: 'Genres',
+      dataType: 'csv-strings',
+      options: [],
+      contentTypes: ['movie'],
+      suppliedFor: ['movie'],
+    },
+  ];
+
+  it('a filter of each data type, written to the Media URL and read back, is the same filter', () => {
+    const movie: Filter[] = [
+      { ruleKey: RuleKeys.title, dataType: DataTypes.string, value: 'alien' },
+      { ruleKey: RuleKeys.requestStatus, dataType: DataTypes.number, value: 3 },
+      { ruleKey: RuleKeys.watched, dataType: DataTypes.boolean, value: true },
+      { ruleKey: RuleKeys.year, dataType: DataTypes.range, value: { min: 1990, max: 2000 } },
+      {
+        ruleKey: RuleKeys.tagIds,
+        dataType: DataTypes['instance-ids'],
+        value: { providerId: 4, ids: [1, 2] },
+      },
+      { ruleKey: RuleKeys.genres, dataType: DataTypes['csv-strings'], value: 'Drama,Horror' },
+    ];
+    const { query } = mediaUrlFor({ tab: 'movie', filters: { movie } }, MORE_RULES);
+    const read = readMediaUrl(query, MORE_RULES);
+    expect(read.filters.movie).toHaveLength(movie.length);
+    expect(read.filters.movie).toEqual(expect.arrayContaining(movie));
+  });
+
+  it('text a number rule cannot read is dropped', () => {
+    const { filters } = readMediaUrl({ requestStatus: 'abc' }, MORE_RULES);
+    expect(filters.movie).toEqual([]);
+  });
+
+  it('an id past the safe integer range is dropped', () => {
+    const { filters } = readMediaUrl({ movieTagIds: '9007199254740993' }, MORE_RULES);
+    expect(filters.movie).toEqual([]);
   });
 });

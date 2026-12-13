@@ -16,6 +16,8 @@ The Media view, [`useMediaView`](ref:path:src/hooks/useMediaView.ts), reads the 
 rules on every render and keeps no copy of either. It gives each content type's filters
 (`filtersOf`) and sort (`sortOf`) as the contract's `Filter` and sort values. Each control change
 (`changeFilter`, `typeFilter`, `changeSort`, `clearFilters`) is a change to the address bar. A filter
+change is written into the address as text ([`withFilterParams`](ref:label:withFilterParams())), and
+the filter is what reading the address back makes of it: the view never builds a filter itself. A filter
 whose rule covers both content types changes on both. Until the served rules have loaded the view is
 not `ready`: the URL's filters cannot be read yet, so the page browses nothing and shows its results as
 loading.
@@ -138,9 +140,13 @@ connected, the names are stable. A test pins every offered rule's parameter name
 cannot rename an existing parameter without failing the build.
 
 Reading drops, where the parameter enters, one that names no offered rule for its content type and a
-value its rule cannot take: each value is parsed with a schema for its rule's data type (a number or
-range bound is non-empty numeric text, a yes/no is `true` or `false`, ids hold at least one positive
-whole number, an instance is a positive whole number). Writing drops the same parameters,
+value its rule cannot take. The app both writes and reads the address, so each data type has one
+two-way codec (`URL_TEXT` in [`mediaUrl.ts`](ref:path:src/lib/mediaUrl.ts)), keyed so a data type
+without one fails to compile: a number or range bound is non-empty numeric text, a yes/no is `true` or
+`false`, ids are comma-separated positive whole numbers (at least one), an instance is a positive whole
+number. Reading decodes each parameter with its rule's codec, then parses the filter through the
+contract's `FilterSchema`, the same check browsing and saving use, which fills in its data type.
+Writing encodes with the same codecs. Writing drops the same parameters,
 so the address always holds what the page shows. Until the rules have loaded nothing can be read, so
 the view's changes write through [`mediaUrlOver`](ref:label:mediaUrlOver()), which keeps every
 parameter but the tab and sorts as written: a tab or sort change made then keeps the filters. A saved query opens in Media only when every filter has an offered rule
