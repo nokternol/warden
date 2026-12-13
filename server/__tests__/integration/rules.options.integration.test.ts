@@ -3,12 +3,12 @@
  * the filter summary show any rule from its descriptor alone.
  */
 import { buildContainer } from '@server/container';
-import { MetadataProviderType } from '@server/database/schema';
+import { MetadataProviderType, mediaItems } from '@server/database/schema';
 import { loadConfig } from '@server/kernel/config';
 import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { createApiRouter } from '@server/modules';
 import { createMockConfig, createRadarrMovie, createSonarrSeries } from '@tests/factories';
-import { refreshCatalog } from '@tests/helpers/library';
+import { refreshCatalog, seedFacts } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
 import express from 'express';
@@ -134,6 +134,31 @@ describe('GET /api/rules — options', () => {
     ]);
     expect((await servedRule('genres', 'series'))?.options).toEqual([
       { value: 'Drama', label: 'Drama' },
+    ]);
+  });
+
+  it('a fact-held rule lists the distinct values its titles hold', async () => {
+    await addRadarr('Radarr A', RADARR_A);
+    server.use(
+      http.get(`${RADARR_A}/api/v3/movie`, () =>
+        HttpResponse.json([
+          createRadarrMovie({ id: 1, tmdbId: 1 }),
+          createRadarrMovie({ id: 2, tmdbId: 2 }),
+          createRadarrMovie({ id: 3, tmdbId: 3 }),
+        ])
+      )
+    );
+    await refreshCatalog(ctx.cradle);
+    const copies = await ctx.db.select().from(mediaItems);
+    const codecs = ['hevc', 'h264', 'hevc'];
+    for (const [i, copy] of copies.entries()) {
+      await seedFacts(ctx.db, copy.mediaIdentityId, { videoCodec: codecs[i] });
+    }
+    ctx.cradle.eventBus.emit('media:changed', {});
+
+    expect((await servedRule('videoCodec', 'movie'))?.options).toEqual([
+      { value: 'h264', label: 'h264' },
+      { value: 'hevc', label: 'hevc' },
     ]);
   });
 });

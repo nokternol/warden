@@ -304,6 +304,7 @@ export const MEDIA_RULES = [
     dataType: 'csv-strings',
     reads: 'fileContainer',
     lookup: 'fileContainers',
+    readOptions: distinctValues((item) => item.fileContainer),
     predicate: (item, value) => {
       if (!item.fileContainer) return false;
       return parseCsvStrings(value).includes(item.fileContainer);
@@ -317,6 +318,7 @@ export const MEDIA_RULES = [
     dataType: 'csv-strings',
     reads: 'videoCodec',
     lookup: 'videoCodecs',
+    readOptions: distinctValues((item) => item.videoCodec),
     predicate: (item, value) => {
       if (!item.videoCodec) return false;
       return parseCsvStrings(value).includes(item.videoCodec);
@@ -330,6 +332,7 @@ export const MEDIA_RULES = [
     dataType: 'csv-strings',
     reads: 'audioCodec',
     lookup: 'audioCodecs',
+    readOptions: distinctValues((item) => item.audioCodec),
     predicate: (item, value) => {
       if (!item.audioCodec) return false;
       return parseCsvStrings(value).includes(item.audioCodec);
@@ -343,6 +346,7 @@ export const MEDIA_RULES = [
     dataType: 'csv-strings',
     reads: 'fileResolution',
     lookup: 'fileResolutions',
+    readOptions: distinctValues((item) => item.fileResolution),
     predicate: (item, value) => {
       if (!item.fileResolution) return false;
       return parseCsvStrings(value).includes(item.fileResolution);
@@ -356,6 +360,7 @@ export const MEDIA_RULES = [
     dataType: 'csv-strings',
     reads: 'labels',
     lookup: 'labels',
+    readOptions: distinctValues((item) => item.labels),
     predicate: (item, value) => {
       const labels = parseCsvStrings(value);
       return (item.labels ?? []).some((l) => labels.includes(l));
@@ -436,6 +441,7 @@ export const MEDIA_RULES = [
     dataType: 'csv-strings',
     reads: 'studio',
     lookup: 'studio',
+    readOptions: distinctValues((item) => item.studio),
     predicate: (item, value) => {
       if (!item.studio) return false;
       return parseCsvStrings(value).includes(item.studio);
@@ -667,6 +673,7 @@ export const MEDIA_RULES = [
     dataType: 'csv-strings',
     reads: 'studio',
     lookup: 'studio',
+    readOptions: distinctValues((item) => item.studio),
     predicate: (item, value) => {
       const series = item as NormalizedSeries;
       if (!series.studio) return false;
