@@ -18,14 +18,13 @@ import { ConflictError, NotFoundError, ValidationError } from '../../kernel/erro
 import {
   type FilterAnswer,
   type FilterReadiness,
-  type FilterValue,
   type ReadinessInputs,
   filterAnswer,
   findingsFor,
   getRule,
 } from '../media';
 
-export type { FilterValue, Filter };
+export type { Filter };
 
 export interface MediaQueryValue {
   name: string;
@@ -58,8 +57,8 @@ export interface MediaQueryRecord {
 
 /** One data type's filter value as a stored filter row's text: written on save, read back exactly. */
 interface StoredValueCodec {
-  read: (text: string) => FilterValue;
-  write: (value: FilterValue) => string;
+  read: (text: string) => Filter['value'];
+  write: (value: Filter['value']) => string;
 }
 
 /** A stored value its data type cannot read is a defect in stored data, not a caller's mistake. */

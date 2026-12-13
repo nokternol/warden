@@ -1,4 +1,4 @@
-import { type ContentType, type Filter, isInstanceScopedValue } from '@contract/schemas';
+import { type ContentType, DataTypes, type Filter } from '@contract/schemas';
 import { ValidationError } from '../../kernel/errors';
 import type { LibraryCopy } from './libraryCache';
 import { getRule } from './ruleRegistry';
@@ -34,11 +34,13 @@ type CopyTest = (copy: LibraryCopy) => boolean;
  * a `providerId` is a claim about that instance's id space, so only that instance's copy can
  * meet it.
  */
-function testOf({ ruleKey, value }: Filter, contentType: ContentType): CopyTest {
+function testOf(filter: Filter, contentType: ContentType): CopyTest {
+  const { ruleKey, value } = filter;
   const rule = getRule(ruleKey, contentType);
   if (!rule)
     throw new ValidationError(`This query uses a filter that no longer exists: ${ruleKey}`);
-  const instance = isInstanceScopedValue(value) ? value.providerId : undefined;
+  const instance =
+    filter.dataType === DataTypes['instance-ids'] ? filter.value.providerId : undefined;
   return (copy) =>
     (instance === undefined || copy.item._sourceIds.providerId === instance) &&
     rule.predicate(copy.item, value);

@@ -48,23 +48,6 @@ export const InstanceScopedValueSchema = z
   .strict();
 export type InstanceScopedValue = z.infer<typeof InstanceScopedValueSchema>;
 
-export const FilterValueSchema = z.union([
-  z.string(),
-  z.number(),
-  z.boolean(),
-  RangeValueSchema,
-  InstanceScopedValueSchema,
-]);
-export type FilterValue = z.infer<typeof FilterValueSchema>;
-
-export function isInstanceScopedValue(value: FilterValue): value is InstanceScopedValue {
-  return typeof value === 'object' && 'ids' in value;
-}
-
-export function isRangeValue(value: FilterValue): value is RangeValue {
-  return typeof value === 'object' && !('ids' in value);
-}
-
 /** The data types a filter's value can take. */
 export const DataTypes = {
   string: 'string',

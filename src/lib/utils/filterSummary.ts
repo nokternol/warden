@@ -1,12 +1,6 @@
 import { ruleFor } from '@app/lib/mediaUrl';
 import type { MediaRuleDescriptor } from '@contract/media';
-import {
-  type ContentType,
-  type Filter,
-  type RangeValue,
-  isInstanceScopedValue,
-  isRangeValue,
-} from '@contract/schemas';
+import { type ContentType, DataTypes, type Filter, type RangeValue } from '@contract/schemas';
 
 function formatRange({ min, max }: RangeValue): string {
   if (min !== undefined && max !== undefined) return `${min}–${max}`;
@@ -29,14 +23,13 @@ function namesOf(
   return names.every(Boolean) ? names.join(', ') : `${ids.length} selected`;
 }
 
-function formatValue(rule: MediaRuleDescriptor | undefined, value: Filter['value']): string {
+function formatValue(rule: MediaRuleDescriptor | undefined, filter: Filter): string {
+  if (filter.dataType === DataTypes['instance-ids']) return namesOf(rule, filter.value);
+  if (filter.dataType === DataTypes.range) return formatRange(filter.value);
+  const { value } = filter;
   if (typeof value === 'boolean') {
     const labels = rule?.dataType === 'boolean' ? rule.valueLabels : undefined;
     return labels ? labels[value ? 'true' : 'false'] : value ? 'Yes' : 'No';
-  }
-  if (typeof value === 'object') {
-    if (isInstanceScopedValue(value)) return namesOf(rule, value);
-    if (isRangeValue(value)) return formatRange(value);
   }
   if ((rule?.dataType === 'string' || rule?.dataType === 'number') && rule.options) {
     const options: readonly { value: string | number; label: string }[] = rule.options;
@@ -62,8 +55,9 @@ export function summarizeFilters(
   // A filter saved with an empty text value selects nothing, so it gets no chip.
   return filters
     .filter(({ value }) => value !== '')
-    .map(({ ruleKey, value }) => {
+    .map((filter) => {
+      const { ruleKey } = filter;
       const rule = ruleFor(rules, ruleKey, contentType);
-      return `${rule?.label ?? labelFromKey(ruleKey)}: ${formatValue(rule, value)}`;
+      return `${rule?.label ?? labelFromKey(ruleKey)}: ${formatValue(rule, filter)}`;
     });
 }

@@ -90,7 +90,7 @@ describe('useMediaView — reading the URL', () => {
 describe('useMediaView — changing filters', () => {
   it('changes a filter on every content type its rule covers', async () => {
     const { result } = await renderReady();
-    act(() => result.current.changeFilter(HAS_FILE, 'true'));
+    act(() => result.current.changeFilter(HAS_FILE, true));
     expect(result.current.filtersOf('movie')).toEqual([
       { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true },
     ]);

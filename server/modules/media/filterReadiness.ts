@@ -4,18 +4,12 @@ import {
   describeFinding,
   isInformational,
 } from '@contract/readiness';
-import { type ContentType, type Filter, isInstanceScopedValue } from '@contract/schemas';
+import { type ContentType, DataTypes, type Filter } from '@contract/schemas';
 import { scope } from '@contract/scope';
 import type { MetadataProviderType } from '../../database/schema';
 import { SOURCE_OWNER, providerTypeLabel } from '../providers';
 import { type Library, type LibraryCache, reporterReliability } from './libraryCache';
-import {
-  type FilterValue,
-  type MediaRule,
-  getRule,
-  offeredSuppliersOf,
-  suppliersOf,
-} from './ruleRegistry';
+import { type MediaRule, getRule, offeredSuppliersOf, suppliersOf } from './ruleRegistry';
 
 /**
  * A configured provider instance, active or not, as readiness names one a filter value refers to.
@@ -133,14 +127,15 @@ export function findingsFor(inputs: ReadinessInputs, list: FilterList): Readines
   return [...new Map(all.map((f) => [f.id, f])).values()];
 }
 
-function filterFindings(judging: Judging, { ruleKey, value }: Filter): ReadinessFinding[] {
+function filterFindings(judging: Judging, filter: Filter): ReadinessFinding[] {
+  const { ruleKey } = filter;
   const rule = getRule(ruleKey, judging.list.contentType);
   if (!rule) return [finding(judging.list, { kind: 'unknown-rule', ruleKey }, { ruleKey })];
   const supply = supplyFindings(judging, rule);
   return [
     ...supply,
     ...(supply.length === 0 ? reportedFactFindings(judging, rule) : []),
-    ...instanceFindings(judging, rule, value),
+    ...instanceFindings(judging, rule, filter),
   ];
 }
 
@@ -186,13 +181,11 @@ function supplyFindings(judging: Judging, rule: MediaRule): ReadinessFinding[] {
 }
 
 /** Whether the instance a filter value names is an active source of the list's content type. */
-function instanceFindings(
-  judging: Judging,
-  rule: MediaRule,
-  value: FilterValue
-): ReadinessFinding[] {
-  if (!isInstanceScopedValue(value) || value.providerId === undefined) return [];
-  const { providerId } = value;
+function instanceFindings(judging: Judging, rule: MediaRule, filter: Filter): ReadinessFinding[] {
+  if (filter.dataType !== DataTypes['instance-ids'] || filter.value.providerId === undefined) {
+    return [];
+  }
+  const { providerId } = filter.value;
   const named = judging.inputs.providers.find((p) => p.id === providerId);
   const isActive = judging.inputs.library.providers.some((p) => p.id === providerId);
   const instance = { id: providerId, typeLabel: named && providerTypeLabel(named.type) };

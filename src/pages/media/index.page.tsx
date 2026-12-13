@@ -26,7 +26,7 @@ import { guardPage } from '@app/lib/utils/guardPage';
 import type { MediaRuleDescriptor, Sort } from '@contract/media';
 import type { ProviderType } from '@contract/providers';
 import { type TitleRating, ratingsOf } from '@contract/ratings';
-import type { ContentType, Filter as FilterEntry, FilterValue } from '@contract/schemas';
+import type { ContentType, Filter as FilterEntry } from '@contract/schemas';
 import { isOfferedSection, scope } from '@contract/scope';
 import { Filter } from 'lucide-react';
 import type { GetServerSideProps } from 'next';
@@ -53,7 +53,7 @@ export interface MediaContentProps {
   rules: MediaRuleDescriptor[];
   filters: Record<ContentType, FilterEntry[]>;
   askedFilters: Record<ContentType, FilterEntry[]>;
-  onFilterChange: (rule: MediaRuleDescriptor, value: FilterValue | undefined) => void;
+  onFilterChange: (rule: MediaRuleDescriptor, value: FilterEntry['value'] | undefined) => void;
   onFilterType: (rule: MediaRuleDescriptor, change: FilterChange) => void;
   clearAll: () => void;
   isActive: boolean;

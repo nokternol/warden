@@ -6,13 +6,7 @@ import {
   textOptions,
 } from '@app/components/MediaFilterBar/servedRules';
 import type { MediaRuleDescriptor } from '@contract/media';
-import {
-  type ContentType,
-  type Filter,
-  FilterSchema,
-  type FilterValue,
-  RuleKeys,
-} from '@contract/schemas';
+import { type ContentType, type Filter, FilterSchema, RuleKeys } from '@contract/schemas';
 import { fireEvent, render, screen, setupUser, waitFor, within } from '@tests/helpers/component';
 import { describe, expect, it, vi } from 'vitest';
 import { MediaFilterBar } from '../index';
@@ -566,11 +560,11 @@ function makeBaseProps(overrides: Partial<MediaFilterBarProps>): MediaFilterBarP
 
 /** Each content type's filters: `shared` values apply to both, `movie` and `series` to their own. */
 function filtersWith(patch: {
-  shared?: Record<string, FilterValue>;
-  movie?: Record<string, FilterValue>;
-  series?: Record<string, FilterValue>;
+  shared?: Record<string, Filter['value']>;
+  movie?: Record<string, Filter['value']>;
+  series?: Record<string, Filter['value']>;
 }): Record<ContentType, Filter[]> {
-  const entries = (values: Record<string, FilterValue> = {}) =>
+  const entries = (values: Record<string, Filter['value']> = {}) =>
     Object.entries(values).map(([ruleKey, value]) => FilterSchema.parse({ ruleKey, value }));
   return {
     movie: [...entries(patch.shared), ...entries(patch.movie)],

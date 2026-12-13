@@ -2,7 +2,6 @@ import type { MediaRuleDescriptor } from '@contract/media';
 import { MediaRuleDescriptorSchema, RuleOptionSchemas } from '@contract/media';
 import type {
   ContentType,
-  FilterValue,
   InstanceScopedValue,
   RangeValue,
   RuleKey,
@@ -20,7 +19,7 @@ import type { NormalizedSeries } from './series';
 export type { NormalizedMovie } from './movie';
 export type { NormalizedSeries } from './series';
 
-export type { FilterValue, InstanceScopedValue, RangeValue };
+export type { InstanceScopedValue, RangeValue };
 
 /** One rule for rule key K: its test takes exactly the value a filter of K holds. It declares no
  *  data type: that comes from the contract by its key. */

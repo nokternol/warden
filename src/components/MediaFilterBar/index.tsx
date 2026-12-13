@@ -4,13 +4,7 @@ import { type ContentScope, scopeOf } from '@app/lib/mediaUrl';
 import { parseStrings, toCsv } from '@app/lib/multiValueFilter';
 import { cn } from '@app/lib/utils/cn';
 import type { MediaRuleDescriptor } from '@contract/media';
-import {
-  type ContentType,
-  type Filter,
-  type FilterValue,
-  type RangeValue,
-  isInstanceScopedValue,
-} from '@contract/schemas';
+import { type ContentType, DataTypes, type Filter, type RangeValue } from '@contract/schemas';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { MobileRangeInputs } from '../filters/MobileRangeInputs';
 import { MultiSelectFilter } from '../filters/MultiSelectFilter';
@@ -31,7 +25,7 @@ export interface MediaFilterBarProps {
   /** Each content type's filters as the newest address asked for holds them, what typed inputs show. */
   askedFilters: Record<ContentType, Filter[]>;
   /** Changes one rule's filter to a whole value; `undefined` removes it. */
-  onFilterChange: (rule: MediaRuleDescriptor, value: FilterValue | undefined) => void;
+  onFilterChange: (rule: MediaRuleDescriptor, value: Filter['value'] | undefined) => void;
   /** Changes one rule's filter once the owner pauses typing it. */
   onFilterType: (rule: MediaRuleDescriptor, change: FilterChange) => void;
   clearAll: () => void;
@@ -162,17 +156,17 @@ function hasMultipleInstances(
 
 // ─── Value access + range collapse ────────────────────────────────────────────
 
-/** The rule's filter value, if the view holds one. */
-function filterValueOf(
+/** The rule's filter, if the view holds one. */
+function filterOf(
   filters: Record<ContentType, Filter[]>,
   rule: MediaRuleDescriptor
-): FilterValue | undefined {
+): Filter | undefined {
   const contentType = rule.contentTypes[0] as ContentType;
-  return filters[contentType]?.find((f) => f.ruleKey === rule.key)?.value;
+  return filters[contentType]?.find((f) => f.ruleKey === rule.key);
 }
 
-function readRangeBound(value: FilterValue | undefined, bound: 'min' | 'max') {
-  return (value as RangeValue | undefined)?.[bound];
+function readRangeBound(filter: Filter | undefined, bound: 'min' | 'max') {
+  return filter?.dataType === DataTypes.range ? filter.value[bound] : undefined;
 }
 
 /** Collapses `{min: undefined, max: undefined}` back to `undefined` — the server rejects a range value with no bound set, so "clear both" must remove the key, not persist an empty object. */
@@ -192,10 +186,11 @@ function formatRangeLabel(rule: MediaRuleDescriptor, value: RangeValue, suffix =
   return `${rule.label} ${fmt(value.min)}–${fmt(value.max)}${suffix}`;
 }
 
-function conditionLabel(rule: MediaRuleDescriptor, value: FilterValue): string | null {
+function conditionLabel(rule: MediaRuleDescriptor, filter: Filter): string | null {
+  const { value } = filter;
   switch (rule.dataType) {
     case 'range':
-      return formatRangeLabel(rule, value as RangeValue);
+      return filter.dataType === DataTypes.range ? formatRangeLabel(rule, filter.value) : null;
     case 'boolean': {
       if (typeof value !== 'boolean') return null;
       return booleanOptions(rule).find((o) => o.value === String(value))?.label ?? null;
@@ -210,9 +205,10 @@ function conditionLabel(rule: MediaRuleDescriptor, value: FilterValue): string |
     }
     case 'instance-ids':
     case 'csv-strings': {
-      const count = isInstanceScopedValue(value)
-        ? value.ids.length
-        : parseStrings(String(value)).length;
+      const count =
+        filter.dataType === DataTypes['instance-ids']
+          ? filter.value.ids.length
+          : parseStrings(String(value)).length;
       return count > 0 ? `${rule.label} · ${count}` : null;
     }
     default:
@@ -220,10 +216,12 @@ function conditionLabel(rule: MediaRuleDescriptor, value: FilterValue): string |
   }
 }
 
-function isValueActive(value: FilterValue | undefined): boolean {
-  if (value === undefined) return false;
-  if (isInstanceScopedValue(value)) return value.ids.length > 0;
-  if (typeof value === 'object') return value.min !== undefined || value.max !== undefined;
+function isFilterActive(filter: Filter | undefined): boolean {
+  if (filter === undefined) return false;
+  if (filter.dataType === DataTypes['instance-ids']) return filter.value.ids.length > 0;
+  if (filter.dataType === DataTypes.range) {
+    return filter.value.min !== undefined || filter.value.max !== undefined;
+  }
   return true;
 }
 
@@ -285,8 +283,8 @@ function SearchBox({
 function RuleControl({
   rule,
   scope,
-  value,
-  typedValue,
+  filter,
+  typedFilter,
   onChange,
   onType,
   sources,
@@ -294,23 +292,25 @@ function RuleControl({
 }: {
   rule: MediaRuleDescriptor;
   scope: ContentScope;
-  value: FilterValue | undefined;
-  /** The value as the newest address asked for holds it, what a typed input shows. */
-  typedValue: FilterValue | undefined;
-  onChange: (value: FilterValue | undefined) => void;
+  filter: Filter | undefined;
+  /** The filter as the newest address asked for holds it, what a typed input shows. */
+  typedFilter: Filter | undefined;
+  onChange: (value: Filter['value'] | undefined) => void;
   /** Changes the value once the owner pauses typing it. */
   onType: (change: FilterChange) => void;
   sources: MediaFilterBarProps['sources'];
   variant?: 'segment' | 'chips';
 }) {
+  const value = filter?.value;
+  const typedValue = typedFilter?.value;
   switch (rule.dataType) {
     case 'range':
       if (variant === 'chips') {
         const inputs = (
           <MobileRangeInputs
             label={rule.label}
-            min={readRangeBound(typedValue, 'min')}
-            max={readRangeBound(typedValue, 'max')}
+            min={readRangeBound(typedFilter, 'min')}
+            max={readRangeBound(typedFilter, 'max')}
             heldRange={rule.heldRange}
             onMinChange={(v) =>
               onType((current) => rangePatch(current as RangeValue | undefined, 'min', v))
@@ -332,8 +332,8 @@ function RuleControl({
       return (
         <NumberRangeFilter
           label={rule.label}
-          min={readRangeBound(value, 'min')}
-          max={readRangeBound(value, 'max')}
+          min={readRangeBound(filter, 'min')}
+          max={readRangeBound(filter, 'max')}
           heldRange={rule.heldRange}
           onChange={({ min, max }) =>
             onChange(min === undefined && max === undefined ? undefined : { min, max })
@@ -400,7 +400,7 @@ function RuleControl({
     case 'instance-ids': {
       const options = idOptions(rule);
       const grouped = rule.instanceScoped === true && hasMultipleInstances(scope, sources);
-      const stored = value !== undefined && isInstanceScopedValue(value) ? value : undefined;
+      const stored = filter?.dataType === DataTypes['instance-ids'] ? filter.value : undefined;
       const selected = selectedKeys(options, stored?.ids ?? [], stored?.providerId);
       return (
         <MultiSelectFilter
@@ -469,7 +469,7 @@ export function MediaFilterBar({
   const [visibleKeys, setVisibleKeys] = useState<Set<string>>(() => new Set());
 
   /** An explicitly added rule whose value is cleared, by its control or its chip, returns to the pool. */
-  const returnToPoolIfCleared = (rule: MediaRuleDescriptor, value: FilterValue | undefined) => {
+  const returnToPoolIfCleared = (rule: MediaRuleDescriptor, value: Filter['value'] | undefined) => {
     if (value === undefined) {
       setVisibleKeys((prev) => {
         const id = `${scopeOf(rule)}:${rule.key}`;
@@ -480,7 +480,7 @@ export function MediaFilterBar({
       });
     }
   };
-  const handleRuleChange = (rule: MediaRuleDescriptor, value: FilterValue | undefined) => {
+  const handleRuleChange = (rule: MediaRuleDescriptor, value: Filter['value'] | undefined) => {
     onFilterChange(rule, value);
     returnToPoolIfCleared(rule, value);
   };
@@ -491,7 +491,7 @@ export function MediaFilterBar({
 
   const isRuleVisible = useCallback(
     (rule: MediaRuleDescriptor, scope: ContentScope): boolean =>
-      isValueActive(filterValueOf(filters, rule)) || visibleKeys.has(`${scope}:${rule.key}`),
+      isFilterActive(filterOf(filters, rule)) || visibleKeys.has(`${scope}:${rule.key}`),
     [filters, visibleKeys]
   );
 
@@ -590,8 +590,8 @@ export function MediaFilterBar({
       key={rule.key}
       rule={rule}
       scope={scopeOf(rule)}
-      value={filterValueOf(filters, rule)}
-      typedValue={filterValueOf(askedFilters, rule)}
+      filter={filterOf(filters, rule)}
+      typedFilter={filterOf(askedFilters, rule)}
       onChange={(value) => handleRuleChange(rule, value)}
       onType={(change) => handleRuleType(rule, change)}
       sources={sources}
@@ -606,8 +606,8 @@ export function MediaFilterBar({
           key={`${scope}:${rule.key}`}
           rule={rule}
           scope={scope}
-          value={filterValueOf(filters, rule)}
-          typedValue={filterValueOf(askedFilters, rule)}
+          filter={filterOf(filters, rule)}
+          typedFilter={filterOf(askedFilters, rule)}
           onChange={(value) => handleRuleChange(rule, value)}
           onType={(change) => handleRuleType(rule, change)}
           sources={sources}
@@ -631,9 +631,9 @@ export function MediaFilterBar({
     if (seenKeys.has(`${scopeOf(rule)}:${rule.key}`)) continue;
     seenKeys.add(`${scopeOf(rule)}:${rule.key}`);
     const scope = scopeOf(rule);
-    const value = filterValueOf(filters, rule);
-    if (!isValueActive(value)) continue;
-    const label = conditionLabel(rule, value as FilterValue);
+    const filter = filterOf(filters, rule);
+    if (filter === undefined || !isFilterActive(filter)) continue;
+    const label = conditionLabel(rule, filter);
     if (!label) continue;
     activeConditions.push({
       key: `${scope}:${rule.key}`,
@@ -773,8 +773,8 @@ export function MediaFilterBar({
                       key={`${scope}:${rule.key}`}
                       rule={rule}
                       scope={scope}
-                      value={filterValueOf(filters, rule)}
-                      typedValue={filterValueOf(askedFilters, rule)}
+                      filter={filterOf(filters, rule)}
+                      typedFilter={filterOf(askedFilters, rule)}
                       onChange={(value) => handleRuleChange(rule, value)}
                       onType={(change) => handleRuleType(rule, change)}
                       sources={sources}

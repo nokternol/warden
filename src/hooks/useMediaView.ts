@@ -6,7 +6,7 @@ import {
   withFilterParams,
 } from '@app/lib/mediaUrl';
 import type { MediaRuleDescriptor, Sort } from '@contract/media';
-import type { ContentType, FilterValue } from '@contract/schemas';
+import type { ContentType, Filter } from '@contract/schemas';
 import { useMemo, useRef } from 'react';
 import { type AddressParams, useAddressBar } from './useAddressBar';
 import { useMediaRules } from './useMediaRules';
@@ -15,9 +15,9 @@ const NO_RULES: MediaRuleDescriptor[] = [];
 
 /** A filter's new value, or how to get it from the value the address holds when it is written. */
 export type FilterChange =
-  | FilterValue
+  | Filter['value']
   | undefined
-  | ((current: FilterValue | undefined) => FilterValue | undefined);
+  | ((current: Filter['value'] | undefined) => Filter['value'] | undefined);
 
 /**
  * The Media view: the page's tab, and filters and sort per content type, as the Media URL holds them.
@@ -62,7 +62,7 @@ export function useMediaView() {
     };
 
   /** Changes a filter on every content type its rule covers. */
-  const changeFilter = (rule: MediaRuleDescriptor, value: FilterValue | undefined) =>
+  const changeFilter = (rule: MediaRuleDescriptor, value: Filter['value'] | undefined) =>
     address.change(settingFilter(rule, value), [typingKey(rule)]);
 
   /** Changes a filter once the owner pauses typing it. */
