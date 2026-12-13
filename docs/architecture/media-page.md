@@ -60,6 +60,21 @@ is supplied for (`suppliedFor`). The filter bar
 ([`MediaFilterBar`](ref:path:src/components/MediaFilterBar/index.tsx)) shows a control only for a
 rule supplied for the tab on screen. Which services supply a rule stays on the server.
 
+Each rule carries what its control needs, so the bar renders any rule from its descriptor alone and
+names no rule by key. A pickable rule carries its `options`, read from the library copy when the rules
+are asked for ([`describeRule`](ref:label:describeRule)); each id option names the instance that minted
+it. A rule whose library holds no values is still offered, and its control says there are none as of
+the last refresh. A range rule that reads one number per title carries its `heldRange`, that number's
+span over the library, which every range control shows as its placeholders (Min and Max when there is
+none) and which never limits what can be entered. Rules with no section render first, with the same
+data-type control as every other rule; a free-text one looks like a search box. Each layout has one
+range control: [`NumberRangeFilter`](ref:path:src/components/filters/NumberRangeFilter/index.tsx) on
+desktop and [`MobileRangeInputs`](ref:path:src/components/filters/MobileRangeInputs/index.tsx) in the
+mobile sheet. Every chip comes from one path, and removing one, like clearing its control, returns a
+picked rule to the filter picker; typing never does. One departure stays: an id control groups its
+options by the instances active now (the `sources` answer), not by the instance each option names
+(#286).
+
 ## The contract owns the sort vocabulary
 
 What titles can be ordered by, with each label the owner reads, the directions, `Sort` and the default

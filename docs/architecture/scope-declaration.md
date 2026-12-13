@@ -13,8 +13,8 @@ kinds of deferred things:
 - **`providerTypes`** — provider types that cannot be configured: `TMDB`, `OMDB`, `TVMAZE`.
   The request manager is offered as `SEERR`, the one request-manager type, which serves an Overseerr
   server as well as a Seerr server.
-- **`rules`** — rule keys that are never served: `certification` (a multi-value rule with no lookup,
-  so it has no control) and `productionStatus` (reported only by TMDB, whose type is deferred).
+- **`rules`** — rule keys that are never served: `certification` (a multi-value rule with no option
+  reader, so it has no control) and `productionStatus` (reported only by TMDB, whose type is deferred).
 - **`tasks`** — provider tasks not offered for enablement or automation, each named by provider type
   and task id, because task ids are unique only within a type. None are deferred today.
 - **`procedures`** — contract route paths that answer 404: `/api/search/metadata` and

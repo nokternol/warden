@@ -87,7 +87,8 @@ The contract uses [oRPC](https://orpc.dev) in contract-first mode, with Zod 4 sc
 
 ## Provider records pass through
 
-Media browse rows and provider lookup entries are Radarr and Sonarr records. Their contract schemas
+Media browse rows are Radarr and Sonarr records. A rule's options are not: each is a per-data-type
+option (`RuleOptionSchemas`), read from the library copy and carried on the rule's descriptor. Their contract schemas
 ([`contract/media.ts`](ref:path:contract/media.ts)) declare the fields the client reads and let the rest
 of the provider's record through unchanged (`z.looseObject`), so responses keep every field the
 provider sent. A loose schema only accepts implicitly indexable types, so the provider record shapes in
