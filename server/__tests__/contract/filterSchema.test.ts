@@ -25,4 +25,13 @@ describe('a filter', () => {
     expect(result.success).toBe(true);
     expect(result.data?.dataType).toBe(DataTypes.range);
   });
+
+  it("a data type that is not its rule's is refused", () => {
+    const result = FilterSchema.safeParse({
+      ruleKey: RuleKeys.year,
+      dataType: DataTypes.number,
+      value: { min: 1990 },
+    });
+    expect(result.success).toBe(false);
+  });
 });
