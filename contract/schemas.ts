@@ -205,7 +205,6 @@ const FILTER_SHAPES = [
 export const FilterSchema = z.discriminatedUnion('ruleKey', FILTER_SHAPES, {
   // A key the contract does not know is refused with a message naming it, not a bare "Invalid input".
   error: (issue) => {
-    if (issue.code !== 'invalid_union') return null;
     const { input } = issue;
     if (typeof input === 'object' && input !== null && 'ruleKey' in input) {
       return `Unknown filter rule key: ${String(input.ruleKey)}`;

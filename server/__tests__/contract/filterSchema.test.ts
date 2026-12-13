@@ -62,4 +62,12 @@ describe('a filter', () => {
     expect(valid.value).toBe(2);
     expect([textForNumber, unknownKey]).toHaveLength(2);
   });
+
+  it('with the wrong value for its rule is refused with an error about the value, not the key', () => {
+    const result = FilterSchema.safeParse({ ruleKey: RuleKeys.requestStatus, value: 'x' });
+    expect(result.success).toBe(false);
+    const message = result.error?.issues.map((issue) => issue.message).join(' ');
+    expect(message).not.toContain('Unknown filter rule key');
+    expect(message).toContain(DataTypes.number);
+  });
 });
