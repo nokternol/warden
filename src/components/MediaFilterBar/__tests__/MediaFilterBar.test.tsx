@@ -859,6 +859,27 @@ describe('MediaFilterBar — multi-value controls', () => {
     expect(screen.queryByRole('menu', { name: /movie tags/i })).not.toBeInTheDocument();
   });
 
+  it('a picked rule with no options shows its control, saying there are none', async () => {
+    const user = setupUser();
+    render(<MediaFilterBar {...makeProps({ lists: EMPTY_LISTS })} />);
+    await addFilter(user, /movie tags/i);
+    await user.click(screen.getByRole('button', { name: /movie tags/i }));
+    expect(screen.getByRole('menu', { name: /movie tags/i })).toHaveTextContent(
+      /none in the library as of the last refresh/i
+    );
+  });
+
+  it('a picked rule with no options shows its control on mobile, saying there are none', async () => {
+    const user = setupUser();
+    render(<MediaFilterBar {...makeProps({ mobileOpen: true, lists: EMPTY_LISTS })} />);
+    const dialog = within(screen.getByRole('dialog'));
+    await addFilter(user, /movie tags/i, dialog);
+    await user.click(dialog.getByRole('button', { name: /movie tags/i }));
+    expect(dialog.getByRole('menu', { name: /movie tags/i })).toHaveTextContent(
+      /none in the library as of the last refresh/i
+    );
+  });
+
   it('lists a rule with no options in the filter picker', async () => {
     const user = setupUser();
     render(<MediaFilterBar {...makeProps({ lists: EMPTY_LISTS })} />);

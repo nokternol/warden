@@ -56,6 +56,9 @@ function groupsOf<T extends string | number>(
   return Array.from(groups.entries());
 }
 
+/** What an empty menu says: the library held no values when it was last refreshed. */
+const NO_OPTIONS_NOTE = 'None in the library as of the last refresh.';
+
 export function MultiSelectFilter<T extends string | number>({
   label,
   options,
@@ -84,8 +87,6 @@ export function MultiSelectFilter<T extends string | number>({
   useEffect(() => {
     if (isOpen) itemRefs.current[0]?.focus();
   }, [isOpen]);
-
-  if (options.length === 0) return null;
 
   const toggle = (value: T) =>
     onChange(selected.includes(value) ? selected.filter((v) => v !== value) : [...selected, value]);
@@ -208,6 +209,9 @@ export function MultiSelectFilter<T extends string | number>({
           className="absolute top-full left-0 mt-1 min-w-40 max-h-60 flex flex-col overflow-hidden bg-surface-panel border border-border rounded-lg shadow-lg py-1 z-20"
         >
           <div className="min-h-0 flex-1 overflow-y-auto">
+            {options.length === 0 && (
+              <p className="px-3 py-2 text-xs text-text-muted">{NO_OPTIONS_NOTE}</p>
+            )}
             {groups.map(([group, members]) => (
               <div
                 key={group ?? ''}
