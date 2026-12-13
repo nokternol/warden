@@ -841,16 +841,6 @@ describe('MediaFilterBar — multi-value controls', () => {
     expect(screen.getByRole('button', { name: /language profile/i })).toBeInTheDocument();
   });
 
-  it('does not render language profile dropdown when no sonarr language profiles', () => {
-    render(<MediaFilterBar {...makeProps({ lists: EMPTY_LISTS })} />);
-    expect(screen.queryByRole('button', { name: /language profile/i })).not.toBeInTheDocument();
-  });
-
-  it('does not render movie tags dropdown when no radarr tags', () => {
-    render(<MediaFilterBar {...makeProps({ lists: EMPTY_LISTS })} />);
-    expect(screen.queryByRole('button', { name: /movie tags/i })).not.toBeInTheDocument();
-  });
-
   it('opens the dropdown menu on click', async () => {
     const user = setupUser();
     render(<MediaFilterBar {...makeProps({ lists: RICH_LISTS })} />);
@@ -869,11 +859,11 @@ describe('MediaFilterBar — multi-value controls', () => {
     expect(screen.queryByRole('menu', { name: /movie tags/i })).not.toBeInTheDocument();
   });
 
-  it('does not offer a multi-value rule whose lookup has nothing to choose', async () => {
+  it('lists a rule with no options in the filter picker', async () => {
     const user = setupUser();
     render(<MediaFilterBar {...makeProps({ lists: EMPTY_LISTS })} />);
     await user.click(screen.getByRole('button', { name: /add filter/i }));
-    expect(screen.queryByRole('option', { name: /movie tags/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /movie tags/i })).toBeInTheDocument();
   });
 
   it('keeps a range filter that was opened and closed with nothing entered', async () => {
@@ -1395,21 +1385,11 @@ describe('MediaFilterBar — Radarr new-field controls', () => {
     expect(screen.getByRole('button', { name: /release group/i })).toBeInTheDocument();
   });
 
-  it('does not render release group dropdown when no release group options', () => {
-    render(<MediaFilterBar {...makeProps({ ...propsFor(['RADARR']), lists: EMPTY_LISTS })} />);
-    expect(screen.queryByRole('button', { name: /release group/i })).not.toBeInTheDocument();
-  });
-
   it('renders collection dropdown when collection name options are present', async () => {
     const user = setupUser();
     render(<MediaFilterBar {...makeProps({ ...propsFor(['RADARR']), lists: RICH_LISTS })} />);
     await addFilter(user, 'Collection');
     expect(screen.getByRole('button', { name: 'Collection' })).toBeInTheDocument();
-  });
-
-  it('does not render collection dropdown when no collection name options', () => {
-    render(<MediaFilterBar {...makeProps({ ...propsFor(['RADARR']), lists: EMPTY_LISTS })} />);
-    expect(screen.queryByRole('button', { name: 'Collection' })).not.toBeInTheDocument();
   });
 
   it('renders isAvailable boolean filter with Available/Unavailable labels', async () => {

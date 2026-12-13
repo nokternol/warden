@@ -165,13 +165,6 @@ function hasMultipleInstances(
   return (sources?.[scope]?.instances.length ?? 0) > 1;
 }
 
-/** A multi-value rule with no options has no value to choose, so it isn't offered. */
-function hasChoices(rule: MediaRuleDescriptor): boolean {
-  if (rule.dataType === 'instance-ids' || rule.dataType === 'csv-strings')
-    return (rule.options?.length ?? 0) > 0;
-  return true;
-}
-
 // ─── Value access + range collapse ────────────────────────────────────────────
 
 /** The rule's filter value, if the view holds one. */
@@ -457,7 +450,7 @@ export function MediaFilterBar({
         .map(([heading, entries]): [string, PickerEntry[]] => [
           heading,
           entries
-            .filter(({ rule, scope }) => !isRuleVisible(rule, scope) && hasChoices(rule))
+            .filter(({ rule, scope }) => !isRuleVisible(rule, scope))
             .map(({ rule, scope }) => ({ rule, scope, group: heading })),
         ])
         .filter(([, entries]) => entries.length > 0),
