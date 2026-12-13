@@ -39,7 +39,12 @@ async function setUp() {
   return { cradle: container.cradle, db, app };
 }
 
-type ServedRule = { key: string; contentTypes: string[]; options?: unknown[] };
+type ServedRule = {
+  key: string;
+  contentTypes: string[];
+  options?: unknown[];
+  heldRange?: unknown;
+};
 
 describe('GET /api/rules — options', () => {
   let ctx: Awaited<ReturnType<typeof setUp>>;
@@ -251,5 +256,24 @@ describe('GET /api/rules — options', () => {
     const options = (await servedRule('requestStatus', 'movie'))?.options as { value: unknown }[];
 
     expect(options.map((o) => typeof o.value)).toEqual(['number', 'number', 'number', 'number']);
+  });
+
+  it('the year rule carries the span of years the library holds across movies and series', async () => {
+    await addRadarr('Radarr A', RADARR_A);
+    await addSonarr('Sonarr', SONARR);
+    server.use(
+      http.get(`${RADARR_A}/api/v3/movie`, () =>
+        HttpResponse.json([
+          createRadarrMovie({ id: 1, tmdbId: 1, year: 1999 }),
+          createRadarrMovie({ id: 2, tmdbId: 2, year: 2004 }),
+        ])
+      ),
+      http.get(`${SONARR}/api/v3/series`, () =>
+        HttpResponse.json([createSonarrSeries({ id: 1, year: 2021 })])
+      )
+    );
+    await refreshCatalog(ctx.cradle);
+
+    expect((await servedRule('year', 'movie'))?.heldRange).toEqual({ min: 1999, max: 2021 });
   });
 });

@@ -239,7 +239,13 @@ export const MediaRuleDescriptorSchema = z.discriminatedUnion('dataType', [
     dataType: z.literal('boolean'),
     valueLabels: z.object({ true: z.string(), false: z.string() }).optional(),
   }),
-  z.object({ ...ruleDescriptorBase, dataType: z.literal('range') }),
+  z.object({
+    ...ruleDescriptorBase,
+    dataType: z.literal('range'),
+    /** The span of the rule's number over the library's titles, or null when none holds one;
+     *  absent for a range rule that reads no single number per title. */
+    heldRange: z.object({ min: z.number(), max: z.number() }).nullable().optional(),
+  }),
   z.object({
     ...ruleDescriptorBase,
     dataType: z.literal('string'),

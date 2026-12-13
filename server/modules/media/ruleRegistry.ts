@@ -66,6 +66,9 @@ export interface MediaRule<
   lookup?: MediaLookup;
   /** How the rule reads its options from the library copy, when they are not a fixed list. */
   readOptions?: OptionReader;
+  /** For a range rule that reads one number per title: that number, or undefined when the title
+   *  holds none. Its span over the library is the rule's held range. */
+  numberOf?: (item: MediaItem) => number | undefined;
   /** The section heading the rule is shown under. Absent for the universal controls
    *  (title, year) that sit outside every section. */
   group?: RuleGroup;
@@ -101,10 +104,13 @@ function instanceListOptions(part: 'tags' | 'qualityProfiles' | 'languageProfile
  */
 export function toDescriptor(
   rule: MediaRule,
-  suppliedFor: readonly ContentType[],
-  options: readonly unknown[] | undefined = rule.options
+  resolved: {
+    suppliedFor: readonly ContentType[];
+    options?: readonly unknown[];
+    heldRange?: { min: number; max: number } | null;
+  }
 ): MediaRuleDescriptor | undefined {
-  const described = MediaRuleDescriptorSchema.safeParse({ ...rule, suppliedFor, options });
+  const described = MediaRuleDescriptorSchema.safeParse({ ...rule, ...resolved });
   return described.success ? described.data : undefined;
 }
 
@@ -122,7 +128,23 @@ export function describeRule(
   const suppliedFor = rule.contentTypes.filter((c) =>
     offeredSuppliersOf(rule, c, scope).some((type) => activeTypes.has(type))
   );
-  return toDescriptor(rule, suppliedFor, optionsOf(rule, library));
+  return toDescriptor(rule, {
+    suppliedFor,
+    options: optionsOf(rule, library),
+    heldRange: rule.numberOf && heldRangeOf(rule.numberOf, rule.contentTypes, library),
+  });
+}
+
+/** The span of `numberOf` over the copies of `contentTypes`, or null when no copy holds one. */
+function heldRangeOf(
+  numberOf: (item: MediaItem) => number | undefined,
+  contentTypes: readonly ContentType[],
+  library: Library
+): { min: number; max: number } | null {
+  const held = contentTypes.flatMap((c) =>
+    library.copies[c].flatMap((copy) => numberOf(copy.item) ?? [])
+  );
+  return held.length > 0 ? { min: Math.min(...held), max: Math.max(...held) } : null;
 }
 
 /** The options a rule reads from the copy, each kept only if it has its data type's option shape,
@@ -205,6 +227,7 @@ export const MEDIA_RULES = [
     contentTypes: ['movie', 'series'],
     dataType: 'range',
     reads: 'catalog',
+    numberOf: (item) => item.year,
     predicate: (item, value) => item.year !== undefined && inRange(item.year, value),
   },
   {

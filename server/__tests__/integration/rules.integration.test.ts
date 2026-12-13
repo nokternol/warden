@@ -249,6 +249,7 @@ describe('GET /api/rules', () => {
         'instanceScoped',
         'valueLabels',
         'options',
+        'heldRange',
         'shortLabel',
         'lookup',
         'group',
