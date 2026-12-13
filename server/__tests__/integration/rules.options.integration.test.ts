@@ -199,4 +199,28 @@ describe('GET /api/rules — options', () => {
       { value: 'HBO', label: 'HBO' },
     ]);
   });
+
+  it("a profile or series tag rule lists each instance's stored entries by name", async () => {
+    const sonarr = await addSonarr('Sonarr', SONARR);
+    server.use(
+      http.get(`${SONARR}/api/v3/series`, () => HttpResponse.json([])),
+      http.get(`${SONARR}/api/v3/tag`, () => HttpResponse.json([{ id: 5, label: 'kids' }])),
+      http.get(`${SONARR}/api/v3/qualityprofile`, () => HttpResponse.json([{ id: 4, name: 'HD' }])),
+      http.get(`${SONARR}/api/v3/languageprofile`, () =>
+        HttpResponse.json([{ id: 1, name: 'English' }])
+      )
+    );
+    await refreshCatalog(ctx.cradle);
+    const fromSonarr = { providerId: sonarr.id, providerName: 'Sonarr' };
+
+    expect((await servedRule('tagIds', 'series'))?.options).toEqual([
+      { value: 5, label: 'kids', ...fromSonarr },
+    ]);
+    expect((await servedRule('qualityProfileIds', 'series'))?.options).toEqual([
+      { value: 4, label: 'HD', ...fromSonarr },
+    ]);
+    expect((await servedRule('languageProfileIds', 'series'))?.options).toEqual([
+      { value: 1, label: 'English', ...fromSonarr },
+    ]);
+  });
 });

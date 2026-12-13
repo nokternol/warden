@@ -79,14 +79,14 @@ export type OptionReader = (library: Library, contentTypes: readonly ContentType
 
 /** Reads one stored list of each active instance owning the rule's content types: every entry,
  *  used or not, its id the value, named by its instance. */
-function instanceListOptions(part: 'tags'): OptionReader {
+function instanceListOptions(part: 'tags' | 'qualityProfiles' | 'languageProfiles'): OptionReader {
   return (library, contentTypes) =>
     library.providers
       .filter((p) => contentTypes.some((c) => SOURCE_OWNER[c] === p.type))
       .flatMap((p) =>
         (library.lists.get(p.id)?.[part] ?? []).map((entry) => ({
           value: entry.id,
-          label: entry.label,
+          label: 'label' in entry ? entry.label : entry.name,
           providerId: p.id,
           providerName: p.name,
         }))
@@ -413,6 +413,7 @@ export const MEDIA_RULES = [
     dataType: 'instance-ids',
     reads: 'catalog',
     lookup: 'qualityProfiles',
+    readOptions: instanceListOptions('qualityProfiles'),
     instanceScoped: true,
     predicate: (item, value) => {
       const ids = instanceIds(value);
@@ -615,6 +616,7 @@ export const MEDIA_RULES = [
     dataType: 'instance-ids',
     reads: 'catalog',
     lookup: 'tags',
+    readOptions: instanceListOptions('tags'),
     instanceScoped: true,
     predicate: (item, value) => {
       const ids = instanceIds(value);
@@ -629,6 +631,7 @@ export const MEDIA_RULES = [
     dataType: 'instance-ids',
     reads: 'catalog',
     lookup: 'qualityProfiles',
+    readOptions: instanceListOptions('qualityProfiles'),
     instanceScoped: true,
     predicate: (item, value) => {
       const ids = instanceIds(value);
@@ -797,6 +800,7 @@ export const MEDIA_RULES = [
     dataType: 'instance-ids',
     reads: 'catalog',
     lookup: 'languageProfiles',
+    readOptions: instanceListOptions('languageProfiles'),
     instanceScoped: true,
     predicate: (item, value) => {
       const series = item as NormalizedSeries;
