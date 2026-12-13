@@ -1,4 +1,4 @@
-import { FilterSchema, RuleKeys } from '@contract/schemas';
+import { DataTypes, FilterSchema, RuleKeys } from '@contract/schemas';
 import { describe, expect, it } from 'vitest';
 
 describe('a filter', () => {
@@ -18,5 +18,11 @@ describe('a filter', () => {
     expect(result.success).toBe(false);
     const message = result.error?.issues.map((issue) => issue.message).join(' ');
     expect(message).toContain('notARule');
+  });
+
+  it("sent without a data type is given its rule's data type", () => {
+    const result = FilterSchema.safeParse({ ruleKey: RuleKeys.year, value: { min: 1990 } });
+    expect(result.success).toBe(true);
+    expect(result.data?.dataType).toBe(DataTypes.range);
   });
 });

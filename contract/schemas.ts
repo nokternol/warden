@@ -132,12 +132,25 @@ const RANGE = { dataType: DataTypes.range, value: RangeValueSchema };
 const CSV_STRINGS = { dataType: DataTypes['csv-strings'], value: z.string() };
 const INSTANCE_IDS = { dataType: DataTypes['instance-ids'], value: InstanceScopedValueSchema };
 
-/** One rule's shape: its key as a literal, and its value under the rule's data type. */
-function filterShape<Key extends string, Value extends z.ZodType>(
+/** A data type's name, as `DataTypes` declares it. */
+type DataTypeName = (typeof DataTypes)[keyof typeof DataTypes];
+
+/**
+ * One filter's shape: its key as a literal, its data type as its own literal — defaulted from the
+ * same entry when not sent, and one that is not its rule's refused — and its value under that
+ * data type's schema.
+ */
+function filterShape<Key extends string, DataType extends DataTypeName, Value extends z.ZodType>(
   ruleKey: Key,
-  shape: { value: Value }
+  shape: { dataType: DataType; value: Value }
 ) {
-  return z.object({ ruleKey: z.literal(ruleKey), value: shape.value }).strict();
+  return z
+    .object({
+      ruleKey: z.literal(ruleKey),
+      dataType: z.literal(shape.dataType).default(shape.dataType),
+      value: shape.value,
+    })
+    .strict();
 }
 
 const FILTER_SHAPES = [
