@@ -72,8 +72,11 @@ build
 # .claude is local/session state and most skills are installed, not authored here -
 # ignored by default. The skills authored for this repo are carved out: plan-with-graph
 # and fracture-audit hold scripts the git hooks run, and docs-lifecycle is the docs recipe.
+# The project settings and hooks are shared: they stop agents re-running the git hooks' checks.
 .claude/*
 !.claude/skills/
+!.claude/settings.json
+!.claude/hooks/
 .claude/skills/*
 !.claude/skills/plan-with-graph/
 !.claude/skills/docs-lifecycle/
