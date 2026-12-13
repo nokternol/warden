@@ -78,6 +78,17 @@ describe('MediaQueryService', () => {
     expect(title?.value).toBe('Inception');
   });
 
+  it('a saved number-rule value reads back as a number', async () => {
+    await service.create({
+      name: 'Approved',
+      contentType: 'movie',
+      filters: [{ ruleKey: 'requestStatus', value: 2 }],
+    });
+
+    const [dto] = await service.list();
+    expect(dto.filters).toEqual([{ ruleKey: 'requestStatus', value: 2 }]);
+  });
+
   it('returns contentType on each dto', async () => {
     await service.create({ name: 'Movies', contentType: 'movie', filters: [] });
     await service.create({ name: 'Shows', contentType: 'series', filters: [] });
