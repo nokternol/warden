@@ -1,10 +1,16 @@
-import { MetadataProviderType, metadataProviders } from '@server/database/schema';
+import { RuleKeys } from '@contract/schemas';
+import {
+  MetadataProviderType,
+  mediaQueryFilterValues,
+  metadataProviders,
+} from '@server/database/schema';
 import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { AutomationService } from '@server/modules/automations/automationService';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
 import { automationServiceCollaborators } from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
+import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const ISO_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
@@ -55,6 +61,20 @@ describe('MediaQueryService', () => {
     await service.create({ name: 'Q', contentType: 'movie', filters: [] });
     const [dto] = await service.list();
     expect(dto.createdAt).toMatch(ISO_REGEX);
+  });
+
+  it('a stored yes/no value other than true or false is an error when read back', async () => {
+    const saved = await service.create({
+      name: 'Movie Q',
+      contentType: 'movie',
+      filters: [{ ruleKey: RuleKeys.hasFile, value: true }],
+    });
+    await getDb()
+      .update(mediaQueryFilterValues)
+      .set({ value: '1' })
+      .where(eq(mediaQueryFilterValues.mediaQueryId, saved.id));
+
+    await expect(service.list()).rejects.toThrow();
   });
 
   it('returns filters array with registry-coerced types', async () => {
