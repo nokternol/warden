@@ -7,7 +7,7 @@ import { MetadataProviderType } from '@server/database/schema';
 import { loadConfig } from '@server/kernel/config';
 import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { createApiRouter } from '@server/modules';
-import { createMockConfig } from '@tests/factories';
+import { createMockConfig, createRadarrMovie } from '@tests/factories';
 import { refreshCatalog } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
@@ -81,5 +81,28 @@ describe('GET /api/rules — options', () => {
       { value: 3, label: 'keep', providerId: a.id, providerName: 'Radarr A' },
       { value: 3, label: 'anime', providerId: b.id, providerName: 'Radarr B' },
     ]);
+  });
+
+  it("a tag rule lists an instance's unused tags too", async () => {
+    const a = await addRadarr('Radarr A', RADARR_A);
+    server.use(
+      http.get(`${RADARR_A}/api/v3/movie`, () =>
+        HttpResponse.json([createRadarrMovie({ id: 1, tags: [1] })])
+      ),
+      http.get(`${RADARR_A}/api/v3/tag`, () =>
+        HttpResponse.json([
+          { id: 1, label: 'keep' },
+          { id: 2, label: 'unused' },
+        ])
+      )
+    );
+    await refreshCatalog(ctx.cradle);
+
+    expect((await servedRule('tagIds', 'movie'))?.options).toContainEqual({
+      value: 2,
+      label: 'unused',
+      providerId: a.id,
+      providerName: 'Radarr A',
+    });
   });
 });
