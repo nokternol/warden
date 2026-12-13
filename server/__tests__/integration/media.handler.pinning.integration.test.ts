@@ -6,7 +6,7 @@ import { MetadataProviderType } from '@server/database/schema';
  * Captures CURRENT listMovies/listSeries behaviour for the parity predicates and
  * structural guarantees most likely to silently regress when the browse path is
  * swapped onto the canonical ruleRegistry: genres, seriesType, network, sort
- * ordering, pagination, yearRange independence, and the raw-item response shape.
+ * ordering, pagination, and the raw-item response shape.
  *
  * These are regression guards — they must be green BEFORE and AFTER the swap.
  *
@@ -305,17 +305,6 @@ describe('Media browse — Phase 2 pinning net', () => {
       const res = await client.get(browsePath('movie', [], { page: 2, pageSize: 2 }));
       const data = expectSuccessResponse(res);
       expect(data.items.map((m: { title: string }) => m.title)).toEqual(['Charlie']);
-    });
-  });
-
-  // ─── yearRange independence ───────────────────────────────────────────────────
-
-  describe('yearRange', () => {
-    it('reflects the full unfiltered library even when a filter narrows results', async () => {
-      const res = await client.get(browsePath('movie', [{ ruleKey: 'title', value: 'alpha' }]));
-      const data = expectSuccessResponse(res);
-      expect(data.items).toHaveLength(1);
-      expect(data.yearRange).toMatchObject({ min: 1995, max: 2010 });
     });
   });
 

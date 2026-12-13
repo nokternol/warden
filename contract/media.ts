@@ -139,7 +139,6 @@ const browsePage = <T extends z.ZodType>(item: T) =>
     totalCount: z.number(),
     page: z.number(),
     pageSize: z.number(),
-    yearRange: z.object({ min: z.number().nullable(), max: z.number().nullable() }),
     /** The refresh records of the copy the page answers from: how current it is, and what failed. */
     records: z.array(RefreshRecordSchema),
     /** The library version: names the load of the copy the page answers from; a higher one is newer. */

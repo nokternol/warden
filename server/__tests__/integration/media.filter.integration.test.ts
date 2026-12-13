@@ -518,38 +518,6 @@ describe('Media Filter API', () => {
     });
   });
 
-  // ─── A07 — yearRange in response ──────────────────────────────────────────
-
-  describe('yearRange in paginated response (A07)', () => {
-    it('includes yearRange computed from the full unfiltered library', async () => {
-      const res = await client.get(browsePath('movie', [], { page: 1, pageSize: 2 }));
-      const data = expectSuccessResponse(res);
-
-      // Movies: 1992, 1999, 2005, 2008 → min=1992, max=2008
-      expect(data).toHaveProperty('yearRange');
-      expect(data.yearRange).toMatchObject({ min: 1992, max: 2008 });
-    });
-
-    it('yearRange does not change when a filter narrows the result set', async () => {
-      // Only Batman Begins (2005) matches, but yearRange must still reflect full library
-      const res = await client.get(
-        browsePath('movie', [{ ruleKey: 'title', value: 'batman begins' }])
-      );
-      const data = expectSuccessResponse(res);
-
-      expect(data.yearRange).toMatchObject({ min: 1992, max: 2008 });
-    });
-
-    it('includes yearRange in series response', async () => {
-      const res = await client.get(browsePath('series', [], { page: 1, pageSize: 2 }));
-      const data = expectSuccessResponse(res);
-
-      // Series: 2008, 2015, 2018, 2019 → min=2008, max=2019
-      expect(data).toHaveProperty('yearRange');
-      expect(data.yearRange).toMatchObject({ min: 2008, max: 2019 });
-    });
-  });
-
   // ─── A08 — Tags endpoint ──────────────────────────────────────────────────
 
   describe('GET /api/media/tags (A08)', () => {

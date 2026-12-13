@@ -51,7 +51,6 @@ function slice(overrides: Partial<MediaSlice<Title>> = {}): MediaSlice<Title> {
   return {
     total: 0,
     at: () => ({ loading: true }),
-    yearRange: { min: 1990, max: 2024 },
     isLoading: false,
     requestKey: 'movie|[]|',
     report: () => {},

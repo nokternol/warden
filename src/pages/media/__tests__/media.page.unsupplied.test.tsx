@@ -44,7 +44,6 @@ describe('MediaPage — a filter no active service supplies', () => {
           libraryVersion: 1,
           page: 1,
           pageSize: 48,
-          yearRange: { min: null, max: null },
           records: [],
           findings: applied ? [NO_PROVIDER] : [],
           mediaPage: applied ? ('warns' as const) : ('clear' as const),

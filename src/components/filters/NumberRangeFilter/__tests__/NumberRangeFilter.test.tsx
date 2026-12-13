@@ -52,7 +52,7 @@ describe('NumberRangeFilter — editing', () => {
 
   it('uses the data range as placeholders, or Min and Max without one', async () => {
     const user = setupUser();
-    const { unmount } = setup({ dataMin: 1, dataMax: 100 });
+    const { unmount } = setup({ heldRange: { min: 1, max: 100 } });
     await open(user);
     expect(screen.getByLabelText('From')).toHaveAttribute('placeholder', '1');
     expect(screen.getByLabelText('To')).toHaveAttribute('placeholder', '100');

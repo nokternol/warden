@@ -174,6 +174,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['movie', 'series'],
     suppliedFor: ['movie', 'series'],
     dataType: 'range',
+    heldRange: YEAR_RANGE,
     providers: ['RADARR', 'SONARR'],
   },
   {
@@ -669,8 +670,6 @@ function FilterBarWrapper({
         onFilterType={onFilterChange}
         clearAll={clear}
         isActive={isActive}
-        movieYearRange={YEAR_RANGE}
-        seriesYearRange={YEAR_RANGE}
         mobileOpen={mobileOpen}
         onMobileClose={() => setMobileOpen(false)}
       />
@@ -770,8 +769,6 @@ export const WithActiveFilters: Story = () => {
         onFilterType={onFilterChange}
         clearAll={clear}
         isActive={true}
-        movieYearRange={YEAR_RANGE}
-        seriesYearRange={YEAR_RANGE}
         sources={SINGLE_INSTANCE_SOURCES}
         mobileOpen={false}
         onMobileClose={() => {}}
@@ -859,8 +856,6 @@ export const DescriptorOnlyRules: Story = () => {
         onFilterType={onFilterChange}
         clearAll={clear}
         isActive={true}
-        movieYearRange={YEAR_RANGE}
-        seriesYearRange={YEAR_RANGE}
         sources={SINGLE_INSTANCE_SOURCES}
         mobileOpen={false}
         onMobileClose={() => {}}

@@ -12,15 +12,14 @@ export function NumberRangeFilter({
   label,
   min,
   max,
-  dataMin = null,
-  dataMax = null,
+  heldRange,
   onChange,
 }: {
   label: string;
   min: number | undefined;
   max: number | undefined;
-  dataMin?: number | null;
-  dataMax?: number | null;
+  /** The span of the rule's number over the library, shown as placeholders; never a limit. */
+  heldRange?: { min: number; max: number } | null;
   /** The whole range at once, so neither bound is computed from a value the other just replaced. */
   onChange: (range: { min?: number; max?: number }) => void;
 }) {
@@ -102,8 +101,8 @@ export function NumberRangeFilter({
   };
 
   const buttonLabel = isActive ? `${min ?? '…'}–${max ?? '…'}` : label;
-  const fromPlaceholder = dataMin != null ? String(dataMin) : 'Min';
-  const toPlaceholder = dataMax != null ? String(dataMax) : 'Max';
+  const fromPlaceholder = heldRange ? String(heldRange.min) : 'Min';
+  const toPlaceholder = heldRange ? String(heldRange.max) : 'Max';
 
   return (
     <div ref={containerRef} className="relative flex-shrink-0">

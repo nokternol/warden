@@ -37,11 +37,7 @@ const MOCK_SERIES: ManagedSeries[] = Array.from({ length: 10 }, (_, i) => ({
 }));
 
 /** One browse page of `items`, as the browse procedures answer it. */
-export function browsePage<T>(
-  items: T[],
-  request: Request,
-  yearRange: { min: number; max: number }
-) {
+export function browsePage<T>(items: T[], request: Request) {
   const url = new URL(request.url);
   const page = Number(url.searchParams.get('page') ?? '1');
   const pageSize = Number(url.searchParams.get('pageSize') ?? '48');
@@ -52,7 +48,6 @@ export function browsePage<T>(
     libraryVersion: 1,
     page,
     pageSize,
-    yearRange,
     records: [],
     findings: [],
     mediaPage: 'clear' as const,
@@ -76,6 +71,7 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     contentTypes: ['movie', 'series'],
     suppliedFor: ['movie', 'series'],
     dataType: 'range',
+    heldRange: { min: 2000, max: 2029 },
   },
   {
     key: 'watched',
@@ -327,13 +323,9 @@ function asOption(value: string) {
 }
 
 export const mediaHandlers = [
-  mockProcedure(contract.media.browse.movie, ({ request }) =>
-    browsePage(MOCK_MOVIES, request, { min: 2000, max: 2029 })
-  ),
+  mockProcedure(contract.media.browse.movie, ({ request }) => browsePage(MOCK_MOVIES, request)),
 
-  mockProcedure(contract.media.browse.series, ({ request }) =>
-    browsePage(MOCK_SERIES, request, { min: 2008, max: 2017 })
-  ),
+  mockProcedure(contract.media.browse.series, ({ request }) => browsePage(MOCK_SERIES, request)),
 
   mockProcedure(contract.media.tags, () => ({
     radarr: [

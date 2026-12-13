@@ -23,11 +23,6 @@ import { type InstanceOption, optionKey, selectedKeys, storedSelection } from '.
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-interface YearRange {
-  min: number | null;
-  max: number | null;
-}
-
 export interface MediaFilterBarProps {
   /** Every offered rule's descriptor from `useMediaRules()` — the single source of what controls exist. */
   rules: MediaRuleDescriptor[];
@@ -42,8 +37,6 @@ export interface MediaFilterBarProps {
   clearAll: () => void;
   onSaveQuery?: () => void;
   isActive: boolean;
-  movieYearRange: YearRange | null;
-  seriesYearRange: YearRange | null;
   /** Active-instance counts per content type — drives grouped, instance-qualified rendering
    *  for `instanceScoped` rules (§10). With zero or one instance every rule renders exactly
    *  as it did before this existed. */
@@ -296,8 +289,6 @@ function RuleControl({
   onType,
   sources,
   variant = 'segment',
-  dataMin,
-  dataMax,
 }: {
   rule: MediaRuleDescriptor;
   scope: ContentScope;
@@ -309,8 +300,6 @@ function RuleControl({
   onType: (change: FilterChange) => void;
   sources: MediaFilterBarProps['sources'];
   variant?: 'segment' | 'chips';
-  dataMin?: number | null;
-  dataMax?: number | null;
 }) {
   switch (rule.dataType) {
     case 'range':
@@ -320,10 +309,7 @@ function RuleControl({
             label={rule.label}
             min={readRangeBound(typedValue, 'min')}
             max={readRangeBound(typedValue, 'max')}
-            heldRange={{
-              min: dataMin ?? 1888,
-              max: dataMax ?? new Date().getFullYear(),
-            }}
+            heldRange={rule.heldRange}
             onMinChange={(v) =>
               onType((current) => rangePatch(current as RangeValue | undefined, 'min', v))
             }
@@ -346,8 +332,7 @@ function RuleControl({
           label={rule.label}
           min={readRangeBound(value, 'min')}
           max={readRangeBound(value, 'max')}
-          dataMin={dataMin}
-          dataMax={dataMax}
+          heldRange={rule.heldRange}
           onChange={({ min, max }) =>
             onChange(min === undefined && max === undefined ? undefined : { min, max })
           }
@@ -459,22 +444,11 @@ export function MediaFilterBar({
   clearAll,
   onSaveQuery,
   isActive,
-  movieYearRange,
-  seriesYearRange,
   sources,
   activeTab,
   mobileOpen = false,
   onMobileClose,
 }: MediaFilterBarProps) {
-  const availableMins = [movieYearRange?.min, seriesYearRange?.min].filter(
-    (v): v is number => v != null
-  );
-  const availableMaxs = [movieYearRange?.max, seriesYearRange?.max].filter(
-    (v): v is number => v != null
-  );
-  const dataMin: number | null = availableMins.length > 0 ? Math.min(...availableMins) : null;
-  const dataMax: number | null = availableMaxs.length > 0 ? Math.max(...availableMaxs) : null;
-
   const shownRules = rules.filter((r) => suppliedOnTab(r, activeTab));
   /** Rules outside every section: always shown, first, each with its data-type control. */
   const ungroupedRules = shownRules.filter((r) => !r.group);
@@ -619,8 +593,6 @@ export function MediaFilterBar({
       onType={(change) => handleRuleType(rule, change)}
       sources={sources}
       variant={variant}
-      dataMin={dataMin}
-      dataMax={dataMax}
     />
   );
 

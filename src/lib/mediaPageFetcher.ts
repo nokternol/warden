@@ -22,7 +22,6 @@ export interface BrowseAbout {
   records: RefreshRecord[];
   /** Why the filters may not select what they describe, from filter readiness. */
   findings: ReadinessFinding[];
-  yearRange: { min: number | null; max: number | null };
 }
 
 export interface BrowsedItem {
@@ -69,7 +68,7 @@ export function mediaPageFetcher<C extends ContentType>(
       return {
         items: answer.items,
         total: answer.totalCount,
-        about: { records: answer.records, findings: answer.findings, yearRange: answer.yearRange },
+        about: { records: answer.records, findings: answer.findings },
         version: answer.libraryVersion,
       };
     },

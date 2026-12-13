@@ -129,7 +129,6 @@ describe('a source that failed its last refresh', () => {
         libraryVersion: 1,
         page: 1,
         pageSize: 48,
-        yearRange: { min: null, max: null },
         records: [
           {
             providerId: 1,

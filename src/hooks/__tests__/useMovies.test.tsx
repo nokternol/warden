@@ -11,7 +11,6 @@ const EMPTY_PAGE = {
   libraryVersion: 1,
   page: 1,
   pageSize: 48,
-  yearRange: { min: null, max: null },
   records: [],
   findings: [],
   mediaPage: 'clear' as const,
@@ -30,7 +29,7 @@ describe('useMovies', () => {
     ]);
   });
 
-  it("takes the copy's refresh records, findings and year range from the newest answer", async () => {
+  it("takes the copy's refresh records and findings from the newest answer", async () => {
     const records = [
       {
         providerId: 1,
@@ -45,17 +44,13 @@ describe('useMovies', () => {
       mockProcedure(contract.media.browse.movie, () => ({
         ...EMPTY_PAGE,
         records,
-        yearRange: { min: 1990, max: 2020 },
       }))
     );
     const { result } = renderHook(() => useMovies());
 
     await waitFor(() => expect(result.current.records).toEqual(records));
 
-    expect([result.current.yearRange, result.current.findings]).toEqual([
-      { min: 1990, max: 2020 },
-      [],
-    ]);
+    expect(result.current.findings).toEqual([]);
   });
 
   it('sends the filter entries as the JSON filters param, with the sort', async () => {

@@ -55,7 +55,6 @@ const MOVIES_RESPONSE = {
     libraryVersion: 1,
     page: 1,
     pageSize: 48,
-    yearRange: { min: 2020, max: 2024 },
     errors: [],
   },
 };
@@ -68,7 +67,6 @@ const SERIES_RESPONSE = {
     libraryVersion: 1,
     page: 1,
     pageSize: 48,
-    yearRange: { min: null, max: null },
     errors: [],
   },
 };

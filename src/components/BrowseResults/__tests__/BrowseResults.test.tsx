@@ -8,7 +8,6 @@ function slice(overrides: Partial<MediaSlice<string>>): MediaSlice<string> {
     total: null,
     at: () => ({ loading: true }),
     isLoading: false,
-    yearRange: null,
     requestKey: 'movie|[]|',
     report: () => {},
     retry: () => {},

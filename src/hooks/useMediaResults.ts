@@ -19,7 +19,6 @@ export function useMediaResults<C extends ContentType>(
     // A request still waiting to be made is loading, not an empty answer.
     isLoading: !view || (view.total === null && !view.error),
     error: view?.error ?? undefined,
-    yearRange: about?.yearRange ?? null,
     records: about?.records,
     findings: about?.findings ?? [],
     requestKey: list?.requestKey ?? `${contentType}|none`,

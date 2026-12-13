@@ -30,6 +30,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['movie', 'series'],
     suppliedFor: ['movie', 'series'],
     dataType: 'range',
+    heldRange: { min: 1990, max: 2024 },
     providers: ['RADARR', 'SONARR'],
   },
   {
@@ -565,8 +566,6 @@ function makeBaseProps(overrides: Partial<MediaFilterBarProps>): MediaFilterBarP
     onFilterType: vi.fn(),
     clearAll: vi.fn(),
     isActive: false,
-    movieYearRange: { min: 1990, max: 2024 },
-    seriesYearRange: { min: 2000, max: 2024 },
     mobileOpen: false,
     onMobileClose: vi.fn(),
     ...overrides,
@@ -1742,6 +1741,46 @@ describe('MediaFilterBar — renders a rule it has never seen', () => {
     const [rule, change] = onFilterType.mock.calls.at(-1)!;
     expect(rule).toEqual(ruleKeyed('addedDaysAgo'));
     expect(change({ max: 30 })).toEqual({ min: 5, max: 30 });
+  });
+
+  const heldRangeRules: MediaRuleDescriptor[] = [
+    { ...ungroupedRules[1], heldRange: { min: 1999, max: 2021 } } as MediaRuleDescriptor,
+    {
+      key: 'bitrate',
+      label: 'Bitrate',
+      contentTypes: ['movie', 'series'],
+      suppliedFor: ['movie', 'series'],
+      dataType: 'range',
+      heldRange: null,
+    },
+  ];
+
+  it("a range control's placeholders are its held range, or Min and Max when it has none", async () => {
+    const user = setupUser();
+    render(<MediaFilterBar {...makeProps({ rules: heldRangeRules })} />);
+    await user.click(screen.getByRole('button', { name: /runtime filter/i }));
+    expect(screen.getByRole('spinbutton', { name: /from/i })).toHaveAttribute(
+      'placeholder',
+      '1999'
+    );
+    expect(screen.getByRole('spinbutton', { name: /to/i })).toHaveAttribute('placeholder', '2021');
+    await user.click(screen.getByRole('button', { name: /bitrate filter/i }));
+    expect(screen.getByRole('spinbutton', { name: /from/i })).toHaveAttribute('placeholder', 'Min');
+    expect(screen.getByRole('spinbutton', { name: /to/i })).toHaveAttribute('placeholder', 'Max');
+  });
+
+  it("a range's mobile placeholders are its held range, or Min and Max when it has none", () => {
+    render(<MediaFilterBar {...makeProps({ rules: heldRangeRules, mobileOpen: true })} />);
+    const dialog = within(screen.getByRole('dialog'));
+    const runtime = within(dialog.getByRole('group', { name: 'Runtime' }));
+    expect(runtime.getByRole('spinbutton', { name: 'From' })).toHaveAttribute(
+      'placeholder',
+      '1999'
+    );
+    expect(runtime.getByRole('spinbutton', { name: 'To' })).toHaveAttribute('placeholder', '2021');
+    const bitrate = within(dialog.getByRole('group', { name: 'Bitrate' }));
+    expect(bitrate.getByRole('spinbutton', { name: 'From' })).toHaveAttribute('placeholder', 'Min');
+    expect(bitrate.getByRole('spinbutton', { name: 'To' })).toHaveAttribute('placeholder', 'Max');
   });
 
   it('renders a rule with no group at the top of the mobile sheet, under its own label', () => {

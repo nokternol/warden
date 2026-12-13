@@ -23,7 +23,6 @@ export interface MediaSlice<T> {
   /** No answer yet and no error, or no request yet. */
   isLoading: boolean;
   error?: unknown;
-  yearRange: { min: number | null; max: number | null } | null;
   /** The refresh records of the copy the results answer from; undefined until it answers. */
   records?: RefreshRecord[];
   /** Why the filters may not select what they describe, from filter readiness. */

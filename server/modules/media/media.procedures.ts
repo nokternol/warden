@@ -26,17 +26,6 @@ const log = getChildLogger('MediaProcedures');
 
 // ─── Handler-local helpers ────────────────────────────────────────────────────
 
-function computeYearRange(items: Array<{ year?: number }>): {
-  min: number | null;
-  max: number | null;
-} {
-  const years = items
-    .map((m) => m.year)
-    .filter((y): y is number => y !== undefined && y !== null && y >= 1888);
-  if (years.length === 0) return { min: null, max: null };
-  return { min: Math.min(...years), max: Math.max(...years) };
-}
-
 /** How a browse page is ordered and which slice of the matches it holds. */
 interface BrowseView {
   sort: Sort;
@@ -152,7 +141,6 @@ export function createMediaProcedures(
     view: BrowseView
   ) {
     const { library, copies, records } = await cradle.libraryCache.contentOf(contentType);
-    const yearRange = computeYearRange(copies.map((c) => c.record));
     const selected = mediaQueryEngine.select(copies, {
       contentType,
       include: [filters],
@@ -161,7 +149,6 @@ export function createMediaProcedures(
     const rows = titleRows<C>(selected, view.sort, contentType);
     return {
       ...paginateItems(rows, { page: view.page, pageSize: view.pageSize }),
-      yearRange,
       records,
       libraryVersion: library.version,
       ...(await readiness(filters, contentType)),

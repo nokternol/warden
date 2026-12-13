@@ -119,8 +119,6 @@ export function MediaContent({
         clearAll={clearAll}
         onSaveQuery={onSaveQuery}
         isActive={isActive}
-        movieYearRange={movies.yearRange}
-        seriesYearRange={series.yearRange}
         sources={sources}
         activeTab={activeTab}
         mobileOpen={filtersOpen}

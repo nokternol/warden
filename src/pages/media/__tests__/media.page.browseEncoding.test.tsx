@@ -27,7 +27,6 @@ const EMPTY_PAGE = {
   libraryVersion: 1,
   page: 1,
   pageSize: 48,
-  yearRange: { min: null, max: null },
   records: [],
   findings: [],
   mediaPage: 'clear' as const,

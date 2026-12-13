@@ -31,6 +31,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     contentTypes: ['movie', 'series'],
     suppliedFor: ['movie', 'series'],
     dataType: 'range',
+    heldRange: { min: 1980, max: 2024 },
   },
   {
     key: 'watched',
@@ -220,7 +221,6 @@ function emptySlice<T>(): MediaSlice<T> {
   return {
     total: 0,
     at: () => ({ loading: true }),
-    yearRange: { min: 1980, max: 2024 },
     isLoading: false,
     requestKey: 'none',
     report: () => {},
