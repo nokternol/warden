@@ -65,12 +65,131 @@ export function isRangeValue(value: FilterValue): value is RangeValue {
   return typeof value === 'object' && !('ids' in value);
 }
 
-export const FilterSchema = z
-  .object({
-    ruleKey: z.string(),
-    value: FilterValueSchema,
-  })
-  .strict();
+/** The data types a filter's value can take. */
+export const DataTypes = {
+  string: 'string',
+  number: 'number',
+  boolean: 'boolean',
+  range: 'range',
+  'csv-strings': 'csv-strings',
+  'instance-ids': 'instance-ids',
+} as const;
+
+/** Every rule key, in registry order. */
+export const RuleKeys = {
+  title: 'title',
+  year: 'year',
+  watched: 'watched',
+  addedDaysAgo: 'addedDaysAgo',
+  addedToMediaServerDaysAgo: 'addedToMediaServerDaysAgo',
+  sizeOnDiskGb: 'sizeOnDiskGb',
+  certification: 'certification',
+  hasFile: 'hasFile',
+  fileSizeGb: 'fileSizeGb',
+  releaseDaysAgo: 'releaseDaysAgo',
+  fileContainer: 'fileContainer',
+  videoCodec: 'videoCodec',
+  audioCodec: 'audioCodec',
+  fileResolution: 'fileResolution',
+  labels: 'labels',
+  monitored: 'monitored',
+  isFavorite: 'isFavorite',
+  tagIds: 'tagIds',
+  qualityProfileIds: 'qualityProfileIds',
+  genres: 'genres',
+  studio: 'studio',
+  runtimeMinutes: 'runtimeMinutes',
+  imdbRating: 'imdbRating',
+  movieFileCount: 'movieFileCount',
+  releaseGroups: 'releaseGroups',
+  inCinemasDaysAgo: 'inCinemasDaysAgo',
+  physicalReleaseDaysAgo: 'physicalReleaseDaysAgo',
+  digitalReleaseDaysAgo: 'digitalReleaseDaysAgo',
+  collectionName: 'collectionName',
+  isAvailable: 'isAvailable',
+  radarrStatus: 'radarrStatus',
+  seriesStatus: 'seriesStatus',
+  seriesType: 'seriesType',
+  network: 'network',
+  communityRating: 'communityRating',
+  ended: 'ended',
+  lastAiredDaysAgo: 'lastAiredDaysAgo',
+  episodePercentage: 'episodePercentage',
+  seasonCount: 'seasonCount',
+  episodeCount: 'episodeCount',
+  nextAiringInDays: 'nextAiringInDays',
+  languageProfileIds: 'languageProfileIds',
+  productionStatus: 'productionStatus',
+  requestStatus: 'requestStatus',
+  hasIssue: 'hasIssue',
+  lastWatchedDaysAgo: 'lastWatchedDaysAgo',
+} as const;
+
+const STRING = { dataType: DataTypes.string, value: z.string() };
+const NUMBER = { dataType: DataTypes.number, value: z.number() };
+const BOOLEAN = { dataType: DataTypes.boolean, value: z.boolean() };
+const RANGE = { dataType: DataTypes.range, value: RangeValueSchema };
+const CSV_STRINGS = { dataType: DataTypes['csv-strings'], value: z.string() };
+const INSTANCE_IDS = { dataType: DataTypes['instance-ids'], value: InstanceScopedValueSchema };
+
+/** One rule's shape: its key as a literal, and its value under the rule's data type. */
+function filterShape<Key extends string, Value extends z.ZodType>(
+  ruleKey: Key,
+  shape: { value: Value }
+) {
+  return z.object({ ruleKey: z.literal(ruleKey), value: shape.value }).strict();
+}
+
+const FILTER_SHAPES = [
+  filterShape(RuleKeys.title, STRING),
+  filterShape(RuleKeys.year, RANGE),
+  filterShape(RuleKeys.watched, BOOLEAN),
+  filterShape(RuleKeys.addedDaysAgo, RANGE),
+  filterShape(RuleKeys.addedToMediaServerDaysAgo, RANGE),
+  filterShape(RuleKeys.sizeOnDiskGb, RANGE),
+  filterShape(RuleKeys.certification, CSV_STRINGS),
+  filterShape(RuleKeys.hasFile, BOOLEAN),
+  filterShape(RuleKeys.fileSizeGb, RANGE),
+  filterShape(RuleKeys.releaseDaysAgo, RANGE),
+  filterShape(RuleKeys.fileContainer, CSV_STRINGS),
+  filterShape(RuleKeys.videoCodec, CSV_STRINGS),
+  filterShape(RuleKeys.audioCodec, CSV_STRINGS),
+  filterShape(RuleKeys.fileResolution, CSV_STRINGS),
+  filterShape(RuleKeys.labels, CSV_STRINGS),
+  filterShape(RuleKeys.monitored, BOOLEAN),
+  filterShape(RuleKeys.isFavorite, BOOLEAN),
+  filterShape(RuleKeys.tagIds, INSTANCE_IDS),
+  filterShape(RuleKeys.qualityProfileIds, INSTANCE_IDS),
+  filterShape(RuleKeys.genres, CSV_STRINGS),
+  filterShape(RuleKeys.studio, CSV_STRINGS),
+  filterShape(RuleKeys.runtimeMinutes, RANGE),
+  filterShape(RuleKeys.imdbRating, RANGE),
+  filterShape(RuleKeys.movieFileCount, RANGE),
+  filterShape(RuleKeys.releaseGroups, CSV_STRINGS),
+  filterShape(RuleKeys.inCinemasDaysAgo, RANGE),
+  filterShape(RuleKeys.physicalReleaseDaysAgo, RANGE),
+  filterShape(RuleKeys.digitalReleaseDaysAgo, RANGE),
+  filterShape(RuleKeys.collectionName, CSV_STRINGS),
+  filterShape(RuleKeys.isAvailable, BOOLEAN),
+  filterShape(RuleKeys.radarrStatus, STRING),
+  filterShape(RuleKeys.seriesStatus, STRING),
+  filterShape(RuleKeys.seriesType, STRING),
+  filterShape(RuleKeys.network, CSV_STRINGS),
+  filterShape(RuleKeys.communityRating, RANGE),
+  filterShape(RuleKeys.ended, BOOLEAN),
+  filterShape(RuleKeys.lastAiredDaysAgo, RANGE),
+  filterShape(RuleKeys.episodePercentage, RANGE),
+  filterShape(RuleKeys.seasonCount, RANGE),
+  filterShape(RuleKeys.episodeCount, RANGE),
+  filterShape(RuleKeys.nextAiringInDays, RANGE),
+  filterShape(RuleKeys.languageProfileIds, INSTANCE_IDS),
+  filterShape(RuleKeys.productionStatus, STRING),
+  filterShape(RuleKeys.requestStatus, NUMBER),
+  filterShape(RuleKeys.hasIssue, BOOLEAN),
+  filterShape(RuleKeys.lastWatchedDaysAgo, RANGE),
+] as const;
+
+export const FilterSchema = z.discriminatedUnion('ruleKey', FILTER_SHAPES);
 export type Filter = z.infer<typeof FilterSchema>;
 
 export const QueryHealthSchema = z
