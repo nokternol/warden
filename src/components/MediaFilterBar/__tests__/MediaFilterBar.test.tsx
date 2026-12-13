@@ -1661,6 +1661,59 @@ describe('MediaFilterBar — renders a rule it has never seen', () => {
     expect(within(menu).getByText('Radarr Standard')).toBeInTheDocument();
   });
 
+  const ungroupedRules: MediaRuleDescriptor[] = [
+    {
+      key: 'edition',
+      label: 'Edition',
+      contentTypes: ['movie', 'series'],
+      suppliedFor: ['movie', 'series'],
+      dataType: 'string',
+    },
+    {
+      key: 'runtime',
+      label: 'Runtime',
+      contentTypes: ['movie', 'series'],
+      suppliedFor: ['movie', 'series'],
+      dataType: 'range',
+    },
+    {
+      key: 'hasFile',
+      label: 'Has file',
+      group: 'Movies',
+      contentTypes: ['movie'],
+      suppliedFor: ['movie'],
+      dataType: 'boolean',
+    },
+  ];
+  const withGroupedValue = { filters: filtersWith({ movie: { hasFile: true } }) };
+  const precedes = (a: HTMLElement, b: HTMLElement) =>
+    Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  it('renders a rule with no group first, with its data-type control', () => {
+    render(<MediaFilterBar {...makeProps({ rules: ungroupedRules, ...withGroupedValue })} />);
+    const bar = within(screen.getByRole('search'));
+    const edition = bar.getByRole('searchbox', { name: /filter by edition/i });
+    const runtime = bar.getByRole('button', { name: /runtime filter/i });
+    const movies = bar.getByText('Movies');
+    expect(precedes(edition, movies)).toBe(true);
+    expect(precedes(runtime, movies)).toBe(true);
+  });
+
+  it('renders a rule with no group at the top of the mobile sheet, under its own label', () => {
+    render(
+      <MediaFilterBar
+        {...makeProps({ rules: ungroupedRules, mobileOpen: true, ...withGroupedValue })}
+      />
+    );
+    const dialog = within(screen.getByRole('dialog'));
+    const edition = dialog.getByRole('searchbox', { name: /filter by edition/i });
+    const runtime = dialog.getByRole('heading', { name: 'Runtime' });
+    const movies = dialog.getByRole('heading', { name: 'Movies' });
+    expect(dialog.getByRole('spinbutton', { name: 'From' })).toBeInTheDocument();
+    expect(precedes(edition, movies)).toBe(true);
+    expect(precedes(runtime, movies)).toBe(true);
+  });
+
   it('renders a string rule with no options as a free-text input', async () => {
     const user = setupUser();
     const edition: MediaRuleDescriptor = {

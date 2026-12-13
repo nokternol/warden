@@ -236,6 +236,55 @@ function isValueActive(value: FilterValue | undefined): boolean {
 // renders; this decides *what* renders. `variant` mirrors OptionFilter's
 // desktop/mobile split.
 
+/** A free-text rule outside every section, shown as the bar's search box. */
+function SearchBox({
+  label,
+  value,
+  onChange,
+  wide,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  /** The mobile sheet's full-width box, not the bar's compact one. */
+  wide: boolean;
+}) {
+  return (
+    <div className={cn('relative', wide ? '' : 'flex-shrink-0')}>
+      <svg
+        className={cn(
+          'absolute top-1/2 -translate-y-1/2 text-text-muted pointer-events-none',
+          wide ? 'left-3 w-4 h-4' : 'left-2.5 w-3.5 h-3.5'
+        )}
+        fill="none"
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+        aria-hidden="true"
+      >
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+        />
+      </svg>
+      <input
+        type="search"
+        placeholder={`Filter by ${label.toLowerCase()}…`}
+        aria-label={`Filter by ${label.toLowerCase()}`}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={cn(
+          'bg-surface-bg border border-border-input text-text-primary placeholder:text-text-muted max-sm:text-base max-sm:min-h-[44px]',
+          wide
+            ? 'w-full pl-10 pr-3 py-3 rounded-lg text-sm'
+            : 'pl-8 pr-3 py-1.5 rounded-md text-xs w-44'
+        )}
+      />
+    </div>
+  );
+}
+
 function RuleControl({
   rule,
   scope,
@@ -255,7 +304,7 @@ function RuleControl({
   typedValue: FilterValue | undefined;
   onChange: (value: FilterValue | undefined) => void;
   /** Changes the value once the owner pauses typing it. */
-  onType: (value: FilterValue | undefined) => void;
+  onType: (change: FilterChange) => void;
   sources: MediaFilterBarProps['sources'];
   variant?: 'segment' | 'chips';
   dataMin?: number | null;
@@ -263,6 +312,22 @@ function RuleControl({
 }) {
   switch (rule.dataType) {
     case 'range':
+      if (variant === 'chips') {
+        return (
+          <MobileYearInputs
+            yearMin={readRangeBound(typedValue, 'min')}
+            yearMax={readRangeBound(typedValue, 'max')}
+            globalMin={dataMin ?? 1888}
+            globalMax={dataMax ?? new Date().getFullYear()}
+            setYearMin={(v) =>
+              onType((current) => rangePatch(current as RangeValue | undefined, 'min', v))
+            }
+            setYearMax={(v) =>
+              onType((current) => rangePatch(current as RangeValue | undefined, 'max', v))
+            }
+          />
+        );
+      }
       return (
         <NumberRangeFilter
           label={rule.label}
@@ -289,6 +354,16 @@ function RuleControl({
     case 'string':
     case 'number': {
       const options = rule.options;
+      if (!options && rule.dataType === 'string' && !rule.group) {
+        return (
+          <SearchBox
+            label={rule.label}
+            value={typedValue !== undefined ? String(typedValue) : ''}
+            onChange={onType}
+            wide={variant === 'chips'}
+          />
+        );
+      }
       if (!options && rule.dataType === 'string') {
         return (
           <TextFilter
@@ -386,12 +461,11 @@ export function MediaFilterBar({
   );
   const dataMin: number | null = availableMins.length > 0 ? Math.min(...availableMins) : null;
   const dataMax: number | null = availableMaxs.length > 0 ? Math.max(...availableMaxs) : null;
-  const globalMin = dataMin ?? 1888;
-  const globalMax = dataMax ?? new Date().getFullYear();
 
   const shownRules = rules.filter((r) => suppliedOnTab(r, activeTab));
   const titleRule = shownRules.find((r) => r.key === 'title');
-  const yearRule = shownRules.find((r) => r.key === 'year');
+  /** Rules outside every section: always shown, first, each with its data-type control. */
+  const ungroupedRules = shownRules.filter((r) => !r.group);
 
   const sections = useMemo(() => sectionsOf(rules, activeTab), [rules, activeTab]);
 
@@ -420,9 +494,9 @@ export function MediaFilterBar({
     onFilterChange(rule, value);
     returnToPoolIfCleared(rule, value);
   };
-  const handleRuleType = (rule: MediaRuleDescriptor, value: FilterValue | undefined) => {
-    onFilterType(rule, value);
-    returnToPoolIfCleared(rule, value);
+  const handleRuleType = (rule: MediaRuleDescriptor, change: FilterChange) => {
+    onFilterType(rule, change);
+    if (typeof change !== 'function') returnToPoolIfCleared(rule, change);
   };
 
   const isRuleVisible = useCallback(
@@ -521,46 +595,21 @@ export function MediaFilterBar({
 
   // ─── Shared sub-elements ─────────────────────────────────────────────────
 
-  const searchInput = titleRule ? (
-    <div className="relative flex-shrink-0">
-      <svg
-        className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-text-muted pointer-events-none"
-        fill="none"
-        viewBox="0 0 24 24"
-        stroke="currentColor"
-        aria-hidden="true"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-        />
-      </svg>
-      <input
-        type="search"
-        placeholder="Filter by title…"
-        aria-label="Filter by title"
-        value={String(filterValueOf(askedFilters, titleRule) ?? '')}
-        onChange={(e) => onFilterType(titleRule, e.target.value)}
-        className="pl-8 pr-3 py-1.5 rounded-md text-xs max-sm:text-base max-sm:min-h-[44px] bg-surface-bg border border-border-input text-text-primary placeholder:text-text-muted w-44"
-      />
-    </div>
-  ) : null;
-
-  const yearFilter = yearRule ? (
+  const ungroupedControl = (rule: MediaRuleDescriptor, variant: 'segment' | 'chips') => (
     <RuleControl
-      rule={yearRule}
-      scope="shared"
-      value={filterValueOf(filters, yearRule)}
-      typedValue={filterValueOf(askedFilters, yearRule)}
-      onChange={(value) => onFilterChange(yearRule, value)}
-      onType={(value) => onFilterType(yearRule, value)}
+      key={rule.key}
+      rule={rule}
+      scope={scopeOf(rule)}
+      value={filterValueOf(filters, rule)}
+      typedValue={filterValueOf(askedFilters, rule)}
+      onChange={(value) => handleRuleChange(rule, value)}
+      onType={(change) => handleRuleType(rule, change)}
       sources={sources}
+      variant={variant}
       dataMin={dataMin}
       dataMax={dataMax}
     />
-  ) : null;
+  );
 
   const desktopSections = visibleSections.map(([heading, entries]) => (
     <FilterGroup key={heading} label={heading}>
@@ -572,7 +621,7 @@ export function MediaFilterBar({
           value={filterValueOf(filters, rule)}
           typedValue={filterValueOf(askedFilters, rule)}
           onChange={(value) => handleRuleChange(rule, value)}
-          onType={(value) => handleRuleType(rule, value)}
+          onType={(change) => handleRuleType(rule, change)}
           sources={sources}
         />
       ))}
@@ -691,8 +740,7 @@ export function MediaFilterBar({
         {/* Controls: search + year are library-global; each provider source is a
             labeled group so the bar reads as grouped clusters, not a wrapped sea. */}
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
-          {searchInput}
-          {yearFilter}
+          {ungroupedRules.map((rule) => ungroupedControl(rule, 'segment'))}
           {desktopSections}
           {filterPicker}
         </div>
@@ -726,34 +774,15 @@ export function MediaFilterBar({
 
           {/* Scrollable body */}
           <div className="flex-1 overflow-y-auto p-4 space-y-6">
-            {/* Search */}
-            {titleRule && (
-              <div>
-                <div className="relative">
-                  <svg
-                    className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted pointer-events-none"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    aria-hidden="true"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                    />
-                  </svg>
-                  <input
-                    type="search"
-                    placeholder="Filter by title…"
-                    aria-label="Filter by title"
-                    value={String(filterValueOf(askedFilters, titleRule) ?? '')}
-                    onChange={(e) => onFilterType(titleRule, e.target.value)}
-                    className="w-full pl-10 pr-3 py-3 rounded-lg text-sm max-sm:text-base max-sm:min-h-[44px] bg-surface-bg border border-border-input text-text-primary placeholder:text-text-muted"
-                  />
+            {ungroupedRules.map((rule) =>
+              rule.dataType === 'string' && !rule.options ? (
+                <div key={rule.key}>{ungroupedControl(rule, 'chips')}</div>
+              ) : (
+                <div key={rule.key}>
+                  <h3 className="text-sm font-semibold text-text-secondary mb-3">{rule.label}</h3>
+                  {ungroupedControl(rule, 'chips')}
                 </div>
-              </div>
+              )
             )}
 
             {visibleSections.map(([heading, entries]) => (
@@ -768,7 +797,7 @@ export function MediaFilterBar({
                       value={filterValueOf(filters, rule)}
                       typedValue={filterValueOf(askedFilters, rule)}
                       onChange={(value) => handleRuleChange(rule, value)}
-                      onType={(value) => handleRuleType(rule, value)}
+                      onType={(change) => handleRuleType(rule, change)}
                       sources={sources}
                       variant={
                         rule.dataType === 'boolean' ||
@@ -785,29 +814,6 @@ export function MediaFilterBar({
 
             {/* Add filter */}
             {filterPicker && <div>{filterPicker}</div>}
-
-            {/* Year section */}
-            {yearRule && (
-              <div>
-                <h3 className="text-sm font-semibold text-text-secondary mb-3">Year Range</h3>
-                <MobileYearInputs
-                  yearMin={readRangeBound(filterValueOf(askedFilters, yearRule), 'min')}
-                  yearMax={readRangeBound(filterValueOf(askedFilters, yearRule), 'max')}
-                  globalMin={globalMin}
-                  globalMax={globalMax}
-                  setYearMin={(v) =>
-                    onFilterType(yearRule, (current) =>
-                      rangePatch(current as RangeValue | undefined, 'min', v)
-                    )
-                  }
-                  setYearMax={(v) =>
-                    onFilterType(yearRule, (current) =>
-                      rangePatch(current as RangeValue | undefined, 'max', v)
-                    )
-                  }
-                />
-              </div>
-            )}
           </div>
 
           {/* Sticky Done footer */}
