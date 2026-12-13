@@ -1,4 +1,4 @@
-import { type Filter, RuleKeys } from '@contract/schemas';
+import { DataTypes, type Filter, RuleKeys } from '@contract/schemas';
 import { MetadataProviderType } from '@server/database/schema';
 import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
@@ -127,7 +127,7 @@ describe('runs act on the titles their conditions select', () => {
         ],
         b: [createRadarrMovie({ id: 9, tmdbId: 100, title: 'Heat', hasFile: false })],
       },
-      [{ ruleKey: RuleKeys.hasFile, value: false }]
+      [{ ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: false }]
     );
 
     expect(deleted).toEqual([1]);

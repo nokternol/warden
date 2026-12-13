@@ -1,5 +1,6 @@
 import {
   AutomationSchema,
+  DataTypes,
   MediaQueryRecordSchema,
   ProviderSchema,
   RuleKeys,
@@ -66,7 +67,7 @@ describe('API shape contracts — real server responses', () => {
     const query = await mediaQueryService.create({
       name: 'Test Query',
       contentType: 'movie',
-      filters: [{ ruleKey: 'watched', value: true }],
+      filters: [{ ruleKey: RuleKeys.watched, dataType: DataTypes.boolean, value: true }],
     });
     const automation = await automationService.create({
       name: 'Test Automation',

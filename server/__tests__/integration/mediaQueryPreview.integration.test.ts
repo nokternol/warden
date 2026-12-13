@@ -1,3 +1,4 @@
+import { DataTypes, RuleKeys } from '@contract/schemas';
 import { buildContainer } from '@server/container';
 import {
   MetadataProviderType,
@@ -62,7 +63,7 @@ describe('GET /api/media-queries/:id/preview', () => {
     const filtered = await mediaQueryService.create({
       name: 'Downloaded Movies',
       contentType: 'movie',
-      filters: [{ ruleKey: 'hasFile', value: true }],
+      filters: [{ ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true }],
     });
     filteredQueryId = filtered.id;
 
@@ -196,8 +197,12 @@ describe('GET /api/media-queries/:id/preview — a title held by two instances',
       name: 'Tagged on B, missing somewhere',
       contentType: 'movie',
       filters: [
-        { ruleKey: 'tagIds', value: { providerId: radarrB, ids: [7] } },
-        { ruleKey: 'hasFile', value: false },
+        {
+          ruleKey: RuleKeys.tagIds,
+          dataType: DataTypes['instance-ids'],
+          value: { providerId: radarrB, ids: [7] },
+        },
+        { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: false },
       ],
     });
 

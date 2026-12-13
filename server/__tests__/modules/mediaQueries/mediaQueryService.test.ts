@@ -67,7 +67,7 @@ describe('MediaQueryService', () => {
     const saved = await service.create({
       name: 'Movie Q',
       contentType: 'movie',
-      filters: [{ ruleKey: RuleKeys.hasFile, value: true }],
+      filters: [{ ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true }],
     });
     await getDb()
       .update(mediaQueryFilterValues)
@@ -82,9 +82,9 @@ describe('MediaQueryService', () => {
       name: 'Movie Q',
       contentType: 'movie',
       filters: [
-        { ruleKey: 'hasFile', value: true },
-        { ruleKey: 'year', value: { min: 2010 } },
-        { ruleKey: 'title', value: 'Inception' },
+        { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true },
+        { ruleKey: RuleKeys.year, dataType: DataTypes.range, value: { min: 2010 } },
+        { ruleKey: RuleKeys.title, dataType: DataTypes.string, value: 'Inception' },
       ],
     });
 
@@ -102,7 +102,7 @@ describe('MediaQueryService', () => {
     await service.create({
       name: 'Approved',
       contentType: 'movie',
-      filters: [{ ruleKey: 'requestStatus', value: 2 }],
+      filters: [{ ruleKey: RuleKeys.requestStatus, dataType: DataTypes.number, value: 2 }],
     });
 
     const [dto] = await service.list();
@@ -140,7 +140,7 @@ describe('MediaQueryService', () => {
     await service.create({
       name: 'Filtered',
       contentType: 'movie',
-      filters: [{ ruleKey: 'hasFile', value: true }],
+      filters: [{ ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true }],
     });
     const [dto] = await service.list();
     expect(kinds(dto)).toEqual(['no-library']);
@@ -152,7 +152,9 @@ describe('MediaQueryService', () => {
     await service.create({
       name: 'Early 2000s',
       contentType: 'movie',
-      filters: [{ ruleKey: 'year', value: { min: 2000, max: 2005 } }],
+      filters: [
+        { ruleKey: RuleKeys.year, dataType: DataTypes.range, value: { min: 2000, max: 2005 } },
+      ],
     });
     const [dto] = await service.list();
     expect(dto.health.findings).toEqual([]);
@@ -168,7 +170,7 @@ describe('MediaQueryService', () => {
     await service.create({
       name: 'Series genres',
       contentType: 'series',
-      filters: [{ ruleKey: 'genres', value: 'Drama' }],
+      filters: [{ ruleKey: RuleKeys.genres, dataType: DataTypes['csv-strings'], value: 'Drama' }],
     });
     const [dto] = await service.list();
     expect(dto.health.findings).toEqual([]);
@@ -188,7 +190,13 @@ describe('MediaQueryService', () => {
     await service.create({
       name: 'Dangling',
       contentType: 'movie',
-      filters: [{ ruleKey: 'qualityProfileIds', value: { providerId: inactive.id, ids: [5] } }],
+      filters: [
+        {
+          ruleKey: RuleKeys.qualityProfileIds,
+          dataType: DataTypes['instance-ids'],
+          value: { providerId: inactive.id, ids: [5] },
+        },
+      ],
     });
 
     const [dto] = await service.list();
@@ -203,7 +211,13 @@ describe('MediaQueryService', () => {
     await service.create({
       name: 'Qualified',
       contentType: 'movie',
-      filters: [{ ruleKey: 'qualityProfileIds', value: { providerId: provider.id, ids: [5] } }],
+      filters: [
+        {
+          ruleKey: RuleKeys.qualityProfileIds,
+          dataType: DataTypes['instance-ids'],
+          value: { providerId: provider.id, ids: [5] },
+        },
+      ],
     });
 
     const [dto] = await service.list();
@@ -220,7 +234,7 @@ describe('MediaQueryService', () => {
     await service.create({
       name: 'Watched',
       contentType: 'movie',
-      filters: [{ ruleKey: 'watched', value: true }],
+      filters: [{ ruleKey: RuleKeys.watched, dataType: DataTypes.boolean, value: true }],
     });
 
     const [listed] = await service.list();
@@ -292,14 +306,18 @@ describe('MediaQueryService', () => {
     const dto = await service.create({
       name: 'My Query',
       contentType: 'movie',
-      filters: [{ ruleKey: 'year', value: { min: 2015 } }],
+      filters: [{ ruleKey: RuleKeys.year, dataType: DataTypes.range, value: { min: 2015 } }],
     });
 
     expect(dto.id).toBeGreaterThan(0);
     expect(dto.name).toBe('My Query');
     expect(dto.contentType).toBe('movie');
     expect(dto.filters).toHaveLength(1);
-    expect(dto.filters[0]).toEqual({ ruleKey: 'year', value: { min: 2015 } });
+    expect(dto.filters[0]).toEqual({
+      ruleKey: RuleKeys.year,
+      dataType: DataTypes.range,
+      value: { min: 2015 },
+    });
     expect(dto.createdAt).toMatch(ISO_REGEX);
   });
 
@@ -317,7 +335,7 @@ describe('MediaQueryService', () => {
       service.create({
         name: 'Wrong type',
         contentType: 'movie',
-        filters: [{ ruleKey: 'seriesStatus', value: 'ended' }],
+        filters: [{ ruleKey: RuleKeys.seriesStatus, dataType: DataTypes.string, value: 'ended' }],
       })
     ).rejects.toThrow('seriesStatus');
   });
@@ -339,7 +357,7 @@ describe('MediaQueryService', () => {
     const created = await service.create({
       name: 'With Filters',
       contentType: 'movie',
-      filters: [{ ruleKey: 'hasFile', value: true }],
+      filters: [{ ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true }],
     });
     await service.delete(created.id);
     // Verify via list — if cascade works, no orphan rows cause issues

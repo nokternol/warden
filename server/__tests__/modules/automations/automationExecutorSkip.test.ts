@@ -1,4 +1,4 @@
-import { type Filter, RuleKeys } from '@contract/schemas';
+import { DataTypes, type Filter, RuleKeys } from '@contract/schemas';
 import {
   MetadataProviderType,
   automationRunItems,
@@ -115,6 +115,7 @@ describe('AutomationExecutor — invalid automations', () => {
 
   const tagsOf = (providerId: number): Filter => ({
     ruleKey: RuleKeys.tagIds,
+    dataType: DataTypes['instance-ids'],
     value: { providerId, ids: [1] },
   });
 
@@ -275,7 +276,7 @@ describe('AutomationExecutor — invalid automations', () => {
         apiKey: 'k',
       });
       const automation = await seedAutomationOver(radarr.id, [
-        { ruleKey: RuleKeys.watched, value: false },
+        { ruleKey: RuleKeys.watched, dataType: DataTypes.boolean, value: false },
       ]);
 
       await executor.execute(automation.id);
@@ -287,7 +288,7 @@ describe('AutomationExecutor — invalid automations', () => {
     it('will not filter on play history when nothing connected can supply it', async () => {
       const radarr = await seedRadarr('Radarr');
       const automation = await seedAutomationOver(radarr.id, [
-        { ruleKey: RuleKeys.watched, value: false },
+        { ruleKey: RuleKeys.watched, dataType: DataTypes.boolean, value: false },
       ]);
 
       await executor.execute(automation.id);
@@ -313,7 +314,7 @@ describe('AutomationExecutor — invalid automations', () => {
       const exclude = await mediaQueryService.create({
         name: 'Watched',
         contentType: 'movie',
-        filters: [{ ruleKey: RuleKeys.watched, value: true }],
+        filters: [{ ruleKey: RuleKeys.watched, dataType: DataTypes.boolean, value: true }],
       });
       const automation = await automationService.create({
         name: 'Nightly',

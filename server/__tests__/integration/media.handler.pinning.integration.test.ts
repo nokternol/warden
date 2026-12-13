@@ -1,3 +1,4 @@
+import { DataTypes, RuleKeys } from '@contract/schemas';
 import { buildContainer } from '@server/container';
 import { MetadataProviderType } from '@server/database/schema';
 /**
@@ -194,7 +195,11 @@ describe('Media browse — Phase 2 pinning net', () => {
   describe('movie genres filter (OR over genre strings)', () => {
     it('returns movies having any of the requested genres', async () => {
       const res = await client.get(
-        browsePath('movie', [{ ruleKey: 'genres', value: 'Action' }], { pageSize: 100 })
+        browsePath(
+          'movie',
+          [{ ruleKey: RuleKeys.genres, dataType: DataTypes['csv-strings'], value: 'Action' }],
+          { pageSize: 100 }
+        )
       );
       const data = expectSuccessResponse(res);
       expect(data.items.map((m: { title: string }) => m.title).sort()).toEqual([
@@ -205,7 +210,11 @@ describe('Media browse — Phase 2 pinning net', () => {
 
     it('narrows to a single genre', async () => {
       const res = await client.get(
-        browsePath('movie', [{ ruleKey: 'genres', value: 'Drama' }], { pageSize: 100 })
+        browsePath(
+          'movie',
+          [{ ruleKey: RuleKeys.genres, dataType: DataTypes['csv-strings'], value: 'Drama' }],
+          { pageSize: 100 }
+        )
       );
       const data = expectSuccessResponse(res);
       expect(data.items.map((m: { title: string }) => m.title)).toEqual(['Bravo']);
@@ -215,7 +224,11 @@ describe('Media browse — Phase 2 pinning net', () => {
   describe('series genres filter', () => {
     it('returns series having the requested genre', async () => {
       const res = await client.get(
-        browsePath('series', [{ ruleKey: 'genres', value: 'Drama' }], { pageSize: 100 })
+        browsePath(
+          'series',
+          [{ ruleKey: RuleKeys.genres, dataType: DataTypes['csv-strings'], value: 'Drama' }],
+          { pageSize: 100 }
+        )
       );
       const data = expectSuccessResponse(res);
       expect(data.items.map((s: { title: string }) => s.title).sort()).toEqual([
@@ -230,7 +243,11 @@ describe('Media browse — Phase 2 pinning net', () => {
   describe('seriesType filter', () => {
     it('returns only series of the requested type', async () => {
       const res = await client.get(
-        browsePath('series', [{ ruleKey: 'seriesType', value: 'anime' }], { pageSize: 100 })
+        browsePath(
+          'series',
+          [{ ruleKey: RuleKeys.seriesType, dataType: DataTypes.string, value: 'anime' }],
+          { pageSize: 100 }
+        )
       );
       const data = expectSuccessResponse(res);
       expect(data.items.map((s: { title: string }) => s.title)).toEqual(['Show B']);
@@ -240,7 +257,11 @@ describe('Media browse — Phase 2 pinning net', () => {
   describe('network filter', () => {
     it('returns only series on the requested network', async () => {
       const res = await client.get(
-        browsePath('series', [{ ruleKey: 'network', value: 'HBO' }], { pageSize: 100 })
+        browsePath(
+          'series',
+          [{ ruleKey: RuleKeys.network, dataType: DataTypes['csv-strings'], value: 'HBO' }],
+          { pageSize: 100 }
+        )
       );
       const data = expectSuccessResponse(res);
       expect(data.items.map((s: { title: string }) => s.title).sort()).toEqual([
@@ -312,7 +333,11 @@ describe('Media browse — Phase 2 pinning net', () => {
 
   describe('response item shape', () => {
     it('returns the raw provider item (not a normalized projection)', async () => {
-      const res = await client.get(browsePath('movie', [{ ruleKey: 'title', value: 'alpha' }]));
+      const res = await client.get(
+        browsePath('movie', [
+          { ruleKey: RuleKeys.title, dataType: DataTypes.string, value: 'alpha' },
+        ])
+      );
       const data = expectSuccessResponse(res);
       // Raw RadarrMovie fields must survive — the swap filters on Normalized* but
       // must map matched ids back to the raw item for the response.

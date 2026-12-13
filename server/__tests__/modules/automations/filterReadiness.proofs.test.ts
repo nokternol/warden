@@ -1,4 +1,4 @@
-import { type Filter, RuleKeys } from '@contract/schemas';
+import { DataTypes, type Filter, RuleKeys } from '@contract/schemas';
 import { buildContainer } from '@server/container';
 /**
  * What "is this filter list ready to act on?" answers today, at the points where a change to
@@ -146,7 +146,9 @@ describe('filter readiness, as automations see it', () => {
         mediaQueryService.create({
           name: 'Released',
           contentType: 'movie',
-          filters: [{ ruleKey: RuleKeys.productionStatus, value: 'Released' }],
+          filters: [
+            { ruleKey: RuleKeys.productionStatus, dataType: DataTypes.string, value: 'Released' },
+          ],
         })
       ).rejects.toThrow(ValidationError);
     });
@@ -226,7 +228,13 @@ describe('filter readiness, as automations see it', () => {
       const exclude = await mediaQueryService.create({
         name: 'Tagged',
         contentType: 'movie',
-        filters: [{ ruleKey: RuleKeys.tagIds, value: { providerId: radarr.id, ids: [1] } }],
+        filters: [
+          {
+            ruleKey: RuleKeys.tagIds,
+            dataType: DataTypes['instance-ids'],
+            value: { providerId: radarr.id, ids: [1] },
+          },
+        ],
       });
       const automation = await automationOver(radarr.id, [
         { id: include.id, role: 'include' },
@@ -266,7 +274,7 @@ describe('filter readiness, as automations see it', () => {
       const query = await mediaQueryService.create({
         name: 'Monitored movies',
         contentType: 'movie',
-        filters: [{ ruleKey: RuleKeys.monitored, value: true }],
+        filters: [{ ruleKey: RuleKeys.monitored, dataType: DataTypes.boolean, value: true }],
       });
       expect(query.health.findings.map((f) => f.kind)).toEqual(['no-library']);
     });
@@ -387,7 +395,11 @@ describe('a non-source actuator whose query names a source instance', () => {
       automationService,
       deleteFromLibrary,
     } = await plexOverPooledRadarr();
-    const filter: Filter = { ruleKey: RuleKeys.tagIds, value: { providerId: radarr.id, ids: [7] } };
+    const filter: Filter = {
+      ruleKey: RuleKeys.tagIds,
+      dataType: DataTypes['instance-ids'],
+      value: { providerId: radarr.id, ids: [7] },
+    };
     const query = await mediaQueryService.create({
       name: 'Tagged',
       contentType: 'movie',
@@ -449,7 +461,13 @@ describe('a non-source actuator whose query names a source instance', () => {
     const exclude = await mediaQueryService.create({
       name: 'Keep',
       contentType: 'movie',
-      filters: [{ ruleKey: RuleKeys.tagIds, value: { providerId: sonarr.id, ids: [7] } }],
+      filters: [
+        {
+          ruleKey: RuleKeys.tagIds,
+          dataType: DataTypes['instance-ids'],
+          value: { providerId: sonarr.id, ids: [7] },
+        },
+      ],
     });
     const automation = await automationService.create({
       name: 'Clean Plex',

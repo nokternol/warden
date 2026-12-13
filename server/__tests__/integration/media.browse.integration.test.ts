@@ -1,4 +1,4 @@
-import { type Filter, RuleKeys } from '@contract/schemas';
+import { DataTypes, type Filter, RuleKeys } from '@contract/schemas';
 import { buildContainer } from '@server/container';
 import { MetadataProviderType } from '@server/database/schema';
 import { serveApi } from '@server/kernel/api';
@@ -156,8 +156,8 @@ describe('Browse speaks the save encoding', () => {
 
   it('browses movies to exactly what a query saved with the same entries previews', async () => {
     const filters: Filter[] = [
-      { ruleKey: RuleKeys.title, value: 'batman' },
-      { ruleKey: RuleKeys.hasFile, value: true },
+      { ruleKey: RuleKeys.title, dataType: DataTypes.string, value: 'batman' },
+      { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true },
     ];
 
     const { titles, browsed, previewed } = await browseAndPreview('movie', filters);
@@ -168,8 +168,8 @@ describe('Browse speaks the save encoding', () => {
 
   it('browses series to exactly what a query saved with the same entries previews', async () => {
     const filters: Filter[] = [
-      { ruleKey: RuleKeys.monitored, value: true },
-      { ruleKey: RuleKeys.title, value: 'b' },
+      { ruleKey: RuleKeys.monitored, dataType: DataTypes.boolean, value: true },
+      { ruleKey: RuleKeys.title, dataType: DataTypes.string, value: 'b' },
     ];
 
     const { titles, browsed, previewed } = await browseAndPreview('series', filters);
@@ -180,7 +180,11 @@ describe('Browse speaks the save encoding', () => {
 
   it('browses an instance-qualified entry to exactly what a query saved with it previews', async () => {
     const filters: Filter[] = [
-      { ruleKey: RuleKeys.tagIds, value: { providerId: radarrId, ids: [1] } },
+      {
+        ruleKey: RuleKeys.tagIds,
+        dataType: DataTypes['instance-ids'],
+        value: { providerId: radarrId, ids: [1] },
+      },
     ];
 
     const { titles, browsed, previewed } = await browseAndPreview('movie', filters);
@@ -190,7 +194,9 @@ describe('Browse speaks the save encoding', () => {
   });
 
   it('browses a range entry to exactly what a query saved with it previews', async () => {
-    const filters: Filter[] = [{ ruleKey: RuleKeys.year, value: { min: 1995, max: 2010 } }];
+    const filters: Filter[] = [
+      { ruleKey: RuleKeys.year, dataType: DataTypes.range, value: { min: 1995, max: 2010 } },
+    ];
 
     const { titles, browsed, previewed } = await browseAndPreview('movie', filters);
 

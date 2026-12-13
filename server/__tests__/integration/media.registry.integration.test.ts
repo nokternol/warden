@@ -1,3 +1,4 @@
+import { DataTypes, RuleKeys } from '@contract/schemas';
 import { buildContainer } from '@server/container';
 import { MetadataProviderType } from '@server/database/schema';
 /**
@@ -134,7 +135,11 @@ describe('Media browse — registry-delegated predicates', () => {
     it('returns only movies whose certification matches (case-insensitive)', async () => {
       const client = await clientWithMovies(REG_MOVIES);
       const res = await client.get(
-        browsePath('movie', [{ ruleKey: 'certification', value: 'PG-13' }], { pageSize: 100 })
+        browsePath(
+          'movie',
+          [{ ruleKey: RuleKeys.certification, dataType: DataTypes['csv-strings'], value: 'PG-13' }],
+          { pageSize: 100 }
+        )
       );
       const data = expectSuccessResponse(res);
       expect(data.items.map((m: { title: string }) => m.title)).toEqual(['Rated PG13']);
@@ -174,7 +179,11 @@ describe('Media browse — registry-delegated predicates', () => {
         },
       ]);
       const res = await client.get(
-        browsePath('movie', [{ ruleKey: 'addedDaysAgo', value: { min: 7 } }], { pageSize: 100 })
+        browsePath(
+          'movie',
+          [{ ruleKey: RuleKeys.addedDaysAgo, dataType: DataTypes.range, value: { min: 7 } }],
+          { pageSize: 100 }
+        )
       );
       const data = expectSuccessResponse(res);
       expect(data.items.map((m: { title: string }) => m.title)).toEqual(['Old']);
@@ -210,7 +219,11 @@ describe('Media browse — registry-delegated predicates', () => {
         },
       ]);
       const res = await client.get(
-        browsePath('movie', [{ ruleKey: 'addedDaysAgo', value: { max: 7 } }], { pageSize: 100 })
+        browsePath(
+          'movie',
+          [{ ruleKey: RuleKeys.addedDaysAgo, dataType: DataTypes.range, value: { max: 7 } }],
+          { pageSize: 100 }
+        )
       );
       const data = expectSuccessResponse(res);
       expect(data.items.map((m: { title: string }) => m.title)).toEqual(['New']);
@@ -250,7 +263,11 @@ describe('Media browse — registry-delegated predicates', () => {
     it('returns only movies at least N GB on disk', async () => {
       const client = await clientWithMovies(sizedMovies);
       const res = await client.get(
-        browsePath('movie', [{ ruleKey: 'sizeOnDiskGb', value: { min: 10 } }], { pageSize: 100 })
+        browsePath(
+          'movie',
+          [{ ruleKey: RuleKeys.sizeOnDiskGb, dataType: DataTypes.range, value: { min: 10 } }],
+          { pageSize: 100 }
+        )
       );
       const data = expectSuccessResponse(res);
       expect(data.items.map((m: { title: string }) => m.title)).toEqual(['Large']);
@@ -259,7 +276,11 @@ describe('Media browse — registry-delegated predicates', () => {
     it('returns only movies at most N GB on disk', async () => {
       const client = await clientWithMovies(sizedMovies);
       const res = await client.get(
-        browsePath('movie', [{ ruleKey: 'sizeOnDiskGb', value: { max: 10 } }], { pageSize: 100 })
+        browsePath(
+          'movie',
+          [{ ruleKey: RuleKeys.sizeOnDiskGb, dataType: DataTypes.range, value: { max: 10 } }],
+          { pageSize: 100 }
+        )
       );
       const data = expectSuccessResponse(res);
       expect(data.items.map((m: { title: string }) => m.title)).toEqual(['Small']);
@@ -299,7 +320,11 @@ describe('Media browse — registry-delegated predicates', () => {
     it('returns only movies with IMDB rating at least N', async () => {
       const client = await clientWithMovies(ratedMovies);
       const res = await client.get(
-        browsePath('movie', [{ ruleKey: 'imdbRating', value: { min: 7 } }], { pageSize: 100 })
+        browsePath(
+          'movie',
+          [{ ruleKey: RuleKeys.imdbRating, dataType: DataTypes.range, value: { min: 7 } }],
+          { pageSize: 100 }
+        )
       );
       const data = expectSuccessResponse(res);
       expect(data.items.map((m: { title: string }) => m.title)).toEqual(['High']);
@@ -308,7 +333,11 @@ describe('Media browse — registry-delegated predicates', () => {
     it('returns only movies with IMDB rating at most N', async () => {
       const client = await clientWithMovies(ratedMovies);
       const res = await client.get(
-        browsePath('movie', [{ ruleKey: 'imdbRating', value: { max: 7 } }], { pageSize: 100 })
+        browsePath(
+          'movie',
+          [{ ruleKey: RuleKeys.imdbRating, dataType: DataTypes.range, value: { max: 7 } }],
+          { pageSize: 100 }
+        )
       );
       const data = expectSuccessResponse(res);
       expect(data.items.map((m: { title: string }) => m.title)).toEqual(['Low']);
@@ -334,7 +363,11 @@ describe('Media browse — registry-delegated predicates', () => {
         },
       ]);
       const res = await client.get(
-        browsePath('movie', [{ ruleKey: 'imdbRating', value: { max: 5 } }], { pageSize: 100 })
+        browsePath(
+          'movie',
+          [{ ruleKey: RuleKeys.imdbRating, dataType: DataTypes.range, value: { max: 5 } }],
+          { pageSize: 100 }
+        )
       );
       const data = expectSuccessResponse(res);
       expect(data.items.map((m: { title: string }) => m.title)).toEqual(['Low']);

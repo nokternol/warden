@@ -1,4 +1,4 @@
-import { type ContentType, type Filter, RuleKeys } from '@contract/schemas';
+import { type ContentType, DataTypes, type Filter, RuleKeys } from '@contract/schemas';
 import { type Scope, scope } from '@contract/scope';
 import {
   MetadataProviderType,
@@ -392,7 +392,7 @@ describe('AutomationExecutor', () => {
 
       const provider = await seedRadarrProvider(providerSettingsService);
       const query = await seedMediaQuery(mediaQueryService, [
-        { ruleKey: RuleKeys.hasFile, value: true },
+        { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true },
       ]);
       const automation = await seedAutomation(automationService, {
         queryId: query.id,
@@ -423,7 +423,7 @@ describe('AutomationExecutor', () => {
 
       const provider = await seedRadarrProvider(providerSettingsService);
       const query = await seedMediaQuery(mediaQueryService, [
-        { ruleKey: RuleKeys.hasFile, value: true },
+        { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true },
       ]);
       const automation = await seedAutomation(automationService, {
         queryId: query.id,
@@ -665,7 +665,7 @@ describe('AutomationExecutor', () => {
       const provider = await seedSonarrProvider(providerSettingsService);
       const query = await seedMediaQuery(
         mediaQueryService,
-        [{ ruleKey: RuleKeys.seriesStatus, value: 'ended' }],
+        [{ ruleKey: RuleKeys.seriesStatus, dataType: DataTypes.string, value: 'ended' }],
         'series'
       );
       const automation = await seedAutomation(automationService, {
@@ -698,7 +698,7 @@ describe('AutomationExecutor', () => {
       const provider = await seedSonarrProvider(providerSettingsService);
       const query = await seedMediaQuery(
         mediaQueryService,
-        [{ ruleKey: RuleKeys.monitored, value: false }],
+        [{ ruleKey: RuleKeys.monitored, dataType: DataTypes.boolean, value: false }],
         'series'
       );
       const automation = await seedAutomation(automationService, {
@@ -1092,7 +1092,7 @@ describe('AutomationExecutor', () => {
       const mockFactory: IProviderFactory = { create: () => mockRadarr };
 
       const query = await seedMediaQuery(mediaQueryService, [
-        { ruleKey: RuleKeys.watched, value: true },
+        { ruleKey: RuleKeys.watched, dataType: DataTypes.boolean, value: true },
       ]);
       const automation = await seedAutomation(automationService, {
         queryId: query.id,
@@ -1129,7 +1129,7 @@ describe('AutomationExecutor', () => {
       const query = await mediaQueryService.create({
         name: 'Unwatched',
         contentType: 'movie',
-        filters: [{ ruleKey: RuleKeys.watched, value: false }],
+        filters: [{ ruleKey: RuleKeys.watched, dataType: DataTypes.boolean, value: false }],
       });
       const automation = await seedAutomation(automationService, {
         queryId: query.id,
@@ -1215,7 +1215,7 @@ describe('AutomationExecutor', () => {
       const mockFactory: IProviderFactory = { create: () => mockRadarr };
 
       const query = await seedMediaQuery(mediaQueryService, [
-        { ruleKey: RuleKeys.lastWatchedDaysAgo, value: { min: 7 } },
+        { ruleKey: RuleKeys.lastWatchedDaysAgo, dataType: DataTypes.range, value: { min: 7 } },
       ]);
       const automation = await seedAutomation(automationService, {
         queryId: query.id,
@@ -1275,7 +1275,7 @@ describe('AutomationExecutor', () => {
       const mockFactory: IProviderFactory = { create: () => mockSonarr };
       const query = await seedMediaQuery(
         mediaQueryService,
-        [{ ruleKey: RuleKeys.watched, value: true }],
+        [{ ruleKey: RuleKeys.watched, dataType: DataTypes.boolean, value: true }],
         'series'
       );
       const automation = await seedAutomation(automationService, {
@@ -1327,11 +1327,15 @@ describe('AutomationExecutor', () => {
       const provider = await seedRadarrProvider(providerSettingsService);
       // include: all hasFile:true movies → [1, 3]
       const includeQuery = await seedMediaQuery(mediaQueryService, [
-        { ruleKey: RuleKeys.hasFile, value: true },
+        { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true },
       ]);
       // exclude: qualityProfileId 20 → [3]
       const excludeQuery = await seedMediaQuery(mediaQueryService, [
-        { ruleKey: RuleKeys.qualityProfileIds, value: { ids: [20] } },
+        {
+          ruleKey: RuleKeys.qualityProfileIds,
+          dataType: DataTypes['instance-ids'],
+          value: { ids: [20] },
+        },
       ]);
 
       const automation = await automationService.create({
@@ -1384,11 +1388,11 @@ describe('AutomationExecutor', () => {
       const provider = await seedRadarrProvider(providerSettingsService);
       // Query A: only hasFile:true → movies 1 and 3
       const queryA = await seedMediaQuery(mediaQueryService, [
-        { ruleKey: RuleKeys.hasFile, value: true },
+        { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true },
       ]);
       // Query B: only hasFile:false → movie 2
       const queryB = await seedMediaQuery(mediaQueryService, [
-        { ruleKey: RuleKeys.hasFile, value: false },
+        { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: false },
       ]);
 
       const automation = await automationService.create({
@@ -1453,10 +1457,14 @@ describe('AutomationExecutor', () => {
       ];
       const provider = await seedRadarrProvider(providerSettingsService);
       const onDisk = await seedMediaQuery(mediaQueryService, [
-        { ruleKey: RuleKeys.hasFile, value: true },
+        { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true },
       ]);
       const profile20 = await seedMediaQuery(mediaQueryService, [
-        { ruleKey: RuleKeys.qualityProfileIds, value: { ids: [20] } },
+        {
+          ruleKey: RuleKeys.qualityProfileIds,
+          dataType: DataTypes['instance-ids'],
+          value: { ids: [20] },
+        },
       ]);
       const automation = await automationService.create({
         name: 'Difference',
@@ -1482,10 +1490,10 @@ describe('AutomationExecutor', () => {
       ];
       const provider = await seedRadarrProvider(providerSettingsService);
       const onDisk = await seedMediaQuery(mediaQueryService, [
-        { ruleKey: RuleKeys.hasFile, value: true },
+        { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true },
       ]);
       const missing = await seedMediaQuery(mediaQueryService, [
-        { ruleKey: RuleKeys.hasFile, value: false },
+        { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: false },
       ]);
       const automation = await automationService.create({
         name: 'Union',
@@ -1637,10 +1645,10 @@ describe('AutomationExecutor', () => {
 
       const provider = await seedRadarrProvider(providerSettingsService);
       const queryA = await seedMediaQuery(mediaQueryService, [
-        { ruleKey: RuleKeys.hasFile, value: true },
+        { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true },
       ]);
       const queryB = await seedMediaQuery(mediaQueryService, [
-        { ruleKey: RuleKeys.hasFile, value: false },
+        { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: false },
       ]);
 
       const automation = await automationService.create({
