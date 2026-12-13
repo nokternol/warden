@@ -133,16 +133,22 @@ export function describeRule(
   });
 }
 
-/** The span of `numberOf` over the copies of `contentTypes`, or null when no copy holds one. */
+/** The span of `numberOf` over the copies of `contentTypes`, or null when no copy holds one. Read
+ *  in one pass, holding no list of the numbers, so any library size is one walk of its copies. */
 function heldRangeOf(
   numberOf: (item: MediaItem) => number | undefined,
   contentTypes: readonly ContentType[],
   library: Library
 ): { min: number; max: number } | null {
-  const held = contentTypes.flatMap((c) =>
-    library.copies[c].flatMap((copy) => numberOf(copy.item) ?? [])
-  );
-  return held.length > 0 ? { min: Math.min(...held), max: Math.max(...held) } : null;
+  let span: { min: number; max: number } | null = null;
+  for (const c of contentTypes) {
+    for (const copy of library.copies[c]) {
+      const n = numberOf(copy.item);
+      if (n === undefined) continue;
+      span = span ? { min: Math.min(span.min, n), max: Math.max(span.max, n) } : { min: n, max: n };
+    }
+  }
+  return span;
 }
 
 /** The options a rule reads from the copy, each kept only if it has its data type's option shape,

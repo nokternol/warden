@@ -812,4 +812,21 @@ describe('describeRule', () => {
       .map((rule) => rule.key);
     expect(undescribed).toEqual(['certification']);
   });
+
+  it("serves the year's held range over a library of 200,000 copies", () => {
+    const copies = Array.from({ length: 200_000 }, (_, i) => ({
+      item: { year: 1950 + (i % 75) },
+    })) as unknown as Library['copies']['movie'];
+    const large: Library = {
+      copies: { movie: copies, series: [] },
+      providers: [],
+      records: [],
+      lists: new Map(),
+      version: 0,
+    };
+    const year = (MEDIA_RULES as readonly MediaRule[]).find((rule) => rule.key === 'year');
+    expect(year && describeRule(year, large, scope)).toMatchObject({
+      heldRange: { min: 1950, max: 2024 },
+    });
+  });
 });
