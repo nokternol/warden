@@ -46,6 +46,13 @@ export default defineConfig({
           environment: 'node',
           setupFiles: ['./tests/setup/vitest.server.ts'],
           include: ['server/__tests__/**/*.{test,spec}.ts'],
+          // Type tests (*.test-d.ts) are checked by the compiler, so a test that something
+          // must not compile fails and passes in the test runner like any other.
+          typecheck: {
+            enabled: true,
+            include: ['server/__tests__/**/*.test-d.ts'],
+            tsconfig: './server/tsconfig.json',
+          },
         },
       },
     ],
