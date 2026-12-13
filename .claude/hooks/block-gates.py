@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """PreToolUse hook for Bash: refuse the gates the git hooks and CI already run.
 
-The commit hook runs Biome on staged files; the push hook runs both typechecks, the tests that
-import a changed file, and dependency-cruiser; CI runs everything. An agent running them again only
-spends tokens, and skipping a hook with --no-verify defeats them. An agent runs only the test it is
-working on: a test file, or a folder below the top level.
+The commit hook runs Biome and both typechecks on what it stages; the push hook runs the tests that
+import a changed file and dependency-cruiser; CI runs everything. An agent running them again only
+spends tokens. An agent runs only the tests that target its subject under test: a test file, or a
+folder below the top level. Skipping the git hooks is refused by a deny rule in settings.json.
 """
 import json
 import re
@@ -76,8 +76,6 @@ def check_segment(segment: str) -> None:
         return
     tool, args = words[0], words[1:]
 
-    if tool == "git" and ("--no-verify" in args or ("commit" in args and "-n" in args)):
-        deny("Skipping git hooks with --no-verify is blocked.")
     if tool in {"tsc", "biome", "depcruise", "dependency-cruiser", "eslint"}:
         deny(f"Running {tool} is blocked.")
     if tool == "vitest":
