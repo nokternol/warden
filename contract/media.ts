@@ -187,6 +187,14 @@ export const StringLookupSchema = z.enum([
 
 const ruleOptionSchema = z.object({ value: z.string(), label: z.string() });
 
+/** One pickable id of an `instance-ids` rule: an id one instance minted, named by that instance. */
+const instanceOptionSchema = z.object({
+  value: z.number().int().positive(),
+  label: z.string(),
+  providerId: z.number(),
+  providerName: z.string(),
+});
+
 /** The presentation every rule carries, whatever its data type. */
 const ruleDescriptorBase = {
   key: z.string(),
@@ -240,6 +248,7 @@ export const MediaRuleDescriptorSchema = z.discriminatedUnion('dataType', [
     ...ruleDescriptorBase,
     dataType: z.literal('instance-ids'),
     lookup: InstanceIdLookupSchema,
+    options: z.array(instanceOptionSchema).readonly().optional(),
   }),
 ]);
 

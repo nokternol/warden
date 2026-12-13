@@ -5,6 +5,7 @@ import { isInstanceScopedValue } from '@contract/schemas';
 import { type Scope, isOfferedProviderType } from '@contract/scope';
 import type { MetadataProviderType } from '../../database/schema';
 import { type ReportedFactKey, type ReportedFacts, SOURCE_OWNER, reportersOf } from '../providers';
+import type { Library } from './libraryCache';
 import type { NormalizedMovie } from './movie';
 import type { NormalizedSeries } from './series';
 
@@ -62,6 +63,8 @@ export interface MediaRule<
   shortLabel?: string;
   /** For a multi-value rule: the `media` lookup procedure its selectable values come from. */
   lookup?: MediaLookup;
+  /** How the rule reads its options from the library copy, when they are not a fixed list. */
+  readOptions?: OptionReader;
   /** The section heading the rule is shown under. Absent for the universal controls
    *  (title, year) that sit outside every section. */
   group?: RuleGroup;
@@ -69,6 +72,25 @@ export interface MediaRule<
 }
 
 export type { MediaRuleDescriptor };
+
+/** How a rule reads its options from the library copy, given its content types. Owns no data. */
+export type OptionReader = (library: Library, contentTypes: readonly ContentType[]) => unknown[];
+
+/** Reads one stored list of each active instance owning the rule's content types: every entry,
+ *  used or not, its id the value, named by its instance. */
+function instanceListOptions(part: 'tags'): OptionReader {
+  return (library, contentTypes) =>
+    library.providers
+      .filter((p) => contentTypes.some((c) => SOURCE_OWNER[c] === p.type))
+      .flatMap((p) =>
+        (library.lists.get(p.id)?.[part] ?? []).map((entry) => ({
+          value: entry.id,
+          label: entry.label,
+          providerId: p.id,
+          providerName: p.name,
+        }))
+      );
+}
 
 /**
  * A rule as the client sees it, with the content types it is supplied for, or `undefined` when the rule has no control to
@@ -78,10 +100,29 @@ export type { MediaRuleDescriptor };
  */
 export function toDescriptor(
   rule: MediaRule,
-  suppliedFor: readonly ContentType[]
+  suppliedFor: readonly ContentType[],
+  options: readonly unknown[] | undefined = rule.options
 ): MediaRuleDescriptor | undefined {
-  const described = MediaRuleDescriptorSchema.safeParse({ ...rule, suppliedFor });
+  const described = MediaRuleDescriptorSchema.safeParse({ ...rule, suppliedFor, options });
   return described.success ? described.data : undefined;
+}
+
+/**
+ * The descriptor a rule is served as, given one read of the library copy, or `undefined` when it
+ * is not served. Resolves what the copy decides: the content types a live, offered supplier serves
+ * it for, and the options its reader finds.
+ */
+export function describeRule(
+  rule: MediaRule,
+  library: Library,
+  scope: Scope
+): MediaRuleDescriptor | undefined {
+  const activeTypes = new Set(library.providers.map((p) => p.type));
+  const suppliedFor = rule.contentTypes.filter((c) =>
+    offeredSuppliersOf(rule, c, scope).some((type) => activeTypes.has(type))
+  );
+  const options = rule.readOptions?.(library, rule.contentTypes) ?? rule.options;
+  return toDescriptor(rule, suppliedFor, options);
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -337,6 +378,7 @@ export const MEDIA_RULES = [
     dataType: 'instance-ids',
     reads: 'catalog',
     lookup: 'tags',
+    readOptions: instanceListOptions('tags'),
     instanceScoped: true,
     predicate: (item, value) => {
       const ids = instanceIds(value);

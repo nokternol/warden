@@ -2,7 +2,7 @@ import { isOfferedRule } from '@contract/scope';
 import { api } from '@server/kernel/api';
 import type { KernelCradle } from '@server/kernel/container';
 import type { MediaCradle } from './media.registrations';
-import { MEDIA_RULES, offeredSuppliersOf, toDescriptor } from './ruleRegistry';
+import { MEDIA_RULES, describeRule } from './ruleRegistry';
 import type { MediaRule, MediaRuleDescriptor } from './ruleRegistry';
 
 // Widened for iteration: MEDIA_RULES's literal-narrowed export type (needed for the
@@ -17,16 +17,11 @@ export function createRulesProcedures(
 ) {
   const { libraryCache, scope } = cradle;
 
+  /** Every offered rule as described from one read of the library copy. */
   async function servedDescriptors(): Promise<MediaRuleDescriptor[]> {
-    const activeTypes = new Set((await libraryCache.read()).providers.map((p) => p.type));
-    // The content types a live supplier of what the rule reads serves: active, and of an offered type.
-    const suppliedFor = (rule: MediaRule) =>
-      rule.contentTypes.filter((c) =>
-        offeredSuppliersOf(rule, c, scope).some((type) => activeTypes.has(type))
-      );
-
+    const library = await libraryCache.read();
     return RULES.filter((rule) => isOfferedRule(scope, rule.key)).flatMap(
-      (rule) => toDescriptor(rule, suppliedFor(rule)) ?? []
+      (rule) => describeRule(rule, library, scope) ?? []
     );
   }
 
