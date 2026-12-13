@@ -1,4 +1,4 @@
-import { type Filter, RuleKeys } from '@contract/schemas';
+import { DataTypes, type Filter, RuleKeys } from '@contract/schemas';
 import {
   MetadataProviderType,
   mediaQueryFilterValues,
@@ -106,7 +106,9 @@ describe('MediaQueryService', () => {
     });
 
     const [dto] = await service.list();
-    expect(dto.filters).toEqual([{ ruleKey: 'requestStatus', value: 2 }]);
+    expect(dto.filters).toEqual([
+      { ruleKey: RuleKeys.requestStatus, dataType: DataTypes.number, value: 2 },
+    ]);
   });
 
   it('returns contentType on each dto', async () => {
@@ -250,7 +252,8 @@ describe('MediaQueryService', () => {
       .values({ type: MetadataProviderType.RADARR, name: 'Radarr', url: 'http://radarr' })
       .returning();
     const filter: Filter = {
-      ruleKey: 'qualityProfileIds',
+      ruleKey: RuleKeys.qualityProfileIds,
+      dataType: DataTypes['instance-ids'],
       value: { providerId: provider.id, ids: [5, 6] },
     };
 
@@ -269,7 +272,11 @@ describe('MediaQueryService', () => {
   });
 
   it('an unqualified instance-scoped value reads back as just its ids', async () => {
-    const filter: Filter = { ruleKey: RuleKeys.tagIds, value: { ids: [5] } };
+    const filter: Filter = {
+      ruleKey: RuleKeys.tagIds,
+      dataType: DataTypes['instance-ids'],
+      value: { ids: [5] },
+    };
     const created = await service.create({
       name: 'Unqualified',
       contentType: 'movie',
