@@ -161,4 +161,42 @@ describe('GET /api/rules — options', () => {
       { value: 'hevc', label: 'hevc' },
     ]);
   });
+
+  it('a record-held rule lists the distinct values its titles hold', async () => {
+    await addRadarr('Radarr A', RADARR_A);
+    await addSonarr('Sonarr', SONARR);
+    server.use(
+      http.get(`${RADARR_A}/api/v3/movie`, () =>
+        HttpResponse.json([
+          createRadarrMovie({
+            id: 1,
+            tmdbId: 1,
+            statistics: { movieFileCount: 1, sizeOnDisk: 1, releaseGroups: ['SPARKS', 'RARBG'] },
+            collection: { name: 'Alpha Collection', tmdbId: 10 },
+          }),
+          createRadarrMovie({
+            id: 2,
+            tmdbId: 2,
+            statistics: { movieFileCount: 1, sizeOnDisk: 1, releaseGroups: ['RARBG'] },
+            collection: { name: 'Alpha Collection', tmdbId: 10 },
+          }),
+        ])
+      ),
+      http.get(`${SONARR}/api/v3/series`, () =>
+        HttpResponse.json([createSonarrSeries({ id: 1, network: 'HBO' })])
+      )
+    );
+    await refreshCatalog(ctx.cradle);
+
+    expect((await servedRule('releaseGroups', 'movie'))?.options).toEqual([
+      { value: 'RARBG', label: 'RARBG' },
+      { value: 'SPARKS', label: 'SPARKS' },
+    ]);
+    expect((await servedRule('collectionName', 'movie'))?.options).toEqual([
+      { value: 'Alpha Collection', label: 'Alpha Collection' },
+    ]);
+    expect((await servedRule('network', 'series'))?.options).toEqual([
+      { value: 'HBO', label: 'HBO' },
+    ]);
+  });
 });

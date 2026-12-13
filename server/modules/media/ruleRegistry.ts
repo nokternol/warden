@@ -494,6 +494,7 @@ export const MEDIA_RULES = [
     dataType: 'csv-strings',
     reads: 'catalog',
     lookup: 'releaseGroups',
+    readOptions: distinctValues((item) => (item as NormalizedMovie).releaseGroups),
     predicate: (item, value) => {
       const movie = item as NormalizedMovie;
       const groups = parseCsvStrings(value);
@@ -547,6 +548,7 @@ export const MEDIA_RULES = [
     dataType: 'csv-strings',
     reads: 'catalog',
     lookup: 'collectionNames',
+    readOptions: distinctValues((item) => (item as NormalizedMovie).collectionName),
     predicate: (item, value) => {
       const movie = item as NormalizedMovie;
       if (!movie.collectionName) return false;
@@ -688,6 +690,7 @@ export const MEDIA_RULES = [
     dataType: 'csv-strings',
     reads: 'catalog',
     lookup: 'networks',
+    readOptions: distinctValues((item) => (item as NormalizedSeries).network),
     predicate: (item, value) => {
       const series = item as NormalizedSeries;
       if (!series.network) return false;
