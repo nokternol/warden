@@ -32,15 +32,14 @@ COPY package.json ./
 # Build configuration
 COPY tsconfig.json next.config.js postcss.config.js tailwind.config.js global.d.ts ./
 
-# Next.js app: its sources, the contract it shares with the server, and the shared test fixtures
-# its stories import, which its type-check reads
+# Next.js app: its sources and the contract it shares with the server
 COPY contract ./contract
 COPY public ./public
-COPY tests ./tests
 COPY src ./src
 RUN yarn build:next
 
 # Express server: compiled with tsconfig paths into tests/, which the server's type-check includes
+COPY tests ./tests
 COPY server ./server
 RUN yarn build:server
 
