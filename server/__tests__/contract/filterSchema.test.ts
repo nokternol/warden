@@ -12,4 +12,11 @@ describe('a filter', () => {
     expect(result.success).toBe(true);
     expect(result.data?.value).toBe(2);
   });
+
+  it('naming no rule is refused with an error naming the key', () => {
+    const result = FilterSchema.safeParse({ ruleKey: 'notARule', value: 2 });
+    expect(result.success).toBe(false);
+    const message = result.error?.issues.map((issue) => issue.message).join(' ');
+    expect(message).toContain('notARule');
+  });
 });
