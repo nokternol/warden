@@ -6,6 +6,7 @@ import {
   type MediaRule,
   type NormalizedMovie,
   type NormalizedSeries,
+  type RulesByKey,
   describeRule,
   getRule,
   suppliersOf,
@@ -828,5 +829,14 @@ describe('describeRule', () => {
     expect(year && describeRule(year, large, scope)).toMatchObject({
       heldRange: { min: 1950, max: 2024 },
     });
+  });
+});
+
+describe('the rule registry', () => {
+  // The type check enforces this block; vitest only runs it.
+  it('a registry missing a rule key does not compile', () => {
+    // @ts-expect-error a registry must hold an entry for every rule key
+    const missingKeys: RulesByKey = {};
+    expect(missingKeys).toBeDefined();
   });
 });

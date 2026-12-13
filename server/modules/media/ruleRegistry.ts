@@ -1,6 +1,12 @@
 import type { MediaRuleDescriptor } from '@contract/media';
 import { MediaRuleDescriptorSchema, RuleOptionSchemas } from '@contract/media';
-import type { ContentType, FilterValue, InstanceScopedValue, RangeValue } from '@contract/schemas';
+import type {
+  ContentType,
+  FilterValue,
+  InstanceScopedValue,
+  RangeValue,
+  RuleKey,
+} from '@contract/schemas';
 import { isInstanceScopedValue } from '@contract/schemas';
 import { type Scope, isOfferedProviderType } from '@contract/scope';
 import type { MetadataProviderType } from '../../database/schema';
@@ -14,6 +20,10 @@ export type { NormalizedMovie } from './movie';
 export type { NormalizedSeries } from './series';
 
 export type { FilterValue, InstanceScopedValue, RangeValue };
+
+/** The registry keyed by rule key: each key holds its rules, one per content type. A missing key
+ *  fails to compile. */
+export type RulesByKey = { readonly [K in RuleKey]: readonly MediaRule[] };
 
 /**
  * A filter: a rule's key paired with the value to test it against. Nothing here knows
