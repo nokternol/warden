@@ -1,12 +1,14 @@
+import { scope } from '@contract/scope';
 import { MetadataProviderType } from '@server/database/schema';
+import type { Library } from '@server/modules/media/libraryCache';
 import {
   MEDIA_RULES,
   type MediaRule,
   type NormalizedMovie,
   type NormalizedSeries,
+  describeRule,
   getRule,
   suppliersOf,
-  toDescriptor,
 } from '@server/modules/media/ruleRegistry';
 import { MOCK_RULES } from '@tests/mocks/handlers/media';
 import { describe, expect, it } from 'vitest';
@@ -796,10 +798,17 @@ describe('MSW media.rules mock', () => {
 
 // ─── Descriptors ───────────────────────────────────────────────────────────────
 
-describe('toDescriptor', () => {
-  it('describes every rule that has a control — only certification, with no lookup, has none', () => {
+describe('describeRule', () => {
+  it('describes every rule that has a control — only certification, with no option reader, has none', () => {
+    const empty: Library = {
+      copies: { movie: [], series: [] },
+      providers: [],
+      records: [],
+      lists: new Map(),
+      version: 0,
+    };
     const undescribed = (MEDIA_RULES as readonly MediaRule[])
-      .filter((rule) => toDescriptor(rule, { suppliedFor: [] }) === undefined)
+      .filter((rule) => describeRule(rule, empty, scope) === undefined)
       .map((rule) => rule.key);
     expect(undescribed).toEqual(['certification']);
   });

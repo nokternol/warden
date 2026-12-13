@@ -74,7 +74,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     contentTypes: ['movie'],
     suppliedFor: ['movie'],
     dataType: 'instance-ids',
-    lookup: 'tags',
+    options: [],
   },
   {
     key: 'qualityProfileIds',
@@ -83,7 +83,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     contentTypes: ['movie'],
     suppliedFor: ['movie'],
     dataType: 'instance-ids',
-    lookup: 'qualityProfiles',
+    options: [],
   },
   {
     key: 'genres',
@@ -92,7 +92,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     contentTypes: ['movie'],
     suppliedFor: ['movie'],
     dataType: 'csv-strings',
-    lookup: 'genres',
+    options: [],
   },
   {
     key: 'imdbRating',
@@ -131,7 +131,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     contentTypes: ['series'],
     suppliedFor: ['series'],
     dataType: 'instance-ids',
-    lookup: 'tags',
+    options: [],
   },
   {
     key: 'qualityProfileIds',
@@ -140,7 +140,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     contentTypes: ['series'],
     suppliedFor: ['series'],
     dataType: 'instance-ids',
-    lookup: 'qualityProfiles',
+    options: [],
   },
   {
     key: 'genres',
@@ -149,7 +149,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     contentTypes: ['series'],
     suppliedFor: ['series'],
     dataType: 'csv-strings',
-    lookup: 'genres',
+    options: [],
   },
   {
     key: 'seriesType',
@@ -172,7 +172,7 @@ const FIXTURE_RULES: MediaRuleDescriptor[] = [
     contentTypes: ['series'],
     suppliedFor: ['series'],
     dataType: 'csv-strings',
-    lookup: 'networks',
+    options: [],
   },
   {
     key: 'communityRating',

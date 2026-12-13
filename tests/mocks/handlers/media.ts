@@ -114,7 +114,6 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     contentTypes: ['movie'],
     suppliedFor: ['movie'],
     dataType: 'instance-ids',
-    lookup: 'tags',
     options: [
       { value: 1, label: 'action', providerId: 1, providerName: 'Radarr' },
       { value: 2, label: 'sci-fi', providerId: 1, providerName: 'Radarr' },
@@ -128,7 +127,6 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     contentTypes: ['movie'],
     suppliedFor: ['movie'],
     dataType: 'instance-ids',
-    lookup: 'qualityProfiles',
     options: [
       { value: 1, label: 'HD-1080p', providerId: 1, providerName: 'Radarr' },
       { value: 2, label: 'Any', providerId: 1, providerName: 'Radarr' },
@@ -142,7 +140,6 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     contentTypes: ['movie'],
     suppliedFor: ['movie'],
     dataType: 'csv-strings',
-    lookup: 'genres',
     options: ['Action', 'Comedy', 'Crime', 'Drama', 'Horror', 'Sci-Fi', 'Thriller'].map(asOption),
   },
   {
@@ -182,7 +179,6 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     contentTypes: ['series'],
     suppliedFor: ['series'],
     dataType: 'instance-ids',
-    lookup: 'tags',
     options: [{ value: 1, label: 'drama', providerId: 2, providerName: 'Sonarr' }],
     instanceScoped: true,
   },
@@ -193,7 +189,6 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     contentTypes: ['series'],
     suppliedFor: ['series'],
     dataType: 'instance-ids',
-    lookup: 'qualityProfiles',
     options: [
       { value: 1, label: 'HD-1080p', providerId: 2, providerName: 'Sonarr' },
       { value: 2, label: 'Any', providerId: 2, providerName: 'Sonarr' },
@@ -207,7 +202,6 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     contentTypes: ['series'],
     suppliedFor: ['series'],
     dataType: 'csv-strings',
-    lookup: 'genres',
     options: ['Animation', 'Comedy', 'Crime', 'Drama', 'Reality', 'Sci-Fi'].map(asOption),
   },
   {
@@ -231,7 +225,6 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     contentTypes: ['series'],
     suppliedFor: ['series'],
     dataType: 'csv-strings',
-    lookup: 'networks',
     options: ['HBO', 'Netflix', 'Apple TV+', 'Disney+', 'AMC'].map(asOption),
   },
   {
@@ -326,46 +319,6 @@ export const mediaHandlers = [
   mockProcedure(contract.media.browse.movie, ({ request }) => browsePage(MOCK_MOVIES, request)),
 
   mockProcedure(contract.media.browse.series, ({ request }) => browsePage(MOCK_SERIES, request)),
-
-  mockProcedure(contract.media.tags, () => ({
-    radarr: [
-      { id: 1, label: 'action', providerId: 1, providerName: 'Radarr' },
-      { id: 2, label: 'sci-fi', providerId: 1, providerName: 'Radarr' },
-    ],
-    sonarr: [{ id: 1, label: 'drama', providerId: 2, providerName: 'Sonarr' }],
-  })),
-
-  mockProcedure(contract.media.qualityProfiles, () => ({
-    radarr: [
-      { id: 1, name: 'HD-1080p', providerId: 1, providerName: 'Radarr' },
-      { id: 2, name: 'Any', providerId: 1, providerName: 'Radarr' },
-    ],
-    sonarr: [
-      { id: 1, name: 'HD-1080p', providerId: 2, providerName: 'Sonarr' },
-      { id: 2, name: 'Any', providerId: 2, providerName: 'Sonarr' },
-    ],
-  })),
-
-  mockProcedure(contract.media.genres, () => ({
-    movies: ['Action', 'Comedy', 'Crime', 'Drama', 'Horror', 'Sci-Fi', 'Thriller'],
-    series: ['Animation', 'Comedy', 'Crime', 'Drama', 'Reality', 'Sci-Fi'],
-  })),
-
-  mockProcedure(contract.media.networks, () => ['HBO', 'Netflix', 'Apple TV+', 'Disney+', 'AMC']),
-  mockProcedure(contract.media.studio, () => ['Legendary Pictures', 'Warner Bros', 'AMC Studios']),
-  mockProcedure(contract.media.releaseGroups, () => ['SPARKS', 'RARBG']),
-  mockProcedure(contract.media.collectionNames, () => ['The Matrix Collection']),
-
-  mockProcedure(contract.media.languageProfiles, () => [
-    { id: 1, name: 'English', providerId: 2, providerName: 'Sonarr' },
-    { id: 2, name: 'English/Japanese', providerId: 2, providerName: 'Sonarr' },
-  ]),
-
-  mockProcedure(contract.media.fileContainers, () => ['mkv', 'mp4']),
-  mockProcedure(contract.media.videoCodecs, () => ['h264', 'hevc']),
-  mockProcedure(contract.media.audioCodecs, () => ['aac', 'dts']),
-  mockProcedure(contract.media.fileResolutions, () => ['1080', '4k']),
-  mockProcedure(contract.media.labels, () => ['4K', 'Favorites']),
 
   // Configured state matches the default settings.ts fixture (RADARR active, no SONARR).
   mockProcedure(contract.media.sources, (): MediaSourceDescriptor[] => [

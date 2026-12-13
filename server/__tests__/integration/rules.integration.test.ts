@@ -213,12 +213,6 @@ describe('GET /api/rules', () => {
       expect(seriesStatus?.shortLabel).toBe('Status');
     });
 
-    it('serves a multi-value rule naming the lookup its options come from', async () => {
-      const rules = await rulesServedWith(MetadataProviderType.RADARR);
-      expect(rules.find((r) => r.key === 'genres')?.lookup).toBe('genres');
-      expect(rules.find((r) => r.key === 'tagIds')?.lookup).toBe('tags');
-    });
-
     it("serves each rule's section heading, and none for the universal title and year", async () => {
       const rules = await rulesServedWith(MetadataProviderType.RADARR, MetadataProviderType.PLEX);
       const groupOf = (key: string) => rules.find((r) => r.key === key)?.group;
@@ -251,7 +245,6 @@ describe('GET /api/rules', () => {
         'options',
         'heldRange',
         'shortLabel',
-        'lookup',
         'group',
       ];
       for (const rule of rules) {

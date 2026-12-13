@@ -1,14 +1,24 @@
 import { isOfferedProviderType, scope } from '@contract/scope';
-import { MEDIA_RULES, type MediaRule, toDescriptor } from '@server/modules/media';
-import { suppliersOf } from '@server/modules/media/ruleRegistry';
+import { MEDIA_RULES, type MediaRule } from '@server/modules/media';
+import type { Library } from '@server/modules/media/libraryCache';
+import { describeRule, suppliersOf } from '@server/modules/media/ruleRegistry';
 import { describe, expect, it } from 'vitest';
 
 const RULES: readonly MediaRule[] = MEDIA_RULES;
 
+/** A library copy holding nothing: no providers, titles or lists. */
+const EMPTY_LIBRARY: Library = {
+  copies: { movie: [], series: [] },
+  providers: [],
+  records: [],
+  lists: new Map(),
+  version: 0,
+};
+
 /** A rule the server can never serve: it has no control, or no supplier of an offered type. */
 function cannotBeOffered(rule: MediaRule): boolean {
   return (
-    toDescriptor(rule, { suppliedFor: [] }) === undefined ||
+    describeRule(rule, EMPTY_LIBRARY, scope) === undefined ||
     !suppliersOf(rule).some((type) => isOfferedProviderType(scope, type))
   );
 }

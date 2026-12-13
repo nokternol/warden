@@ -26,14 +26,13 @@ const RULES: MediaRuleDescriptor[] = [
     key: 'tagIds',
     label: 'Tags',
     dataType: 'instance-ids',
-    lookup: 'tags',
     instanceScoped: true,
     options: [
       { value: 1, label: 'list-import', providerId: 3, providerName: 'Radarr' },
       { value: 1, label: 'other-instance', providerId: 4, providerName: 'Radarr 2' },
     ],
   },
-  { ...base, key: 'genres', label: 'Genres', dataType: 'csv-strings', lookup: 'genres' },
+  { ...base, key: 'genres', label: 'Genres', dataType: 'csv-strings', options: [] },
 ];
 
 const one = (ruleKey: string, value: Parameters<typeof summarizeFilters>[0][0]['value']) =>
@@ -47,7 +46,6 @@ describe('summarizeFilters', () => {
         key: 'tagIds',
         label: 'Tags',
         dataType: 'instance-ids',
-        lookup: 'tags',
         options: [{ value: 1, label: 'list-import', providerId: 3, providerName: 'Radarr' }],
       },
       {
@@ -56,7 +54,6 @@ describe('summarizeFilters', () => {
         contentTypes: ['series'],
         suppliedFor: ['series'],
         dataType: 'instance-ids',
-        lookup: 'tags',
         options: [{ value: 1, label: 'anime', providerId: 5, providerName: 'Sonarr' }],
       },
     ];

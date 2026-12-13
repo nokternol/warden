@@ -29,7 +29,7 @@ const MOVIE_TAGS: MediaRuleDescriptor = {
   contentTypes: ['movie'],
   suppliedFor: ['movie'],
   dataType: 'instance-ids',
-  lookup: 'tags',
+  options: [],
   instanceScoped: true,
 };
 const SERIES_TAGS: MediaRuleDescriptor = {

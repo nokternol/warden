@@ -149,13 +149,6 @@ const browsePage = <T extends z.ZodType>(item: T) =>
     mediaPage: z.enum(['clear', 'warns']),
   });
 
-/** A provider-owned lookup entry, tagged with the instance it came from. */
-const instanceTagged = <T extends z.ZodRawShape>(shape: T) =>
-  z.looseObject({ ...shape, providerId: z.number(), providerName: z.string() });
-
-export const MediaTagSchema = instanceTagged({ id: z.number(), label: z.string() });
-export const MediaProfileSchema = instanceTagged({ id: z.number(), name: z.string() });
-
 export const MediaSourceDescriptorSchema = z.object({
   contentType: ContentTypeSchema,
   ownerType: ProviderTypeSchema,
@@ -163,26 +156,6 @@ export const MediaSourceDescriptorSchema = z.object({
   /** Every active instance owning this content type — never collapsed to one. */
   instances: z.array(z.object({ id: z.number(), name: z.string() })),
 });
-
-/**
- * The lookup a multi-value rule's selectable values come from. Each name is the
- * `media` procedure that serves that lookup (checked below `media`). Id lookups
- * hold provider-minted ids for `instance-ids` rules; string lookups hold library
- * values for `csv-strings` rules.
- */
-export const InstanceIdLookupSchema = z.enum(['tags', 'qualityProfiles', 'languageProfiles']);
-export const StringLookupSchema = z.enum([
-  'genres',
-  'networks',
-  'studio',
-  'releaseGroups',
-  'collectionNames',
-  'fileContainers',
-  'videoCodecs',
-  'audioCodecs',
-  'fileResolutions',
-  'labels',
-]);
 
 const ruleOptionSchema = z.object({ value: z.string(), label: z.string() });
 
@@ -229,8 +202,10 @@ const ruleDescriptorBase = {
  * Each data type states what its control needs, so every valid descriptor has a
  * control: a boolean may name its value labels (absent means Yes / No), a string
  * with options is an enum and without them is free text, a number is always an
- * enum, and a multi-value rule names the lookup its options come from. A rule
- * that cannot satisfy its variant cannot be described, and is not offered.
+ * enum, and a multi-value rule carries the options read from the library, each id
+ * option naming its instance. A range may carry the span its number takes in the
+ * library. A rule that cannot satisfy its variant cannot be described, and is not
+ * offered.
  */
 export const MediaRuleDescriptorSchema = z.discriminatedUnion('dataType', [
   z.object({
@@ -258,14 +233,12 @@ export const MediaRuleDescriptorSchema = z.discriminatedUnion('dataType', [
   z.object({
     ...ruleDescriptorBase,
     dataType: z.literal('csv-strings'),
-    lookup: StringLookupSchema,
-    options: z.array(ruleOptionSchema).readonly().optional(),
+    options: z.array(ruleOptionSchema).readonly(),
   }),
   z.object({
     ...ruleDescriptorBase,
     dataType: z.literal('instance-ids'),
-    lookup: InstanceIdLookupSchema,
-    options: z.array(instanceOptionSchema).readonly().optional(),
+    options: z.array(instanceOptionSchema).readonly(),
   }),
 ]);
 
@@ -286,9 +259,6 @@ const browse = <T extends z.ZodType>(contentType: ContentType, item: T) =>
     .input(BrowseQuerySchema)
     .output(browsePage(item));
 
-const lookup = (path: string) =>
-  base.route({ method: 'GET', path: `/api/media/${path}` }).output(z.array(z.string()));
-
 export const media = {
   /** Every offered rule, whatever is connected, each naming the content types it is supplied for. */
   rules: base
@@ -300,32 +270,6 @@ export const media = {
     movie: browse('movie', ManagedMovieSchema),
     series: browse('series', ManagedSeriesSchema),
   },
-
-  tags: base
-    .route({ method: 'GET', path: '/api/media/tags' })
-    .output(z.object({ radarr: z.array(MediaTagSchema), sonarr: z.array(MediaTagSchema) })),
-
-  qualityProfiles: base
-    .route({ method: 'GET', path: '/api/media/quality-profiles' })
-    .output(z.object({ radarr: z.array(MediaProfileSchema), sonarr: z.array(MediaProfileSchema) })),
-
-  languageProfiles: base
-    .route({ method: 'GET', path: '/api/media/language-profiles' })
-    .output(z.array(MediaProfileSchema)),
-
-  genres: base
-    .route({ method: 'GET', path: '/api/media/genres' })
-    .output(z.object({ movies: z.array(z.string()), series: z.array(z.string()) })),
-
-  networks: lookup('networks'),
-  studio: lookup('studio'),
-  releaseGroups: lookup('release-groups'),
-  collectionNames: lookup('collection-names'),
-  fileContainers: lookup('file-containers'),
-  videoCodecs: lookup('video-codecs'),
-  audioCodecs: lookup('audio-codecs'),
-  fileResolutions: lookup('file-resolutions'),
-  labels: lookup('labels'),
 
   /** Which provider type owns each content type, and its active instances. */
   sources: base
@@ -350,19 +294,9 @@ export const media = {
     .output(z.object({ deletedIdentities: z.number() })),
 };
 
-const _everyLookupIsAProcedure: readonly (keyof typeof media)[] = [
-  ...InstanceIdLookupSchema.options,
-  ...StringLookupSchema.options,
-];
-
 export type ManagedMovie = z.infer<typeof ManagedMovieSchema>;
 export type ManagedSeries = z.infer<typeof ManagedSeriesSchema>;
-export type MediaTag = z.infer<typeof MediaTagSchema>;
-export type MediaProfile = z.infer<typeof MediaProfileSchema>;
 export type MediaSourceDescriptor = z.infer<typeof MediaSourceDescriptorSchema>;
 export type MediaRuleDescriptor = z.infer<typeof MediaRuleDescriptorSchema>;
-export type InstanceIdLookup = z.infer<typeof InstanceIdLookupSchema>;
-export type StringLookup = z.infer<typeof StringLookupSchema>;
-export type MediaLookup = InstanceIdLookup | StringLookup;
 export type SearchResult = z.infer<typeof SearchResultSchema>;
 export type BrowseQuery = z.input<typeof BrowseQuerySchema>;

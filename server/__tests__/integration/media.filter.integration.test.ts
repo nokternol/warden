@@ -4,7 +4,7 @@ import { MetadataProviderType } from '@server/database/schema';
  * Media filter integration tests — Cycle 1 RED
  *
  * Verifies server-side filter predicates on /api/media/movie,
- * /api/media/series, /api/media/tags, and /api/media/quality-profiles.
+ * and /api/media/series.
  *
  * Run: vitest run --project server
  */
@@ -157,7 +157,6 @@ const mockUser = {
 let libraryCradle: import('@server/container').Cradle;
 describe('Media Filter API', () => {
   let client: ReturnType<typeof createApiClient>;
-  let unauthedClient: ReturnType<typeof createApiClient>;
 
   beforeAll(async () => {
     const mockConfig = createMockConfig({
@@ -200,14 +199,7 @@ describe('Media Filter API', () => {
     authedApp.use('/api/media', mediaRoutes);
     authedApp.use(errorHandlerMiddleware);
 
-    const unauthedApp: Express = express();
-    unauthedApp.use(express.json());
-    unauthedApp.use(requestIdMiddleware);
-    unauthedApp.use('/api/media', mediaRoutes);
-    unauthedApp.use(errorHandlerMiddleware);
-
     client = createApiClient(authedApp);
-    unauthedClient = createApiClient(unauthedApp);
   });
 
   afterAll(async () => {
@@ -520,53 +512,5 @@ describe('Media Filter API', () => {
 
   // ─── A08 — Tags endpoint ──────────────────────────────────────────────────
 
-  describe('GET /api/media/tags (A08)', () => {
-    it('returns radarr and sonarr tags with human-readable labels', async () => {
-      const res = await client.get('/api/media/tags');
-      const data = expectSuccessResponse(res);
-
-      expect(data).toHaveProperty('radarr');
-      expect(data).toHaveProperty('sonarr');
-
-      expect(data.radarr).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ id: 1, label: 'action' }),
-          expect.objectContaining({ id: 2, label: 'sci-fi' }),
-        ])
-      );
-      expect(data.sonarr).toEqual(
-        expect.arrayContaining([expect.objectContaining({ id: 1, label: 'drama' })])
-      );
-    });
-
-    it('returns 401 when unauthenticated', async () => {
-      const res = await unauthedClient.get('/api/media/tags');
-      expect(res.status).toBe(401);
-    });
-  });
-
   // ─── Quality profiles endpoint ────────────────────────────────────────────
-
-  describe('GET /api/media/quality-profiles', () => {
-    it('returns radarr and sonarr quality profiles', async () => {
-      const res = await client.get('/api/media/quality-profiles');
-      const data = expectSuccessResponse(res);
-
-      expect(data).toHaveProperty('radarr');
-      expect(data).toHaveProperty('sonarr');
-
-      expect(data.radarr).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ id: 1, name: 'HD-1080p' }),
-          expect.objectContaining({ id: 2, name: 'Any' }),
-        ])
-      );
-      expect(data.sonarr).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ id: 1, name: 'HD-1080p' }),
-          expect.objectContaining({ id: 2, name: 'Any' }),
-        ])
-      );
-    });
-  });
 });

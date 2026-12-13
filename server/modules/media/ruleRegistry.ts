@@ -1,4 +1,4 @@
-import type { MediaLookup, MediaRuleDescriptor } from '@contract/media';
+import type { MediaRuleDescriptor } from '@contract/media';
 import { MediaRuleDescriptorSchema, RuleOptionSchemas } from '@contract/media';
 import type { ContentType, FilterValue, InstanceScopedValue, RangeValue } from '@contract/schemas';
 import { isInstanceScopedValue } from '@contract/schemas';
@@ -62,8 +62,6 @@ export interface MediaRule<
   /** A shorter label for places the rule's section heading already gives context
    *  ("Status" under a "Series" heading). Absent means `label`. */
   shortLabel?: string;
-  /** For a multi-value rule: the `media` lookup procedure its selectable values come from. */
-  lookup?: MediaLookup;
   /** How the rule reads its options from the library copy, when they are not a fixed list. */
   readOptions?: OptionReader;
   /** For a range rule that reads one number per title: that number, or undefined when the title
@@ -345,7 +343,6 @@ export const MEDIA_RULES = [
     contentTypes: ['movie', 'series'],
     dataType: 'csv-strings',
     reads: 'fileContainer',
-    lookup: 'fileContainers',
     readOptions: distinctValues((item) => item.fileContainer),
     predicate: (item, value) => {
       if (!item.fileContainer) return false;
@@ -359,7 +356,6 @@ export const MEDIA_RULES = [
     contentTypes: ['movie', 'series'],
     dataType: 'csv-strings',
     reads: 'videoCodec',
-    lookup: 'videoCodecs',
     readOptions: distinctValues((item) => item.videoCodec),
     predicate: (item, value) => {
       if (!item.videoCodec) return false;
@@ -373,7 +369,6 @@ export const MEDIA_RULES = [
     contentTypes: ['movie', 'series'],
     dataType: 'csv-strings',
     reads: 'audioCodec',
-    lookup: 'audioCodecs',
     readOptions: distinctValues((item) => item.audioCodec),
     predicate: (item, value) => {
       if (!item.audioCodec) return false;
@@ -387,7 +382,6 @@ export const MEDIA_RULES = [
     contentTypes: ['movie', 'series'],
     dataType: 'csv-strings',
     reads: 'fileResolution',
-    lookup: 'fileResolutions',
     readOptions: distinctValues((item) => item.fileResolution),
     predicate: (item, value) => {
       if (!item.fileResolution) return false;
@@ -401,7 +395,6 @@ export const MEDIA_RULES = [
     contentTypes: ['movie', 'series'],
     dataType: 'csv-strings',
     reads: 'labels',
-    lookup: 'labels',
     readOptions: distinctValues((item) => item.labels),
     predicate: (item, value) => {
       const labels = parseCsvStrings(value);
@@ -439,7 +432,6 @@ export const MEDIA_RULES = [
     contentTypes: ['movie'],
     dataType: 'instance-ids',
     reads: 'catalog',
-    lookup: 'tags',
     readOptions: instanceListOptions('tags'),
     instanceScoped: true,
     predicate: (item, value) => {
@@ -454,7 +446,6 @@ export const MEDIA_RULES = [
     contentTypes: ['movie'],
     dataType: 'instance-ids',
     reads: 'catalog',
-    lookup: 'qualityProfiles',
     readOptions: instanceListOptions('qualityProfiles'),
     instanceScoped: true,
     predicate: (item, value) => {
@@ -469,7 +460,6 @@ export const MEDIA_RULES = [
     contentTypes: ['movie'],
     dataType: 'csv-strings',
     reads: 'catalog',
-    lookup: 'genres',
     readOptions: distinctValues((item) => item.genres),
     predicate: (item, value) => {
       const genres = parseCsvStrings(value);
@@ -483,7 +473,6 @@ export const MEDIA_RULES = [
     contentTypes: ['movie'],
     dataType: 'csv-strings',
     reads: 'studio',
-    lookup: 'studio',
     readOptions: distinctValues((item) => item.studio),
     predicate: (item, value) => {
       if (!item.studio) return false;
@@ -536,7 +525,6 @@ export const MEDIA_RULES = [
     contentTypes: ['movie'],
     dataType: 'csv-strings',
     reads: 'catalog',
-    lookup: 'releaseGroups',
     readOptions: distinctValues((item) => (item as NormalizedMovie).releaseGroups),
     predicate: (item, value) => {
       const movie = item as NormalizedMovie;
@@ -590,7 +578,6 @@ export const MEDIA_RULES = [
     contentTypes: ['movie'],
     dataType: 'csv-strings',
     reads: 'catalog',
-    lookup: 'collectionNames',
     readOptions: distinctValues((item) => (item as NormalizedMovie).collectionName),
     predicate: (item, value) => {
       const movie = item as NormalizedMovie;
@@ -657,7 +644,6 @@ export const MEDIA_RULES = [
     contentTypes: ['series'],
     dataType: 'instance-ids',
     reads: 'catalog',
-    lookup: 'tags',
     readOptions: instanceListOptions('tags'),
     instanceScoped: true,
     predicate: (item, value) => {
@@ -672,7 +658,6 @@ export const MEDIA_RULES = [
     contentTypes: ['series'],
     dataType: 'instance-ids',
     reads: 'catalog',
-    lookup: 'qualityProfiles',
     readOptions: instanceListOptions('qualityProfiles'),
     instanceScoped: true,
     predicate: (item, value) => {
@@ -687,7 +672,6 @@ export const MEDIA_RULES = [
     contentTypes: ['series'],
     dataType: 'csv-strings',
     reads: 'catalog',
-    lookup: 'genres',
     readOptions: distinctValues((item) => item.genres),
     predicate: (item, value) => {
       const genres = parseCsvStrings(value);
@@ -719,7 +703,6 @@ export const MEDIA_RULES = [
     contentTypes: ['series'],
     dataType: 'csv-strings',
     reads: 'studio',
-    lookup: 'studio',
     readOptions: distinctValues((item) => item.studio),
     predicate: (item, value) => {
       const series = item as NormalizedSeries;
@@ -734,7 +717,6 @@ export const MEDIA_RULES = [
     contentTypes: ['series'],
     dataType: 'csv-strings',
     reads: 'catalog',
-    lookup: 'networks',
     readOptions: distinctValues((item) => (item as NormalizedSeries).network),
     predicate: (item, value) => {
       const series = item as NormalizedSeries;
@@ -841,7 +823,6 @@ export const MEDIA_RULES = [
     contentTypes: ['series'],
     dataType: 'instance-ids',
     reads: 'catalog',
-    lookup: 'languageProfiles',
     readOptions: instanceListOptions('languageProfiles'),
     instanceScoped: true,
     predicate: (item, value) => {

@@ -78,7 +78,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['movie'],
     suppliedFor: ['movie'],
     dataType: 'instance-ids',
-    lookup: 'tags',
+    options: [],
     providers: ['RADARR'],
   },
   {
@@ -88,7 +88,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['movie'],
     suppliedFor: ['movie'],
     dataType: 'instance-ids',
-    lookup: 'qualityProfiles',
+    options: [],
     providers: ['RADARR'],
   },
   {
@@ -98,7 +98,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['movie'],
     suppliedFor: ['movie'],
     dataType: 'csv-strings',
-    lookup: 'genres',
+    options: [],
     providers: ['RADARR'],
   },
   {
@@ -117,7 +117,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['movie'],
     suppliedFor: ['movie'],
     dataType: 'csv-strings',
-    lookup: 'studio',
+    options: [],
     providers: ['PLEX'],
   },
   {
@@ -151,7 +151,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['series'],
     suppliedFor: ['series'],
     dataType: 'instance-ids',
-    lookup: 'tags',
+    options: [],
     providers: ['SONARR'],
   },
   {
@@ -161,7 +161,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['series'],
     suppliedFor: ['series'],
     dataType: 'instance-ids',
-    lookup: 'qualityProfiles',
+    options: [],
     providers: ['SONARR'],
   },
   {
@@ -171,7 +171,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['series'],
     suppliedFor: ['series'],
     dataType: 'csv-strings',
-    lookup: 'genres',
+    options: [],
     providers: ['SONARR'],
   },
   {
@@ -196,7 +196,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['series'],
     suppliedFor: ['series'],
     dataType: 'csv-strings',
-    lookup: 'networks',
+    options: [],
     providers: ['SONARR'],
   },
   {
@@ -206,7 +206,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['series'],
     suppliedFor: ['series'],
     dataType: 'csv-strings',
-    lookup: 'studio',
+    options: [],
     providers: ['PLEX'],
   },
   {
@@ -305,7 +305,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['movie', 'series'],
     suppliedFor: ['movie', 'series'],
     dataType: 'csv-strings',
-    lookup: 'fileContainers',
+    options: [],
     providers: ['PLEX'],
   },
   {
@@ -315,7 +315,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['movie', 'series'],
     suppliedFor: ['movie', 'series'],
     dataType: 'csv-strings',
-    lookup: 'videoCodecs',
+    options: [],
     providers: ['PLEX'],
   },
   {
@@ -325,7 +325,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['movie', 'series'],
     suppliedFor: ['movie', 'series'],
     dataType: 'csv-strings',
-    lookup: 'audioCodecs',
+    options: [],
     providers: ['PLEX'],
   },
   {
@@ -335,7 +335,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['movie', 'series'],
     suppliedFor: ['movie', 'series'],
     dataType: 'csv-strings',
-    lookup: 'fileResolutions',
+    options: [],
     providers: ['PLEX'],
   },
   {
@@ -345,7 +345,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['movie', 'series'],
     suppliedFor: ['movie', 'series'],
     dataType: 'csv-strings',
-    lookup: 'labels',
+    options: [],
     providers: ['PLEX', 'JELLYFIN'],
   },
   {
@@ -391,7 +391,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['movie'],
     suppliedFor: ['movie'],
     dataType: 'csv-strings',
-    lookup: 'releaseGroups',
+    options: [],
     providers: ['RADARR'],
   },
   {
@@ -428,7 +428,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['movie'],
     suppliedFor: ['movie'],
     dataType: 'csv-strings',
-    lookup: 'collectionNames',
+    options: [],
     providers: ['RADARR'],
   },
   {
@@ -474,7 +474,7 @@ const ALL_RULES: GatedRule[] = [
     contentTypes: ['series'],
     suppliedFor: ['series'],
     dataType: 'instance-ids',
-    lookup: 'languageProfiles',
+    options: [],
     providers: ['SONARR'],
     instanceScoped: true,
   },
@@ -1639,7 +1639,6 @@ describe('MediaFilterBar — renders a rule it has never seen', () => {
       contentTypes: ['movie'],
       suppliedFor: ['movie'],
       dataType: 'csv-strings',
-      lookup: 'videoCodecs',
       options: [
         { value: 'h264', label: 'h264' },
         { value: 'hevc', label: 'hevc' },
@@ -1653,7 +1652,6 @@ describe('MediaFilterBar — renders a rule it has never seen', () => {
       suppliedFor: ['movie'],
       dataType: 'instance-ids',
       instanceScoped: true,
-      lookup: 'qualityProfiles',
       options: [
         { value: 1, label: 'HD-1080p', providerId: 1, providerName: 'Radarr 4K' },
         { value: 2, label: 'Any', providerId: 3, providerName: 'Radarr Standard' },
