@@ -70,4 +70,13 @@ describe('a filter', () => {
     expect(message).not.toContain('Unknown filter rule key');
     expect(message).toContain(DataTypes.number);
   });
+
+  it('that is not an object is refused, not thrown', () => {
+    for (const input of [null, 'year']) {
+      const result = FilterSchema.safeParse(input);
+      expect(result.success).toBe(false);
+      const message = result.error?.issues.map((issue) => issue.message).join(' ');
+      expect(message).toContain('object');
+    }
+  });
 });
