@@ -1,0 +1,18 @@
+# Refuses a commit that removes test cases unless it says so: the subject starts
+# with "test:" and the message contains the word "delete". A test renamed or moved
+# within a file keeps its count and passes; a file losing test cases does not.
+msg_file="$1"
+count() { grep -cE '^\s*(it|test)(\.(each|skip|only|todo|concurrent)[^(]*)?\(' 2>/dev/null || true; }
+removed=""
+for f in $(git diff --cached --name-only --diff-filter=DM | grep -E '\.(test|spec)\.(ts|tsx|js|jsx)$|__tests__/'); do
+  before=$(git show "HEAD:$f" 2>/dev/null | count)
+  after=$(git show ":$f" 2>/dev/null | count)
+  [ "${after:-0}" -lt "${before:-0}" ] && removed="$removed\n  $f: $before -> ${after:-0} tests"
+done
+[ -z "$removed" ] && exit 0
+subject=$(grep -v '^#' "$msg_file" | head -1)
+if printf '%s' "$subject" | grep -q '^test:' && grep -v '^#' "$msg_file" | grep -qiw 'delete'; then exit 0; fi
+printf '\n❌  This commit removes test cases:%b\n' "$removed"
+printf '    If that is intended, start the subject with "test:" and say in the message\n'
+printf '    which tests it deletes and why (the message must contain the word "delete").\n\n'
+exit 1
