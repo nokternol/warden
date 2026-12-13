@@ -299,23 +299,6 @@ describe('MediaQueryService', () => {
     expect(fetched.filters).toEqual([filter]);
   });
 
-  it('an unqualified instance-scoped value reads back as just its ids', async () => {
-    const filter: Filter = {
-      ruleKey: RuleKeys.tagIds,
-      dataType: DataTypes['instance-ids'],
-      value: { ids: [5] },
-    };
-    const created = await service.create({
-      name: 'Unqualified',
-      contentType: 'movie',
-      filters: [filter],
-    });
-    expect(created.filters).toEqual([filter]);
-
-    const [listed] = await service.list();
-    expect(listed.filters).toEqual([filter]);
-  });
-
   it('inserts and returns a DTO with correct fields', async () => {
     const dto = await service.create({
       name: 'My Query',

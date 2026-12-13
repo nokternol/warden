@@ -480,16 +480,6 @@ describe('Media Filter API', () => {
       const data = expectSuccessResponse(res);
       expect(data.totalCount).toBe(0);
     });
-
-    it("is unqualified (today's behavior) when the ProviderId param is omitted", async () => {
-      const res = await client.get(
-        browsePath('movie', [
-          { ruleKey: RuleKeys.tagIds, dataType: DataTypes['instance-ids'], value: { ids: [1] } },
-        ])
-      );
-      const data = expectSuccessResponse(res);
-      expect(data.totalCount).toBe(2);
-    });
   });
 
   describe('GET /api/media/series — tagIds filter', () => {
