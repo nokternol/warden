@@ -99,10 +99,12 @@ const STORED_VALUE_CODECS: { [T in keyof typeof DataTypes]: StoredValueCodec } =
   },
 };
 
-/** The stored codec for a filter's rule's data type, found through the registry. */
+/** The stored codec for a filter's rule's data type. A rule that does not apply to the query's
+ *  content type is a data defect, like a value that does not read back. */
 function storedCodecFor(ruleKey: RuleKey, contentType: ContentType): StoredValueCodec {
   const rule = getRule(ruleKey, contentType);
-  return STORED_VALUE_CODECS[rule ? dataTypeOf(rule.key) : DataTypes.string];
+  if (!rule) throw new Error(`Stored filter rule '${ruleKey}' does not apply to '${contentType}'`);
+  return STORED_VALUE_CODECS[dataTypeOf(rule.key)];
 }
 
 /** A stored row read back as a filter: its value decoded exactly by its data type's codec, then the

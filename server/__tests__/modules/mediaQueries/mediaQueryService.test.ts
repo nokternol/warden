@@ -77,6 +77,20 @@ describe('MediaQueryService', () => {
     await expect(service.list()).rejects.toThrow();
   });
 
+  it("a stored filter whose rule does not apply to the query's content type is an error when read back", async () => {
+    const saved = await service.create({
+      name: 'Movie Q',
+      contentType: 'movie',
+      filters: [{ ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true }],
+    });
+    await getDb()
+      .update(mediaQueryFilterValues)
+      .set({ ruleKey: RuleKeys.seriesStatus, value: 'ended' })
+      .where(eq(mediaQueryFilterValues.mediaQueryId, saved.id));
+
+    await expect(service.list()).rejects.toThrow();
+  });
+
   it('returns filters array with registry-coerced types', async () => {
     await service.create({
       name: 'Movie Q',
