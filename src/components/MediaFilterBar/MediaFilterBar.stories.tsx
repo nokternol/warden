@@ -1,6 +1,6 @@
 import type { MediaSourceDescriptor } from '@app/hooks/useMediaSources';
 import type { MediaRuleDescriptor } from '@contract/media';
-import type { ContentType } from '@contract/schemas';
+import { type ContentType, DataTypes, RuleKeys } from '@contract/schemas';
 import type { Story } from '@ladle/react';
 import { useState } from 'react';
 import { MediaFilterBar } from './index';
@@ -723,13 +723,13 @@ export const WithActiveFilters: Story = () => {
   const { filters, onFilterChange, clear } = useStoryFilters(
     storyFilters({
       shared: [
-        { ruleKey: 'watched', value: 'false' },
-        { ruleKey: 'year', value: { min: 2010 } },
-        { ruleKey: 'hasFile', value: 'true' },
+        { ruleKey: RuleKeys.watched, dataType: DataTypes.boolean, value: false },
+        { ruleKey: RuleKeys.year, dataType: DataTypes.range, value: { min: 2010 } },
+        { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true },
       ],
       series: [
-        { ruleKey: 'seriesStatus', value: 'continuing' },
-        { ruleKey: 'seriesType', value: 'anime' },
+        { ruleKey: RuleKeys.seriesStatus, dataType: DataTypes.string, value: 'continuing' },
+        { ruleKey: RuleKeys.seriesType, dataType: DataTypes.string, value: 'anime' },
       ],
     })
   );
@@ -775,7 +775,7 @@ const DESCRIPTOR_ONLY_RULES: MediaRuleDescriptor[] = [
     dataType: 'string',
   },
   {
-    key: 'dolbyAtmos',
+    key: RuleKeys.isFavorite,
     label: 'Dolby Atmos',
     group: 'Audio',
     contentTypes: ['movie', 'series'],
@@ -784,7 +784,7 @@ const DESCRIPTOR_ONLY_RULES: MediaRuleDescriptor[] = [
     valueLabels: { true: 'Atmos', false: 'No Atmos' },
   },
   {
-    key: 'hdrFormat',
+    key: RuleKeys.radarrStatus,
     label: 'HDR format',
     group: 'Video',
     contentTypes: ['movie'],
@@ -798,7 +798,7 @@ const DESCRIPTOR_ONLY_RULES: MediaRuleDescriptor[] = [
     shortLabel: 'HDR',
   },
   {
-    key: 'codecFamily',
+    key: RuleKeys.videoCodec,
     label: 'Codec family',
     group: 'Video',
     contentTypes: ['movie'],
@@ -807,7 +807,7 @@ const DESCRIPTOR_ONLY_RULES: MediaRuleDescriptor[] = [
     options: textOptions(['h264', 'hevc', 'mpeg2video']),
   },
   {
-    key: 'edition',
+    key: RuleKeys.productionStatus,
     label: 'Edition',
     group: 'Release',
     contentTypes: ['movie'],
@@ -819,11 +819,11 @@ const DESCRIPTOR_ONLY_RULES: MediaRuleDescriptor[] = [
 export const DescriptorOnlyRules: Story = () => {
   const { filters, onFilterChange, clear } = useStoryFilters(
     storyFilters({
-      shared: [{ ruleKey: 'dolbyAtmos', value: 'true' }],
+      shared: [{ ruleKey: RuleKeys.isFavorite, dataType: DataTypes.boolean, value: true }],
       movie: [
-        { ruleKey: 'hdrFormat', value: 'dolbyVision' },
-        { ruleKey: 'codecFamily', value: 'hevc' },
-        { ruleKey: 'edition', value: "Director's Cut" },
+        { ruleKey: RuleKeys.radarrStatus, dataType: DataTypes.string, value: 'dolbyVision' },
+        { ruleKey: RuleKeys.videoCodec, dataType: DataTypes['csv-strings'], value: 'hevc' },
+        { ruleKey: RuleKeys.productionStatus, dataType: DataTypes.string, value: "Director's Cut" },
       ],
     })
   );

@@ -3,6 +3,7 @@ import { type MediaRuleDescriptor, SORT_DEFAULT, type Sort, SortSchema } from '@
 import {
   type ContentType,
   type Filter,
+  FilterSchema,
   type FilterValue,
   type RangeValue,
   isInstanceScopedValue,
@@ -28,7 +29,7 @@ const UrlNumber = z.string().trim().min(1).pipe(z.coerce.number<string>());
 const UrlInstance = z.string().trim().min(1).pipe(z.coerce.number<string>().int().positive());
 const URL_VALUE: Partial<Record<MediaRuleDescriptor['dataType'], z.ZodType<FilterValue>>> = {
   number: UrlNumber,
-  boolean: z.enum(['true', 'false']),
+  boolean: z.enum(['true', 'false']).transform((v) => v === 'true'),
   'instance-ids': z.string().refine((csv) => parseIds(csv).length > 0),
 };
 const CONTENT_TYPES: readonly ContentType[] = ['movie', 'series'];
@@ -133,8 +134,10 @@ export function readMediaUrl(query: Query, rules: MediaRuleDescriptor[]): MediaC
   for (const [rule, value] of Array.from(values)) {
     // An empty text value (a cleared title search) selects nothing, so it is not a filter.
     if (value === '') continue;
-    const filter = { ruleKey: rule.key, value: asContractValue(rule, value, qualifiers.get(rule)) };
-    for (const contentType of rule.contentTypes) filters[contentType].push(filter);
+    const raw = { ruleKey: rule.key, value: asContractValue(rule, value, qualifiers.get(rule)) };
+    const parsed = FilterSchema.safeParse(raw);
+    if (!parsed.success) continue;
+    for (const contentType of rule.contentTypes) filters[contentType].push(parsed.data);
   }
 
   return { tab: query.tab === 'series' ? 'series' : 'movie', filters, sort };
@@ -186,26 +189,48 @@ export function mediaUrlFor(
   for (const contentType of CONTENT_TYPES) {
     for (const { ruleKey, value } of choice.filters[contentType] ?? []) {
       const rule = ruleFor(rules, ruleKey, contentType);
-      if (!rule || value === '') continue;
-      const paramBase = index.paramNameFor(scopeOf(rule), rule.key);
-      if (typeof value !== 'object') {
-        query[paramBase] = String(value);
-      } else if (isInstanceScopedValue(value)) {
-        const ids = toCsv(value.ids);
-        if (ids === undefined) continue;
-        query[paramBase] = ids;
-        if (value.providerId !== undefined) {
-          query[`${paramBase}${QUALIFIER_SUFFIX}`] = String(value.providerId);
-        }
-      } else {
-        if (value.min !== undefined) query[`${paramBase}Min`] = String(value.min);
-        if (value.max !== undefined) query[`${paramBase}Max`] = String(value.max);
-      }
+      if (rule)
+        Object.assign(query, filterParams(index.paramNameFor(scopeOf(rule), rule.key), value));
     }
   }
 
   if (choice.tab === 'series') query.tab = 'series';
   return { pathname: '/media', query };
+}
+
+/** The parameters that write a filter's value under `paramBase`; none when it selects nothing. */
+function filterParams(paramBase: string, value: FilterValue): Record<string, string> {
+  // An empty text value (a cleared title search) selects nothing, so it is not a filter.
+  if (value === '') return {};
+  if (typeof value !== 'object') return { [paramBase]: String(value) };
+  if (isInstanceScopedValue(value)) {
+    const ids = toCsv(value.ids);
+    if (ids === undefined) return {};
+    if (value.providerId === undefined) return { [paramBase]: ids };
+    return { [paramBase]: ids, [`${paramBase}${QUALIFIER_SUFFIX}`]: String(value.providerId) };
+  }
+  const params: Record<string, string> = {};
+  if (value.min !== undefined) params[`${paramBase}Min`] = String(value.min);
+  if (value.max !== undefined) params[`${paramBase}Max`] = String(value.max);
+  return params;
+}
+
+/**
+ * `params` with one rule's filter written as `value`, or removed when `value` is undefined. A change
+ * from a control enters the Media URL here, as text; `readMediaUrl` makes the filter from it.
+ */
+export function withFilterParams(
+  params: Query,
+  rule: MediaRuleDescriptor,
+  value: FilterValue | undefined,
+  rules: MediaRuleDescriptor[]
+): Query {
+  const paramBase = computeFieldIndex(rules).paramNameFor(scopeOf(rule), rule.key);
+  const own = new Set(
+    ['', 'Min', 'Max', QUALIFIER_SUFFIX].map((suffix) => `${paramBase}${suffix}`)
+  );
+  const rest = Object.fromEntries(Object.entries(params).filter(([param]) => !own.has(param)));
+  return value === undefined ? rest : { ...rest, ...filterParams(paramBase, value) };
 }
 
 const CHOICE_PARAMETERS = new Set(['tab', 'movieSort', 'seriesSort']);

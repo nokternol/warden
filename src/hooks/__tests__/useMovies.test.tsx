@@ -1,4 +1,5 @@
 import { contract } from '@contract/index';
+import { DataTypes, type Filter, RuleKeys } from '@contract/schemas';
 import { renderHook, waitFor } from '@testing-library/react';
 import { mockProcedure } from '@tests/mocks/contract';
 import { server } from '@tests/mocks/server';
@@ -61,9 +62,9 @@ describe('useMovies', () => {
         return EMPTY_PAGE;
       })
     );
-    const filters = [
-      { ruleKey: 'hasFile', value: true },
-      { ruleKey: 'year', value: { min: 2010 } },
+    const filters: Filter[] = [
+      { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true },
+      { ruleKey: RuleKeys.year, dataType: DataTypes.range, value: { min: 2010 } },
     ];
 
     const { result } = renderHook(() => useMovies({ filters, sort: 'year_desc' }));

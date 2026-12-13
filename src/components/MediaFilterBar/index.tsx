@@ -126,6 +126,8 @@ type DescriptorOf<D extends MediaRuleDescriptor['dataType']> = Extract<
   { dataType: D }
 >;
 
+/** A yes/no rule's two choices. The option control keys its buttons by text, so each choice is
+ *  named by the text of its value; the bar hands on the value itself. */
 function booleanOptions(rule: DescriptorOf<'boolean'>) {
   const labels = rule.valueLabels ?? { true: 'Yes', false: 'No' };
   return [
@@ -195,8 +197,8 @@ function conditionLabel(rule: MediaRuleDescriptor, value: FilterValue): string |
     case 'range':
       return formatRangeLabel(rule, value as RangeValue);
     case 'boolean': {
-      const opt = booleanOptions(rule).find((o) => o.value === value);
-      return opt?.label ?? null;
+      if (typeof value !== 'boolean') return null;
+      return booleanOptions(rule).find((o) => o.value === String(value))?.label ?? null;
     }
     case 'string':
     case 'number': {
@@ -339,15 +341,16 @@ function RuleControl({
         />
       );
 
-    case 'boolean':
+    case 'boolean': {
       return (
         <OptionFilter
           variant={variant}
           options={booleanOptions(rule)}
-          value={value as 'true' | 'false' | undefined}
-          onChange={onChange}
+          value={typeof value === 'boolean' ? String(value) : undefined}
+          onChange={(choice) => onChange(choice === undefined ? undefined : choice === 'true')}
         />
       );
+    }
 
     case 'string':
     case 'number': {

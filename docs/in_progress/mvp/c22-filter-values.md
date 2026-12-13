@@ -143,6 +143,15 @@ be joined again with an assertion. The source is reshaped so each entry holds th
   every rule key has rules and each rule's predicate takes its key's value type.
 - The list formerly called `FILTER_RULES` is `FILTER_SHAPES` (an entry is a filter's shape, not a rule).
 
+## Amendment (owner, 2026-12-13): the filter bar writes the address, the address makes filters
+
+- A change in the filter bar is written straight into the Media URL as text, through the per-data-type
+  codec (H7). The bar and the page's view never build a filter themselves.
+- Every filter on the page is made by reading the Media URL back, through the same `FilterSchema` the
+  browse request and saved queries use; a value it refuses is dropped there (A8).
+- Codecs are used because the app both writes and reads the Media URL. Text that only comes in uses a
+  shared one-way reader instead (CR14).
+
 ## Acceptance criteria
 
 The code meets the general code rules (`~/.claude/code-rules.md`) CR1–CR10, and these, which are

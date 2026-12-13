@@ -4,6 +4,7 @@ import {
   type ReadinessFinding,
   describeFinding,
 } from '@contract/readiness';
+import { DataTypes, RuleKeys } from '@contract/schemas';
 import type { Story } from '@ladle/react';
 import QueryRow from './index';
 
@@ -11,7 +12,7 @@ const query: MediaQueryRecord = {
   id: 1,
   name: 'Stale Movies',
   contentType: 'movie',
-  filters: [{ ruleKey: 'year', value: { max: 2020 } }],
+  filters: [{ ruleKey: RuleKeys.year, dataType: DataTypes.range, value: { max: 2020 } }],
   health: {
     findings: [],
     queryList: 'clear',
@@ -66,7 +67,12 @@ export const Broken: Story = () => (
 export const FilterNoLongerOffered: Story = () => (
   <Panel>
     <QueryRow
-      query={{ ...query, filters: [{ ruleKey: 'noLongerOffered', value: 'x' }] }}
+      query={{
+        ...query,
+        filters: [
+          { ruleKey: RuleKeys.certification, dataType: DataTypes['csv-strings'], value: 'PG' },
+        ],
+      }}
       onLoad={noop}
       onDelete={noop}
     />

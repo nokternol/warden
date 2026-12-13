@@ -6,7 +6,13 @@ import {
   textOptions,
 } from '@app/components/MediaFilterBar/servedRules';
 import type { MediaRuleDescriptor } from '@contract/media';
-import type { ContentType, Filter, FilterValue } from '@contract/schemas';
+import {
+  type ContentType,
+  type Filter,
+  FilterSchema,
+  type FilterValue,
+  RuleKeys,
+} from '@contract/schemas';
 import { fireEvent, render, screen, setupUser, waitFor, within } from '@tests/helpers/component';
 import { describe, expect, it, vi } from 'vitest';
 import { MediaFilterBar } from '../index';
@@ -565,7 +571,7 @@ function filtersWith(patch: {
   series?: Record<string, FilterValue>;
 }): Record<ContentType, Filter[]> {
   const entries = (values: Record<string, FilterValue> = {}) =>
-    Object.entries(values).map(([ruleKey, value]) => ({ ruleKey, value }));
+    Object.entries(values).map(([ruleKey, value]) => FilterSchema.parse({ ruleKey, value }));
   return {
     movie: [...entries(patch.shared), ...entries(patch.movie)],
     series: [...entries(patch.shared), ...entries(patch.series)],
@@ -877,7 +883,7 @@ describe('MediaFilterBar — multi-value controls', () => {
     const onFilterChange = vi.fn();
     const { rerender } = render(<MediaFilterBar {...makeProps({ onFilterChange })} />);
     await addFilter(user, 'Has file');
-    const downloaded = filtersWith({ shared: { hasFile: 'true' } });
+    const downloaded = filtersWith({ shared: { [RuleKeys.hasFile]: true } });
     rerender(
       <MediaFilterBar {...makeProps({ onFilterChange, isActive: true, filters: downloaded })} />
     );
@@ -935,7 +941,7 @@ describe('MediaFilterBar — multi-value controls', () => {
         {...makeProps({
           options: RICH_OPTIONS,
           onFilterChange,
-          filters: filtersWith({ movie: { tagIds: { ids: [1] } } }),
+          filters: filtersWith({ movie: { [RuleKeys.tagIds]: { ids: [1] } } }),
         })}
       />
     );
@@ -1010,7 +1016,7 @@ describe('MediaFilterBar — multi-value rules across several instances', () => 
       <MediaFilterBar
         {...twoRadarrProps({
           onFilterChange,
-          filters: filtersWith({ movie: { tagIds: { ids: [10] } } }),
+          filters: filtersWith({ movie: { [RuleKeys.tagIds]: { ids: [10] } } }),
         })}
       />
     );
@@ -1024,7 +1030,9 @@ describe('MediaFilterBar — multi-value rules across several instances', () => 
     const user = setupUser();
     render(
       <MediaFilterBar
-        {...twoRadarrProps({ filters: filtersWith({ movie: { tagIds: { ids: [10, 20] } } }) })}
+        {...twoRadarrProps({
+          filters: filtersWith({ movie: { [RuleKeys.tagIds]: { ids: [10, 20] } } }),
+        })}
       />
     );
     await user.click(screen.getByRole('button', { name: /movie tags, 2 selected/i }));
@@ -1062,7 +1070,7 @@ describe('MediaFilterBar — multi-value rules across several instances', () => 
       <MediaFilterBar
         {...twoRadarrProps({
           onFilterChange,
-          filters: filtersWith({ movie: { genres: 'Comedy' } }),
+          filters: filtersWith({ movie: { [RuleKeys.genres]: 'Comedy' } }),
         })}
       />
     );
@@ -1099,7 +1107,9 @@ describe('MediaFilterBar — multi-value rules across several instances', () => 
 describe('MediaFilterBar — title input', () => {
   it('shows the current title value', () => {
     render(
-      <MediaFilterBar {...makeProps({ filters: filtersWith({ shared: { title: 'batman' } }) })} />
+      <MediaFilterBar
+        {...makeProps({ filters: filtersWith({ shared: { [RuleKeys.title]: 'batman' } }) })}
+      />
     );
     expect(screen.getByRole('searchbox', { name: /filter by title/i })).toHaveValue('batman');
   });
@@ -1139,7 +1149,9 @@ describe('MediaFilterBar — active conditions summary', () => {
       <MediaFilterBar
         {...makeProps({
           isActive: true,
-          filters: filtersWith({ shared: { hasFile: 'true', year: { min: 2010 } } }),
+          filters: filtersWith({
+            shared: { [RuleKeys.hasFile]: true, [RuleKeys.year]: { min: 2010 } },
+          }),
         })}
       />
     );
@@ -1153,7 +1165,10 @@ describe('MediaFilterBar — active conditions summary', () => {
         {...makeProps({
           isActive: true,
           activeTab: 'movie',
-          filters: filtersWith({ movie: { hasFile: 'true' }, series: { monitored: 'true' } }),
+          filters: filtersWith({
+            movie: { [RuleKeys.hasFile]: true },
+            series: { [RuleKeys.monitored]: true },
+          }),
         })}
       />
     );
@@ -1163,7 +1178,10 @@ describe('MediaFilterBar — active conditions summary', () => {
   it('uses the singular noun for a single condition', () => {
     render(
       <MediaFilterBar
-        {...makeProps({ isActive: true, filters: filtersWith({ shared: { hasFile: 'true' } }) })}
+        {...makeProps({
+          isActive: true,
+          filters: filtersWith({ shared: { [RuleKeys.hasFile]: true } }),
+        })}
       />
     );
     expect(screen.getByText(/filtering by 1 condition$/i)).toBeInTheDocument();
@@ -1176,7 +1194,9 @@ describe('MediaFilterBar — active conditions summary', () => {
       <MediaFilterBar
         {...makeProps({
           isActive: true,
-          filters: filtersWith({ shared: { hasFile: 'true', year: { min: 2010 } } }),
+          filters: filtersWith({
+            shared: { [RuleKeys.hasFile]: true, [RuleKeys.year]: { min: 2010 } },
+          }),
           onFilterChange,
         })}
       />
@@ -1194,7 +1214,7 @@ describe('MediaFilterBar — active conditions summary', () => {
       <MediaFilterBar
         {...makeProps({
           isActive: true,
-          filters: filtersWith({ shared: { year: { min: 2010, max: 2020 } } }),
+          filters: filtersWith({ shared: { [RuleKeys.year]: { min: 2010, max: 2020 } } }),
           onFilterChange,
         })}
       />
@@ -1208,7 +1228,10 @@ describe('MediaFilterBar — active conditions summary', () => {
     const onSaveQuery = vi.fn();
     const { rerender } = render(
       <MediaFilterBar
-        {...makeProps({ isActive: true, filters: filtersWith({ shared: { hasFile: 'true' } }) })}
+        {...makeProps({
+          isActive: true,
+          filters: filtersWith({ shared: { [RuleKeys.hasFile]: true } }),
+        })}
       />
     );
     expect(screen.queryByRole('button', { name: /save as query/i })).not.toBeInTheDocument();
@@ -1217,7 +1240,7 @@ describe('MediaFilterBar — active conditions summary', () => {
       <MediaFilterBar
         {...makeProps({
           isActive: true,
-          filters: filtersWith({ shared: { hasFile: 'true' } }),
+          filters: filtersWith({ shared: { [RuleKeys.hasFile]: true } }),
           onSaveQuery,
         })}
       />
@@ -1309,7 +1332,7 @@ describe('MediaFilterBar — OptionFilter interactions', () => {
     );
     await addFilter(user, /has file/i);
     await user.click(screen.getByRole('button', { name: /downloaded/i }));
-    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('hasFile'), 'true');
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('hasFile'), true);
   });
 
   it('clears hasFile when clicking the active option again', async () => {
@@ -1321,7 +1344,7 @@ describe('MediaFilterBar — OptionFilter interactions', () => {
           ...propsFor(['RADARR']),
           options: NO_OPTIONS,
           onFilterChange,
-          filters: filtersWith({ shared: { hasFile: 'true' } }),
+          filters: filtersWith({ shared: { [RuleKeys.hasFile]: true } }),
         })}
       />
     );
@@ -1352,7 +1375,7 @@ describe('MediaFilterBar — OptionFilter interactions', () => {
     );
     await addFilter(user, 'Watched');
     await user.click(screen.getByRole('button', { name: /unwatched/i }));
-    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('watched'), 'false');
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed(RuleKeys.watched), false);
   });
 });
 
@@ -1437,7 +1460,7 @@ describe('MediaFilterBar — Radarr new-field controls', () => {
     );
     await addFilter(user, 'Available');
     await user.click(screen.getByRole('button', { name: 'Available' }));
-    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('isAvailable'), 'true');
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed(RuleKeys.isAvailable), true);
   });
 
   it('renders radarrStatus enum options', async () => {
@@ -1667,7 +1690,7 @@ describe('MediaFilterBar — renders a rule it has never seen', () => {
 
   const ungroupedRules: MediaRuleDescriptor[] = [
     {
-      key: 'edition',
+      key: RuleKeys.productionStatus,
       label: 'Edition',
       contentTypes: ['movie', 'series'],
       suppliedFor: ['movie', 'series'],
@@ -1689,7 +1712,7 @@ describe('MediaFilterBar — renders a rule it has never seen', () => {
       dataType: 'boolean',
     },
   ];
-  const withGroupedValue = { filters: filtersWith({ movie: { hasFile: true } }) };
+  const withGroupedValue = { filters: filtersWith({ movie: { [RuleKeys.hasFile]: true } }) };
   const precedes = (a: HTMLElement, b: HTMLElement) =>
     Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
@@ -1709,7 +1732,7 @@ describe('MediaFilterBar — renders a rule it has never seen', () => {
         {...makeProps({
           rules: ungroupedRules,
           isActive: true,
-          filters: filtersWith({ shared: { edition: "Director's Cut" } }),
+          filters: filtersWith({ shared: { [RuleKeys.productionStatus]: "Director's Cut" } }),
         })}
       />
     );
@@ -1790,7 +1813,7 @@ describe('MediaFilterBar — renders a rule it has never seen', () => {
   it('a typed change never returns a picked rule to the filter picker', async () => {
     const user = setupUser();
     const edition: MediaRuleDescriptor = {
-      key: 'edition',
+      key: RuleKeys.productionStatus,
       label: 'Edition',
       group: 'Movies',
       contentTypes: ['movie'],
@@ -1802,19 +1825,19 @@ describe('MediaFilterBar — renders a rule it has never seen', () => {
       <MediaFilterBar {...makeProps({ rules: [edition], onFilterType })} />
     );
     await addFilter(user, 'Edition');
-    const typed = filtersWith({ movie: { edition: 'Final' } });
+    const typed = filtersWith({ movie: { [RuleKeys.productionStatus]: 'Final' } });
     rerender(
       <MediaFilterBar {...makeProps({ rules: [edition], onFilterType, askedFilters: typed })} />
     );
     fireEvent.change(screen.getByRole('textbox', { name: 'Edition' }), { target: { value: '' } });
-    expect(onFilterType).toHaveBeenCalledWith(ruleKeyed('edition'), undefined);
+    expect(onFilterType).toHaveBeenCalledWith(ruleKeyed(RuleKeys.productionStatus), undefined);
     expect(screen.getByRole('textbox', { name: 'Edition' })).toBeInTheDocument();
   });
 
   it('renders a string rule with no options as a free-text input', async () => {
     const user = setupUser();
     const edition: MediaRuleDescriptor = {
-      key: 'edition',
+      key: RuleKeys.productionStatus,
       label: 'Edition',
       group: 'Movies',
       contentTypes: ['movie'],
@@ -1827,7 +1850,10 @@ describe('MediaFilterBar — renders a rule it has never seen', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Edition' }), {
       target: { value: "Director's Cut" },
     });
-    expect(onFilterType).toHaveBeenCalledWith(ruleKeyed('edition'), "Director's Cut");
+    expect(onFilterType).toHaveBeenCalledWith(
+      ruleKeyed(RuleKeys.productionStatus),
+      "Director's Cut"
+    );
   });
 
   it('shows a rule under the section heading its descriptor names, on desktop and mobile', async () => {

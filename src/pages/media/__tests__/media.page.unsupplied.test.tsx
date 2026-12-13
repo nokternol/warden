@@ -1,5 +1,5 @@
 import { contract } from '@contract/index';
-import type { Filter } from '@contract/schemas';
+import { DataTypes, type Filter, RuleKeys } from '@contract/schemas';
 import '@testing-library/jest-dom/vitest';
 import { render, screen, waitFor } from '@tests/helpers/component';
 import { mockProcedure } from '@tests/mocks/contract';
@@ -59,7 +59,11 @@ describe('MediaPage — a filter no active service supplies', () => {
     );
     expect(notice).toHaveTextContent('needs a Plex, Jellyfin or Tautulli provider');
     await waitFor(() =>
-      expect(browsed.at(-1)).toContainEqual({ ruleKey: 'watched', value: 'true' })
+      expect(browsed.at(-1)).toContainEqual({
+        ruleKey: RuleKeys.watched,
+        dataType: DataTypes.boolean,
+        value: true,
+      })
     );
   });
 });
