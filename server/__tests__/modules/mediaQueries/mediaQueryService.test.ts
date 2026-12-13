@@ -1,4 +1,4 @@
-import { RuleKeys } from '@contract/schemas';
+import { type Filter, RuleKeys } from '@contract/schemas';
 import {
   MetadataProviderType,
   mediaQueryFilterValues,
@@ -249,7 +249,7 @@ describe('MediaQueryService', () => {
       .insert(metadataProviders)
       .values({ type: MetadataProviderType.RADARR, name: 'Radarr', url: 'http://radarr' })
       .returning();
-    const filter = {
+    const filter: Filter = {
       ruleKey: 'qualityProfileIds',
       value: { providerId: provider.id, ids: [5, 6] },
     };
@@ -269,7 +269,7 @@ describe('MediaQueryService', () => {
   });
 
   it('an unqualified instance-scoped value reads back as just its ids', async () => {
-    const filter = { ruleKey: 'tagIds', value: { ids: [5] } };
+    const filter: Filter = { ruleKey: RuleKeys.tagIds, value: { ids: [5] } };
     const created = await service.create({
       name: 'Unqualified',
       contentType: 'movie',
@@ -305,16 +305,6 @@ describe('MediaQueryService', () => {
     expect(dto.name).toBe('Padded');
   });
 
-  it('throws ValidationError for unknown filter key', async () => {
-    await expect(
-      service.create({
-        name: 'Bad',
-        contentType: 'movie',
-        filters: [{ ruleKey: 'nonExistentKey', value: 'x' }],
-      })
-    ).rejects.toThrow('nonExistentKey');
-  });
-
   it('throws ValidationError when filter key does not match contentType', async () => {
     await expect(
       service.create({
@@ -323,38 +313,6 @@ describe('MediaQueryService', () => {
         filters: [{ ruleKey: 'seriesStatus', value: 'ended' }],
       })
     ).rejects.toThrow('seriesStatus');
-  });
-
-  it('throws ValidationError when a range rule is given a bare scalar value', async () => {
-    await expect(
-      service.create({
-        name: 'Bad range',
-        contentType: 'movie',
-        filters: [{ ruleKey: 'imdbRating', value: 8 }],
-      })
-    ).rejects.toThrow('imdbRating');
-  });
-
-  it('throws ValidationError when a non-range rule is given a range-shaped value', async () => {
-    await expect(
-      service.create({
-        name: 'Unexpected range',
-        contentType: 'movie',
-        filters: [{ ruleKey: 'hasFile', value: { min: 1 } }],
-      })
-    ).rejects.toThrow('hasFile');
-  });
-
-  it('throws ValidationError when an instance-scoped rule is not given { providerId?, ids }', async () => {
-    for (const value of ['5', { min: 1 }]) {
-      await expect(
-        service.create({
-          name: 'Wrong shape',
-          contentType: 'movie',
-          filters: [{ ruleKey: 'tagIds', value }],
-        })
-      ).rejects.toThrow('tagIds');
-    }
   });
 
   // ── delete ────────────────────────────────────────────────────────────────

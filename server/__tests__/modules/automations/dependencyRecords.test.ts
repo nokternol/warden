@@ -1,3 +1,4 @@
+import { type Filter, RuleKeys } from '@contract/schemas';
 import { MetadataProviderType, automationRuns } from '@server/database/schema';
 import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
@@ -6,7 +7,6 @@ import { getChildLogger } from '@server/kernel/logger';
 import { AutomationExecutor } from '@server/modules/automations/automationExecutor';
 import { AutomationRunService } from '@server/modules/automations/automationRunService';
 import { AutomationService } from '@server/modules/automations/automationService';
-import type { Filter } from '@server/modules/media';
 import { findingsFor } from '@server/modules/media/filterReadiness';
 import { LibraryCache } from '@server/modules/media/libraryCache';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
@@ -176,7 +176,7 @@ describe('runs and the refresh records they depend on', () => {
       connection,
       act: deleteMovies,
       taskId: 'deleteMovieWithFiles',
-      include: [{ ruleKey: 'tagIds', value: { providerId: 999, ids: [1] } }],
+      include: [{ ruleKey: RuleKeys.tagIds, value: { providerId: 999, ids: [1] } }],
     });
 
     expect(acted).toBe(false);
@@ -223,7 +223,7 @@ describe('runs and the refresh records they depend on', () => {
       connection,
       act: deleteMovies,
       taskId: 'deleteMovieWithFiles',
-      include: [{ ruleKey: 'hasFile', value: true }],
+      include: [{ ruleKey: RuleKeys.hasFile, value: true }],
     });
 
     expect(acted).toBe(false);
@@ -239,7 +239,7 @@ describe('runs and the refresh records they depend on', () => {
       connection,
       act: deleteMovies,
       taskId: 'deleteMovieWithFiles',
-      exclude: [{ ruleKey: 'title', value: 'nothing' }],
+      exclude: [{ ruleKey: RuleKeys.title, value: 'nothing' }],
     });
 
     expect(acted).toBe(false);
@@ -289,7 +289,7 @@ describe('runs and the refresh records they depend on', () => {
       connection,
       act: deleteMovies,
       taskId: 'deleteMovieWithFiles',
-      exclude: [{ ruleKey: 'requestStatus', value: 2 }],
+      exclude: [{ ruleKey: RuleKeys.requestStatus, value: 2 }],
     });
 
     expect(acted).toBe(false);
@@ -312,7 +312,7 @@ describe('runs and the refresh records they depend on', () => {
       connection,
       act: search,
       taskId: 'triggerSearch',
-      include: [{ ruleKey: 'lastWatchedDaysAgo', value: { min: 30 } }],
+      include: [{ ruleKey: RuleKeys.lastWatchedDaysAgo, value: { min: 30 } }],
     });
 
     expect(run.status).toBe('success');
@@ -349,7 +349,7 @@ describe('runs and the refresh records they depend on', () => {
       connection,
       act: deleteMovies,
       taskId: 'deleteMovieWithFiles',
-      exclude: [{ ruleKey: 'watched', value: true }],
+      exclude: [{ ruleKey: RuleKeys.watched, value: true }],
     });
 
     expect(run.error).toBeNull();
@@ -368,8 +368,8 @@ describe('runs and the refresh records they depend on', () => {
       act: deleteMovies,
       taskId: 'deleteMovieWithFiles',
       include: [
-        { ruleKey: 'tagIds', value: { providerId: radarrA, ids: [1] } },
-        { ruleKey: 'watched', value: true },
+        { ruleKey: RuleKeys.tagIds, value: { providerId: radarrA, ids: [1] } },
+        { ruleKey: RuleKeys.watched, value: true },
       ],
     });
 
@@ -387,7 +387,7 @@ describe('runs and the refresh records they depend on', () => {
       connection,
       act: deleteMovies,
       taskId: 'deleteMovieWithFiles',
-      exclude: [{ ruleKey: 'watched', value: true }],
+      exclude: [{ ruleKey: RuleKeys.watched, value: true }],
     });
 
     expect(acted).toBe(false);
@@ -407,8 +407,8 @@ describe('runs and the refresh records they depend on', () => {
       act: deleteMovies,
       taskId: 'deleteMovieWithFiles',
       include: [
-        { ruleKey: 'year', value: { min: 1900 } },
-        { ruleKey: 'hasFile', value: true },
+        { ruleKey: RuleKeys.year, value: { min: 1900 } },
+        { ruleKey: RuleKeys.hasFile, value: true },
       ],
     });
 
@@ -422,7 +422,7 @@ describe('runs and the refresh records they depend on', () => {
     await recordRefreshFailed(getDb(), plex, 'links', 'Plex timed out');
     await recordRefreshFailed(getDb(), jellyfin, 'facts', 'Jellyfin timed out');
     const { connection, deleteMovies } = radarrConnection();
-    const exclude = [{ ruleKey: 'watched', value: true }];
+    const exclude: Filter[] = [{ ruleKey: RuleKeys.watched, value: true }];
 
     const { run, acted } = await runOnce({
       providerId: radarrA,
@@ -456,7 +456,7 @@ describe('runs and the refresh records they depend on', () => {
       connection,
       act: deleteMovies,
       taskId: 'deleteMovieWithFiles',
-      exclude: [{ ruleKey: 'title', value: 'nothing' }],
+      exclude: [{ ruleKey: RuleKeys.title, value: 'nothing' }],
     });
 
     expect(acted).toBe(false);

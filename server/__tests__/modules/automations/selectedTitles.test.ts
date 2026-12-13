@@ -1,3 +1,4 @@
+import { type Filter, RuleKeys } from '@contract/schemas';
 import { MetadataProviderType } from '@server/database/schema';
 import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
@@ -5,7 +6,6 @@ import { getChildLogger } from '@server/kernel/logger';
 import { AutomationExecutor } from '@server/modules/automations/automationExecutor';
 import { AutomationRunService } from '@server/modules/automations/automationRunService';
 import { AutomationService } from '@server/modules/automations/automationService';
-import type { Filter } from '@server/modules/media';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
 import {
   ProviderSettingsService,
@@ -127,7 +127,7 @@ describe('runs act on the titles their conditions select', () => {
         ],
         b: [createRadarrMovie({ id: 9, tmdbId: 100, title: 'Heat', hasFile: false })],
       },
-      [{ ruleKey: 'hasFile', value: false }]
+      [{ ruleKey: RuleKeys.hasFile, value: false }]
     );
 
     expect(deleted).toEqual([1]);

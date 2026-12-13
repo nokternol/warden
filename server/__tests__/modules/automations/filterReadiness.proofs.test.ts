@@ -1,3 +1,4 @@
+import { type Filter, RuleKeys } from '@contract/schemas';
 import { buildContainer } from '@server/container';
 /**
  * What "is this filter list ready to act on?" answers today, at the points where a change to
@@ -29,7 +30,7 @@ import { AutomationRunService } from '@server/modules/automations/automationRunS
 import { AutomationService } from '@server/modules/automations/automationService';
 import type { LibraryCopy } from '@server/modules/media/libraryCache';
 import { MediaQueryEngine } from '@server/modules/media/mediaQueryEngine';
-import type { Filter, NormalizedMovie } from '@server/modules/media/ruleRegistry';
+import type { NormalizedMovie } from '@server/modules/media/ruleRegistry';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
 import { PlexProvider, ProviderSettingsService } from '@server/modules/providers';
 import { CatalogRefreshJob } from '@server/modules/providers/catalogRefreshJob';
@@ -145,7 +146,7 @@ describe('filter readiness, as automations see it', () => {
         mediaQueryService.create({
           name: 'Released',
           contentType: 'movie',
-          filters: [{ ruleKey: 'productionStatus', value: 'Released' }],
+          filters: [{ ruleKey: RuleKeys.productionStatus, value: 'Released' }],
         })
       ).rejects.toThrow(ValidationError);
     });
@@ -179,7 +180,7 @@ describe('filter readiness, as automations see it', () => {
       expect(unmonitorCalls).toBe(0);
     });
 
-    it('stops a run whose stored filter names a rule that no longer exists, even in an exclude', async () => {
+    it('ends in an error a run whose excluding query names a rule the app does not know', async () => {
       const radarr = await seedRadarr();
       const include = await mediaQueryService.create({
         name: 'All',
@@ -202,10 +203,8 @@ describe('filter readiness, as automations see it', () => {
 
       await executor.execute(automation.id);
 
-      // Readiness refuses the run before the engine's own throw on an unknown rule is reached.
       const run = await latestRun();
-      expect(run.status).toBe('skipped');
-      expect(run.error).toMatch(/no longer exists: retiredRule/);
+      expect(run.status).toBe('error');
       expect(unmonitorCalls).toBe(0);
     });
 
@@ -227,7 +226,7 @@ describe('filter readiness, as automations see it', () => {
       const exclude = await mediaQueryService.create({
         name: 'Tagged',
         contentType: 'movie',
-        filters: [{ ruleKey: 'tagIds', value: { providerId: radarr.id, ids: [1] } }],
+        filters: [{ ruleKey: RuleKeys.tagIds, value: { providerId: radarr.id, ids: [1] } }],
       });
       const automation = await automationOver(radarr.id, [
         { id: include.id, role: 'include' },
@@ -244,7 +243,7 @@ describe('filter readiness, as automations see it', () => {
   });
 
   describe('saved queries show the findings that stop a run', () => {
-    it('reports a query naming a rule that no longer exists as broken', async () => {
+    it('listing saved queries is an error when one names a rule the app does not know', async () => {
       const query = await mediaQueryService.create({
         name: 'Keep',
         contentType: 'movie',
@@ -254,9 +253,7 @@ describe('filter readiness, as automations see it', () => {
         .insert(mediaQueryFilterValues)
         .values({ mediaQueryId: query.id, ruleKey: 'retiredRule', value: 'x' });
 
-      const [listed] = await mediaQueryService.list();
-      expect(listed.health.findings.map((f) => f.kind)).toContain('unknown-rule');
-      expect(listed.health.queryList).toBe('broken');
+      await expect(mediaQueryService.list()).rejects.toThrow();
     });
 
     it('reports a movie query on Monitored as having no movie library when only Sonarr is configured', async () => {
@@ -269,7 +266,7 @@ describe('filter readiness, as automations see it', () => {
       const query = await mediaQueryService.create({
         name: 'Monitored movies',
         contentType: 'movie',
-        filters: [{ ruleKey: 'monitored', value: true }],
+        filters: [{ ruleKey: RuleKeys.monitored, value: true }],
       });
       expect(query.health.findings.map((f) => f.kind)).toEqual(['no-library']);
     });
@@ -390,7 +387,7 @@ describe('a non-source actuator whose query names a source instance', () => {
       automationService,
       deleteFromLibrary,
     } = await plexOverPooledRadarr();
-    const filter: Filter = { ruleKey: 'tagIds', value: { providerId: radarr.id, ids: [7] } };
+    const filter: Filter = { ruleKey: RuleKeys.tagIds, value: { providerId: radarr.id, ids: [7] } };
     const query = await mediaQueryService.create({
       name: 'Tagged',
       contentType: 'movie',
@@ -452,7 +449,7 @@ describe('a non-source actuator whose query names a source instance', () => {
     const exclude = await mediaQueryService.create({
       name: 'Keep',
       contentType: 'movie',
-      filters: [{ ruleKey: 'tagIds', value: { providerId: sonarr.id, ids: [7] } }],
+      filters: [{ ruleKey: RuleKeys.tagIds, value: { providerId: sonarr.id, ids: [7] } }],
     });
     const automation = await automationService.create({
       name: 'Clean Plex',

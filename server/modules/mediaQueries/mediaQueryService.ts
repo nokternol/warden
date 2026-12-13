@@ -6,8 +6,6 @@ import {
   FilterSchema,
   InstanceScopedValueSchema,
   RangeValueSchema,
-  isInstanceScopedValue,
-  isRangeValue,
 } from '@contract/schemas';
 import { isOfferedRule, scope } from '@contract/scope';
 import { eq } from 'drizzle-orm';
@@ -182,38 +180,16 @@ export class MediaQueryService {
   }
 
   async create(draft: MediaQueryValue): Promise<MediaQueryRecord> {
-    // Validate all filter keys exist in the registry for this contentType, and that
-    // each value's shape matches the rule's dataType (a bare scalar destructures to
-    // `{ min: undefined, max: undefined }` for a range rule, so `inRange` would
-    // silently match every item instead of rejecting or filtering correctly; a bare
-    // csv string for an instance-scoped rule carries no instance and no parsed ids).
-    for (const { ruleKey, value } of draft.filters) {
-      const rule = getRule(ruleKey, draft.contentType);
-      if (!rule) {
+    // The contract has already checked each filter's shape. Saving adds only what is not shape:
+    // the rule applies to this content type, and it is offered.
+    for (const { ruleKey } of draft.filters) {
+      if (!getRule(ruleKey, draft.contentType)) {
         throw new ValidationError(
           `Filter key '${ruleKey}' is not valid for contentType '${draft.contentType}'`
         );
       }
       if (!isOfferedRule(scope, ruleKey)) {
         throw new ValidationError(`Filter key '${ruleKey}' is not offered`);
-      }
-      const instanceScoped = isInstanceScopedValue(value);
-      const rangeShaped = isRangeValue(value);
-      if (rule.dataType === 'instance-ids' && !instanceScoped) {
-        throw new ValidationError(
-          `Filter key '${ruleKey}' expects an { ids, providerId? } instance-scoped value`
-        );
-      }
-      if (rule.dataType !== 'instance-ids' && instanceScoped) {
-        throw new ValidationError(
-          `Filter key '${ruleKey}' does not accept an instance-scoped value`
-        );
-      }
-      if (rule.dataType === 'range' && !rangeShaped) {
-        throw new ValidationError(`Filter key '${ruleKey}' expects a { min?, max? } range value`);
-      }
-      if (rule.dataType !== 'range' && rangeShaped) {
-        throw new ValidationError(`Filter key '${ruleKey}' does not accept a range value`);
       }
     }
 
