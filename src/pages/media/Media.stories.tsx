@@ -1,5 +1,11 @@
 import AppLayout from '@app/components/AppLayout';
 import type { MediaSlice } from '@app/components/BrowseResults';
+import {
+  type ServedOptions,
+  instanceOption,
+  servedWith,
+  textOptions,
+} from '@app/components/MediaFilterBar/servedRules';
 import { useStoryFilters } from '@app/components/MediaFilterBar/storyFilters';
 import { Tabs } from '@app/components/Tabs';
 import TopBar from '@app/components/TopBar';
@@ -9,12 +15,6 @@ import { type ManagedSeries, useSeries } from '@app/hooks/useSeries';
 import { type MediaRuleDescriptor, SORT_DEFAULT, type Sort } from '@contract/media';
 import type { ContentType } from '@contract/schemas';
 import type { Story } from '@ladle/react';
-import {
-  type ServedOptions,
-  instanceOption,
-  servedWith,
-  textOptions,
-} from '@tests/fixtures/servedRules';
 import { useState } from 'react';
 import { MediaContent } from './index.page';
 

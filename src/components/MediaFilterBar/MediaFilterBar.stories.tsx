@@ -2,14 +2,9 @@ import type { MediaSourceDescriptor } from '@app/hooks/useMediaSources';
 import type { MediaRuleDescriptor } from '@contract/media';
 import type { ContentType } from '@contract/schemas';
 import type { Story } from '@ladle/react';
-import {
-  type ServedOptions,
-  instanceOption,
-  servedWith,
-  textOptions,
-} from '@tests/fixtures/servedRules';
 import { useState } from 'react';
 import { MediaFilterBar } from './index';
+import { type ServedOptions, instanceOption, servedWith, textOptions } from './servedRules';
 import { storyFilters, useStoryFilters } from './storyFilters';
 
 // ─── Mock data ────────────────────────────────────────────────────────────────
