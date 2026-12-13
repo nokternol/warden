@@ -142,3 +142,30 @@ be joined again with an assertion. The source is reshaped so each entry holds th
 - **H5′** The registry is keyed by rule key, each key holding its rules per content type, typed so
   every rule key has rules and each rule's predicate takes its key's value type.
 - The list formerly called `FILTER_RULES` is `FILTER_SHAPES` (an entry is a filter's shape, not a rule).
+
+## Acceptance criteria
+
+The code meets the general code rules (`~/.claude/code-rules.md`) CR1–CR10, and these, which are
+specific to this change. Each is checked by reading the code or by a test.
+
+- **A1** Each rule key, its data type and the shape of its value are stated together, once, in the
+  shared contract between the browser and the server (CR1, CR3).
+- **A2** Every rule key and every data type is named in a constant object; nothing else spells one
+  out as text (CR6).
+- **A3** A filter is one case per rule key. A value is checked only against its own rule's shape,
+  by the compiler wherever a filter is written and by the shared contract wherever one arrives (CR4).
+- **A4** A filter carries its data type, filled in from its rule's entry when it is not sent; a data
+  type that is not its rule's is refused. Code that handles a filter by kind reads that field (CR5).
+- **A5** The list of rules is keyed by rule key and typed so that a rule key with no rule, or a rule
+  whose test takes another data type's value, fails to compile (CR8).
+- **A6** A filter is checked in three places only: a browse request, saving a query, and reading a
+  saved query back. Saving adds only the checks that are not shape: the rule applies to the query's
+  content type, and the rule is offered (CR9).
+- **A7** Reading a saved query back decodes each stored value exactly for its data type. Anything
+  else, including a rule key the contract does not know, is an error (CR10).
+- **A8** Each way a value is written down (the Media URL, the stored record) has one reader and
+  writer per data type, typed so a missing data type fails to compile; the Media URL drops a value
+  the contract would refuse (CR8, CR9).
+- **A9** A yes/no filter's value is true or false everywhere; only the control's own wording differs.
+- **A10** Nothing remains of the loose value type, the run-time shape guards, the rule list's own
+  filter type or data type field, or the hand-written shape checks on save.

@@ -2,6 +2,7 @@ import type { ReadinessFinding } from '@contract/readiness';
 import {
   type ContentType,
   DataTypes,
+  type Filter,
   FilterSchema,
   InstanceScopedValueSchema,
   RangeValueSchema,
@@ -14,7 +15,6 @@ import { mediaQueries, mediaQueryFilterValues } from '../../database/schema';
 import type { DrizzleDb } from '../../kernel/db';
 import { ConflictError, NotFoundError, ValidationError } from '../../kernel/errors';
 import {
-  type Filter,
   type FilterAnswer,
   type FilterReadiness,
   type FilterValue,
