@@ -62,7 +62,7 @@ rule supplied for the tab on screen. Which services supply a rule stays on the s
 
 Each rule carries what its control needs, so the bar renders any rule from its descriptor alone and
 names no rule by key. A pickable rule carries its `options`, read from the library copy when the rules
-are asked for ([`describeRule`](ref:label:describeRule)); each id option names the instance that minted
+are asked for ([`describeRule`](ref:label:describeRule())); each id option names the instance that minted
 it. A rule whose library holds no values is still offered, and its control says there are none as of
 the last refresh. A range rule that reads one number per title carries its `heldRange`, that number's
 span over the library, which every range control shows as its placeholders (Min and Max when there is
