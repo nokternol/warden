@@ -68,8 +68,8 @@ describe('QueryRow', () => {
     await waitFor(() => expect(load).toBeEnabled());
   });
 
-  it('says so when filter names fail to load', async () => {
-    server.use(mockProcedureFailure(contract.media.tags, 500));
+  it('says it could not load filter names when the rules answer failed', async () => {
+    server.use(mockProcedureFailure(contract.media.rules, 500));
     render(
       <SWRConfig value={{ provider: () => new Map(), errorRetryCount: 0 }}>
         <QueryRow query={mockQuery} onLoad={vi.fn()} onDelete={vi.fn()} />
