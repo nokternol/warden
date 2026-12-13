@@ -14,3 +14,10 @@ if [ -n "$staged_src" ]; then
     exit 1
   fi
 fi
+
+# A type error can surface in any file of either project (server tests import client code), and
+# shared config, typings and dependencies feed both. Both checks are incremental, so they take
+# seconds. They check the working tree, so unstaged edits count too.
+if git diff --cached --name-only | grep -qE '^(src|server|contract|tests)/.*\.tsx?$|(^|/)tsconfig.*\.json$|\.d\.ts$|^package\.json$|^yarn\.lock$'; then
+  yarn typecheck || exit 1
+fi

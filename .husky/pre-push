@@ -1,4 +1,4 @@
-# Checks only what the push adds: the commits since this branch's last push, or since it left main
+# The type checks run at commit. Checks only what the push adds: the commits since this branch's last push, or since it left main
 # when it has not been pushed. CI checks the whole repo.
 # Git passes one line per pushed ref: <local ref> <local sha> <remote ref> <remote sha>.
 zero=0000000000000000000000000000000000000000
@@ -21,14 +21,7 @@ if [ -z "$base" ]; then
   yarn typecheck && yarn test:run && yarn depcruise:ci
   exit $?
 fi
-changed=$(git diff --name-only "$base" HEAD)
 deleted=$(git diff --name-only --diff-filter=D "$base" HEAD)
-
-# A type error can surface in any file of either project (server tests import client code), and
-# shared config, typings and dependencies feed both. Both are incremental, so a check is seconds.
-if echo "$changed" | grep -qE '^(src|server|contract|tests)/.*\.tsx?$|(^|/)tsconfig.*\.json$|\.d\.ts$|^package\.json$|^yarn\.lock$'; then
-  yarn typecheck || exit 1
-fi
 
 # The tests that import a changed file, directly or through others. A deleted file has no importers
 # left to follow, so a deletion runs every test.
