@@ -68,6 +68,16 @@ describe('Runs by automation', () => {
     expect(screen.getByLabelText('Automation')).toHaveDisplayValue('Weekly');
   });
 
+  it("choosing All automations shows every automation's runs, and the address names none", async () => {
+    setRouterAddress({ automationId: '3' }, '/runs');
+    const asked = recordRunsAsked();
+    page();
+    await choose('All automations');
+    await waitFor(() => expect(asked.at(-1)).toBe('every'));
+    expect(routerAddress().query).toStrictEqual({});
+    expect(screen.getByLabelText('Automation')).toHaveDisplayValue('All automations');
+  });
+
   it('the header and statuses read consistently', async () => {
     setRouterAddress({}, '/runs');
     page();
