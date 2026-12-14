@@ -17,7 +17,7 @@ const automation = (id: number, name: string): AutomationDto =>
 const EVERY_AUTOMATION = 'every';
 
 /** Opens the Runs page at an address holding `query`, as a link to it would. */
-function openRuns(query: Record<string, string>) {
+function openRuns(query: Record<string, string | undefined>) {
   setRouterAddress(query, '/runs');
   render(
     <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
@@ -140,6 +140,24 @@ describe('Runs by automation', () => {
     await waitFor(() => expect(requests.at(-1)).toStrictEqual({ automationId: '4', offset: '0' }));
     expect(screen.getByText(/^Page 1 ·/)).toBeInTheDocument();
   });
+
+  it.each([
+    {
+      address: { automationId: '3' },
+      wording: 'This automation has not run yet.',
+    },
+    {
+      address: {},
+      wording: 'Runs will appear here once your automations have executed.',
+    },
+  ])(
+    'the empty state says whether one automation or every automation has no runs',
+    async ({ address, wording }) => {
+      server.use(mockProcedure(contract.automations.runs, () => ({ data: [], total: 0 })));
+      openRuns(address);
+      expect(await screen.findByText(wording)).toBeInTheDocument();
+    }
+  );
 
   it('the header and statuses read consistently', async () => {
     openRuns({});
