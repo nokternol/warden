@@ -125,8 +125,6 @@ function booleanOptions(rule: DescriptorOf<'boolean'>) {
   ];
 }
 
-const SPANS_INSTANCES_NOTE = "Spans multiple instances — matches within each item's own instance.";
-
 /** Each instance a control's listed items name, with its name: whether to group the items, and
  *  each group's heading. */
 function instanceNamesOf(items: readonly ChoiceItem[]): Map<number, string> {
@@ -392,7 +390,6 @@ function RuleControl({
             unlisted: item.unlisted,
           }))}
           selected={items.filter((item) => item.chosen).map((item) => item.key)}
-          spanNote={grouped ? SPANS_INSTANCES_NOTE : undefined}
           onChange={(next) => onChange(chosenValue(items, next))}
         />
       );

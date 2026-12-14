@@ -1076,46 +1076,6 @@ describe('MediaFilterBar — multi-value rules across several instances', () => 
     expect(within(menu).queryByText('Radarr B')).not.toBeInTheDocument();
   });
 
-  it('leaves a selection spanning instances unqualified and says so', async () => {
-    const onFilterChange = vi.fn();
-    const user = setupUser();
-    render(
-      <MediaFilterBar
-        {...twoRadarrProps({
-          onFilterChange,
-          filters: filtersWith({ movie: { [RuleKeys.tagIds]: [{ providerId: 1, id: 10 }] } }),
-        })}
-      />
-    );
-    await user.click(screen.getByRole('button', { name: /movie tags, 1 selected/i }));
-    expect(screen.queryByRole('note')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('menuitemcheckbox', { name: /kids/i }));
-    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('tagIds'), [
-      { providerId: 1, id: 10 },
-      { providerId: 3, id: 20 },
-    ]);
-  });
-
-  it('shows the spans-instances note when the current selection crosses instances', async () => {
-    const user = setupUser();
-    render(
-      <MediaFilterBar
-        {...twoRadarrProps({
-          filters: filtersWith({
-            movie: {
-              [RuleKeys.tagIds]: [
-                { providerId: 1, id: 10 },
-                { providerId: 3, id: 20 },
-              ],
-            },
-          }),
-        })}
-      />
-    );
-    await user.click(screen.getByRole('button', { name: /movie tags, 2 selected/i }));
-    expect(screen.getByRole('note')).toHaveTextContent(/spans multiple instances/i);
-  });
-
   it('does not group options with a single instance', async () => {
     const onFilterChange = vi.fn();
     const user = setupUser();

@@ -16,10 +16,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 // toggle the focused option; ArrowUp from the first option or Escape returns
 // focus to the trigger (Escape also closes the menu). Focus leaving the control,
 // by Tab or otherwise, closes it too; the menu itself is focusable so a press on
-// its non-option areas (headings, the note) keeps focus inside.
-//
-// When the selection reaches into more than one group, `spanNote` is shown in
-// the menu footer so the caller can explain how such a selection is read.
+// its non-option areas (its headings) keeps focus inside.
 //
 // While anything is selected the menu ends with a "Clear selection" item, the
 // last stop in the same keyboard order; choosing it emits an empty selection
@@ -41,8 +38,6 @@ export interface MultiSelectFilterProps<T extends string | number> {
   options: readonly MultiSelectOption<T>[];
   selected: readonly T[];
   onChange: (selected: T[]) => void;
-  /** Explains a selection that spans several groups; shown only while it does. */
-  spanNote?: string;
 }
 
 /** Splits options into groups in first-seen order; ungrouped options form one headingless group. */
@@ -66,7 +61,6 @@ export function MultiSelectFilter<T extends string | number>({
   options,
   selected,
   onChange,
-  spanNote,
 }: MultiSelectFilterProps<T>) {
   const id = useId();
   const menuId = `${id}-menu`;
@@ -118,10 +112,6 @@ export function MultiSelectFilter<T extends string | number>({
     }
   };
 
-  const selectedGroups = new Set(
-    options.filter((option) => selected.includes(option.value)).map((option) => option.group)
-  );
-  const spansGroups = selectedGroups.size > 1;
   const hasClearItem = activeCount > 0;
   const itemCount = renderOrder.length + (hasClearItem ? 1 : 0);
 
@@ -278,14 +268,6 @@ export function MultiSelectFilter<T extends string | number>({
               </div>
             ))}
           </div>
-          {spansGroups && spanNote && (
-            <div
-              role="note"
-              className="border-t border-border mt-1 px-3 pt-2 pb-1.5 text-xs leading-snug text-text-muted"
-            >
-              {spanNote}
-            </div>
-          )}
           {hasClearItem && (
             <div
               ref={(el) => {
