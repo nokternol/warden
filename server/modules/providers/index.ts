@@ -38,7 +38,7 @@ export { TautulliProvider } from './connections/tautulliProvider';
 export { TmdbProvider } from './connections/tmdbProvider';
 export type { ProviderKind, ReportedFactKey, ReportedFacts } from './facts';
 // The facts non-source providers report about titles, by key.
-export { REPORTED_FACT_PRECEDENCE } from './facts';
+export { REPORTED_FACT_PRECEDENCE, ReportedFactsSchema } from './facts';
 // Standalone provider-backed services, resolved via the cradle.
 export type { PlexService } from './plexService';
 // What each provider type declares, read from its connection class: how it is named in anything

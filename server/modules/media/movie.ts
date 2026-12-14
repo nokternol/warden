@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ReportedFactsSchema } from '../providers/facts';
+import { ReportedFactsSchema } from '../providers';
 
 /**
  * A movie as its source (Radarr) supplies it in its catalog record: every catalog fact of a movie.
