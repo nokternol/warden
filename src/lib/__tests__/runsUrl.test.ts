@@ -25,9 +25,7 @@ describe('runsUrlOver', () => {
       source: 'dashboard',
     });
   });
-});
 
-describe('runsUrlOver for every automation', () => {
   it('removes the parameter for every automation, keeping every other parameter', () => {
     expect(runsUrlOver({ automationId: '3', source: 'dashboard' }, undefined)).toStrictEqual({
       source: 'dashboard',

@@ -78,19 +78,21 @@ function write(url: Url, kind: WriteKind): Promise<boolean> {
   );
 }
 
+/** A navigation from outside (a link, Back) overtakes every held write: none of them lands. */
+function overtakeHeldWrites() {
+  if (!held) return;
+  for (const write of held.splice(0)) write.landed(false);
+}
+
 /** Puts the address bar at `query` (and `pathname`), as a link would, adding a history entry. */
 export function setRouterAddress(query: Query, pathname = address.pathname) {
-  if (held) {
-    for (const write of held.splice(0)) write.landed(false);
-  }
+  overtakeHeldWrites();
   land({ pathname, query }, 'outside');
 }
 
 /** Moves to the previous history entry, as Back would. Overtakes held writes, as a link does. */
 export function goBack() {
-  if (held) {
-    for (const write of held.splice(0)) write.landed(false);
-  }
+  overtakeHeldWrites();
   if (at === 0) return;
   at -= 1;
   show(history[at]);
@@ -124,6 +126,12 @@ export function routerWrites(): readonly Url[] {
   return writes;
 }
 
+/** The address the router shows now: the pathname and query a page reads back. */
+export function routerAddress(): Address {
+  return address;
+}
+
+/** Starts every test afresh: one history entry at `/`, writes landing at once and none recorded. */
 export function resetRouter() {
   history = [{ pathname: '/', query: {} }];
   at = 0;
@@ -166,8 +174,3 @@ export const useRouter = () => {
     isPreview: false,
   };
 };
-
-/** The address the router shows now: the pathname and query a page reads back. */
-export function routerAddress(): Address {
-  return address;
-}
