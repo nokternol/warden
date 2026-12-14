@@ -1,5 +1,5 @@
-import AutomationQueryList from '@app/components/AutomationQueryList';
 import type { AutomationQueryItem } from '@app/components/AutomationQueryList';
+import AutomationQueryList from '@app/components/AutomationQueryList';
 import Badge from '@app/components/Badge';
 import Button from '@app/components/Button';
 import EmptyState from '@app/components/EmptyState';
@@ -62,7 +62,11 @@ function ScheduleChip({
   label,
   pressed,
   onClick,
-}: { label: string; pressed: boolean; onClick: () => void }) {
+}: {
+  label: string;
+  pressed: boolean;
+  onClick: () => void;
+}) {
   return (
     <button
       type="button"
@@ -106,7 +110,7 @@ export default function AutomationBuilder({
     if (!providers || !availability) return [];
     return availability.flatMap((instance) => {
       const provider = providers.find((p) => p.id === instance.providerId);
-      if (!provider || !provider.isActive) return [];
+      if (!provider?.isActive) return [];
       return instance.tasks
         .filter((t) => t.enabled)
         .map((t) => ({

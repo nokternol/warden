@@ -1,5 +1,5 @@
 import type { ContractProcedure, ErrorMap, InferSchemaOutput, Meta, Schema } from '@orpc/contract';
-import { http, HttpResponse, type PathParams } from 'msw';
+import { HttpResponse, http, type PathParams } from 'msw';
 import type { ApiErrorResponse } from '../../server/types/api';
 
 type AnyProcedure = ContractProcedure<
@@ -10,14 +10,10 @@ type AnyProcedure = ContractProcedure<
 >;
 
 /** What a contract procedure answers, as the client receives it. */
-export type ProcedureOutput<P> = P extends ContractProcedure<
-  Schema<unknown, unknown>,
-  infer TOutput,
-  ErrorMap,
-  Meta
->
-  ? InferSchemaOutput<TOutput>
-  : never;
+export type ProcedureOutput<P> =
+  P extends ContractProcedure<Schema<unknown, unknown>, infer TOutput, ErrorMap, Meta>
+    ? InferSchemaOutput<TOutput>
+    : never;
 
 /** A procedure's contract path as an MSW path pattern (`{id}` becomes `:id`). */
 export function contractPath(procedure: AnyProcedure): string {

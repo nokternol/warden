@@ -7,7 +7,6 @@ import { MetadataProviderType, mediaIdentity, mediaItems } from '@server/databas
  *
  * Run: vitest run --project server
  */
-import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { AutomationExecutor } from '@server/modules/automations/automationExecutor';
 import { AutomationRunService } from '@server/modules/automations/automationRunService';
@@ -15,6 +14,7 @@ import { AutomationService } from '@server/modules/automations/automationService
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
 import { ProviderSettingsService } from '@server/modules/providers';
 import { CatalogRefreshJob } from '@server/modules/providers/catalogRefreshJob';
+import { appConfig } from '@tests/factories/serverOnly';
 import {
   automationServiceCollaborators,
   emptyCatalogRun,
@@ -22,26 +22,14 @@ import {
   providerSettingsCollaborators,
 } from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
-import { libraryCacheHolding, libraryCacheOver } from '@tests/helpers/library';
+import { libraryCacheOver } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createRadarrMovie } from '../../../../tests/factories';
+import { radarrMovie } from '../../../../tests/factories/anyProgram';
 import { server } from '../../../../tests/mocks/server';
 
-const testConfig: AppConfig = {
-  NODE_ENV: 'test',
-  PORT: 5057,
-  COMMIT_TAG: 'test',
-  LOG_LEVEL: 'error',
-  LOG_DIR: './config/logs',
-  DB_PATH: ':memory:',
-  DB_LOGGING: false,
-  TRUST_PROXY: false,
-  BYPASS_AUTH: false,
-  TMDB_API_KEY: '',
-  SESSION_SECRET: 'test-secret',
-};
+const testConfig = appConfig();
 
 const RADARR_URL = 'http://localhost:7878';
 
@@ -79,7 +67,7 @@ describe('AutomationExecutor writes to automation_runs', () => {
   });
 
   it('creates an automation_run row with status=success after a successful execution', async () => {
-    const movies = [createRadarrMovie({ id: 1, title: 'The Matrix', year: 1999, hasFile: true })];
+    const movies = [radarrMovie({ id: 1, title: 'The Matrix', year: 1999, hasFile: true })];
     server.use(
       http.get(`${RADARR_URL}/api/v3/movie`, () => HttpResponse.json(movies)),
       http.put(`${RADARR_URL}/api/v3/movie/editor`, () =>
@@ -190,7 +178,7 @@ describe('AutomationExecutor writes to automation_runs', () => {
       return id;
     }
 
-    function serveRadarr(movies: ReturnType<typeof createRadarrMovie>[]) {
+    function serveRadarr(movies: ReturnType<typeof radarrMovie>[]) {
       server.use(
         http.get(`${RADARR_URL}/api/v3/movie`, () => HttpResponse.json(movies)),
         http.put(`${RADARR_URL}/api/v3/movie/editor`, () => HttpResponse.json({}))
@@ -199,8 +187,8 @@ describe('AutomationExecutor writes to automation_runs', () => {
 
     it('records each item a source-actuator run targeted, and counts exactly those', async () => {
       const movies = [
-        createRadarrMovie({ id: 1, tmdbId: 101, title: 'The Matrix' }),
-        createRadarrMovie({ id: 2, tmdbId: 102, title: 'Heat' }),
+        radarrMovie({ id: 1, tmdbId: 101, title: 'The Matrix' }),
+        radarrMovie({ id: 2, tmdbId: 102, title: 'Heat' }),
       ];
       serveRadarr(movies);
       const { provider, automation } = await seedRadarrAutomation();
@@ -215,7 +203,7 @@ describe('AutomationExecutor writes to automation_runs', () => {
     });
 
     it('records a targeted item the identity job has not seen yet', async () => {
-      serveRadarr([createRadarrMovie({ id: 7, tmdbId: 107, title: 'Heat', year: 1995 })]);
+      serveRadarr([radarrMovie({ id: 7, tmdbId: 107, title: 'Heat', year: 1995 })]);
       const { automation } = await seedRadarrAutomation();
 
       await executor.execute(automation.id);
@@ -227,7 +215,7 @@ describe('AutomationExecutor writes to automation_runs', () => {
     });
 
     it('counts a source copy its catalog lists twice once', async () => {
-      const movie = createRadarrMovie({ id: 8, tmdbId: 108, title: 'Thief' });
+      const movie = radarrMovie({ id: 8, tmdbId: 108, title: 'Thief' });
       serveRadarr([movie, movie]);
       const { automation } = await seedRadarrAutomation();
 
@@ -240,7 +228,7 @@ describe('AutomationExecutor writes to automation_runs', () => {
     });
 
     it("keeps a removed item's title in the run's history, flagged as deleted", async () => {
-      const movie = createRadarrMovie({ id: 3, tmdbId: 103, title: 'Ronin' });
+      const movie = radarrMovie({ id: 3, tmdbId: 103, title: 'Ronin' });
       serveRadarr([movie]);
       const { provider, automation } = await seedRadarrAutomation();
       await executor.execute(automation.id);
@@ -253,7 +241,7 @@ describe('AutomationExecutor writes to automation_runs', () => {
             providerId: provider.id,
             name: 'Radarr',
             provider: {
-              getMovies: async () => [createRadarrMovie({ id: 9, tmdbId: 109, title: 'Other' })],
+              getMovies: async () => [radarrMovie({ id: 9, tmdbId: 109, title: 'Other' })],
             },
           },
         ],
@@ -267,7 +255,7 @@ describe('AutomationExecutor writes to automation_runs', () => {
     it('records the items a run targeted even when its task fails', async () => {
       server.use(
         http.get(`${RADARR_URL}/api/v3/movie`, () =>
-          HttpResponse.json([createRadarrMovie({ id: 4, tmdbId: 104, title: 'Alien' })])
+          HttpResponse.json([radarrMovie({ id: 4, tmdbId: 104, title: 'Alien' })])
         ),
         http.put(`${RADARR_URL}/api/v3/movie/editor`, () => new HttpResponse(null, { status: 400 }))
       );
@@ -306,7 +294,7 @@ describe('AutomationExecutor writes to automation_runs', () => {
       });
       server.use(
         http.get(`${RADARR_URL}/api/v3/movie`, () =>
-          HttpResponse.json([createRadarrMovie({ id: 1, tmdbId: 101, title: 'Heat' })])
+          HttpResponse.json([radarrMovie({ id: 1, tmdbId: 101, title: 'Heat' })])
         ),
         http.put(`${RADARR_URL}/api/v3/movie/editor`, () => HttpResponse.json({}))
       );

@@ -1,16 +1,16 @@
 import '@testing-library/jest-dom/vitest';
 import {
-  type ServedOptions,
   instanceOption,
+  type ServedOptions,
   servedWith,
   textOptions,
 } from '@app/components/MediaFilterBar/servedRules';
 import type { MediaRuleDescriptor } from '@contract/media';
 import { type ContentType, type Filter, FilterSchema, RuleKeys } from '@contract/schemas';
-import { fireEvent, render, screen, setupUser, waitFor, within } from '@tests/helpers/component';
+import { fireEvent, render, screen, setupUser, within } from '@tests/helpers/component';
 import { describe, expect, it, vi } from 'vitest';
-import { MediaFilterBar } from '../index';
 import type { MediaFilterBarProps } from '../index';
+import { MediaFilterBar } from '../index';
 
 // ─── Fixtures ─────────────────────────────────────────────────────────────────
 

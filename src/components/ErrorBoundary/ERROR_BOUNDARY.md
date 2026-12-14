@@ -16,11 +16,13 @@ src/components/ErrorBoundary/
 ## What Error Boundaries Catch
 
 ✅ **Catches:**
+
 - Errors during rendering
 - Errors in lifecycle methods
 - Errors in constructors of child components
 
 ❌ **Does NOT catch:**
+
 - Event handlers (use try/catch)
 - Asynchronous code (setTimeout, promises)
 - Server-side rendering errors
@@ -100,11 +102,11 @@ Send errors to a logging service:
 
 ## ErrorBoundary Props
 
-| Prop | Type | Description |
-|------|------|-------------|
-| `children` | `ReactNode` | Components to wrap and protect |
-| `fallback` | `(error: Error, reset: () => void) => ReactNode` | Custom fallback UI function |
-| `onError` | `(error: Error, errorInfo: ErrorInfo) => void` | Callback when error is caught |
+| Prop       | Type                                             | Description                    |
+| ---------- | ------------------------------------------------ | ------------------------------ |
+| `children` | `ReactNode`                                      | Components to wrap and protect |
+| `fallback` | `(error: Error, reset: () => void) => ReactNode` | Custom fallback UI function    |
+| `onError`  | `(error: Error, errorInfo: ErrorInfo) => void`   | Callback when error is caught  |
 
 ## ErrorFallback Component
 
@@ -120,6 +122,7 @@ interface ErrorFallbackProps {
 ```
 
 **Features:**
+
 - Displays error title and description
 - "Try again" button to reset error state
 - "Go home" button to navigate to homepage
@@ -137,6 +140,7 @@ The `reset()` function clears error state and re-renders children:
 ```
 
 When user clicks "Try again":
+
 1. Error boundary clears its error state
 2. Child component re-renders from scratch
 3. If the error condition is fixed (e.g., API is back up), component renders normally
@@ -145,11 +149,13 @@ When user clicks "Try again":
 ## Development vs Production
 
 **Development:**
+
 - Shows full error message and stack trace
 - Error details are expandable in fallback UI
 - Console logs full error info
 
 **Production:**
+
 - Shows generic error message
 - Hides stack traces from users
 - Logs errors for monitoring (if `onError` configured)
@@ -179,11 +185,13 @@ When user clicks "Try again":
 ### 2. Don't Overuse Error Boundaries
 
 **❌ Bad** - Too granular:
+
 ```typescript
 <ErrorBoundary><Button>Click me</Button></ErrorBoundary>
 ```
 
 **✅ Good** - Logical boundaries:
+
 ```typescript
 <ErrorBoundary><ComplexFeature /></ErrorBoundary>
 ```
@@ -248,14 +256,15 @@ it('catches and displays errors', () => {
 
 ## Comparison with `_error.tsx`
 
-| Feature | ErrorBoundary | _error.tsx |
-|---------|---------------|------------|
-| **Catches** | React component errors | Next.js routing/SSR errors |
-| **Scope** | Component tree | Entire page |
-| **Recovery** | Reset button re-renders | Page reload required |
-| **When** | Client-side rendering | Server + client |
+| Feature      | ErrorBoundary           | _error.tsx                 |
+| ------------ | ----------------------- | -------------------------- |
+| **Catches**  | React component errors  | Next.js routing/SSR errors |
+| **Scope**    | Component tree          | Entire page                |
+| **Recovery** | Reset button re-renders | Page reload required       |
+| **When**     | Client-side rendering   | Server + client            |
 
 **Use both:**
+
 - `_error.tsx` for page-level Next.js errors (404, 500, etc.)
 - `ErrorBoundary` for React component errors within pages
 

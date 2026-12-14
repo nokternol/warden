@@ -5,23 +5,19 @@ import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createAppSettingsProcedures } from '@server/modules/appSettings';
-import { createMockConfig } from '@tests/factories';
+import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { createApiClient, expectErrorResponse } from '@tests/helpers/api';
 import { proceduresOffered } from '@tests/helpers/scope';
-import express, { type Express } from 'express';
 import type { NextFunction, Request, Response } from 'express';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import express, { type Express } from 'express';
+import { afterAll, beforeAll, describe, it } from 'vitest';
 
 describe('App Settings API Integration', () => {
   let authedApp: Express;
   let authedClient: ReturnType<typeof createApiClient>;
 
   beforeAll(async () => {
-    const mockConfig = createMockConfig({
-      NODE_ENV: 'test',
-      DB_PATH: ':memory:',
-      DB_LOGGING: false,
-    });
+    const mockConfig = appEnv();
 
     for (const [key, value] of Object.entries(mockConfig)) {
       process.env[key] = String(value);
@@ -39,17 +35,7 @@ describe('App Settings API Integration', () => {
     authedApp.use(express.json());
     authedApp.use(requestIdMiddleware);
     authedApp.use((_req: Request, _res: Response, next: NextFunction) => {
-      _req.user = {
-        id: 1,
-        email: 'test@example.com',
-        plexUsername: 'testuser',
-        plexId: null,
-        avatar: null,
-        userType: 'plex',
-        isActive: true,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      _req.user = usersRow();
       next();
     });
     authedApp.use('/api/app-settings', appSettingsRoutes);

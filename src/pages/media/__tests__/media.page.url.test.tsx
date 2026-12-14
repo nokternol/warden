@@ -2,6 +2,7 @@ import { contract } from '@contract/index';
 import type { MediaRuleDescriptor } from '@contract/media';
 import { DataTypes, type Filter, RuleKeys } from '@contract/schemas';
 import '@testing-library/jest-dom/vitest';
+import { managedMoviePage } from '@tests/factories/anyProgram';
 import { act, render, screen, setupUser, userEvent, waitFor } from '@tests/helpers/component';
 import { mockProcedure } from '@tests/mocks/contract';
 import { MOCK_RULES } from '@tests/mocks/handlers/media';
@@ -17,16 +18,8 @@ import { SWRConfig } from 'swr';
 import { describe, expect, it } from 'vitest';
 import MediaPage from '../index.page';
 
-const pageOf = () => ({
-  items: [],
-  totalCount: 0,
-  libraryVersion: 1,
-  page: 1,
-  pageSize: 48,
-  records: [],
-  findings: [],
-  mediaPage: 'clear' as const,
-});
+/** An empty page that any content type's browse procedure can answer. */
+const pageOf = () => ({ ...managedMoviePage(), items: [] });
 
 const Wrapper = ({ children }: { children: React.ReactNode }) => (
   <SWRConfig value={{ provider: () => new Map() }}>{children}</SWRConfig>

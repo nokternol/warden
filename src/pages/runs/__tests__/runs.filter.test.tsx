@@ -2,6 +2,7 @@ import type { AutomationDto } from '@app/hooks/useAutomations';
 import { contract } from '@contract/index';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { automation as buildAutomation } from '@tests/factories/anyProgram';
 import { mockProcedure } from '@tests/mocks/contract';
 import { server } from '@tests/mocks/server';
 import { SWRConfig } from 'swr';
@@ -16,19 +17,8 @@ vi.mock('next/router', () => ({
   useRouter: () => ({ pathname: '/runs', asPath: '/runs', ...router }),
 }));
 
-const automation = (id: number, name: string): AutomationDto => ({
-  id,
-  name,
-  kind: 'user',
-  query: null,
-  queries: [],
-  provider: null,
-  taskId: 't',
-  schedule: '0 2 * * *',
-  status: 'active',
-  createdAt: '2024-01-01T00:00:00Z',
-  updatedAt: '2024-01-01T00:00:00Z',
-});
+const automation = (id: number, name: string): AutomationDto =>
+  buildAutomation({ id, name, query: null, provider: null });
 
 const page = () =>
   render(

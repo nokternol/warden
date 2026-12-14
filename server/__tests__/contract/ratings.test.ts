@@ -1,7 +1,7 @@
 import { ratingsOf } from '@contract/ratings';
 import { normalizeRadarrMovie, normalizeSonarrSeries } from '@server/modules/media/normalizeMedia';
 import type { RadarrMovie, SonarrSeries } from '@server/modules/providers';
-import { createRadarrMovie, createSonarrSeries } from '@tests/factories';
+import { radarrMovie, sonarrSeries } from '@tests/factories/anyProgram';
 import { describe, expect, it } from 'vitest';
 
 describe('a title’s ratings', () => {
@@ -65,7 +65,7 @@ describe('a title’s ratings', () => {
       undefined,
     ];
     for (const ratings of movieRatings) {
-      const movie = createRadarrMovie({ ratings: ratings as RadarrMovie['ratings'] });
+      const movie = radarrMovie({ ratings: ratings as RadarrMovie['ratings'] });
       const imdb = ratingsOf('movie', ratings).find((r) => r.source === 'imdb');
       expect(normalizeRadarrMovie(movie, 1).imdbRating).toBe(imdb?.value);
     }
@@ -76,7 +76,7 @@ describe('a title’s ratings', () => {
       { value: null },
     ];
     for (const ratings of seriesRatings) {
-      const series = createSonarrSeries({ ratings: ratings as SonarrSeries['ratings'] });
+      const series = sonarrSeries({ ratings: ratings as SonarrSeries['ratings'] });
       const community = ratingsOf('series', ratings).find((r) => r.source === 'community');
       expect(normalizeSonarrSeries(series, 1).communityRating).toBe(community?.value);
     }

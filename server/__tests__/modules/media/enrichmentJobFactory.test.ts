@@ -1,29 +1,18 @@
 import { MetadataProviderType, mediaIdentity } from '@server/database/schema';
-import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { EnrichmentQueries } from '@server/modules/media/enrichment/enrichment.queries';
 import { EnrichmentJobFactory } from '@server/modules/media/enrichmentJobFactory';
 import { ProviderSettingsService } from '@server/modules/providers';
 import { ProviderFactory } from '@server/modules/providers/providerFactory';
+import { jellyfinItem, tautulliHistoryRow } from '@tests/factories/anyProgram';
+import { appConfig } from '@tests/factories/serverOnly';
 import { providerSettingsCollaborators } from '@tests/helpers/collaborators';
 import { serviceAt } from '@tests/helpers/providerAddress';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { server } from '../../../../tests/mocks/server';
 
-const testConfig: AppConfig = {
-  NODE_ENV: 'test',
-  PORT: 5057,
-  COMMIT_TAG: 'test',
-  LOG_LEVEL: 'error',
-  LOG_DIR: './config/logs',
-  DB_PATH: ':memory:',
-  DB_LOGGING: false,
-  TRUST_PROXY: false,
-  BYPASS_AUTH: false,
-  TMDB_API_KEY: '',
-  SESSION_SECRET: 'test-secret',
-};
+const testConfig = appConfig();
 
 const TAUTULLI_URL = 'http://localhost:8181';
 
@@ -71,7 +60,17 @@ describe('EnrichmentJobFactory', () => {
         HttpResponse.json({
           response: {
             result: 'success',
-            data: { data: [{ row_id: 1, rating_key: 1, watched_status: 1, stopped: 1000 }] },
+            data: {
+              recordsFiltered: 1,
+              data: [
+                tautulliHistoryRow({
+                  row_id: 1,
+                  rating_key: 1,
+                  watched_status: 1,
+                  stopped: 1000,
+                }),
+              ],
+            },
           },
         })
       )
@@ -107,7 +106,14 @@ describe('EnrichmentJobFactory', () => {
     server.use(
       http.get(`${JELLYFIN_URL}/Users/:userId/Items`, () =>
         HttpResponse.json({
-          Items: [{ Id: 'jf-1', Name: 'M', Type: 'Movie', UserData: { IsFavorite: true } }],
+          Items: [
+            jellyfinItem({
+              Id: 'jf-1',
+              Name: 'M',
+              Type: 'Movie',
+              UserData: { IsFavorite: true },
+            }),
+          ],
           TotalRecordCount: 1,
         })
       )

@@ -1,4 +1,4 @@
-import { type AwilixContainer, type NameAndRegistrationPair, asClass } from 'awilix';
+import { type AwilixContainer, asClass, type NameAndRegistrationPair } from 'awilix';
 import { CatalogRefreshJobFactory } from './catalogRefreshJobFactory';
 import { PlexService } from './plexService';
 import { ProviderFactory } from './providerFactory';

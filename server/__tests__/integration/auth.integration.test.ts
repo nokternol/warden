@@ -2,15 +2,15 @@ import { buildContainer, scopePerRequest } from '@server/container';
 import { users } from '@server/database/schema';
 import { serveApi } from '@server/kernel/api';
 import { loadConfig } from '@server/kernel/config';
-import { type DrizzleDb, closeDatabase, initializeDatabase } from '@server/kernel/db';
+import { closeDatabase, type DrizzleDb, initializeDatabase } from '@server/kernel/db';
 import { checkUser } from '@server/kernel/middleware/auth';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createAuthProcedures } from '@server/modules/auth';
-import { createMockConfig } from '@tests/factories';
+import { appEnv } from '@tests/factories/serverOnly';
 import { server } from '@tests/mocks/server';
 import express, { type Express } from 'express';
 import session from 'express-session';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -19,7 +19,7 @@ describe('auth procedures', () => {
   let db: DrizzleDb;
 
   beforeAll(async () => {
-    const mockConfig = createMockConfig({ DB_PATH: ':memory:', DB_LOGGING: false });
+    const mockConfig = appEnv();
     for (const [key, value] of Object.entries(mockConfig)) {
       process.env[key] = String(value);
     }

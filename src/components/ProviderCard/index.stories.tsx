@@ -2,39 +2,39 @@ import type { ProviderSummary } from '@app/hooks/useProviderSettings';
 import type { ProviderTaskDescriptor } from '@app/hooks/useProviderTasks';
 import type { ProviderTypeDescriptor } from '@contract/providers';
 import type { Story } from '@ladle/react';
+import {
+  provider as buildProvider,
+  providerTask,
+  providerTypeDescriptor,
+} from '@tests/factories/anyProgram';
 import { useEffect, useRef, useState } from 'react';
 import ProviderCard from './index';
 
-const provider: ProviderSummary = {
-  id: 1,
-  type: 'RADARR',
-  name: 'Radarr Main',
-  url: 'http://localhost:7878/api/v3',
-  address: { scheme: 'http', machine: 'localhost', port: 7878 },
-  apiKey: '***',
-  settings: null,
-  isActive: true,
-  lastTest: null,
-  createdAt: '2024-01-01T00:00:00Z',
-  updatedAt: '2024-01-01T00:00:00Z',
-};
+const provider = (): ProviderSummary =>
+  buildProvider({
+    id: 1,
+    type: 'RADARR',
+    name: 'Radarr Main',
+    url: 'http://localhost:7878/api/v3',
+    address: { scheme: 'http', machine: 'localhost', port: 7878 },
+    apiKey: '***',
+  });
 
-const radarrType: ProviderTypeDescriptor = {
-  type: 'RADARR',
-  label: 'Radarr',
-  apiPath: '/api/v3',
-};
+const radarrType = (): ProviderTypeDescriptor =>
+  providerTypeDescriptor({ type: 'RADARR', label: 'Radarr', apiPath: '/api/v3' });
 
-const seerrType: ProviderTypeDescriptor = {
-  type: 'SEERR',
-  label: 'Seerr',
-  apiPath: '',
-};
+const seerrType = (): ProviderTypeDescriptor =>
+  providerTypeDescriptor({ type: 'SEERR', label: 'Seerr' });
 
-const tasks: ProviderTaskDescriptor[] = [
-  { id: 'unmonitorMovie', label: 'Unmonitor movie', destructive: false, enabled: true },
-  { id: 'triggerSearch', label: 'Trigger download search', destructive: false, enabled: false },
-  { id: 'deleteMovieWithFiles', label: 'Delete movie + files', destructive: true, enabled: false },
+const tasks = (): ProviderTaskDescriptor[] => [
+  providerTask({ id: 'unmonitorMovie', label: 'Unmonitor movie' }),
+  providerTask({ id: 'triggerSearch', label: 'Trigger download search', enabled: false }),
+  providerTask({
+    id: 'deleteMovieWithFiles',
+    label: 'Delete movie + files',
+    destructive: true,
+    enabled: false,
+  }),
 ];
 
 const noop = () => Promise.resolve(undefined);
@@ -51,9 +51,9 @@ function Expanded({ children }: { children: React.ReactNode }) {
 export const Collapsed: Story = () => (
   <div className="max-w-3xl p-6">
     <ProviderCard
-      provider={provider}
-      typeDescriptor={radarrType}
-      tasks={tasks}
+      provider={provider()}
+      typeDescriptor={radarrType()}
+      tasks={tasks()}
       onUpdate={noop}
       onDelete={() => {}}
     />
@@ -65,11 +65,11 @@ export const LastTestFailed: Story = () => (
   <div className="max-w-3xl p-6">
     <ProviderCard
       provider={{
-        ...provider,
+        ...provider(),
         lastTest: { ok: false, at: '2024-01-02T00:00:00Z', error: 'Radarr rejected the API key' },
       }}
-      typeDescriptor={radarrType}
-      tasks={tasks}
+      typeDescriptor={radarrType()}
+      tasks={tasks()}
       onUpdate={noop}
       onDelete={() => {}}
     />
@@ -80,9 +80,9 @@ export const ExpandedWithTasks: Story = () => (
   <div className="max-w-3xl p-6">
     <Expanded>
       <ProviderCard
-        provider={provider}
-        typeDescriptor={radarrType}
-        tasks={tasks}
+        provider={provider()}
+        typeDescriptor={radarrType()}
+        tasks={tasks()}
         onUpdate={noop}
         onDelete={() => {}}
       />
@@ -95,12 +95,12 @@ export const ExpandedNoTasks: Story = () => (
     <Expanded>
       <ProviderCard
         provider={{
-          ...provider,
+          ...provider(),
           type: 'SEERR',
           name: 'Seerr',
           url: 'http://localhost:5055',
         }}
-        typeDescriptor={seerrType}
+        typeDescriptor={seerrType()}
         tasks={[]}
         onUpdate={noop}
         onDelete={() => {}}
@@ -128,11 +128,11 @@ export const EditingTheAddress: Story = () => (
     <Editing>
       <ProviderCard
         provider={{
-          ...provider,
+          ...provider(),
           url: 'https://media.example.com/radarr/api/v3',
           address: { scheme: 'https', machine: 'media.example.com', urlBase: '/radarr' },
         }}
-        typeDescriptor={radarrType}
+        typeDescriptor={radarrType()}
         tasks={[]}
         onUpdate={noop}
         onDelete={() => {}}
@@ -146,8 +146,8 @@ export const EditingAnAddressThatCannotBeRead: Story = () => (
   <div className="max-w-3xl p-6">
     <Editing>
       <ProviderCard
-        provider={{ ...provider, url: 'ftp://nas/api/v3', address: null }}
-        typeDescriptor={radarrType}
+        provider={{ ...provider(), url: 'ftp://nas/api/v3', address: null }}
+        typeDescriptor={radarrType()}
         tasks={[]}
         onUpdate={noop}
         onDelete={() => {}}
@@ -162,18 +162,17 @@ export const EditingAHostedType: Story = () => (
     <Editing>
       <ProviderCard
         provider={{
-          ...provider,
+          ...provider(),
           type: 'TMDB',
           name: 'TMDB',
           url: 'https://api.themoviedb.org/3',
           address: null,
         }}
-        typeDescriptor={{
+        typeDescriptor={providerTypeDescriptor({
           type: 'TMDB',
           label: 'TMDB',
-          apiPath: '',
           defaultUrl: 'https://api.themoviedb.org/3',
-        }}
+        })}
         tasks={[]}
         onUpdate={noop}
         onDelete={() => {}}
@@ -189,8 +188,8 @@ export const SendsTheEditedAddressAsParts: Story = () => {
     <div className="max-w-3xl p-6 space-y-3">
       <Editing>
         <ProviderCard
-          provider={provider}
-          typeDescriptor={radarrType}
+          provider={provider()}
+          typeDescriptor={radarrType()}
           tasks={[]}
           onUpdate={(patch) => {
             setSent(JSON.stringify(patch.address));

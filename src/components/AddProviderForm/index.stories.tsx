@@ -1,41 +1,31 @@
-import type { ProviderTypeDescriptor } from '@contract/providers';
 import type { Story } from '@ladle/react';
+import { providerTypeDescriptor } from '@tests/factories/anyProgram';
 import { useState } from 'react';
 import AddProviderForm from './index';
 
 /** The offered types as /api/providers/types serves them. */
-const offeredTypes: ProviderTypeDescriptor[] = [
-  { type: 'PLEX', label: 'Plex', apiPath: '', defaultPort: 32400 },
-  {
-    type: 'JELLYFIN',
-    label: 'Jellyfin',
-    apiPath: '',
-    defaultPort: 8096,
-  },
-  {
+const offeredTypes = () => [
+  providerTypeDescriptor({ type: 'PLEX', label: 'Plex', defaultPort: 32400 }),
+  providerTypeDescriptor({ type: 'JELLYFIN', label: 'Jellyfin', defaultPort: 8096 }),
+  providerTypeDescriptor({
     type: 'RADARR',
     label: 'Radarr',
     apiPath: '/api/v3',
     defaultPort: 7878,
-  },
-  {
+  }),
+  providerTypeDescriptor({
     type: 'SONARR',
     label: 'Sonarr',
     apiPath: '/api/v3',
     defaultPort: 8989,
-  },
-  {
-    type: 'TAUTULLI',
-    label: 'Tautulli',
-    apiPath: '',
-    defaultPort: 8181,
-  },
-  { type: 'SEERR', label: 'Seerr', apiPath: '', defaultPort: 5055 },
+  }),
+  providerTypeDescriptor({ type: 'TAUTULLI', label: 'Tautulli', defaultPort: 8181 }),
+  providerTypeDescriptor({ type: 'SEERR', label: 'Seerr', defaultPort: 5055 }),
 ];
 
 export const OfferedTypes: Story = () => (
   <div className="max-w-3xl p-6">
-    <AddProviderForm types={offeredTypes} onSubmit={() => {}} onCancel={() => {}} />
+    <AddProviderForm types={offeredTypes()} onSubmit={() => {}} onCancel={() => {}} />
   </div>
 );
 
@@ -44,12 +34,11 @@ export const HostedTypeWithFixedUrl: Story = () => (
   <div className="max-w-3xl p-6">
     <AddProviderForm
       types={[
-        {
+        providerTypeDescriptor({
           type: 'TMDB',
           label: 'TMDB',
-          apiPath: '',
           defaultUrl: 'https://api.themoviedb.org/3',
-        },
+        }),
       ]}
       onSubmit={() => {}}
       onCancel={() => {}}
@@ -77,7 +66,7 @@ export const SendsTheAddressAsParts: Story = () => {
   return (
     <div className="max-w-3xl p-6 space-y-3">
       <AddProviderForm
-        types={offeredTypes}
+        types={offeredTypes()}
         onSubmit={(provider) => setSent(JSON.stringify(provider.address))}
         onCancel={() => {}}
       />
@@ -90,7 +79,7 @@ export const SendsTheAddressAsParts: Story = () => {
 export const RefusedAddress: Story = () => (
   <div className="max-w-3xl p-6">
     <AddProviderForm
-      types={offeredTypes}
+      types={offeredTypes()}
       onSubmit={() =>
         Promise.reject(
           new Error(

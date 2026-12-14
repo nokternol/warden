@@ -1,23 +1,11 @@
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { appConfig } from '@tests/factories/serverOnly';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { AppConfig } from '../kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '../kernel/db';
 
-const testConfig: AppConfig = {
-  NODE_ENV: 'test',
-  PORT: 5057,
-  COMMIT_TAG: 'test',
-  LOG_LEVEL: 'error',
-  LOG_DIR: './config/logs',
-  DB_PATH: ':memory:',
-  DB_LOGGING: false,
-  TRUST_PROXY: false,
-  BYPASS_AUTH: false,
-  TMDB_API_KEY: 'test-tmdb-key',
-  SESSION_SECRET: 'test-session-secret',
-};
+const testConfig = appConfig();
 
 describe('database', () => {
   afterEach(async () => {

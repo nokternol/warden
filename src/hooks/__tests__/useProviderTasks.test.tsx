@@ -1,5 +1,6 @@
 import { contract } from '@contract/index';
 import { renderHook, waitFor } from '@testing-library/react';
+import { providerTask, providerTaskAvailability } from '@tests/factories/anyProgram';
 import React from 'react';
 import { SWRConfig } from 'swr';
 import { describe, expect, it } from 'vitest';
@@ -14,24 +15,19 @@ describe('useProviderTasks', () => {
   it('exposes instance-keyed availability and selects a provider instance by id', async () => {
     server.use(
       mockProcedure(contract.providers.tasks, () => [
-        {
+        providerTaskAvailability({
           providerId: 1,
           type: 'RADARR',
           tasks: [
-            {
-              id: 'unmonitorMovie',
-              label: 'Unmonitor movie',
-              destructive: false,
-              enabled: true,
-            },
-            {
+            providerTask({ id: 'unmonitorMovie', label: 'Unmonitor movie' }),
+            providerTask({
               id: 'deleteMovieWithFiles',
               label: 'Delete movie + files',
               destructive: true,
               enabled: false,
-            },
+            }),
           ],
-        },
+        }),
       ])
     );
 

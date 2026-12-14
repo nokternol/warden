@@ -1,24 +1,21 @@
-import { type RuleKey, RuleKeySchema, dataTypeOf } from '@contract/schemas';
+import { ContentTypeSchema, dataTypeOf, type RuleKey, RuleKeys } from '@contract/schemas';
 import { scope } from '@contract/scope';
 import { MetadataProviderType } from '@server/database/schema';
 import type { Library } from '@server/modules/media/libraryCache';
 import {
-  MEDIA_RULES,
-  type MediaRule,
-  type NormalizedMovie,
-  type NormalizedSeries,
   describeRule,
   getRule,
+  MEDIA_RULES,
+  type NormalizedMovie,
+  type NormalizedSeries,
   suppliersOf,
 } from '@server/modules/media/ruleRegistry';
-import { MOCK_RULES } from '@tests/mocks/handlers/media';
-import { assert, describe, expect, it } from 'vitest';
-
-const ALL_RULES = Object.values(MEDIA_RULES).flat();
+import { normalizedMovie, normalizedSeries } from '@tests/factories/serverOnly';
+import { describe, expect, it } from 'vitest';
 
 // ─── Fixtures ─────────────────────────────────────────────────────────────────
 
-const baseMovie: NormalizedMovie = {
+const baseMovie: NormalizedMovie = normalizedMovie({
   _sourceIds: { radarr: 1 },
   title: 'Inception',
   year: 2010,
@@ -33,9 +30,9 @@ const baseMovie: NormalizedMovie = {
   certification: 'PG-13',
   imdbRating: 8.8,
   playCount: 3,
-};
+});
 
-const baseSeries: NormalizedSeries = {
+const baseSeries: NormalizedSeries = normalizedSeries({
   _sourceIds: { sonarr: 1 },
   title: 'Breaking Bad',
   year: 2008,
@@ -55,34 +52,27 @@ const baseSeries: NormalizedSeries = {
   seriesType: 'standard',
   network: 'AMC',
   playCount: 0,
-};
+});
 
 // ─── Registry structure ───────────────────────────────────────────────────────
 
 describe('MEDIA_RULES', () => {
-  it('has no two rules registering the same key for the same content type', () => {
-    const seen = new Set<string>();
-    const dupes: string[] = [];
-    for (const rule of ALL_RULES) {
-      for (const contentType of rule.contentTypes) {
-        const id = `${rule.key}:${contentType}`;
-        if (seen.has(id)) dupes.push(id);
-        seen.add(id);
+  it('every key has a rule with required fields for a content type', () => {
+    for (const key of Object.values(RuleKeys)) {
+      const served = ContentTypeSchema.options.flatMap((contentType) => {
+        const rule = getRule(key, contentType);
+        return rule ? [{ rule, contentType }] : [];
+      });
+      expect(served.length).toBeGreaterThan(0);
+      for (const { rule, contentType } of served) {
+        expect(rule.key).toBe(key);
+        expect(rule.label).toBeTruthy();
+        expect(['boolean', 'number', 'string', 'instance-ids', 'csv-strings', 'range']).toContain(
+          dataTypeOf(rule.key)
+        );
+        expect(suppliersOf(rule, contentType).length).toBeGreaterThan(0);
+        expect(typeof rule.predicate).toBe('function');
       }
-    }
-    expect(dupes).toEqual([]);
-  });
-
-  it('every entry has required fields', () => {
-    for (const rule of ALL_RULES) {
-      expect(rule.key).toBeTruthy();
-      expect(rule.label).toBeTruthy();
-      expect(rule.contentTypes.length).toBeGreaterThan(0);
-      expect(['boolean', 'number', 'string', 'instance-ids', 'csv-strings', 'range']).toContain(
-        dataTypeOf(rule.key)
-      );
-      expect(suppliersOf(rule).length).toBeGreaterThan(0);
-      expect(typeof rule.predicate).toBe('function');
     }
   });
 });
@@ -103,11 +93,6 @@ describe('suppliersOf', () => {
   it('answers every provider declaring a reported fact for a rule reading it', () => {
     expect(suppliersOf(getRule('watched', 'movie')!, 'movie')).toEqual([PLEX, JELLYFIN, TAUTULLI]);
     expect(suppliersOf(getRule('studio', 'movie')!, 'movie')).toEqual([PLEX, JELLYFIN]);
-  });
-
-  it("answers the union over the rule's content types when none is asked", () => {
-    expect(suppliersOf(getRule('year', 'movie')!)).toEqual([RADARR, SONARR]);
-    expect(suppliersOf(getRule('tagIds', 'movie')!)).toEqual([RADARR]);
   });
 });
 
@@ -166,13 +151,11 @@ describe('getRule', () => {
   it('returns definition for (tagIds, movie)', () => {
     const rule = getRule('tagIds', 'movie');
     expect(rule).toBeDefined();
-    expect(rule!.contentTypes).toContain('movie');
   });
 
   it('returns definition for (tagIds, series)', () => {
     const rule = getRule('tagIds', 'series');
     expect(rule).toBeDefined();
-    expect(rule!.contentTypes).toContain('series');
   });
 
   it('returns undefined when key exists but not for given contentType', () => {
@@ -388,7 +371,6 @@ describe('Radarr movie-only predicates', () => {
     ] satisfies RuleKey[]) {
       const rule = getRule(key, 'movie')!;
       expect(rule).toBeDefined();
-      expect(rule.contentTypes).toEqual(['movie']);
       expect(suppliersOf(rule, 'movie')).toEqual([MetadataProviderType.RADARR]);
     }
   });
@@ -464,7 +446,6 @@ describe('series predicates', () => {
     expect(rule).toBeDefined();
     expect(rule.predicate(baseMovie, true)).toBe(true); // baseMovie.monitored = true
     expect(rule.predicate(baseMovie, false)).toBe(false);
-    expect(suppliersOf(rule)).toEqual([MetadataProviderType.RADARR, MetadataProviderType.SONARR]);
   });
 
   it('seriesStatus — series', () => {
@@ -575,9 +556,9 @@ describe('series predicates', () => {
     const requestStatus = getRule('requestStatus', 'movie')!;
     const hasIssue = getRule('hasIssue', 'movie')!;
     expect([requestStatus.label, hasIssue.label]).toEqual(['Request status', 'Has issue']);
-    expect(suppliersOf(requestStatus)).toEqual([MetadataProviderType.SEERR]);
-    expect(suppliersOf(hasIssue)).toEqual([MetadataProviderType.SEERR]);
-    expect(ALL_RULES.filter((r) => r.key.startsWith('overseerr'))).toEqual([]);
+    expect(suppliersOf(requestStatus, 'movie')).toEqual([MetadataProviderType.SEERR]);
+    expect(suppliersOf(hasIssue, 'movie')).toEqual([MetadataProviderType.SEERR]);
+    expect(Object.values(RuleKeys).filter((key) => key.startsWith('overseerr'))).toEqual([]);
   });
 
   it('hasIssue — movie: unknown (null/undefined) reads as "no issue" (truthy/falsy)', () => {
@@ -765,9 +746,10 @@ describe('describeRule', () => {
       lists: new Map(),
       version: 0,
     };
-    const undescribed = ALL_RULES.filter(
-      (rule) => describeRule(rule, empty, scope) === undefined
-    ).map((rule) => rule.key);
+    const undescribed = Object.values(RuleKeys).filter((key) => {
+      const entry = MEDIA_RULES[key];
+      return describeRule(entry, empty, scope).length < Object.keys(entry).length;
+    });
     expect(undescribed).toEqual(['certification']);
   });
 
@@ -782,8 +764,7 @@ describe('describeRule', () => {
       lists: new Map(),
       version: 0,
     };
-    const year = ALL_RULES.find((rule) => rule.key === 'year');
-    expect(year && describeRule(year, large, scope)).toMatchObject({
+    expect(describeRule(MEDIA_RULES.year, large, scope)[0]).toMatchObject({
       heldRange: { min: 1950, max: 2024 },
     });
   });

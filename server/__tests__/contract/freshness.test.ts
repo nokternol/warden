@@ -1,15 +1,9 @@
-import { type RefreshRecord, freshnessOf } from '@contract/schemas';
+import { freshnessOf, type RefreshRecord } from '@contract/schemas';
+import { refreshRecord } from '@tests/factories/anyProgram';
 import { describe, expect, it } from 'vitest';
 
-const record = (over: Partial<RefreshRecord>): RefreshRecord => ({
-  providerId: 1,
-  provider: 'Radarr',
-  kind: 'catalog',
-  refreshedAt: 100,
-  failedAt: null,
-  error: null,
-  ...over,
-});
+const record = (over: Partial<RefreshRecord>): RefreshRecord =>
+  refreshRecord({ provider: 'Radarr', refreshedAt: 100, ...over });
 
 describe('freshnessOf', () => {
   it('is never fresher than the stalest successful refresh', () => {

@@ -1,0 +1,11 @@
+language js
+
+// A parse result holds data only when it succeeded. Reading `.data` straight off `safeParse`
+// skips that check: test `success` first, or call `parse`.
+`$schema.safeParse($input).data` where {
+  register_diagnostic(
+    span = $input,
+    message = "Unchecked parse result: test `success` before reading `data`, or use `parse`.",
+    severity = "error"
+  )
+}

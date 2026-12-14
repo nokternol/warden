@@ -5,53 +5,65 @@ import type {
   MediaRuleDescriptor,
   MediaSourceDescriptor,
 } from '@contract/media';
+import {
+  managedMovie,
+  managedMoviePage,
+  managedSeries,
+  managedSeriesPage,
+  mediaSourceDescriptor,
+} from '@tests/factories/anyProgram';
 import { mockProcedure } from '../contract';
 
-const MOCK_MOVIES: ManagedMovie[] = Array.from({ length: 96 }, (_, i) => ({
-  id: i + 1,
-  title: `Movie ${i + 1}`,
-  year: 2000 + (i % 30),
-  hasFile: i % 2 === 0,
-  monitored: true,
-  tmdbId: 1000 + i,
-  images: [{ coverType: 'poster', remoteUrl: `https://example.com/movie${i + 1}.jpg` }],
-  sourceCount: 1,
-  sourceProviderIds: [1],
-}));
+const MOCK_MOVIES: ManagedMovie[] = Array.from({ length: 96 }, (_, i) =>
+  managedMovie({
+    id: i + 1,
+    title: `Movie ${i + 1}`,
+    year: 2000 + (i % 30),
+    hasFile: i % 2 === 0,
+    images: [{ coverType: 'poster', remoteUrl: `https://example.com/movie${i + 1}.jpg` }],
+    sourceProviderIds: [1],
+  })
+);
 
-const MOCK_SERIES: ManagedSeries[] = Array.from({ length: 10 }, (_, i) => ({
-  id: i + 1,
-  title: i === 0 ? 'Breaking Bad' : `Series ${i + 1}`,
-  year: 2008 + i,
-  status: 'ended',
-  monitored: true,
-  tvdbId: 81189 + i,
-  images: [
-    {
-      coverType: 'poster',
-      remoteUrl: `https://example.com/series${i + 1}.jpg`,
-    },
-  ],
-  sourceCount: 1,
-  sourceProviderIds: [2],
-}));
+const MOCK_SERIES: ManagedSeries[] = Array.from({ length: 10 }, (_, i) =>
+  managedSeries({
+    id: i + 1,
+    title: i === 0 ? 'Breaking Bad' : `Series ${i + 1}`,
+    year: 2008 + i,
+    status: 'ended',
+    images: [{ coverType: 'poster', remoteUrl: `https://example.com/series${i + 1}.jpg` }],
+    sourceProviderIds: [2],
+  })
+);
 
-/** One browse page of `items`, as the browse procedures answer it. */
-export function browsePage<T>(items: T[], request: Request) {
+/** The window of a browse request: its page, size and the first row index. */
+function windowOf(request: Request) {
   const url = new URL(request.url);
   const page = Number(url.searchParams.get('page') ?? '1');
   const pageSize = Number(url.searchParams.get('pageSize') ?? '48');
-  const start = (page - 1) * pageSize;
-  return {
+  return { page, pageSize, start: (page - 1) * pageSize };
+}
+
+/** One browse page of movies, as the movie browse procedure answers it. */
+export function browseMovies(items: ManagedMovie[], request: Request) {
+  const { page, pageSize, start } = windowOf(request);
+  return managedMoviePage({
     items: items.slice(start, start + pageSize),
     totalCount: items.length,
-    libraryVersion: 1,
     page,
     pageSize,
-    records: [],
-    findings: [],
-    mediaPage: 'clear' as const,
-  };
+  });
+}
+
+/** One browse page of series, as the series browse procedure answers it. */
+export function browseSeries(items: ManagedSeries[], request: Request) {
+  const { page, pageSize, start } = windowOf(request);
+  return managedSeriesPage({
+    items: items.slice(start, start + pageSize),
+    totalCount: items.length,
+    page,
+    pageSize,
+  });
 }
 
 /** Mirrors media.rules' MediaRuleDescriptor projection (server/modules/media/ruleRegistry.ts) with
@@ -312,24 +324,18 @@ function asOption(value: string) {
 }
 
 export const mediaHandlers = [
-  mockProcedure(contract.media.browse.movie, ({ request }) => browsePage(MOCK_MOVIES, request)),
+  mockProcedure(contract.media.browse.movie, ({ request }) => browseMovies(MOCK_MOVIES, request)),
 
-  mockProcedure(contract.media.browse.series, ({ request }) => browsePage(MOCK_SERIES, request)),
+  mockProcedure(contract.media.browse.series, ({ request }) => browseSeries(MOCK_SERIES, request)),
 
   // Configured state matches the default settings.ts fixture (RADARR active, no SONARR).
   mockProcedure(contract.media.sources, (): MediaSourceDescriptor[] => [
-    {
+    mediaSourceDescriptor({
       contentType: 'movie',
       ownerType: 'RADARR',
-      configured: true,
       instances: [{ id: 1, name: 'Radarr' }],
-    },
-    {
-      contentType: 'series',
-      ownerType: 'SONARR',
-      configured: false,
-      instances: [],
-    },
+    }),
+    mediaSourceDescriptor({ contentType: 'series', ownerType: 'SONARR', configured: false }),
   ]),
 
   mockProcedure(contract.media.reset, () => ({ deletedIdentities: 0 })),

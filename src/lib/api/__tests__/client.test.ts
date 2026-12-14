@@ -1,5 +1,5 @@
 import { api } from '@app/lib/api/client';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { server } from '../../../../tests/mocks/server';
 

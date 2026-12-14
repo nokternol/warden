@@ -1,6 +1,7 @@
 import { UnauthorizedError } from '@server/kernel/errors';
 import { getChildLogger } from '@server/kernel/logger';
 import ky from 'ky';
+import type { PlexTvUser } from './connections/answers/plexTv';
 
 const log = getChildLogger('PlexService');
 
@@ -8,14 +9,6 @@ interface PlexUser {
   id: number;
   email: string;
   username: string;
-  thumb?: string;
-}
-
-interface PlexApiUser {
-  id: number;
-  email: string;
-  username?: string;
-  title?: string;
   thumb?: string;
 }
 
@@ -30,7 +23,7 @@ export class PlexService {
         .get(`${this.baseUrl}/api/v2/user`, {
           headers: { 'X-Plex-Token': authToken, Accept: 'application/json' },
         })
-        .json<PlexApiUser>();
+        .json<PlexTvUser>();
 
       log.info('Plex user fetched', { userId: user.id });
 

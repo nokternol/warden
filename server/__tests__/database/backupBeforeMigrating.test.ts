@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createClient } from '@libsql/client';
-import { backUpBeforeMigrating, useCheapWrites } from '@server/database/index';
+import { backUpBeforeMigrating, enableCheapWrites } from '@server/database/index';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 const MIGRATIONS = path.resolve(__dirname, '../../database/migrations');
@@ -51,7 +51,7 @@ describe('backUpBeforeMigrating', () => {
 
   it('includes writes still in the write-ahead log', async () => {
     const client = await database(3);
-    await useCheapWrites(client);
+    await enableCheapWrites(client);
     await client.execute('CREATE TABLE kept (id INTEGER)');
     await backUpBeforeMigrating(client, file, MIGRATIONS);
     client.close();
@@ -64,7 +64,7 @@ describe('backUpBeforeMigrating', () => {
 
   it('writes without forcing a disk sync per commit', async () => {
     const client = await database(0);
-    await useCheapWrites(client);
+    await enableCheapWrites(client);
     expect((await client.execute('PRAGMA journal_mode')).rows[0].journal_mode).toBe('wal');
     expect((await client.execute('PRAGMA synchronous')).rows[0].synchronous).toBe(1);
     client.close();

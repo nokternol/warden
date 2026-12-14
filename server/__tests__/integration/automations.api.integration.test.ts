@@ -12,7 +12,7 @@ import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createAutomationProcedures } from '@server/modules/automations';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
 import { ProviderSettingsService } from '@server/modules/providers';
-import { createMockConfig } from '@tests/factories';
+import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { createApiClient } from '@tests/helpers/api';
 import { providerSettingsCollaborators } from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
@@ -28,12 +28,7 @@ describe('POST /api/automations — Session C', () => {
   let stopSchedule: () => void;
 
   beforeAll(async () => {
-    const mockConfig = createMockConfig({
-      NODE_ENV: 'test',
-      PORT: 5092,
-      DB_PATH: ':memory:',
-      DB_LOGGING: false,
-    });
+    const mockConfig = appEnv();
     for (const [key, value] of Object.entries(mockConfig)) {
       process.env[key] = String(value);
     }
@@ -76,7 +71,7 @@ describe('POST /api/automations — Session C', () => {
     app.use(express.json());
     app.use(requestIdMiddleware);
     app.use((req, _res, next) => {
-      req.user = { id: 1 } as unknown as NonNullable<typeof req.user>;
+      req.user = usersRow();
       next();
     });
     app.use(serveApi({ automations: createAutomationProcedures(container.cradle) }));

@@ -3,9 +3,10 @@ import { MetadataProviderType } from '@server/database/schema';
 import logger from '@server/kernel/logger';
 import { probeConnection } from '@server/modules/providers/connectionProbe';
 import { ProviderFactory } from '@server/modules/providers/providerFactory';
+import { metadataProvider } from '@tests/factories/serverOnly';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import winston from 'winston';
 
@@ -149,17 +150,12 @@ describe('probeConnection', () => {
     });
     afterEach(() => server.events.removeListener('request:start', listener));
 
-    const savedPlex = {
-      id: 1,
+    const savedPlex = metadataProvider({
       type: MetadataProviderType.PLEX,
       name: 'Living room Plex',
       url: 'http://plex.local:32400',
       apiKey: CURLY,
-      settings: null,
-      isActive: true,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    };
+    });
 
     it("refuses a typed key a header can't carry, naming the service by its type", async () => {
       await expect(

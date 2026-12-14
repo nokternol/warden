@@ -6,11 +6,11 @@ import type { KernelCradle } from '@server/kernel/container';
 import { ConflictError, ValidationError } from '@server/kernel/errors';
 import { getChildLogger } from '@server/kernel/logger';
 import { probeConnection } from './connectionProbe';
-import { PROVIDER_CATALOGUE, describeProviderTypes, providerTypeLabel } from './providerCatalogue';
+import { describeProviderTypes, providerTypeLabel } from './providerCatalogue';
 import { addressOf } from './providerInput';
 import type { ProviderListsReader } from './providerListsReader';
 import type { ProvidersCradle } from './providers.registrations';
-import { type MediaActuator, isMediaActuator } from './roles';
+import { isMediaActuator, type MediaActuator } from './roles';
 import type { RunningAutomations } from './runningAutomations';
 import { offeredTasks, readEnabledTaskIds } from './taskEnablement';
 

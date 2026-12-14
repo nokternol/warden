@@ -1,19 +1,11 @@
 import type { Sort } from '@contract/media';
 import type { ContentType, Filter } from '@contract/schemas';
-import type { MetadataProviderType } from '@server/database/schema';
 import { api } from '@server/kernel/api';
 import type { KernelCradle } from '@server/kernel/container';
 import { getChildLogger } from '@server/kernel/logger';
-import {
-  type ProviderListsData,
-  type ProvidersCradle,
-  type RadarrMovie,
-  SOURCE_OWNER,
-  type SonarrSeries,
-} from '@server/modules/providers';
-import type { ReportedFacts } from '../providers';
+import type { ProvidersCradle } from '@server/modules/providers';
 import { filterAnswer, findingsFor } from './filterReadiness';
-import type { CopyRecord, Library, LibraryCopy } from './libraryCache';
+import type { CopyRecord } from './libraryCache';
 import { paginateItems } from './media.pagination';
 import type { MediaCradle } from './media.registrations';
 import { sortMedia } from './media.sort';
@@ -32,42 +24,36 @@ interface BrowseView {
   pageSize: number;
 }
 
+/** Whether a copy's record counts as held: a movie has its file, a series is monitored. */
+const SORT_FLAG: { [C in ContentType]: (record: CopyRecord[C]) => boolean } = {
+  movie: (record) => record.hasFile,
+  series: (record) => record.monitored,
+};
+
 /**
  * The selected titles as browse rows in `sort` order. Each title is placed and shown by its first
  * copy, in that order, that alone meets the filters, or its first copy in that order when none
  * does; its copy count is every copy.
  */
 function titleRows<C extends ContentType>(
-  selected: SelectedTitle[],
+  selected: SelectedTitle<C>[],
   sort: Sort,
   contentType: C
 ): Array<CopyRecord[C] & { sourceCount: number; sourceProviderIds: number[] }> {
   const representable = selected.flatMap((title) =>
     (title.met.length > 0 ? title.met : title.copies).map((copy) => {
-      const {
-        title: name,
-        sortTitle,
-        year,
-      } = copy.record as {
-        title: string;
-        sortTitle?: string;
-        year?: number;
-      };
+      const { title: name, sortTitle, year } = copy.record;
       return { selected: title, copy, title: name, sortTitle, year };
     })
   );
-  const sorted = sortMedia(representable, sort, ({ copy }) =>
-    contentType === 'movie'
-      ? (copy.record as RadarrMovie).hasFile
-      : (copy.record as SonarrSeries).monitored
-  );
-  const shown = new Set<SelectedTitle>();
+  const sorted = sortMedia(representable, sort, ({ copy }) => SORT_FLAG[contentType](copy.record));
+  const shown = new Set<SelectedTitle<C>>();
   return sorted.flatMap(({ selected: title, copy }) => {
     if (shown.has(title)) return [];
     shown.add(title);
     return [
       {
-        ...(copy.record as CopyRecord[C]),
+        ...copy.record,
         sourceCount: title.copies.length,
         sourceProviderIds: title.copies.map((c) => c.providerId),
       },

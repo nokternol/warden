@@ -2,6 +2,14 @@ import { contract } from '@contract/index';
 import type { MediaSourceDescriptor } from '@contract/media';
 import type { ProviderTypeDescriptor } from '@contract/providers';
 import '@testing-library/jest-dom/vitest';
+import {
+  managedMoviePage,
+  managedSeriesPage,
+  mediaSourceDescriptor,
+  providerTypeDescriptor,
+  readinessFinding,
+  refreshRecord,
+} from '@tests/factories/anyProgram';
 import { fireEvent, render, screen, setupUser, waitFor } from '@tests/helpers/component';
 import { mockProcedure } from '@tests/mocks/contract';
 import { server } from '@tests/mocks/server';
@@ -16,17 +24,6 @@ vi.mock('@contract/scope', async (importOriginal) => {
     scope: { deferred: { ...actual.scope.deferred, sections: [] } },
   };
 });
-
-const EMPTY_PAGE = {
-  items: [],
-  totalCount: 0,
-  libraryVersion: 1,
-  page: 1,
-  pageSize: 48,
-  records: [],
-  findings: [],
-  mediaPage: 'clear' as const,
-};
 
 // Isolate SWR cache per test
 const Wrapper = ({ children }: { children: React.ReactNode }) => (
@@ -76,8 +73,8 @@ describe('MediaPage', () => {
 
   it('shows empty library message on movies tab when movies API returns empty', async () => {
     server.use(
-      mockProcedure(contract.media.browse.movie, () => EMPTY_PAGE),
-      mockProcedure(contract.media.browse.series, () => EMPTY_PAGE)
+      mockProcedure(contract.media.browse.movie, () => managedMoviePage()),
+      mockProcedure(contract.media.browse.series, () => managedSeriesPage())
     );
     render(<MediaPage />, { wrapper: Wrapper });
     // Active tab defaults to 'movies'; default provider mock has RADARR active
@@ -91,10 +88,10 @@ describe('MediaPage', () => {
     // own provider-type constant, must decide the empty state and its copy.
     server.use(
       mockProcedure(contract.media.sources, (): MediaSourceDescriptor[] => [
-        { contentType: 'movie', ownerType: 'JELLYFIN', configured: false, instances: [] },
-        { contentType: 'series', ownerType: 'SONARR', configured: false, instances: [] },
+        mediaSourceDescriptor({ contentType: 'movie', ownerType: 'JELLYFIN', configured: false }),
+        mediaSourceDescriptor({ contentType: 'series', ownerType: 'SONARR', configured: false }),
       ]),
-      mockProcedure(contract.media.browse.movie, () => EMPTY_PAGE)
+      mockProcedure(contract.media.browse.movie, () => managedMoviePage())
     );
     render(<MediaPage />, { wrapper: Wrapper });
     await waitFor(() => {
@@ -105,10 +102,10 @@ describe('MediaPage', () => {
   it('shows no-provider message on movies tab when the movie owner is not configured', async () => {
     server.use(
       mockProcedure(contract.media.sources, (): MediaSourceDescriptor[] => [
-        { contentType: 'movie', ownerType: 'RADARR', configured: false, instances: [] },
-        { contentType: 'series', ownerType: 'SONARR', configured: false, instances: [] },
+        mediaSourceDescriptor({ contentType: 'movie', ownerType: 'RADARR', configured: false }),
+        mediaSourceDescriptor({ contentType: 'series', ownerType: 'SONARR', configured: false }),
       ]),
-      mockProcedure(contract.media.browse.movie, () => EMPTY_PAGE)
+      mockProcedure(contract.media.browse.movie, () => managedMoviePage())
     );
     render(<MediaPage />, { wrapper: Wrapper });
     await waitFor(() => {
@@ -119,12 +116,12 @@ describe('MediaPage', () => {
   it("names the source owner by its type's served label", async () => {
     server.use(
       mockProcedure(contract.media.sources, (): MediaSourceDescriptor[] => [
-        { contentType: 'movie', ownerType: 'RADARR', configured: false, instances: [] },
-        { contentType: 'series', ownerType: 'SONARR', configured: false, instances: [] },
+        mediaSourceDescriptor({ contentType: 'movie', ownerType: 'RADARR', configured: false }),
+        mediaSourceDescriptor({ contentType: 'series', ownerType: 'SONARR', configured: false }),
       ]),
-      mockProcedure(contract.media.browse.movie, () => EMPTY_PAGE),
+      mockProcedure(contract.media.browse.movie, () => managedMoviePage()),
       mockProcedure(contract.providers.types, (): ProviderTypeDescriptor[] => [
-        { type: 'RADARR', label: 'Radarr 4K', apiPath: '/api/v3' },
+        providerTypeDescriptor({ type: 'RADARR', label: 'Radarr 4K', apiPath: '/api/v3' }),
       ])
     );
     render(<MediaPage />, { wrapper: Wrapper });
@@ -179,31 +176,31 @@ describe('MediaPage heading order', () => {
 describe('MediaPage filter readiness', () => {
   it("shows findings in their own notice, apart from the copy's As of line", async () => {
     server.use(
-      mockProcedure(contract.media.browse.movie, () => ({
-        ...EMPTY_PAGE,
-        records: [
-          {
-            providerId: 1,
-            provider: 'Radarr Main',
-            kind: 'catalog' as const,
-            refreshedAt: 1_794_000_000,
-            failedAt: 1_794_003_600,
-            error: "Couldn't be reached: timed out",
-          },
-        ],
-        findings: [
-          {
-            id: 'no-provider::watched',
-            kind: 'no-provider' as const,
-            ruleKey: 'watched',
-            providerIds: [],
-            message:
-              'Watched filter needs a Plex, Jellyfin or Tautulli provider, and none is active',
-            clears: 'Activate a Plex, Jellyfin or Tautulli provider.',
-          },
-        ],
-        mediaPage: 'warns' as const,
-      }))
+      mockProcedure(contract.media.browse.movie, () =>
+        managedMoviePage({
+          records: [
+            refreshRecord({
+              providerId: 1,
+              provider: 'Radarr Main',
+              refreshedAt: 1_794_000_000,
+              failedAt: 1_794_003_600,
+              error: "Couldn't be reached: timed out",
+            }),
+          ],
+          findings: [
+            readinessFinding({
+              id: 'no-provider::watched',
+              kind: 'no-provider',
+              ruleKey: 'watched',
+              providerIds: [],
+              message:
+                'Watched filter needs a Plex, Jellyfin or Tautulli provider, and none is active',
+              clears: 'Activate a Plex, Jellyfin or Tautulli provider.',
+            }),
+          ],
+          mediaPage: 'warns',
+        })
+      )
     );
     render(<MediaPage />, { wrapper: Wrapper });
 

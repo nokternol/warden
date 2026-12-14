@@ -1,26 +1,29 @@
+import { z } from 'zod';
+
 /**
  * The value type, by key, of every fact a non-source provider can report about a title. Owns no
  * data: each reporting connection declares which of these it reports (`capabilities.facts`), and
  * its `readReportedFacts` returns them.
  */
-export interface ReportedFacts {
-  playCount: number;
-  lastWatchedAt: string;
-  requestStatus: number;
-  hasIssue: boolean;
-  productionStatus: string;
-  addedToMediaServerAt: string;
-  studio: string;
-  runtimeMinutes: number;
-  fileSizeBytes: number;
-  releaseDate: string;
-  fileContainer: string;
-  videoCodec: string;
-  audioCodec: string;
-  fileResolution: string;
-  labels: string[];
-  isFavorite: boolean;
-}
+export const ReportedFactsSchema = z.object({
+  playCount: z.number(),
+  lastWatchedAt: z.string(),
+  requestStatus: z.number(),
+  hasIssue: z.boolean(),
+  productionStatus: z.string(),
+  addedToMediaServerAt: z.string(),
+  studio: z.string(),
+  runtimeMinutes: z.number(),
+  fileSizeBytes: z.number(),
+  releaseDate: z.string(),
+  fileContainer: z.string(),
+  videoCodec: z.string(),
+  audioCodec: z.string(),
+  fileResolution: z.string(),
+  labels: z.array(z.string()),
+  isFavorite: z.boolean(),
+});
+export type ReportedFacts = z.infer<typeof ReportedFactsSchema>;
 
 /** The key of a reported fact. */
 export type ReportedFactKey = keyof ReportedFacts;

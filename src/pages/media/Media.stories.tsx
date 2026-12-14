@@ -1,8 +1,8 @@
 import AppLayout from '@app/components/AppLayout';
 import type { MediaSlice } from '@app/components/BrowseResults';
 import {
-  type ServedOptions,
   instanceOption,
+  type ServedOptions,
   servedWith,
   textOptions,
 } from '@app/components/MediaFilterBar/servedRules';
@@ -15,6 +15,7 @@ import { type ManagedSeries, useSeries } from '@app/hooks/useSeries';
 import { type MediaRuleDescriptor, SORT_DEFAULT, type Sort } from '@contract/media';
 import type { ContentType } from '@contract/schemas';
 import type { Story } from '@ladle/react';
+import { managedMovie, mediaSourceDescriptor } from '@tests/factories/anyProgram';
 import { useState } from 'react';
 import { MediaContent } from './index.page';
 
@@ -273,11 +274,24 @@ const OPTIONS: ServedOptions = {
 
 // ─── Controlled wrapper ───────────────────────────────────────────────────────
 
-const FIXTURE_MOVIES = [
-  { id: 1, title: 'Heat', year: 1995, hasFile: true },
-  { id: 2, title: 'Arrival', year: 2016, hasFile: true },
-  { id: 3, title: 'Dune', year: 2021, hasFile: false },
-] as ManagedMovie[];
+const fixtureMovies = (): ManagedMovie[] => [
+  managedMovie({ id: 1, title: 'Heat', year: 1995 }),
+  managedMovie({ id: 2, title: 'Arrival', year: 2016 }),
+  managedMovie({ id: 3, title: 'Dune', year: 2021, hasFile: false }),
+];
+
+const sources = () => ({
+  movie: mediaSourceDescriptor({
+    contentType: 'movie',
+    ownerType: 'RADARR',
+    instances: [{ id: 1, name: 'Radarr' }],
+  }),
+  series: mediaSourceDescriptor({
+    contentType: 'series',
+    ownerType: 'SONARR',
+    instances: [{ id: 2, name: 'Sonarr' }],
+  }),
+});
 
 function Controlled({
   filtersOpen,
@@ -311,20 +325,7 @@ function Controlled({
       onFiltersClose={onFiltersClose}
       movies={movies}
       series={emptySlice<ManagedSeries>()}
-      sources={{
-        movie: {
-          contentType: 'movie',
-          ownerType: 'RADARR',
-          configured: true,
-          instances: [{ id: 1, name: 'Radarr' }],
-        },
-        series: {
-          contentType: 'series',
-          ownerType: 'SONARR',
-          configured: true,
-          instances: [{ id: 2, name: 'Sonarr' }],
-        },
-      }}
+      sources={sources()}
       density="normal"
       onDensityChange={() => {}}
     />
@@ -348,17 +349,20 @@ export const Tablet: Story = () => <Controlled filtersOpen={false} onFiltersClos
 Tablet.meta = { width: 768 };
 
 /** A library with titles. Its cards open nothing while the ratings panel is deferred. */
-export const Library: Story = () => (
-  <Controlled
-    filtersOpen={false}
-    onFiltersClose={() => {}}
-    movies={{
-      ...emptySlice<ManagedMovie>(),
-      total: FIXTURE_MOVIES.length,
-      at: (position) => ({ item: FIXTURE_MOVIES[position] }),
-    }}
-  />
-);
+export const Library: Story = () => {
+  const movies = fixtureMovies();
+  return (
+    <Controlled
+      filtersOpen={false}
+      onFiltersClose={() => {}}
+      movies={{
+        ...emptySlice<ManagedMovie>(),
+        total: movies.length,
+        at: (position) => ({ item: movies[position] }),
+      }}
+    />
+  );
+};
 
 /**
  * The page with a 2,000-movie and 1,500-series library loaded as the owner looks, each page answering
@@ -420,20 +424,7 @@ export const LargeLibrary: Story = () => {
         onFiltersClose={() => {}}
         movies={movies}
         series={series}
-        sources={{
-          movie: {
-            contentType: 'movie',
-            ownerType: 'RADARR',
-            configured: true,
-            instances: [{ id: 1, name: 'Radarr' }],
-          },
-          series: {
-            contentType: 'series',
-            ownerType: 'SONARR',
-            configured: true,
-            instances: [{ id: 2, name: 'Sonarr' }],
-          },
-        }}
+        sources={sources()}
         density={density}
         onDensityChange={setDensity}
       />

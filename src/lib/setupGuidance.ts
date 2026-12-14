@@ -1,10 +1,5 @@
 export type SetupState =
-  | 'unknown'
-  | 'no-providers'
-  | 'no-source'
-  | 'no-query'
-  | 'no-automation'
-  | 'complete';
+  'unknown' | 'no-providers' | 'no-source' | 'no-query' | 'no-automation' | 'complete';
 
 /** What the page knows about setup so far; a fact that has not resolved is `undefined`. */
 export interface SetupFacts {

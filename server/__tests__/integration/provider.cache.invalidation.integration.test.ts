@@ -17,12 +17,13 @@ import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createMediaProcedures } from '@server/modules/media';
 import { createProvidersProcedures } from '@server/modules/providers';
-import { createMockConfig } from '@tests/factories';
+import { radarrMovie } from '@tests/factories/anyProgram';
+import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { browsePath, createApiClient, expectSuccessResponse } from '@tests/helpers/api';
 import { refreshCatalog } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { server } from '../../../tests/mocks/server';
 
@@ -30,29 +31,15 @@ import { server } from '../../../tests/mocks/server';
 // Helpers
 // ---------------------------------------------------------------------------
 
-const MOCK_USER = {
-  id: 1,
-  email: 'test@example.com',
-  plexUsername: 'testuser',
-  plexId: null,
-  avatar: null,
-  userType: 'plex' as const,
-  isActive: true,
-  createdAt: new Date(),
-  updatedAt: new Date(),
-};
+const MOCK_USER = usersRow();
 
 function makeRadarrMovie(title: string, id = 1) {
-  return {
+  return radarrMovie({
     id,
     title,
-    hasFile: true,
-    monitored: true,
     tmdbId: 603,
     qualityProfileId: 1,
-    tags: [],
-    path: `/movies/${title}`,
-  };
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -69,7 +56,7 @@ describe('Provider mutation cache invalidation', () => {
   let providerId: number;
 
   beforeAll(async () => {
-    const mockConfig = createMockConfig({ DB_PATH: ':memory:', DB_LOGGING: false });
+    const mockConfig = appEnv();
     for (const [key, value] of Object.entries(mockConfig)) {
       process.env[key] = String(value);
     }

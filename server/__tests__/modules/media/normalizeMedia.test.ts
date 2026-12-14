@@ -1,38 +1,31 @@
 import { normalizeRadarrMovie, normalizeSonarrSeries } from '@server/modules/media/normalizeMedia';
 import type { RadarrMovie, SonarrSeries } from '@server/modules/providers';
+import { radarrMovie, sonarrSeries } from '@tests/factories/anyProgram';
 import { describe, expect, it } from 'vitest';
 
-const baseMovie: RadarrMovie = {
+const baseMovie: RadarrMovie = radarrMovie({
   id: 1,
   title: 'Inception',
   year: 2010,
-  hasFile: true,
-  monitored: true,
   tmdbId: 27205,
   imdbId: 'tt1375666',
-  profileId: 1,
   qualityProfileId: 1,
-  tags: [],
-  folderName: '/movies/inception',
   path: '/movies/inception',
-};
+  folderName: '/movies/inception',
+});
 
-const baseSeries: SonarrSeries = {
+const baseSeries: SonarrSeries = sonarrSeries({
   id: 10,
   title: 'Breaking Bad',
   year: 2008,
   status: 'ended',
-  monitored: true,
   tvdbId: 81189,
   tmdbId: 1396,
   imdbId: 'tt0903747',
-  profileId: 1,
   qualityProfileId: 1,
   languageProfileId: 1,
-  tags: [],
-  path: '/tv/breaking-bad',
   seasons: [],
-};
+});
 
 describe('normalizeRadarrMovie', () => {
   it('carries the constructing instance id in _sourceIds.providerId', () => {

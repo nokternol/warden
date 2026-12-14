@@ -1,50 +1,17 @@
 import type { ReportedFacts } from '../facts';
 import type { FactReporter, ProviderTypeEntry } from '../roles';
+import type {
+  SeerrIssue,
+  SeerrPage,
+  SeerrRequest,
+  SeerrSearchAnswer,
+  SeerrSearchResult,
+} from './answers/seerr';
 import { BaseProviderConnection } from './baseProviderConnection';
+import { readPaged } from './pagedRead';
 
-export interface SeerrRequestedBy {
-  id: number;
-  displayName: string;
-  email: string;
-}
-
-export interface SeerrMedia {
-  tmdbId: number;
-  title: string;
-}
-
-export interface SeerrRequest {
-  id: number;
-  status: number;
-  type: string;
-  requestedBy: SeerrRequestedBy;
-  media: SeerrMedia;
-  createdAt: string;
-}
-
-export interface SeerrIssue {
-  id: number;
-  status: number;
-  media: { tmdbId: number };
-}
-
-export interface SeerrSearchResult {
-  id: number;
-  mediaType: string;
-  title?: string;
-  name?: string;
-  overview?: string;
-  mediaInfo?: unknown;
-}
-
-interface SeerrSearchResponse {
-  results: SeerrSearchResult[];
-  page: number;
-  totalPages: number;
-  totalResults: number;
-}
-
-const SEERR_PAGE_SIZE = 100;
+/** How many items Seerr returns per page of a request or issue list. */
+export const SEERR_PAGE_SIZE = 100;
 
 export class SeerrProvider extends BaseProviderConnection implements FactReporter {
   /** How this provider type is presented, reached and what it can do. */
@@ -73,29 +40,38 @@ export class SeerrProvider extends BaseProviderConnection implements FactReporte
     const [requests, issues] = await Promise.all([this.getRequests(), this.getIssues()]);
     const facts = new Map<number, Partial<ReportedFacts>>();
     const of = (tmdbId: number) => facts.get(tmdbId) ?? facts.set(tmdbId, {}).get(tmdbId)!;
-    for (const request of requests) of(request.media.tmdbId).requestStatus = request.status;
+    // Read order is Seerr's to choose, so the newest request by creation time sets a title's status.
+    const oldestFirst = [...requests].sort(
+      (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)
+    );
+    for (const request of oldestFirst) of(request.media.tmdbId).requestStatus = request.status;
     for (const issue of issues) of(issue.media.tmdbId).hasIssue = true;
     return facts;
   }
 
   public async getRequests(): Promise<SeerrRequest[]> {
-    return this.allPages<SeerrRequest>('api/v1/request');
+    return this.readAll('api/v1/request');
   }
 
   public async getIssues(): Promise<SeerrIssue[]> {
-    return this.allPages<SeerrIssue>('api/v1/issue');
+    return this.readAll('api/v1/issue');
   }
 
-  /** Every result of a paged list. Seerr answers with 10 unless asked for more. */
-  private async allPages<T>(path: string): Promise<T[]> {
-    const results: T[] = [];
-    for (let skip = 0; ; skip += SEERR_PAGE_SIZE) {
-      const page = await this.client
-        .get(path, { headers: this.authHeader, searchParams: { take: SEERR_PAGE_SIZE, skip } })
-        .json<{ results: T[] }>();
-      results.push(...page.results);
-      if (page.results.length < SEERR_PAGE_SIZE) return results;
-    }
+  /** Every item of a paged list, in Seerr's own order, page by page. */
+  private readAll<T extends { id: number }>(path: string): Promise<T[]> {
+    return readPaged(
+      SEERR_PAGE_SIZE,
+      async (start, size) => {
+        const page = await this.client
+          .get(path, {
+            headers: this.authHeader,
+            searchParams: { skip: start, take: size },
+          })
+          .json<SeerrPage<T>>();
+        return { items: page.results, total: page.pageInfo.results };
+      },
+      (item) => item.id
+    );
   }
 
   public async search(query: string): Promise<SeerrSearchResult[]> {
@@ -105,7 +81,7 @@ export class SeerrProvider extends BaseProviderConnection implements FactReporte
       .get(`api/v1/search?query=${encodedQuery}`, {
         headers: this.authHeader,
       })
-      .json<SeerrSearchResponse>();
+      .json<SeerrSearchAnswer>();
     return resp.results;
   }
 }

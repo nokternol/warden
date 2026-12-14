@@ -178,7 +178,7 @@ sudo apt-get install -y \
 - **MSW**: 2.7.0 (API mocking)
 
 ### Code Quality
-- **Biome**: 1.9.4 (Linter + Formatter)
+- **Biome**: 2.6 (Linter + Formatter)
 
 ## Testing Architecture
 

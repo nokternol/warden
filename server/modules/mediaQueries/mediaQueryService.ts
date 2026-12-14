@@ -2,13 +2,13 @@ import type { ReadinessFinding } from '@contract/readiness';
 import {
   type ContentType,
   DataTypes,
+  dataTypeOf,
   type Filter,
   FilterSchema,
   MintedIdListSchema,
   RangeValueSchema,
   type RuleKey,
   RuleKeySchema,
-  dataTypeOf,
 } from '@contract/schemas';
 import { isOfferedRule, scope } from '@contract/scope';
 import { eq } from 'drizzle-orm';
@@ -18,10 +18,10 @@ import { ConflictError, NotFoundError, ValidationError } from '../../kernel/erro
 import {
   type FilterAnswer,
   type FilterReadiness,
-  type ReadinessInputs,
   filterAnswer,
   findingsFor,
   getRule,
+  type ReadinessInputs,
 } from '../media';
 
 export type { Filter };

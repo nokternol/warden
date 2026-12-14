@@ -1,4 +1,4 @@
-import { type SystemJobId, isSystemJobId } from './systemJobs';
+import { isSystemJobId, type SystemJobId } from './systemJobs';
 
 export interface CatalogRefreshJobLike {
   runForMovies(): Promise<number>;

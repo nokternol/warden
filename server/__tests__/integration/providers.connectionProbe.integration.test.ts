@@ -10,12 +10,12 @@ import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createProvidersProcedures } from '@server/modules/providers';
-import { createMockConfig } from '@tests/factories';
+import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
-import express, { type Express } from 'express';
 import type { NextFunction, Request, Response } from 'express';
-import { http, HttpResponse } from 'msw';
+import express, { type Express } from 'express';
+import { HttpResponse, http } from 'msw';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -24,11 +24,7 @@ describe('GET /api/providers/test', () => {
   let cradle: ReturnType<typeof buildContainer>['cradle'];
 
   beforeAll(async () => {
-    const mockConfig = createMockConfig({
-      NODE_ENV: 'test',
-      DB_PATH: ':memory:',
-      DB_LOGGING: false,
-    });
+    const mockConfig = appEnv();
 
     for (const [key, value] of Object.entries(mockConfig)) {
       process.env[key] = String(value);
@@ -46,17 +42,7 @@ describe('GET /api/providers/test', () => {
     authedApp.use(express.json());
     authedApp.use(requestIdMiddleware);
     authedApp.use((_req: Request, _res: Response, next: NextFunction) => {
-      _req.user = {
-        id: 1,
-        email: 'test@example.com',
-        plexUsername: 'testuser',
-        plexId: null,
-        avatar: null,
-        userType: 'plex',
-        isActive: true,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      _req.user = usersRow();
       next();
     });
     authedApp.use(providerRoutes);

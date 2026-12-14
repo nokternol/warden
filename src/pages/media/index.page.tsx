@@ -25,7 +25,7 @@ import { cn } from '@app/lib/utils/cn';
 import { guardPage } from '@app/lib/utils/guardPage';
 import type { MediaRuleDescriptor, Sort } from '@contract/media';
 import type { ProviderType } from '@contract/providers';
-import { type TitleRating, ratingsOf } from '@contract/ratings';
+import { ratingsOf, type TitleRating } from '@contract/ratings';
 import type { ContentType, Filter as FilterEntry } from '@contract/schemas';
 import { isOfferedSection, scope } from '@contract/scope';
 import { Filter } from 'lucide-react';

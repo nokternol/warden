@@ -3,6 +3,7 @@ import { contract } from '@contract/index';
 import { DataTypes, RuleKeys } from '@contract/schemas';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { mediaQueryRecord } from '@tests/factories/anyProgram';
 import { mockProcedure, mockProcedureFailure } from '@tests/mocks/contract';
 import { MOCK_RULES } from '@tests/mocks/handlers/media';
 import { server } from '@tests/mocks/server';
@@ -10,17 +11,12 @@ import { SWRConfig } from 'swr';
 import { describe, expect, it, vi } from 'vitest';
 import QueryRow from '../index';
 
-const mockQuery: MediaQueryRecord = {
+const mockQuery: MediaQueryRecord = mediaQueryRecord({
   id: 1,
   name: 'Stale Movies',
   contentType: 'movie',
   filters: [{ ruleKey: RuleKeys.year, dataType: DataTypes.range, value: { max: 2020 } }],
-  health: {
-    findings: [],
-    queryList: 'clear',
-  },
-  createdAt: '2024-01-15T00:00:00Z',
-};
+});
 
 describe('QueryRow', () => {
   it('renders the query name', () => {

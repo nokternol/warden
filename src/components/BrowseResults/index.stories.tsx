@@ -2,11 +2,16 @@ import MediaCard from '@app/components/MediaCard';
 import type { MediaSourceDescriptor } from '@app/hooks/useMediaSources';
 import type { RefreshRecord } from '@contract/media';
 import {
+  describeFinding,
   type FindingDescription,
   type ReadinessFinding,
-  describeFinding,
 } from '@contract/readiness';
 import type { Story } from '@ladle/react';
+import {
+  mediaSourceDescriptor,
+  readinessFinding,
+  refreshRecord,
+} from '@tests/factories/anyProgram';
 import { BrowseResults, type MediaSlice } from './index';
 
 interface Title {
@@ -22,30 +27,28 @@ const TITLES: Title[] = [
   { id: 3, title: 'Dune', year: 2021, hasFile: false },
 ];
 
-const RADARR: MediaSourceDescriptor = {
-  contentType: 'movie',
-  ownerType: 'RADARR',
-  configured: true,
-  instances: [{ id: 1, name: 'Radarr' }],
-};
+const radarr = (): MediaSourceDescriptor =>
+  mediaSourceDescriptor({
+    contentType: 'movie',
+    ownerType: 'RADARR',
+    instances: [{ id: 1, name: 'Radarr' }],
+  });
 
-const RECORDS: RefreshRecord[] = [
-  {
+const records = (): RefreshRecord[] => [
+  refreshRecord({
     providerId: 1,
     provider: 'Radarr',
-    kind: 'catalog',
     refreshedAt: Math.floor(new Date('2026-11-15T14:03:00Z').getTime() / 1000),
-    failedAt: null,
-    error: null,
-  },
+  }),
 ];
 
-const finding = (description: FindingDescription): ReadinessFinding => ({
-  id: JSON.stringify(description),
-  kind: description.kind,
-  providerIds: [],
-  ...describeFinding(description),
-});
+const finding = (description: FindingDescription): ReadinessFinding =>
+  readinessFinding({
+    id: JSON.stringify(description),
+    kind: description.kind,
+    providerIds: [],
+    ...describeFinding(description),
+  });
 
 function slice(overrides: Partial<MediaSlice<Title>> = {}): MediaSlice<Title> {
   return {
@@ -66,7 +69,7 @@ function loaded(titles: Title[]): Partial<MediaSlice<Title>> {
 
 function Results({
   results,
-  source = RADARR,
+  source = radarr(),
   filtered = false,
   updating = false,
 }: {
@@ -103,12 +106,12 @@ function Results({
 }
 
 export const Titles: Story = () => (
-  <Results results={slice({ ...loaded(TITLES), records: RECORDS })} />
+  <Results results={slice({ ...loaded(TITLES), records: records() })} />
 );
 
 /** A change to the filters is still on its way: the titles shown are for the previous search. */
 export const Updating: Story = () => (
-  <Results results={slice({ ...loaded(TITLES), records: RECORDS })} updating />
+  <Results results={slice({ ...loaded(TITLES), records: records() })} updating />
 );
 
 /** Nothing matched the previous search, and a new one is on its way: no "no match" message yet. */
@@ -120,7 +123,7 @@ export const WithWarnings: Story = () => (
   <Results
     results={slice({
       ...loaded(TITLES),
-      records: RECORDS,
+      records: records(),
       findings: [
         finding({
           kind: 'no-provider',
@@ -138,7 +141,7 @@ export const NoMatch: Story = () => <Results results={slice()} filtered />;
 export const EmptyLibrary: Story = () => <Results results={slice()} />;
 
 export const NoSource: Story = () => (
-  <Results results={slice()} source={{ ...RADARR, configured: false, instances: [] }} />
+  <Results results={slice()} source={{ ...radarr(), configured: false, instances: [] }} />
 );
 
 export const LoadFailed: Story = () => (

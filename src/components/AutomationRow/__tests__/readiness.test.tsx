@@ -4,49 +4,39 @@ import { contract } from '@contract/index';
 import type { ReadinessFinding } from '@contract/readiness';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {
+  automationReadiness,
+  automation as buildAutomation,
+  providerTask,
+  providerTaskAvailability,
+  readinessFinding,
+  refreshRecord,
+} from '@tests/factories/anyProgram';
 import { mockProcedure } from '@tests/mocks/contract';
 import { server } from '@tests/mocks/server';
 import { delay } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
+import AutomationRow from '../index';
 import ReadinessBlocks from '../ReadinessBlocks';
 import RunConfirmation from '../RunConfirmation';
-import AutomationRow from '../index';
 
-const finding = (
-  kind: ReadinessFinding['kind'],
-  id: string,
-  message: string
-): ReadinessFinding => ({
-  id,
-  kind,
-  providerIds: [],
-  message,
-  clears: `Clears: ${message}`,
-});
+const finding = (kind: ReadinessFinding['kind'], id: string, message: string): ReadinessFinding =>
+  readinessFinding({ id, kind, providerIds: [], message, clears: `Clears: ${message}` });
 
-const readiness = (over: Partial<AutomationReadiness>): AutomationReadiness => ({
-  needsFix: [],
-  problems: [],
-  count: 214,
-  contentType: 'movie',
-  records: [],
-  ...over,
-});
+const readiness = (over: Partial<AutomationReadiness>): AutomationReadiness =>
+  automationReadiness({ count: 214, ...over });
 
 /** A destructive Radarr automation, named for its id so each test's row reads its own check. */
-const automation = (id: number): AutomationDto => ({
-  id,
-  name: `Delete stale ${id}`,
-  kind: 'user',
-  query: { id: 1, name: 'Stale Movies', contentType: 'movie' },
-  queries: [{ queryId: 1, role: 'include', sortOrder: 0 }],
-  provider: { id: 1, name: 'Radarr', type: 'RADARR' },
-  taskId: 'deleteMovieWithFiles',
-  schedule: '0 2 * * *',
-  status: 'active',
-  createdAt: '2024-01-01T00:00:00Z',
-  updatedAt: '2024-01-01T00:00:00Z',
-});
+const automation = (id: number): AutomationDto =>
+  buildAutomation({
+    id,
+    name: `Delete stale ${id}`,
+    query: { id: 1, name: 'Stale Movies', contentType: 'movie' },
+    queries: [{ queryId: 1, role: 'include', sortOrder: 0 }],
+    provider: { id: 1, name: 'Radarr', type: 'RADARR' },
+    taskId: 'deleteMovieWithFiles',
+    schedule: '0 2 * * *',
+  });
 
 describe('ReadinessBlocks', () => {
   it("lists the automation's problems and what clears each finding that needs a fix", () => {
@@ -80,14 +70,13 @@ describe('RunConfirmation', () => {
           problems: ["Radarr instance 1, this automation's provider, is not an active provider"],
           needsFix: [finding('no-provider', 'f2', 'Watched filter needs a Tautulli provider')],
           records: [
-            {
+            refreshRecord({
               providerId: 2,
               provider: 'Radarr 4K',
-              kind: 'catalog',
               refreshedAt: 1_794_800_000,
               failedAt: 1_794_816_000,
               error: 'Timed out',
-            },
+            }),
           ],
         })}
       />
@@ -109,13 +98,13 @@ describe('Run Now on an automation row', () => {
     let checksMade = 0;
     server.use(
       mockProcedure(contract.providers.tasks, () => [
-        {
+        providerTaskAvailability({
           providerId: 1,
           type: 'RADARR',
           tasks: [
-            { id: 'deleteMovieWithFiles', label: 'Delete movie', destructive: true, enabled: true },
+            providerTask({ id: 'deleteMovieWithFiles', label: 'Delete movie', destructive: true }),
           ],
-        },
+        }),
       ]),
       mockProcedure(contract.automations.readiness, async () => {
         checksMade++;
@@ -140,13 +129,13 @@ describe('Run Now on an automation row', () => {
   it('confirms a Run Now of a destructive automation flagged for review as a run that will act', async () => {
     server.use(
       mockProcedure(contract.providers.tasks, () => [
-        {
+        providerTaskAvailability({
           providerId: 1,
           type: 'RADARR',
           tasks: [
-            { id: 'deleteMovieWithFiles', label: 'Delete movie', destructive: true, enabled: true },
+            providerTask({ id: 'deleteMovieWithFiles', label: 'Delete movie', destructive: true }),
           ],
-        },
+        }),
       ]),
       mockProcedure(contract.automations.readiness, () =>
         readiness({ count: 30, largeShare: { of: 40 } })

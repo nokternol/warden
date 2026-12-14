@@ -4,6 +4,12 @@ import { contract } from '@contract/index';
 import type { ProviderTypeDescriptor } from '@contract/providers';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {
+  provider,
+  providerTask,
+  providerTaskAvailability,
+  providerTypeDescriptor,
+} from '@tests/factories/anyProgram';
 import React from 'react';
 import { SWRConfig } from 'swr';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -17,20 +23,7 @@ const isolated = ({ children }: { children: React.ReactNode }) =>
   React.createElement(SWRConfig, { value: { provider: () => new Map() } }, children);
 
 function makeProvider(overrides: Partial<ProviderSummary> = {}): ProviderSummary {
-  return {
-    id: 1,
-    type: 'RADARR',
-    name: 'Radarr Main',
-    url: 'http://localhost:7878/api/v3',
-    address: { scheme: 'http', machine: 'localhost', port: 7878 },
-    apiKey: '***',
-    settings: null,
-    isActive: true,
-    lastTest: null,
-    createdAt: '2024-01-01T00:00:00Z',
-    updatedAt: '2024-01-01T00:00:00Z',
-    ...overrides,
-  };
+  return provider({ id: 1, type: 'RADARR', name: 'Radarr Main', ...overrides });
 }
 
 // The test owns both endpoints the page reads — providers and their tasks — so
@@ -78,20 +71,16 @@ describe('SettingsPage', () => {
         makeProvider({ id: 2, type: 'SONARR', name: 'Sonarr Main' }),
       ],
       [
-        {
+        providerTaskAvailability({
           providerId: 1,
           type: 'RADARR',
-          tasks: [
-            { id: 'unmonitorMovie', label: 'Unmonitor movie', destructive: false, enabled: true },
-          ],
-        },
-        {
+          tasks: [providerTask({ id: 'unmonitorMovie', label: 'Unmonitor movie' })],
+        }),
+        providerTaskAvailability({
           providerId: 2,
           type: 'SONARR',
-          tasks: [
-            { id: 'unmonitorSeries', label: 'Unmonitor series', destructive: false, enabled: true },
-          ],
-        },
+          tasks: [providerTask({ id: 'unmonitorSeries', label: 'Unmonitor series' })],
+        }),
       ]
     );
 
@@ -115,8 +104,8 @@ describe('SettingsPage', () => {
       []
     );
     const served: ProviderTypeDescriptor[] = [
-      { type: 'RADARR', label: 'Radarr', apiPath: '/api/v3' },
-      { type: 'PLEX', label: 'Plex', apiPath: '' },
+      providerTypeDescriptor({ type: 'RADARR', label: 'Radarr', apiPath: '/api/v3' }),
+      providerTypeDescriptor({ type: 'PLEX', label: 'Plex' }),
     ];
     server.use(mockProcedure(contract.providers.types, () => served));
 

@@ -1,18 +1,13 @@
 import { MetadataProviderType, mediaIdentity, metadataProviders } from '@server/database/schema';
-import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { EnrichmentQueries } from '@server/modules/media/enrichment/enrichment.queries';
 import { EnrichmentJob } from '@server/modules/media/enrichmentJob';
 import type { ReportedFactKey, ReportedFacts, TitleIdColumn } from '@server/modules/providers';
 import { readRefreshRecords } from '@server/modules/providers';
+import { appConfig } from '@tests/factories/serverOnly';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const testConfig = {
-  NODE_ENV: 'test',
-  DB_PATH: ':memory:',
-  DB_LOGGING: false,
-  LOG_LEVEL: 'error',
-} as AppConfig;
+const testConfig = appConfig();
 
 /** A reporter answering `answer` for the ids it is asked about, matched by `titleIdColumn`. */
 function fakeReporter(

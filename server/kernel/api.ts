@@ -1,9 +1,9 @@
 import { contract } from '@contract/index';
-import { type Scope, scope as declaredScope, isOfferedProcedure } from '@contract/scope';
+import { scope as declaredScope, isOfferedProcedure, type Scope } from '@contract/scope';
 import type { AnyContractRouter } from '@orpc/contract';
 import { OpenAPIHandler } from '@orpc/openapi/node';
-import { ORPCError, implement } from '@orpc/server';
 import type { Router } from '@orpc/server';
+import { implement, ORPCError } from '@orpc/server';
 import type { Request, RequestHandler } from 'express';
 import type { PublicUser } from '../database/schema';
 import { AppError, ValidationError } from './errors';

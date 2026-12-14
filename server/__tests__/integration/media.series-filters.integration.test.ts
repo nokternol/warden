@@ -25,30 +25,20 @@ import { closeDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createMediaProcedures } from '@server/modules/media';
-import { EnrichmentQueries } from '@server/modules/media/enrichment/enrichment.queries';
 import type { ReportedFacts } from '@server/modules/providers';
-import { createMockConfig } from '@tests/factories';
+import { sonarrSeries } from '@tests/factories/anyProgram';
+import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { browsePath, createApiClient, expectSuccessResponse } from '@tests/helpers/api';
 import { refreshCatalog, seedFacts } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
 import { and, eq } from 'drizzle-orm';
-import express, { type Express } from 'express';
 import type { NextFunction, Request, Response } from 'express';
-import { http, HttpResponse } from 'msw';
+import express, { type Express } from 'express';
+import { HttpResponse, http } from 'msw';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-const mockUser = {
-  id: 1,
-  email: 'test@example.com',
-  plexUsername: 'testuser',
-  plexId: null,
-  avatar: null,
-  userType: 'plex' as const,
-  isActive: true,
-  createdAt: new Date(),
-  updatedAt: new Date(),
-};
+const mockUser = usersRow();
 
 const GB = 1_073_741_824;
 const daysAgoIso = (d: number) => new Date(Date.now() - d * 86_400_000).toISOString();
@@ -58,22 +48,18 @@ function series(
   title: string,
   extra: Record<string, unknown>
 ): Record<string, unknown> {
-  return {
+  return sonarrSeries({
     id,
     title,
     year: 2010,
     status: 'ended',
-    monitored: true,
     tvdbId: id,
     qualityProfileId: 1,
-    tags: [],
     genres: [],
     network: 'HBO',
     seriesType: 'standard',
-    path: `/tv/${id}`,
-    seasons: [],
     ...extra,
-  };
+  });
 }
 
 describe('Media browse — series registry predicates', () => {
@@ -85,11 +71,7 @@ describe('Media browse — series registry predicates', () => {
   }
 
   beforeAll(async () => {
-    const mockConfig = createMockConfig({
-      NODE_ENV: 'test',
-      DB_PATH: ':memory:',
-      DB_LOGGING: false,
-    });
+    const mockConfig = appEnv();
     for (const [key, value] of Object.entries(mockConfig)) {
       process.env[key] = String(value);
     }

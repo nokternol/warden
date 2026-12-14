@@ -1,6 +1,5 @@
 import { DataTypes, type Filter, RuleKeys } from '@contract/schemas';
-import { MetadataProviderType, automationRuns } from '@server/database/schema';
-import type { AppConfig } from '@server/kernel/config';
+import { automationRuns, MetadataProviderType } from '@server/database/schema';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { DomainEventBus } from '@server/kernel/eventBus';
 import { getChildLogger } from '@server/kernel/logger';
@@ -14,10 +13,11 @@ import {
   PlexProvider,
   ProviderSettingsService,
   RadarrProvider,
-  recordRefreshFailed,
   recordRefreshed,
+  recordRefreshFailed,
 } from '@server/modules/providers';
-import { createRadarrMovie } from '@tests/factories';
+import { radarrMovie } from '@tests/factories/anyProgram';
+import { appConfig } from '@tests/factories/serverOnly';
 /**
  * A destructive run does not act when a provider it depends on failed its last refresh or has
  * never refreshed (north-star belief 7); a non-destructive run proceeds. Nothing here judges a
@@ -34,12 +34,7 @@ import { serviceAt } from '@tests/helpers/providerAddress';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const testConfig = {
-  NODE_ENV: 'test',
-  DB_PATH: ':memory:',
-  DB_LOGGING: false,
-  LOG_LEVEL: 'error',
-} as AppConfig;
+const testConfig = appConfig();
 
 const log = getChildLogger('dependencyRecords');
 
@@ -74,8 +69,8 @@ describe('runs and the refresh records they depend on', () => {
       apiKey: 'k',
     }));
     await refreshCopies(db, [
-      { providerId: radarrA, name: 'Radarr A', rows: [createRadarrMovie({ id: 1, tmdbId: 100 })] },
-      { providerId: radarrB, name: 'Radarr B', rows: [createRadarrMovie({ id: 9, tmdbId: 900 })] },
+      { providerId: radarrA, name: 'Radarr A', rows: [radarrMovie({ id: 1, tmdbId: 100 })] },
+      { providerId: radarrB, name: 'Radarr B', rows: [radarrMovie({ id: 9, tmdbId: 900 })] },
     ]);
     for (const id of [radarrA, radarrB]) await recordRefreshed(db, id, 'lists');
   });

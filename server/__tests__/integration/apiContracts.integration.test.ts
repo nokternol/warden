@@ -16,9 +16,8 @@ import { createAutomationProcedures } from '@server/modules/automations';
 import { AutomationService } from '@server/modules/automations/automationService';
 import { createMediaQueryProcedures } from '@server/modules/mediaQueries';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
-import { ProviderSettingsService } from '@server/modules/providers';
-import { createProvidersProcedures } from '@server/modules/providers';
-import { createMockConfig } from '@tests/factories';
+import { createProvidersProcedures, ProviderSettingsService } from '@server/modules/providers';
+import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { createApiClient, expectErrorResponse } from '@tests/helpers/api';
 import {
   automationServiceCollaborators,
@@ -36,12 +35,7 @@ describe('API shape contracts — real server responses', () => {
   let seededAutomationId: number;
 
   beforeAll(async () => {
-    const mockConfig = createMockConfig({
-      NODE_ENV: 'test',
-      PORT: 5071,
-      DB_PATH: ':memory:',
-      DB_LOGGING: false,
-    });
+    const mockConfig = appEnv();
     for (const [key, value] of Object.entries(mockConfig)) {
       process.env[key] = String(value);
     }
@@ -85,7 +79,7 @@ describe('API shape contracts — real server responses', () => {
     app.use(express.json());
     app.use(requestIdMiddleware);
     app.use((req, _res, next) => {
-      req.user = { id: 1 } as unknown as NonNullable<typeof req.user>;
+      req.user = usersRow();
       next();
     });
     app.use(serveApi({ mediaQueries: createMediaQueryProcedures(container.cradle) }));

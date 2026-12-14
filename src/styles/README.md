@@ -38,15 +38,15 @@ references a key here.
 
 ## Layer 2 — Semantic tokens (`semanticTokens`)
 
-Maps design *intent* → primitive palette reference. No hex values appear here.
+Maps design _intent_ → primitive palette reference. No hex values appear here.
 
 ```ts
 // theme.ts
 export const semanticTokens = {
-  primary:       palette.teal[600],   // ← change the shade here only
-  primaryHover:  palette.teal[500],
-  border:        palette.slate[200],
-  borderDark:    palette.slate[800],
+  primary: palette.teal[600], // ← change the shade here only
+  primaryHover: palette.teal[500],
+  border: palette.slate[200],
+  borderDark: palette.slate[800],
   // …
 };
 ```
@@ -56,14 +56,14 @@ names consumed by the browser:
 
 ```ts
 export const cssVarMap = {
-  '--color-primary':   semanticTokens.primary,   // '#0d9488'
-  '--color-border':    semanticTokens.border,     // '#e2e8f0'
+  '--color-primary': semanticTokens.primary, // '#0d9488'
+  '--color-border': semanticTokens.border, // '#e2e8f0'
   // …
 };
 
 export const cssVarMapDark = {
-  '--color-surface-bg': semanticTokens.surfaceBgDark,  // '#020617'
-  '--color-border':     semanticTokens.borderDark,     // '#1e293b'
+  '--color-surface-bg': semanticTokens.surfaceBgDark, // '#020617'
+  '--color-border': semanticTokens.borderDark, // '#1e293b'
   // …
 };
 ```
@@ -75,21 +75,30 @@ utilities, and dark-mode overrides update automatically.
 
 ## Layer 3 — Tailwind colours (`themeColors`)
 
-Spread into `tailwind.config.js` to expose both primitive *and* semantic
+Spread into `tailwind.config.js` to expose both primitive _and_ semantic
 utilities. Semantic entries point at CSS variables so they flip between light
 and dark automatically.
 
 ```ts
 export const themeColors = {
   // Primitive scales → bg-teal-500, text-slate-900, …
-  teal:  palette.teal,
+  teal: palette.teal,
   slate: palette.slate,
 
   // Semantic utilities → bg-primary, text-text-muted, bg-surface-bg, …
-  primary: { DEFAULT: 'rgb(var(--color-primary) / <alpha-value>)', text: 'rgb(var(--color-primary-text) / <alpha-value>)' },
-  surface: { bg: 'rgb(var(--color-surface-bg) / <alpha-value>)', panel: 'rgb(var(--color-surface-panel) / <alpha-value>)' },
-  text:    { primary: 'rgb(var(--color-text-primary) / <alpha-value>)', muted: 'rgb(var(--color-text-muted) / <alpha-value>)' },
-  border:  { DEFAULT: 'rgb(var(--color-border) / <alpha-value>)' },
+  primary: {
+    DEFAULT: 'rgb(var(--color-primary) / <alpha-value>)',
+    text: 'rgb(var(--color-primary-text) / <alpha-value>)',
+  },
+  surface: {
+    bg: 'rgb(var(--color-surface-bg) / <alpha-value>)',
+    panel: 'rgb(var(--color-surface-panel) / <alpha-value>)',
+  },
+  text: {
+    primary: 'rgb(var(--color-text-primary) / <alpha-value>)',
+    muted: 'rgb(var(--color-text-muted) / <alpha-value>)',
+  },
+  border: { DEFAULT: 'rgb(var(--color-border) / <alpha-value>)' },
 };
 ```
 
@@ -110,8 +119,8 @@ module.exports = {
   plugins: [
     function ({ addBase }) {
       addBase({
-        ':root': cssVarMap,    // light-mode CSS vars
-        '.dark': cssVarMapDark // dark-mode overrides
+        ':root': cssVarMap, // light-mode CSS vars
+        '.dark': cssVarMapDark, // dark-mode overrides
       });
     },
   ],
@@ -123,11 +132,11 @@ The output injected into `@layer base` looks like:
 ```css
 /* generated — do not edit directly */
 :root {
-  --color-primary:        #0d9488; /* palette.teal[600]  */
-  --color-surface-bg:     #f8fafc; /* palette.slate[50]  */
+  --color-primary: #0d9488; /* palette.teal[600]  */
+  --color-surface-bg: #f8fafc; /* palette.slate[50]  */
 }
 .dark {
-  --color-surface-bg:     #020617; /* palette.slate[950] */
+  --color-surface-bg: #020617; /* palette.slate[950] */
 }
 ```
 
@@ -152,13 +161,13 @@ The output injected into `@layer base` looks like:
 
 ## Customising the theme
 
-| What you want to change | Where to change it |
-|---|---|
-| A colour value (e.g. teal-600) | `palette` in `theme.ts` |
-| Which shade is "primary" | `semanticTokens` in `theme.ts` |
-| A new semantic token | Add to `semanticTokens`, `cssVarMap`/`cssVarMapDark`, and `themeColors` |
-| A new primitive family | Add to `palette` and `themeColors` |
-| Dark-mode override for a token | Add to `cssVarMapDark` |
+| What you want to change        | Where to change it                                                      |
+| ------------------------------ | ----------------------------------------------------------------------- |
+| A colour value (e.g. teal-600) | `palette` in `theme.ts`                                                 |
+| Which shade is "primary"       | `semanticTokens` in `theme.ts`                                          |
+| A new semantic token           | Add to `semanticTokens`, `cssVarMap`/`cssVarMapDark`, and `themeColors` |
+| A new primitive family         | Add to `palette` and `themeColors`                                      |
+| Dark-mode override for a token | Add to `cssVarMapDark`                                                  |
 
 **Never** edit generated values in `globals.css`. **Never** write a hex value
 outside of `palette` in `theme.ts`.

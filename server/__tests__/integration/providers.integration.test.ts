@@ -5,17 +5,16 @@ import { loadConfig } from '@server/kernel/config';
 import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
-import { ProviderSettingsService } from '@server/modules/providers';
-import { createProvidersProcedures } from '@server/modules/providers';
-import { createMockConfig } from '@tests/factories';
-import { createApiClient, expectErrorResponse, expectSuccessResponse } from '@tests/helpers/api';
+import { createProvidersProcedures, ProviderSettingsService } from '@server/modules/providers';
+import { appEnv, usersRow } from '@tests/factories/serverOnly';
+import { createApiClient, expectSuccessResponse } from '@tests/helpers/api';
 import { providerSettingsCollaborators } from '@tests/helpers/collaborators';
 import { refreshCatalog } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { proceduresOffered } from '@tests/helpers/scope';
 import { server } from '@tests/mocks/server';
 import express, { type Express } from 'express';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 describe('Providers API Integration', () => {
@@ -25,12 +24,7 @@ describe('Providers API Integration', () => {
   let cradle: ReturnType<typeof buildContainer>['cradle'];
 
   beforeAll(async () => {
-    const mockConfig = createMockConfig({
-      NODE_ENV: 'test',
-      PORT: 5057,
-      DB_PATH: ':memory:',
-      DB_LOGGING: false,
-    });
+    const mockConfig = appEnv();
 
     for (const [key, value] of Object.entries(mockConfig)) {
       process.env[key] = String(value);
@@ -49,7 +43,7 @@ describe('Providers API Integration', () => {
     app.use(express.json());
     app.use(requestIdMiddleware);
     app.use((req, _res, next) => {
-      req.user = { id: 1 } as unknown as NonNullable<typeof req.user>;
+      req.user = usersRow();
       next();
     });
     app.use(

@@ -1,5 +1,6 @@
 import type { GlobalProvider } from '@ladle/react';
 import { useEffect, useRef, useState } from 'react';
+import { restartIds, seedFakes } from '../tests/factories/seed';
 import '../src/styles/globals.css';
 import { worker } from '../tests/mocks/browser';
 import { applyStoryMocks } from '../tests/mocks/stories';
@@ -9,6 +10,9 @@ import { applyStoryMocks } from '../tests/mocks/stories';
 const mswReady = worker.start({ onUnhandledRequest: 'bypass' });
 
 export const Provider: GlobalProvider = ({ children, globalState, storyMeta }) => {
+  // Every render of a story builds the same fake data.
+  seedFakes();
+  restartIds();
   const [ready, setReady] = useState(false);
   // null until the first story renders, so the first one always sets the handlers.
   const appliedMocks = useRef<string | undefined | null>(null);

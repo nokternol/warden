@@ -1,5 +1,5 @@
 import type { MediaSlice } from '@app/components/BrowseResults';
-import { type BrowseRequest, type BrowsedItem, mediaPageFetcher } from '@app/lib/mediaPageFetcher';
+import { type BrowsedItem, type BrowseRequest, mediaPageFetcher } from '@app/lib/mediaPageFetcher';
 import type { ContentType } from '@contract/schemas';
 import { useSightedList } from './useSightedList';
 

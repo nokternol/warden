@@ -9,13 +9,13 @@ import { buildContainer } from '@server/container';
 import { automations } from '@server/database/schema';
 import { serveApi } from '@server/kernel/api';
 import { loadConfig } from '@server/kernel/config';
-import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import type { DrizzleDb } from '@server/kernel/db';
+import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createAutomationProcedures } from '@server/modules/automations';
 import { AutomationService } from '@server/modules/automations/automationService';
-import { createMockConfig } from '@tests/factories';
+import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { createApiClient } from '@tests/helpers/api';
 import { automationServiceCollaborators } from '@tests/helpers/collaborators';
 import { InMemorySchedule } from '@tests/helpers/schedule';
@@ -31,12 +31,7 @@ describe('automation routes and the schedule', () => {
   const running = new Set<number>();
 
   beforeAll(async () => {
-    const mockConfig = createMockConfig({
-      NODE_ENV: 'test',
-      PORT: 5093,
-      DB_PATH: ':memory:',
-      DB_LOGGING: false,
-    });
+    const mockConfig = appEnv();
     for (const [key, value] of Object.entries(mockConfig)) {
       process.env[key] = String(value);
     }
@@ -55,7 +50,7 @@ describe('automation routes and the schedule', () => {
     app.use(express.json());
     app.use(requestIdMiddleware);
     app.use((req, _res, next) => {
-      req.user = { id: 1 } as unknown as NonNullable<typeof req.user>;
+      req.user = usersRow();
       next();
     });
     app.use(

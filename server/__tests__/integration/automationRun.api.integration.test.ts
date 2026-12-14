@@ -1,5 +1,5 @@
 import { buildContainer } from '@server/container';
-import { MetadataProviderType, automations } from '@server/database/schema';
+import { automations, MetadataProviderType } from '@server/database/schema';
 /**
  * POST /api/automations/:id/run — Phase 3 Run Now
  * Async 202 + background execute; unknown id → 404; kind-agnostic and ignores disabled.
@@ -13,7 +13,7 @@ import { createAutomationProcedures } from '@server/modules/automations';
 import { AutomationService } from '@server/modules/automations/automationService';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
 import { ProviderSettingsService } from '@server/modules/providers';
-import { createMockConfig } from '@tests/factories';
+import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { createApiClient } from '@tests/helpers/api';
 import {
   automationServiceCollaborators,
@@ -35,12 +35,7 @@ describe('POST /api/automations/:id/run — Phase 3', () => {
   }
 
   beforeAll(async () => {
-    const mockConfig = createMockConfig({
-      NODE_ENV: 'test',
-      PORT: 5093,
-      DB_PATH: ':memory:',
-      DB_LOGGING: false,
-    });
+    const mockConfig = appEnv();
     for (const [key, value] of Object.entries(mockConfig)) {
       process.env[key] = String(value);
     }
@@ -61,7 +56,7 @@ describe('POST /api/automations/:id/run — Phase 3', () => {
     app.use(express.json());
     app.use(requestIdMiddleware);
     app.use((req, _res, next) => {
-      req.user = { id: 1 } as unknown as NonNullable<typeof req.user>;
+      req.user = usersRow();
       next();
     });
     app.use(serveApi({ automations: createAutomationProcedures(container.cradle) }));

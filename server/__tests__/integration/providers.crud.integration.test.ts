@@ -1,5 +1,5 @@
 import { buildContainer } from '@server/container';
-import { MetadataProviderType, automations } from '@server/database/schema';
+import { automations, MetadataProviderType } from '@server/database/schema';
 /**
  * Provider CRUD API integration tests.
  *
@@ -14,11 +14,11 @@ import { closeDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createProvidersProcedures } from '@server/modules/providers';
-import { createMockConfig } from '@tests/factories';
+import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { createApiClient, expectErrorResponse, expectSuccessResponse } from '@tests/helpers/api';
 import { serviceAt } from '@tests/helpers/providerAddress';
-import express, { type Express } from 'express';
 import type { NextFunction, Request, Response } from 'express';
+import express, { type Express } from 'express';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 describe('Provider CRUD API Integration', () => {
@@ -29,11 +29,7 @@ describe('Provider CRUD API Integration', () => {
   let container: ReturnType<typeof buildContainer>;
 
   beforeAll(async () => {
-    const mockConfig = createMockConfig({
-      NODE_ENV: 'test',
-      DB_PATH: ':memory:',
-      DB_LOGGING: false,
-    });
+    const mockConfig = appEnv();
 
     for (const [key, value] of Object.entries(mockConfig)) {
       process.env[key] = String(value);
@@ -51,17 +47,7 @@ describe('Provider CRUD API Integration', () => {
     authedApp.use(express.json());
     authedApp.use(requestIdMiddleware);
     authedApp.use((_req: Request, _res: Response, next: NextFunction) => {
-      _req.user = {
-        id: 1,
-        email: 'test@example.com',
-        plexUsername: 'testuser',
-        plexId: null,
-        avatar: null,
-        userType: 'plex',
-        isActive: true,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      _req.user = usersRow();
       next();
     });
     authedApp.use(providerRoutes);

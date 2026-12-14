@@ -1,4 +1,4 @@
-import { type TitleRating, ratingsOf } from '@contract/ratings';
+import { ratingsOf, type TitleRating } from '@contract/ratings';
 import type { RadarrMovie, SonarrSeries } from '../providers';
 import type { NormalizedMovie } from './movie';
 import type { NormalizedSeries } from './series';
@@ -17,6 +17,7 @@ function ratingFrom(ratings: TitleRating[], source: TitleRating['source']): numb
 export function normalizeRadarrMovie(m: RadarrMovie, providerId: number): NormalizedMovie {
   return {
     _sourceIds: { radarr: m.id, providerId, tmdb: m.tmdbId, imdb: m.imdbId },
+    contentType: 'movie',
     title: m.title,
     year: m.year,
     hasFile: m.hasFile,
@@ -64,6 +65,7 @@ export function normalizeSonarrSeries(s: SonarrSeries, providerId: number): Norm
       imdb: s.imdbId,
       tvmaze: s.tvMazeId,
     },
+    contentType: 'series',
     title: s.title,
     year: s.year,
     hasFile: (s.statistics?.episodeFileCount ?? 0) > 0,

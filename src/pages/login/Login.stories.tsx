@@ -1,6 +1,6 @@
 import type { Meta, Story, StoryDecorator } from '@ladle/react';
-import { LoginScreen } from './LoginScreen';
 import LoginPage from './index.page';
+import { LoginScreen } from './LoginScreen';
 
 const meta: Meta = {
   // Remove the Provider's min-h-screen wrapper so the login page fills

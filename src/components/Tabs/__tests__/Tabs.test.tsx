@@ -2,8 +2,8 @@ import '@testing-library/jest-dom/vitest';
 import { render, screen, setupUser } from '@tests/helpers/component';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { Tabs } from '../index';
 import type { Tab } from '../index';
+import { Tabs } from '../index';
 
 const TWO_TABS: Tab<string>[] = [
   { value: 'movies', label: 'Movies' },
@@ -16,13 +16,7 @@ const THREE_TABS: Tab<string>[] = [
   { value: 'series', label: 'Series', count: 40 },
 ];
 
-function Controlled({
-  tabs,
-  initial,
-}: {
-  tabs: Tab<string>[];
-  initial: string;
-}) {
+function Controlled({ tabs, initial }: { tabs: Tab<string>[]; initial: string }) {
   const [active, setActive] = useState(initial);
   return <Tabs tabs={tabs} active={active} onChange={setActive} />;
 }

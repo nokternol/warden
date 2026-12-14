@@ -1,32 +1,22 @@
 import { MetadataProviderType } from '@server/database/schema';
 import type { ReportedFacts } from '../facts';
 import type { ActuatorTask, FactReporter, MediaActuator, ProviderTypeEntry } from '../roles';
+import type { TautulliHistoryPage, TautulliHistoryRow, TautulliResponse } from './answers/tautulli';
 import { BaseProviderConnection } from './baseProviderConnection';
 import { playHistoryFacts } from './factMapping';
+import { readPaged } from './pagedRead';
 
-export interface TautulliHistoryItem {
-  /** `null` on a row with no stored history id yet, such as a stream still playing. */
-  row_id?: number | null;
+/** A history row with its rating keys as text: Plex rating keys are text everywhere else in Warden. */
+export type TautulliHistoryItem = Omit<
+  TautulliHistoryRow,
+  'rating_key' | 'grandparent_rating_key'
+> & {
   rating_key: string;
-  title: string;
-  user: string;
-  watched_status: number;
-  duration: number;
-  play_duration: number;
-  /** When the view ended, Unix seconds. */
-  stopped?: number;
-  media_type?: string;
   grandparent_rating_key?: string;
-}
-
-/** A history row as Tautulli sends it: keys are numbers, and a missing grandparent is `''`. */
-type RawHistoryRow = Omit<TautulliHistoryItem, 'rating_key' | 'grandparent_rating_key'> & {
-  rating_key: number | string;
-  grandparent_rating_key?: number | string;
 };
 
 /** Plex rating keys are carried as text everywhere else in Warden, so they are matched as text. */
-function toHistoryItem(row: RawHistoryRow): TautulliHistoryItem {
+function toHistoryItem(row: TautulliHistoryRow): TautulliHistoryItem {
   const { grandparent_rating_key: grandparent, ...rest } = row;
   return {
     ...rest,
@@ -37,24 +27,18 @@ function toHistoryItem(row: RawHistoryRow): TautulliHistoryItem {
   };
 }
 
-interface TautulliResponse<T> {
-  response: {
-    result: string;
-    data: T;
-  };
-}
-
-const HISTORY_PAGE_SIZE = 1000;
+/** How many items Tautulli returns per page of watch history. */
+export const HISTORY_PAGE_SIZE = 1000;
 
 /** Tautulli's `watched_status` for a view that passed its watched threshold (like Plex's). */
 const FULLY_WATCHED = 1;
 
 /**
- * A view that counts toward play count and last watched: fully watched, and stored in history.
- * A row with no history id (`row_id: null`) is not a stored view, such as a stream still playing.
+ * A view that counts toward play count and last watched: fully watched, like Plex's threshold.
+ * Tautulli answers with stored history only (`include_activity: 0`), so every row is stored.
  */
 function isCompletedView(item: TautulliHistoryItem): boolean {
-  return item.watched_status === FULLY_WATCHED && item.row_id !== null;
+  return item.watched_status === FULLY_WATCHED;
 }
 
 export class TautulliProvider
@@ -135,21 +119,35 @@ export class TautulliProvider
     );
   }
 
-  /** Every play on record. Tautulli answers with 25 rows unless asked for more. */
-  public async getHistory(): Promise<TautulliHistoryItem[]> {
-    const history: TautulliHistoryItem[] = [];
-    for (let start = 0; ; start += HISTORY_PAGE_SIZE) {
-      const { data } = await this.command<{ data: RawHistoryRow[] }>('get_history', {
-        start,
-        length: HISTORY_PAGE_SIZE,
-      });
-      history.push(...data.map(toHistoryItem));
-      if (data.length < HISTORY_PAGE_SIZE) return history;
-    }
+  /**
+   * Every play on record, oldest first, page by page. Asks for stored history only
+   * (`include_activity: 0`), so a stream still playing is not counted.
+   */
+  public getHistory(): Promise<TautulliHistoryItem[]> {
+    return this.readHistory({});
+  }
+
+  /** Every stored history row matching the filter, oldest first, page by page. */
+  private readHistory(filter: Record<string, string | number>): Promise<TautulliHistoryItem[]> {
+    return readPaged(
+      HISTORY_PAGE_SIZE,
+      async (start, size) => {
+        const page = await this.command<TautulliHistoryPage>('get_history', {
+          ...filter,
+          start,
+          length: size,
+          include_activity: 0,
+          order_column: 'date',
+          order_dir: 'asc',
+        });
+        return { items: page.data.map(toHistoryItem), total: page.recordsFiltered };
+      },
+      (item) => item.row_id
+    );
   }
 
   public async searchHistory(title: string): Promise<TautulliHistoryItem[]> {
-    const data = await this.command<{ data: RawHistoryRow[] }>('get_history', {
+    const data = await this.command<Pick<TautulliHistoryPage, 'data'>>('get_history', {
       search: title,
       length: 100,
     });
@@ -165,19 +163,15 @@ export class TautulliProvider
    *
    * Lookups ask for `grouping: 0`: by default Tautulli merges the sessions of one
    * viewing (paused, resumed later) into a single row carrying only one of their ids,
-   * so deleting grouped rows would leave the other sessions behind. A row with no id
-   * (`row_id: null`, not yet stored, such as a stream still playing) is skipped.
+   * so deleting grouped rows would leave the other sessions behind. Lookups ask for
+   * stored history only (`include_activity: 0`), so a stream still playing is not returned.
    */
   public async deleteWatchHistory(ratingKeys: string[]): Promise<void> {
     const rowIds = new Set<number>();
     for (const key of ratingKeys) {
       for (const qualifier of ['rating_key', 'grandparent_rating_key'] as const) {
-        const data = await this.command<{ data: Array<{ row_id: number | null }> }>('get_history', {
-          [qualifier]: key,
-          length: 10000,
-          grouping: 0,
-        });
-        for (const row of data.data) if (row.row_id !== null) rowIds.add(row.row_id);
+        const rows = await this.readHistory({ [qualifier]: key, grouping: 0 });
+        for (const row of rows) rowIds.add(row.row_id);
       }
     }
     if (rowIds.size === 0) return;

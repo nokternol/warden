@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { act, fireEvent, render, screen } from '@tests/helpers/component';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MediaPoster, _thumbCache } from '../index';
+import { _thumbCache, MediaPoster } from '../index';
 
 // ── IO test helpers ────────────────────────────────────────────────────────────
 // Creates a controllable IntersectionObserver mock. Returns a `fireIO` helper

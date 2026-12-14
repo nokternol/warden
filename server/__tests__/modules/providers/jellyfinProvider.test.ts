@@ -1,11 +1,14 @@
 import { getChildLogger } from '@server/kernel/logger';
+import type { JellyfinItem } from '@server/modules/providers/connections/answers/jellyfin';
 import type { ProviderConfig } from '@server/modules/providers/connections/baseProviderConnection';
 import {
-  type JellyfinItem,
+  JELLYFIN_PAGE_SIZE,
   JellyfinProvider,
 } from '@server/modules/providers/connections/jellyfinProvider';
+import { jellyfinItem } from '@tests/factories/anyProgram';
+import { slicePage } from '@tests/mocks/handlers/slicePage';
 import { server } from '@tests/mocks/server';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const logger = getChildLogger('TestJellyfinProvider');
@@ -20,6 +23,31 @@ const mockConfig: ProviderConfig = {
 };
 
 afterEach(() => server.resetHandlers());
+
+const JELLYFIN_ITEMS_ROUTE = `${JELLYFIN_URL}/Users/:userId/Items`;
+
+/** A Jellyfin server whose item list is `JELLYFIN_PAGE_SIZE + 1` long and is answered by StartIndex and Limit. */
+function useLongItemList() {
+  const items = Array.from({ length: JELLYFIN_PAGE_SIZE + 1 }, (_, i) =>
+    jellyfinItem({
+      Id: String(i),
+      Name: `Item ${i}`,
+      Type: 'Movie',
+    })
+  );
+  server.use(
+    http.get(JELLYFIN_ITEMS_ROUTE, ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      const start = Number(params.get('StartIndex') ?? 0);
+      const limit = Number(params.get('Limit') ?? 1);
+      return HttpResponse.json({
+        Items: slicePage(items, start, limit),
+        TotalRecordCount: items.length,
+      });
+    })
+  );
+  return items;
+}
 
 describe('JellyfinProvider', () => {
   const provider = new JellyfinProvider(mockConfig, logger);
@@ -37,6 +65,24 @@ describe('JellyfinProvider', () => {
     expect(items[0].Name).toBe('The Matrix');
     expect(items[0].Type).toBe('Movie');
   });
+
+  it('reads a library larger than one page', async () => {
+    const items = useLongItemList();
+
+    const result = await provider.getLibraryContents('aaaaaa');
+
+    expect(result).toHaveLength(JELLYFIN_PAGE_SIZE + 1);
+    expect(result.map((item) => item.Id)).toEqual(items.map((item) => item.Id));
+  });
+
+  it('reads every item larger than one page', async () => {
+    const items = useLongItemList();
+
+    const result = await provider.getAllItems();
+
+    expect(result).toHaveLength(JELLYFIN_PAGE_SIZE + 1);
+    expect(result.map((item) => item.Id)).toEqual(items.map((item) => item.Id));
+  });
 });
 
 describe('JellyfinProvider — getAllItems', () => {
@@ -50,8 +96,18 @@ describe('JellyfinProvider — getAllItems', () => {
         expect(params.userId).toBe('test-user-id');
         return HttpResponse.json({
           Items: [
-            { Id: 'jf-1', Name: 'The Matrix', Type: 'Movie', ProviderIds: { Tmdb: '603' } },
-            { Id: 'jf-2', Name: 'Breaking Bad', Type: 'Series', ProviderIds: { Tvdb: '81189' } },
+            jellyfinItem({
+              Id: 'jf-1',
+              Name: 'The Matrix',
+              Type: 'Movie',
+              ProviderIds: { Tmdb: '603' },
+            }),
+            jellyfinItem({
+              Id: 'jf-2',
+              Name: 'Breaking Bad',
+              Type: 'Series',
+              ProviderIds: { Tvdb: '81189' },
+            }),
           ],
           TotalRecordCount: 2,
         });
@@ -230,7 +286,7 @@ describe('JellyfinProvider — reported facts', () => {
 
   it("reports each item's facts by its item id", async () => {
     const facts = await reportedFor([
-      {
+      jellyfinItem({
         Id: 'jf-101',
         Name: 'M',
         Type: 'Movie',
@@ -250,7 +306,7 @@ describe('JellyfinProvider — reported facts', () => {
             ],
           },
         ],
-      },
+      }),
     ]);
 
     expect(facts).toEqual(
@@ -279,7 +335,12 @@ describe('JellyfinProvider — reported facts', () => {
 
   it('counts an item marked played with no play count as one play', async () => {
     const facts = await reportedFor([
-      { Id: 'jf-101', Name: 'M', Type: 'Movie', UserData: { Played: true } },
+      jellyfinItem({
+        Id: 'jf-101',
+        Name: 'M',
+        Type: 'Movie',
+        UserData: { Played: true },
+      }),
     ]);
 
     expect(facts.get('jf-101')).toEqual({ playCount: 1 });
@@ -287,7 +348,13 @@ describe('JellyfinProvider — reported facts', () => {
 
   it('reports no play as a play count of 0, and leaves out every fact the item does not carry', async () => {
     const facts = await reportedFor([
-      { Id: 'jf-101', Name: 'M', Type: 'Movie', Tags: [], MediaSources: [{}] },
+      jellyfinItem({
+        Id: 'jf-101',
+        Name: 'M',
+        Type: 'Movie',
+        Tags: [],
+        MediaSources: [{}],
+      }),
     ]);
 
     expect(facts.get('jf-101')).toEqual({ playCount: 0 });
@@ -296,12 +363,14 @@ describe('JellyfinProvider — reported facts', () => {
   it('reports each resolution tier from the video height', async () => {
     const heights = [2160, 1080, 720, 480];
     const facts = await reportedFor(
-      heights.map((Height) => ({
-        Id: `jf-${Height}`,
-        Name: 'M',
-        Type: 'Movie',
-        MediaSources: [{ MediaStreams: [{ Type: 'Video', Height }] }],
-      }))
+      heights.map((Height) =>
+        jellyfinItem({
+          Id: `jf-${Height}`,
+          Name: 'M',
+          Type: 'Movie',
+          MediaSources: [{ MediaStreams: [{ Type: 'Video', Height }] }],
+        })
+      )
     );
 
     expect(heights.map((h) => facts.get(`jf-${h}`)?.fileResolution)).toEqual([

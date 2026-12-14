@@ -8,28 +8,16 @@ import { sessions } from '@server/database/schema';
  *
  * Run: vitest run --project server
  */
-import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { DrizzleStore } from '@server/modules/auth/drizzleStore';
+import { appConfig } from '@tests/factories/serverOnly';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
-const testConfig: AppConfig = {
-  NODE_ENV: 'test',
-  PORT: 5057,
-  COMMIT_TAG: 'test',
-  LOG_LEVEL: 'error',
-  LOG_DIR: './config/logs',
-  DB_PATH: ':memory:',
-  DB_LOGGING: false,
-  TRUST_PROXY: false,
-  BYPASS_AUTH: false,
-  TMDB_API_KEY: 'test-tmdb-key',
-  SESSION_SECRET: 'test-session-secret',
-};
+const testConfig = appConfig();
 
 /** Promisify store.get */
 function storeGet(

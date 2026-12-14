@@ -1,11 +1,10 @@
 import { DataTypes, type Filter, RuleKeys } from '@contract/schemas';
 import {
-  MetadataProviderType,
   automationRunItems,
   automationRuns,
+  MetadataProviderType,
   mediaQueryFilterValues,
 } from '@server/database/schema';
-import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { DomainEventBus, type DomainEvents } from '@server/kernel/eventBus';
 import logger from '@server/kernel/logger';
@@ -14,6 +13,7 @@ import { AutomationRunService } from '@server/modules/automations/automationRunS
 import { AutomationService } from '@server/modules/automations/automationService';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
 import { ProviderSettingsService } from '@server/modules/providers';
+import { appConfig } from '@tests/factories/serverOnly';
 /**
  * An automation that can no longer run is skipped, not run: the run is recorded as
  * `skipped` with the reason, and nothing reaches the actuator.
@@ -26,26 +26,14 @@ import {
   providerSettingsCollaborators,
 } from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
-import { libraryCacheHolding, libraryCacheOver } from '@tests/helpers/library';
+import { libraryCacheOver } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createRadarrMovie } from '../../../../tests/factories';
+import { radarrMovie } from '../../../../tests/factories/anyProgram';
 import { server } from '../../../../tests/mocks/server';
 
-const testConfig: AppConfig = {
-  NODE_ENV: 'test',
-  PORT: 5057,
-  COMMIT_TAG: 'test',
-  LOG_LEVEL: 'error',
-  LOG_DIR: './config/logs',
-  DB_PATH: ':memory:',
-  DB_LOGGING: false,
-  TRUST_PROXY: false,
-  BYPASS_AUTH: false,
-  TMDB_API_KEY: '',
-  SESSION_SECRET: 'test-secret',
-};
+const testConfig = appConfig();
 
 const RADARR_URL = 'http://localhost:7878';
 
@@ -77,7 +65,7 @@ describe('AutomationExecutor — invalid automations', () => {
     unmonitorCalls = 0;
     server.use(
       http.get(`${RADARR_URL}/api/v3/movie`, () =>
-        HttpResponse.json([createRadarrMovie({ id: 1, title: 'The Matrix', tags: [1] })])
+        HttpResponse.json([radarrMovie({ id: 1, title: 'The Matrix', tags: [1] })])
       ),
       http.put(`${RADARR_URL}/api/v3/movie/editor`, () => {
         unmonitorCalls += 1;
@@ -171,7 +159,7 @@ describe('AutomationExecutor — invalid automations', () => {
     // Both instances answer from one URL; a fixed TMDB id makes their copies one title.
     server.use(
       http.get(`${RADARR_URL}/api/v3/movie`, () =>
-        HttpResponse.json([createRadarrMovie({ id: 1, tmdbId: 501, tags: [1] })])
+        HttpResponse.json([radarrMovie({ id: 1, tmdbId: 501, tags: [1] })])
       )
     );
     const own = await seedRadarr('Own Radarr');
@@ -264,7 +252,7 @@ describe('AutomationExecutor — invalid automations', () => {
   describe('hardening', () => {
     const movies = (count: number) =>
       Array.from({ length: count }, (_, i) =>
-        createRadarrMovie({ id: i + 1, title: `T${i}`, tags: [1] })
+        radarrMovie({ id: i + 1, title: `T${i}`, tags: [1] })
       );
 
     it('runs a non-destructive automation on play history before any enrichment has run', async () => {

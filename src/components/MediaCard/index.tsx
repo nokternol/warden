@@ -81,7 +81,10 @@ const Year = ({ children, className }: { children: React.ReactNode; className?: 
 const StatusBadge = ({
   status,
   className,
-}: { status?: 'monitored' | 'missing' | 'downloaded'; className?: string }) => {
+}: {
+  status?: 'monitored' | 'missing' | 'downloaded';
+  className?: string;
+}) => {
   if (!status) return null;
   const variantMap = {
     monitored: 'primary',

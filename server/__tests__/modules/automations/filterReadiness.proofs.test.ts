@@ -13,17 +13,14 @@ import { buildContainer } from '@server/container';
  * Run: vitest run --project server
  */
 import {
-  MetadataProviderType,
   automationRuns,
-  automations,
+  MetadataProviderType,
   mediaIdentity,
   mediaItems,
   mediaQueryFilterValues,
 } from '@server/database/schema';
-import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { ConflictError, ValidationError } from '@server/kernel/errors';
-import { DomainEventBus } from '@server/kernel/eventBus';
 import { getChildLogger } from '@server/kernel/logger';
 import { AutomationExecutor } from '@server/modules/automations/automationExecutor';
 import { AutomationRunService } from '@server/modules/automations/automationRunService';
@@ -33,35 +30,22 @@ import { MediaQueryEngine } from '@server/modules/media/mediaQueryEngine';
 import type { NormalizedMovie } from '@server/modules/media/ruleRegistry';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
 import { PlexProvider, ProviderSettingsService } from '@server/modules/providers';
-import { CatalogRefreshJob } from '@server/modules/providers/catalogRefreshJob';
+import { appConfig } from '@tests/factories/serverOnly';
 import {
   automationServiceCollaborators,
   executorCollaborators,
   providerSettingsCollaborators,
 } from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
-import { seedFacts } from '@tests/helpers/library';
 import { libraryCacheHolding, libraryCacheOver } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { desc, eq } from 'drizzle-orm';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createRadarrMovie } from '../../../../tests/factories';
+import { radarrMovie } from '../../../../tests/factories/anyProgram';
 import { server } from '../../../../tests/mocks/server';
 
-const testConfig: AppConfig = {
-  NODE_ENV: 'test',
-  PORT: 5057,
-  COMMIT_TAG: 'test',
-  LOG_LEVEL: 'error',
-  LOG_DIR: './config/logs',
-  DB_PATH: ':memory:',
-  DB_LOGGING: false,
-  TRUST_PROXY: false,
-  BYPASS_AUTH: false,
-  TMDB_API_KEY: '',
-  SESSION_SECRET: 'test-secret',
-};
+const testConfig = appConfig();
 
 const RADARR_URL = 'http://localhost:7878';
 
@@ -93,7 +77,7 @@ describe('filter readiness, as automations see it', () => {
     unmonitorCalls = 0;
     server.use(
       http.get(`${RADARR_URL}/api/v3/movie`, () =>
-        HttpResponse.json([createRadarrMovie({ id: 1, title: 'The Matrix', tags: [1] })])
+        HttpResponse.json([radarrMovie({ id: 1, title: 'The Matrix', tags: [1] })])
       ),
       http.put(`${RADARR_URL}/api/v3/movie/editor`, () => {
         unmonitorCalls += 1;
@@ -215,8 +199,8 @@ describe('filter readiness, as automations see it', () => {
       server.use(
         http.get(`${RADARR_URL}/api/v3/movie`, () =>
           HttpResponse.json([
-            createRadarrMovie({ id: 1, title: 'Kept', tags: [1] }),
-            createRadarrMovie({ id: 2, title: 'Dropped', tags: [] }),
+            radarrMovie({ id: 1, title: 'Kept', tags: [1] }),
+            radarrMovie({ id: 2, title: 'Dropped', tags: [] }),
           ])
         )
       );
@@ -364,7 +348,7 @@ describe('a non-source actuator whose query names a source instance', () => {
         {
           providerId: radarr.id,
           rows: [1, 2].map((n) =>
-            createRadarrMovie({ id: n, tmdbId: n * 100, title: `Movie ${n}`, tags: [7] })
+            radarrMovie({ id: n, tmdbId: n * 100, title: `Movie ${n}`, tags: [7] })
           ),
         },
       ]),

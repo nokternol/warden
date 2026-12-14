@@ -9,7 +9,8 @@ import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createMediaProcedures } from '@server/modules/media';
 import { createMediaQueryProcedures } from '@server/modules/mediaQueries';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
-import { createMockConfig, createRadarrMovie, createSonarrSeries } from '@tests/factories';
+import { radarrMovie, sonarrSeries } from '@tests/factories/anyProgram';
+import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import {
   browsePath,
   createApiClient,
@@ -21,14 +22,14 @@ import { refreshCatalog } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
 import express, { type Express } from 'express';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 const RADARR_URL = 'http://localhost:7878';
 const SONARR_URL = 'http://localhost:8989';
 
 const MOVIES = [
-  createRadarrMovie({
+  radarrMovie({
     id: 1,
     title: 'Batman Begins',
     year: 2005,
@@ -36,7 +37,7 @@ const MOVIES = [
     tmdbId: 272,
     tags: [1, 2],
   }),
-  createRadarrMovie({
+  radarrMovie({
     id: 2,
     title: 'Batman Returns',
     year: 1992,
@@ -44,7 +45,7 @@ const MOVIES = [
     tmdbId: 364,
     tags: [1],
   }),
-  createRadarrMovie({
+  radarrMovie({
     id: 3,
     title: 'The Matrix',
     year: 1999,
@@ -55,15 +56,15 @@ const MOVIES = [
 ];
 
 const SERIES = [
-  createSonarrSeries({ id: 1, title: 'Breaking Bad', year: 2008, monitored: true, tvdbId: 81189 }),
-  createSonarrSeries({
+  sonarrSeries({ id: 1, title: 'Breaking Bad', year: 2008, monitored: true, tvdbId: 81189 }),
+  sonarrSeries({
     id: 2,
     title: 'Better Call Saul',
     year: 2015,
     monitored: false,
     tvdbId: 273181,
   }),
-  createSonarrSeries({ id: 3, title: 'Succession', year: 2018, monitored: true, tvdbId: 320785 }),
+  sonarrSeries({ id: 3, title: 'Succession', year: 2018, monitored: true, tvdbId: 320785 }),
 ];
 
 /**
@@ -79,11 +80,7 @@ describe('Browse speaks the save encoding', () => {
   let radarrId: number;
 
   beforeAll(async () => {
-    const mockConfig = createMockConfig({
-      NODE_ENV: 'test',
-      DB_PATH: ':memory:',
-      DB_LOGGING: false,
-    });
+    const mockConfig = appEnv();
     for (const [key, value] of Object.entries(mockConfig)) {
       process.env[key] = String(value);
     }
@@ -111,7 +108,7 @@ describe('Browse speaks the save encoding', () => {
     app.use(express.json());
     app.use(requestIdMiddleware);
     app.use((req, _res, next) => {
-      req.user = { id: 1 } as unknown as NonNullable<typeof req.user>;
+      req.user = usersRow();
       next();
     });
     app.use(

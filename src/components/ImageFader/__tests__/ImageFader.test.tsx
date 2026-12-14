@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { act, render, screen } from '@tests/helpers/component';
+import { act, render } from '@tests/helpers/component';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ImageFader } from '../index';
 

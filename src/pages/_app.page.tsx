@@ -1,6 +1,6 @@
 import { ErrorBoundary, ErrorFallback } from '@app/components/ErrorBoundary';
-import { ThemeProvider } from 'next-themes';
 import type { AppProps } from 'next/app';
+import { ThemeProvider } from 'next-themes';
 import '@app/styles/globals.css';
 
 function WardenApp({ Component, pageProps }: AppProps) {

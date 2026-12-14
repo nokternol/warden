@@ -13,12 +13,11 @@
 
 // HTTP surface — the appSettings procedures of the API contract.
 export { createAppSettingsProcedures } from './appSettings.procedures';
-
+export type { AppSettingsCradle } from './appSettings.registrations';
 // Container contribution — the app builder composes Cradle from this slice
 // and calls the registration; the class stays module-private unless
 // consumers construct it directly.
 export { registerAppSettingsDependencies } from './appSettings.registrations';
-export type { AppSettingsCradle } from './appSettings.registrations';
 
 // The service and the shape it produces.
 export type { AppSettingsService, AppSettingsValue } from './appSettingsService';

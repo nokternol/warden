@@ -15,7 +15,8 @@ import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createMediaProcedures } from '@server/modules/media';
-import { createMockConfig } from '@tests/factories';
+import { radarrMovie } from '@tests/factories/anyProgram';
+import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import {
   browsePath,
   createApiClient,
@@ -25,39 +26,26 @@ import {
 import { refreshCatalog } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
-import express, { type Express } from 'express';
 import type { NextFunction, Request, Response } from 'express';
-import { http, HttpResponse } from 'msw';
+import express, { type Express } from 'express';
+import { HttpResponse, http } from 'msw';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 // ─── Fixtures ─────────────────────────────────────────────────────────────────
 
 function makeMovies(count: number) {
-  return Array.from({ length: count }, (_, i) => ({
-    id: i + 1,
-    title: `Movie ${i + 1}`,
-    hasFile: i % 2 === 0,
-    monitored: true,
-    tmdbId: 1000 + i,
-    profileId: 1,
-    qualityProfileId: 1,
-    tags: [],
-    folderName: `/movies/Movie${i + 1}`,
-    path: `/movies/Movie${i + 1}`,
-  }));
+  return Array.from({ length: count }, (_, i) =>
+    radarrMovie({
+      id: i + 1,
+      title: `Movie ${i + 1}`,
+      hasFile: i % 2 === 0,
+      tmdbId: 1000 + i,
+      qualityProfileId: 1,
+    })
+  );
 }
 
-const mockUser = {
-  id: 1,
-  email: 'test@example.com',
-  plexUsername: 'testuser',
-  plexId: null,
-  avatar: null,
-  userType: 'plex' as const,
-  isActive: true,
-  createdAt: new Date(),
-  updatedAt: new Date(),
-};
+const mockUser = usersRow();
 
 // ─── Suite ────────────────────────────────────────────────────────────────────
 
@@ -75,11 +63,7 @@ describe('Paginated Media API', () => {
   }
 
   beforeAll(async () => {
-    const mockConfig = createMockConfig({
-      NODE_ENV: 'test',
-      DB_PATH: ':memory:',
-      DB_LOGGING: false,
-    });
+    const mockConfig = appEnv();
     for (const [key, value] of Object.entries(mockConfig)) {
       process.env[key] = String(value);
     }

@@ -5,26 +5,13 @@ import {
   mediaItems,
   metadataProviders,
 } from '@server/database/schema';
-import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
-import { EnrichmentQueries } from '@server/modules/media/enrichment/enrichment.queries';
 import { resetMediaData } from '@server/modules/media/mediaReset';
+import { appConfig } from '@tests/factories/serverOnly';
 import { seedFacts } from '@tests/helpers/library';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-const testConfig: AppConfig = {
-  NODE_ENV: 'test',
-  PORT: 5057,
-  COMMIT_TAG: 'test',
-  LOG_LEVEL: 'error',
-  LOG_DIR: './config/logs',
-  DB_PATH: ':memory:',
-  DB_LOGGING: false,
-  TRUST_PROXY: false,
-  BYPASS_AUTH: false,
-  TMDB_API_KEY: '',
-  SESSION_SECRET: 'test-secret',
-};
+const testConfig = appConfig();
 
 describe('resetMediaData', () => {
   beforeEach(async () => {

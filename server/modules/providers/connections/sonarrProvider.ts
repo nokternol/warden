@@ -5,70 +5,8 @@ import {
   type ProviderTypeEntry,
   requireParameter,
 } from '../roles';
+import type { SonarrProfile, SonarrRootFolder, SonarrSeries, SonarrTag } from './answers/sonarr';
 import { BaseProviderConnection } from './baseProviderConnection';
-
-export interface SonarrSeason {
-  seasonNumber: number;
-  monitored: boolean;
-}
-
-export type SonarrImage = {
-  coverType: string;
-  remoteUrl: string;
-};
-
-export type SonarrSeries = {
-  id: number;
-  title: string;
-  year?: number;
-  status: string;
-  monitored: boolean;
-  tvdbId: number;
-  tmdbId?: number;
-  imdbId?: string;
-  tvMazeId?: number;
-  profileId: number;
-  qualityProfileId: number;
-  languageProfileId: number;
-  tags: number[];
-  path: string;
-  seasons: SonarrSeason[];
-  images?: SonarrImage[];
-  genres?: string[];
-  network?: string;
-  seriesType?: string;
-  added?: string;
-  ended?: boolean;
-  previousAiring?: string;
-  nextAiring?: string;
-  certification?: string;
-  ratings?: { votes: number; value: number };
-  statistics?: {
-    seasonCount: number;
-    episodeFileCount: number;
-    episodeCount: number;
-    totalEpisodeCount: number;
-    sizeOnDisk: number;
-    percentOfEpisodes: number;
-  };
-};
-
-export type SonarrProfile = {
-  id: number;
-  name: string;
-};
-
-export interface SonarrRootFolder {
-  id: number;
-  path: string;
-  freeSpace: number;
-  unmappedFolders: unknown[];
-}
-
-export type SonarrTag = {
-  id: number;
-  label: string;
-};
 
 export class SonarrProvider extends BaseProviderConnection implements MediaActuator {
   /** How this provider type is presented, reached and what it can do. */

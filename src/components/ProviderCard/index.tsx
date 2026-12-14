@@ -3,11 +3,11 @@ import Button from '@app/components/Button';
 import type { TestStatus } from '@app/components/ConnectionTestIcon';
 import { ConnectionTestResult } from '@app/components/ConnectionTestIcon/result';
 import ServiceAddressFields, {
-  type ServiceAddressFieldValues,
-  type ServiceAddressInput,
   addressFieldsOf,
   addressParts,
   emptyAddressFields,
+  type ServiceAddressFieldValues,
+  type ServiceAddressInput,
 } from '@app/components/ServiceAddressFields';
 import Toggle from '@app/components/Toggle';
 import type { ProviderSummary, UpdateProviderParams } from '@app/hooks/useProviderSettings';

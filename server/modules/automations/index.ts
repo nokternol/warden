@@ -15,9 +15,8 @@
 
 // HTTP surface — the automations procedures of the API contract.
 export { createAutomationProcedures } from './automations.procedures';
-
+export type { AutomationsCradle } from './automations.registrations';
 // Container contribution — the app builder composes Cradle from this slice
 // and calls the registration; classes registered here stay module-private
 // unless consumers construct them directly.
 export { registerAutomationsDependencies } from './automations.registrations';
-export type { AutomationsCradle } from './automations.registrations';

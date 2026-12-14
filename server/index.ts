@@ -1,14 +1,15 @@
 import { loadEnv } from './kernel/env';
+
 // Must run before any import that reads process.env (including loadConfig).
 loadEnv();
+
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
 import session from 'express-session';
 import next from 'next';
 import { buildContainer, scopePerRequest } from './container';
-import { loadConfig } from './kernel/config';
-import { SESSION_COOKIE, SESSION_TTL_SECONDS } from './kernel/config';
+import { loadConfig, SESSION_COOKIE, SESSION_TTL_SECONDS } from './kernel/config';
 import { closeDatabase, initializeDatabase } from './kernel/db';
 import { getChildLogger } from './kernel/logger';
 import {

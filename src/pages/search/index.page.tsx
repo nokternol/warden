@@ -1,8 +1,8 @@
 import AppLayout from '@app/components/AppLayout';
 import SidebarNav from '@app/components/SidebarNav';
 import TopBar from '@app/components/TopBar';
-import { useMetadataSearch } from '@app/hooks/useMetadataSearch';
 import type { SearchResult } from '@app/hooks/useMetadataSearch';
+import { useMetadataSearch } from '@app/hooks/useMetadataSearch';
 import { guardPage } from '@app/lib/utils/guardPage';
 import type { GetServerSideProps } from 'next';
 import { useState } from 'react';

@@ -1,4 +1,4 @@
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 
 /** TVmaze knows no show by default, so a catalog refresh in a test never reaches the real API. */
 export const tvMazeHandlers = [

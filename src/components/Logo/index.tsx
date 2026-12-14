@@ -1,5 +1,4 @@
 import { cn } from '@app/lib/utils/cn';
-import React from 'react';
 import styles from './Logo.module.css';
 
 export const WardenLogo = ({ className = 'w-24 h-24', id = 'warden-logo', isLoader = false }) => {

@@ -2,7 +2,7 @@ import { getChildLogger } from '@server/kernel/logger';
 import type { ProviderConfig } from '@server/modules/providers/connections/baseProviderConnection';
 import { TvMazeProvider } from '@server/modules/providers/connections/tvmazeProvider';
 import { server } from '@tests/mocks/server';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 const log = getChildLogger('TestTvMazeProvider');

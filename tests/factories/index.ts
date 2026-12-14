@@ -5,8 +5,8 @@
 // Leaf type imports, not the module interface: this helper is compiled by the
 // client tsconfig too, and the interface's value exports would pull the whole
 // server graph into that program.
-import type { RadarrMovie } from '../../server/modules/providers/connections/radarrProvider';
-import type { SonarrSeries } from '../../server/modules/providers/connections/sonarrProvider';
+import type { RadarrMovie } from '../../server/modules/providers/connections/answers/radarr';
+import type { SonarrSeries } from '../../server/modules/providers/connections/answers/sonarr';
 
 let idCounter = 1;
 

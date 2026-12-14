@@ -5,6 +5,7 @@ Shared TypeScript types for the frontend.
 ## Purpose
 
 Centralize frontend type definitions:
+
 - API response types
 - Domain models
 - Component prop types

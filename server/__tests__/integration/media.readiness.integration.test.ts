@@ -6,41 +6,24 @@ import { DataTypes, RuleKeys } from '@contract/schemas';
  * Run: vitest run --project server
  */
 import { buildContainer } from '@server/container';
-import {
-  MetadataProviderType,
-  automationRuns,
-  automations,
-  mediaEnrichment,
-  mediaIdentity,
-} from '@server/database/schema';
+import { MetadataProviderType, mediaEnrichment, mediaIdentity } from '@server/database/schema';
 import { serveApi } from '@server/kernel/api';
 import { loadConfig } from '@server/kernel/config';
 import { closeDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createMediaProcedures } from '@server/modules/media';
-import { EnrichmentQueries } from '@server/modules/media/enrichment/enrichment.queries';
-import { recordRefreshFailed, recordRefreshed } from '@server/modules/providers';
-import { createMockConfig, createRadarrMovie } from '@tests/factories';
+import { recordRefreshed, recordRefreshFailed } from '@server/modules/providers';
+import { radarrMovie } from '@tests/factories/anyProgram';
+import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { browsePath, createApiClient, expectSuccessResponse } from '@tests/helpers/api';
-import { seedFacts } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-const mockUser = {
-  id: 1,
-  email: 'test@example.com',
-  plexUsername: 'testuser',
-  plexId: null,
-  avatar: null,
-  userType: 'plex' as const,
-  isActive: true,
-  createdAt: new Date(),
-  updatedAt: new Date(),
-};
+const mockUser = usersRow();
 
 describe('Media browse — filter readiness', () => {
   let client: ReturnType<typeof createApiClient>;
@@ -48,11 +31,7 @@ describe('Media browse — filter readiness', () => {
   let cradle: ReturnType<typeof buildContainer>['cradle'];
 
   beforeAll(async () => {
-    const mockConfig = createMockConfig({
-      NODE_ENV: 'test',
-      DB_PATH: ':memory:',
-      DB_LOGGING: false,
-    });
+    const mockConfig = appEnv();
     for (const [key, value] of Object.entries(mockConfig)) {
       process.env[key] = String(value);
     }
@@ -89,7 +68,7 @@ describe('Media browse — filter readiness', () => {
   beforeEach(async () => {
     server.use(
       http.get('http://localhost:7878/api/v3/movie', () =>
-        HttpResponse.json([createRadarrMovie({ id: 1, title: 'One', tmdbId: 1 })])
+        HttpResponse.json([radarrMovie({ id: 1, title: 'One', tmdbId: 1 })])
       )
     );
     const db = getDb();

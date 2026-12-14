@@ -1,19 +1,11 @@
 import type { MediaQueryRecord } from '@app/hooks/useMediaQueries';
 import type { Story } from '@ladle/react';
+import { mediaQueryRecord } from '@tests/factories/anyProgram';
 import { useState } from 'react';
 import AutomationQueryList from './index';
 
-const query = (id: number, name: string): MediaQueryRecord => ({
-  id,
-  name,
-  contentType: 'movie',
-  filters: [],
-  health: {
-    findings: [],
-    queryList: 'clear',
-  },
-  createdAt: '2026-01-15T00:00:00Z',
-});
+const query = (id: number, name: string): MediaQueryRecord =>
+  mediaQueryRecord({ id, name, contentType: 'movie', createdAt: '2026-01-15T00:00:00Z' });
 
 const queries = [query(1, 'Stale Movies'), query(2, 'Kids titles'), query(3, 'Keep forever')];
 

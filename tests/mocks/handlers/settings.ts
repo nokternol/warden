@@ -6,47 +6,26 @@ import type {
   ProviderTypeDescriptor,
 } from '@contract/providers';
 import type { ProviderSummary } from '@contract/schemas';
+import { provider, providerTypeDescriptor } from '@tests/factories/anyProgram';
 import { mockProcedure } from '../contract';
 
 const mockProviders: ProviderSummary[] = [
-  {
+  provider({
     id: 1,
     type: 'RADARR',
     name: 'Radarr Main',
     url: 'http://localhost:7878/api/v3',
-    address: { scheme: 'http', machine: 'localhost', port: 7878 },
     apiKey: '***',
-    settings: null,
-    isActive: true,
-    lastTest: null,
-    createdAt: '2024-01-01T00:00:00Z',
-    updatedAt: '2024-01-01T00:00:00Z',
-  },
+  }),
 ];
 
 const mockProviderTypes: ProviderTypeDescriptor[] = [
-  { type: 'PLEX', label: 'Plex', apiPath: '' },
-  {
-    type: 'JELLYFIN',
-    label: 'Jellyfin',
-    apiPath: '',
-  },
-  {
-    type: 'RADARR',
-    label: 'Radarr',
-    apiPath: '/api/v3',
-  },
-  {
-    type: 'SONARR',
-    label: 'Sonarr',
-    apiPath: '/api/v3',
-  },
-  {
-    type: 'TAUTULLI',
-    label: 'Tautulli',
-    apiPath: '',
-  },
-  { type: 'SEERR', label: 'Seerr', apiPath: '' },
+  providerTypeDescriptor({ type: 'PLEX', label: 'Plex' }),
+  providerTypeDescriptor({ type: 'JELLYFIN', label: 'Jellyfin' }),
+  providerTypeDescriptor({ type: 'RADARR', label: 'Radarr', apiPath: '/api/v3' }),
+  providerTypeDescriptor({ type: 'SONARR', label: 'Sonarr', apiPath: '/api/v3' }),
+  providerTypeDescriptor({ type: 'TAUTULLI', label: 'Tautulli' }),
+  providerTypeDescriptor({ type: 'SEERR', label: 'Seerr' }),
 ];
 
 export const settingsHandlers = [
@@ -62,7 +41,7 @@ export const settingsHandlers = [
       ...(sent.port === undefined ? {} : { port: Number(sent.port) }),
       ...(sent.urlBase === undefined ? {} : { urlBase: sent.urlBase }),
     };
-    return {
+    return provider({
       id: 2,
       type: body.type,
       name: body.name,
@@ -70,13 +49,11 @@ export const settingsHandlers = [
         ? `${parts.scheme}://${parts.machine}${parts.port === undefined ? '' : `:${parts.port}`}${parts.urlBase ?? ''}`
         : '',
       address: parts ?? null,
-      apiKey: body.apiKey ? ('***' as const) : null,
-      settings: null,
+      apiKey: body.apiKey ? '***' : null,
       isActive: body.isActive ?? true,
-      lastTest: null,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-    };
+    });
   }),
 
   mockProcedure(contract.providers.update, async ({ params, request }) => {

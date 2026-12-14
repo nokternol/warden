@@ -159,6 +159,15 @@ Sonarr-only concept with no Radarr equivalent — `getLanguageProfiles()` backs 
 filter rule, whose options the rules answer reads from each instance's stored list, independent of
 the not-yet-built `changeLanguageProfile` task.
 
+## The paged read
+
+[`readPaged`](ref:path:server/modules/providers/connections/pagedRead.ts) is how a provider reads one whole list from a service: Plex section items, Jellyfin items, Seerr requests and issues, and Tautulli history and delete lookups. Radarr and Sonarr answer their lists in one request and do not use it.
+
+- The provider supplies a page size, a fetch of one [service page](ref:label:ServicePage) (its items and the total the service reports) and the key of an item.
+- It reads until it holds the total. Each request after the first starts one item early, so the first item answered must be the last one already held (overlap by one item). A different one means the list shifted while it was read.
+- A shifted list is read again from the start, up to three tries, then the read fails with no partial list.
+- It fails at once when a page holds no valid total or an item has no key.
+
 ## Tautulli
 
 **What it is:** Plex watch-history/statistics tracker.
@@ -171,15 +180,15 @@ without being the media server for it.
 endpoint).
 
 **What the app can pull today** ([`connections/tautulliProvider.ts`](ref:path:server/modules/providers/connections/tautulliProvider.ts)):
-`getHistory()` (every row, paged 1000 at a time) and `searchHistory(title)`. History rows leave the provider with `rating_key`/`grandparent_rating_key`
+`getHistory()` (every stored row, through the [paged read](ref:label:readPaged()), 1000 at a time, keyed by `row_id`) and `searchHistory(title)` (one request of 100 rows, not paged: it serves the deferred Search page). Tautulli is asked for stored history only (`include_activity=0`), so a stream still playing is never in the answer. History rows leave the provider with `rating_key`/`grandparent_rating_key`
 as text: Tautulli sends them as numbers, and every other Plex key in Warden is text, so a numeric
 key would never match a Plex item.
 
 **Actuator task:** `deleteWatchHistory` only. It looks each Plex key up as `rating_key` and
 `grandparent_rating_key` with `grouping: 0`, because by default Tautulli merges the sessions of
 one viewing (paused, resumed later) into one row that carries a single id; deleting those rows
-would leave the other sessions behind. Rows with `row_id: null` (not yet stored, such as a stream
-still playing) are skipped.
+would leave the other sessions behind. The lookups read through the paged read as well; every row
+they return is stored, so each has a `row_id`.
 
 **Wired into the media-item pipeline?** Yes. It declares `facts: { reports: ['playCount',
 'lastWatchedAt'] }`, and its `readReportedFacts` translates the history into play count and last
@@ -207,7 +216,7 @@ implements `PlexLinks`, the item list the catalog refresh links titles from.
 `PlexService`, not this connection class.
 
 **What the app can pull today** ([`connections/plexProvider.ts`](ref:path:server/modules/providers/connections/plexProvider.ts)):
-`getLibraries()`, `getLibraryContents(libraryKey)`, `getAllItems()` (flattens every library). Actuator
+`getLibraries()` (one answer: it lists sections, not titles), `getLibraryContents(libraryKey)` (a section's items, oldest first, through the [paged read](ref:label:readPaged())), `getAllItems()` (flattens every library). Actuator
 tasks (`deleteFromLibrary`, `moveToTrash`, `refreshMetadata`, `markPlayed`, `markUnplayed`) are all
 modelled-only.
 
@@ -234,7 +243,7 @@ matched by `jellyfinItemId` (stamped by the catalog refresh's `runForJellyfin` p
 one Jellyfin user per configured instance, not full multi-user).
 
 **What the app can pull today** ([`connections/jellyfinProvider.ts`](ref:path:server/modules/providers/connections/jellyfinProvider.ts)):
-`getLibraries()`, `getLibraryContents(libraryId)`, `getAllItems()` (user-scoped `Users/{userId}/Items`,
+`getLibraries()` (one answer: it lists libraries, not titles), `getLibraryContents(libraryId)` (through the [paged read](ref:label:readPaged())), `getAllItems()` (user-scoped `Users/{userId}/Items`,
 so the response carries per-user `UserData` — `IsFavorite`/`PlayCount`/`LastPlayedDate`/`Played`).
 Actuator tasks (`deleteItem`, `refreshMetadata`, `markPlayed`, `markUnplayed`, `addToCollection`,
 `removeFromCollection`) are all real, bound to Jellyfin's API.
@@ -260,11 +269,11 @@ Seerr server and an Overseerr server alike; there is no separate Overseerr type.
 **Auth:** API key (`X-Api-Key` header).
 
 **What the app can pull today** ([`connections/seerrProvider.ts`](ref:path:server/modules/providers/connections/seerrProvider.ts)):
-`getRequests()`, `getIssues()`, `search(query)`.
+`getRequests()` and `getIssues()` (each read through the [paged read](ref:label:readPaged()) in Seerr's own order, keyed by `id`) and `search(query)`.
 
 **Wired into the media-item pipeline?** Yes. It declares `facts: { reports: ['requestStatus',
 'hasIssue'], matchedBy: 'tmdbId' }`; `readReportedFacts` reads `getRequests()` and `getIssues()` into
-request status and whether any issue exists, keyed by TMDB id. Read by the `requestStatus` and
+request status and whether any issue exists, keyed by TMDB id. The newest request by `createdAt` sets a title's status, whatever order Seerr answers in. Read by the `requestStatus` and
 `hasIssue` rules.
 [`ProviderFactory`](ref:path:server/modules/providers/providerFactory.ts) builds it for the `SEERR` type, and
 the connection probe checks `/api/v1/status`. The tests mock both an Overseerr server and a Seerr server; behaviour against a live Seerr

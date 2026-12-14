@@ -1,4 +1,4 @@
-import { type ReadinessFinding, isInformational } from '@contract/readiness';
+import { isInformational, type ReadinessFinding } from '@contract/readiness';
 
 /**
  * Why the filters shown may not select what they describe, stated beside the results.

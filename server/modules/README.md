@@ -37,7 +37,11 @@ implements its procedures with the kernel's implementer, `api` (`server/kernel/a
 import { api } from '@server/kernel/api';
 import type { MediaQueryService } from './mediaQueryService';
 
-export function createMediaQueryProcedures({ mediaQueryService }: { mediaQueryService: MediaQueryService }) {
+export function createMediaQueryProcedures({
+  mediaQueryService,
+}: {
+  mediaQueryService: MediaQueryService;
+}) {
   return api.mediaQueries.router({
     list: api.mediaQueries.list.handler(async () => mediaQueryService.list()),
     delete: api.mediaQueries.delete.handler(async ({ input }) => {
@@ -50,6 +54,7 @@ export function createMediaQueryProcedures({ mediaQueryService }: { mediaQuerySe
 ```
 
 **Rules:**
+
 - The contract decides method, path, input and output. A handler receives validated `input` and returns
   the output's shape; returning anything else fails to compile.
 - `<ns>.router({...})` requires every procedure of that namespace. A module implementing only part of a
@@ -81,6 +86,7 @@ crafted `index.ts`.
 4. **Add the module's registrations file** (if it owns a service): `yourDomain.registrations.ts`,
    mirroring `providers.registrations.ts` — a `YourDomainCradle` interface and a
    `registerYourDomainDependencies()` function:
+
    ```typescript
    import { type AwilixContainer, type NameAndRegistrationPair, asClass } from 'awilix';
    import { YourDomainService } from './yourDomainService';

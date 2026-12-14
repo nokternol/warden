@@ -1,7 +1,7 @@
 import type { Story } from '@ladle/react';
 import { useEffect, useRef, useState } from 'react';
-import { Tabs } from './index';
 import type { Tab } from './index';
+import { Tabs } from './index';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 

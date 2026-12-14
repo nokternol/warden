@@ -53,7 +53,8 @@ separately is a later requirement; `select` does not attempt it.
 
 Each filter becomes a test of one copy, its rule looked up in the
 [`ruleRegistry`](ref:path:server/modules/media/ruleRegistry.ts) once per evaluation, before any copy
-is read. A filter naming a rule that no longer exists throws `ValidationError`, even over no copies:
+is read. The rule is looked up for the conditions' content type, so its test receives exactly that
+content type's title: `select` is generic over the content type of its copies. A filter naming a rule that no longer exists throws `ValidationError`, even over no copies:
 treating it as met would widen an include, and treating it as unmet would widen through an exclude.
 
 `select` is synchronous, owns no data and reads nothing else: each copy already carries its

@@ -1,5 +1,5 @@
 import { buildContainer } from '@server/container';
-import { MetadataProviderType, automations, mediaIdentity } from '@server/database/schema';
+import { automations, MetadataProviderType, mediaIdentity } from '@server/database/schema';
 /**
  * Integration test for Phase 1 — system task execution via DI (D1).
  *
@@ -11,15 +11,16 @@ import { MetadataProviderType, automations, mediaIdentity } from '@server/databa
  * Run: yarn vitest run --project server server/__tests__/integration/system.task.execution.integration.test.ts
  */
 import { loadConfig } from '@server/kernel/config';
-import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import type { DrizzleDb } from '@server/kernel/db';
+import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { EnrichmentQueries } from '@server/modules/media/enrichment/enrichment.queries';
 import { ensureSystemJobs } from '@server/modules/system/ensureSystemJobs';
-import { createMockConfig } from '@tests/factories';
+import { seerrRequest } from '@tests/factories/anyProgram';
+import { appEnv } from '@tests/factories/serverOnly';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
 import { eq } from 'drizzle-orm';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 describe('system task execution via container — system:enrichment', () => {
@@ -27,11 +28,7 @@ describe('system task execution via container — system:enrichment', () => {
   let container: ReturnType<typeof buildContainer>;
 
   beforeAll(async () => {
-    const mockConfig = createMockConfig({
-      NODE_ENV: 'test',
-      DB_PATH: ':memory:',
-      DB_LOGGING: false,
-    });
+    const mockConfig = appEnv();
     for (const [key, value] of Object.entries(mockConfig)) {
       process.env[key] = String(value);
     }
@@ -65,18 +62,21 @@ describe('system task execution via container — system:enrichment', () => {
       http.get('http://overseerr.test/api/v1/request', () =>
         HttpResponse.json({
           results: [
-            {
+            seerrRequest({
               id: 1,
               status: 2,
               type: 'movie',
               requestedBy: { id: 1, displayName: 'u', email: 'u@u.com' },
               media: { tmdbId: 700, title: 'X' },
               createdAt: '',
-            },
+            }),
           ],
+          pageInfo: { results: 1 },
         })
       ),
-      http.get('http://overseerr.test/api/v1/issue', () => HttpResponse.json({ results: [] }))
+      http.get('http://overseerr.test/api/v1/issue', () =>
+        HttpResponse.json({ results: [], pageInfo: { results: 0 } })
+      )
     );
     await container.cradle.providerSettingsService.create({
       type: MetadataProviderType.SEERR,

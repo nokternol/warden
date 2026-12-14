@@ -4,25 +4,20 @@
  * Run: vitest run --project server
  */
 import { MetadataProviderType, metadataProviders } from '@server/database/schema';
-import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { DomainEventBus } from '@server/kernel/eventBus';
 import { FilterReadiness } from '@server/modules/media/filterReadiness';
 import { LibraryCache } from '@server/modules/media/libraryCache';
 import {
   ProviderSettingsService,
-  recordRefreshFailed,
   recordRefreshed,
+  recordRefreshFailed,
 } from '@server/modules/providers';
+import { appConfig } from '@tests/factories/serverOnly';
 import { providerSettingsCollaborators } from '@tests/helpers/collaborators';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const testConfig = {
-  NODE_ENV: 'test',
-  DB_PATH: ':memory:',
-  DB_LOGGING: false,
-  LOG_LEVEL: 'error',
-} as AppConfig;
+const testConfig = appConfig();
 
 describe('FilterReadiness.readInputs', () => {
   beforeEach(async () => {

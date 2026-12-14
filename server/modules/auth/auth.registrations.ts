@@ -1,4 +1,4 @@
-import { type AwilixContainer, type NameAndRegistrationPair, asClass } from 'awilix';
+import { type AwilixContainer, asClass, type NameAndRegistrationPair } from 'awilix';
 import { AuthService } from './authService';
 
 /**

@@ -6,6 +6,14 @@ import type { ProviderTaskOptionsAvailability } from '@contract/providers';
 import { DataTypes, RuleKeys } from '@contract/schemas';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {
+  mediaQueryRecord,
+  provider,
+  providerTask,
+  providerTaskAvailability,
+  providerTaskOption,
+  providerTaskOptionsAvailability,
+} from '@tests/factories/anyProgram';
 import React from 'react';
 import { SWRConfig } from 'swr';
 import { describe, expect, it, vi } from 'vitest';
@@ -20,20 +28,7 @@ const wrapper = ({ children }: { children: React.ReactNode }) =>
   React.createElement(SWRConfig, { value: { provider: () => new Map() } }, children);
 
 function makeProvider(overrides: Partial<ProviderSummary> = {}): ProviderSummary {
-  return {
-    id: 1,
-    type: 'RADARR',
-    name: 'Radarr Main',
-    url: 'http://localhost:7878/api/v3',
-    address: { scheme: 'http', machine: 'localhost', port: 7878 },
-    apiKey: '***',
-    settings: null,
-    isActive: true,
-    lastTest: null,
-    createdAt: '2024-01-01T00:00:00Z',
-    updatedAt: '2024-01-01T00:00:00Z',
-    ...overrides,
-  };
+  return provider({ id: 1, type: 'RADARR', name: 'Radarr Main', ...overrides });
 }
 
 function mockApi(
@@ -51,31 +46,21 @@ function mockApi(
   );
 }
 
-const ENABLED_UNMONITOR = {
-  id: 'unmonitorMovie',
-  label: 'Unmonitor movie',
-  destructive: false,
-  enabled: true,
-};
-const DISABLED_DELETE = {
+const ENABLED_UNMONITOR = providerTask({ id: 'unmonitorMovie', label: 'Unmonitor movie' });
+const DISABLED_DELETE = providerTask({
   id: 'deleteMovieWithFiles',
   label: 'Delete movie + files',
   destructive: true,
   enabled: false,
-};
+});
 const ENABLED_DELETE = { ...DISABLED_DELETE, enabled: true };
 
-const mockQuery: MediaQueryRecord = {
+const mockQuery: MediaQueryRecord = mediaQueryRecord({
   id: 1,
   name: 'Old Movies',
   contentType: 'movie',
   filters: [{ ruleKey: RuleKeys.year, dataType: DataTypes.range, value: { max: 2015 } }],
-  health: {
-    findings: [],
-    queryList: 'clear',
-  },
-  createdAt: '2024-01-01T00:00:00Z',
-};
+});
 
 function renderBuilder(props: Partial<React.ComponentProps<typeof AutomationBuilder>> = {}) {
   return render(
@@ -92,13 +77,19 @@ function renderBuilder(props: Partial<React.ComponentProps<typeof AutomationBuil
 
 describe('AutomationBuilder', () => {
   it('renders the New automation heading', () => {
-    mockApi([makeProvider()], [{ providerId: 1, type: 'RADARR', tasks: [ENABLED_UNMONITOR] }]);
+    mockApi(
+      [makeProvider()],
+      [providerTaskAvailability({ providerId: 1, type: 'RADARR', tasks: [ENABLED_UNMONITOR] })]
+    );
     renderBuilder();
     expect(screen.getByText('New automation')).toBeInTheDocument();
   });
 
   it('calls onCancel when Cancel is clicked', async () => {
-    mockApi([makeProvider()], [{ providerId: 1, type: 'RADARR', tasks: [ENABLED_UNMONITOR] }]);
+    mockApi(
+      [makeProvider()],
+      [providerTaskAvailability({ providerId: 1, type: 'RADARR', tasks: [ENABLED_UNMONITOR] })]
+    );
     const user = userEvent.setup();
     const onCancel = vi.fn();
     renderBuilder({ onCancel });
@@ -109,7 +100,13 @@ describe('AutomationBuilder', () => {
   it('offers only enabled tasks, hiding ones disabled on the instance', async () => {
     mockApi(
       [makeProvider()],
-      [{ providerId: 1, type: 'RADARR', tasks: [ENABLED_UNMONITOR, DISABLED_DELETE] }]
+      [
+        providerTaskAvailability({
+          providerId: 1,
+          type: 'RADARR',
+          tasks: [ENABLED_UNMONITOR, DISABLED_DELETE],
+        }),
+      ]
     );
     renderBuilder();
     expect(await screen.findByRole('radio', { name: /unmonitor movie/i })).toBeInTheDocument();
@@ -120,8 +117,8 @@ describe('AutomationBuilder', () => {
     mockApi(
       [makeProvider({ id: 1, name: 'Radarr 4K' }), makeProvider({ id: 2, name: 'Radarr 1080p' })],
       [
-        { providerId: 1, type: 'RADARR', tasks: [ENABLED_UNMONITOR] },
-        { providerId: 2, type: 'RADARR', tasks: [ENABLED_UNMONITOR] },
+        providerTaskAvailability({ providerId: 1, type: 'RADARR', tasks: [ENABLED_UNMONITOR] }),
+        providerTaskAvailability({ providerId: 2, type: 'RADARR', tasks: [ENABLED_UNMONITOR] }),
       ]
     );
     renderBuilder();
@@ -133,7 +130,7 @@ describe('AutomationBuilder', () => {
   it("heads each instance's tasks with its name and its type's display name, not the type code", async () => {
     mockApi(
       [makeProvider({ id: 1, name: 'Home' })],
-      [{ providerId: 1, type: 'RADARR', tasks: [ENABLED_UNMONITOR] }]
+      [providerTaskAvailability({ providerId: 1, type: 'RADARR', tasks: [ENABLED_UNMONITOR] })]
     );
     renderBuilder();
     expect(await screen.findByText('Home')).toBeInTheDocument();
@@ -144,7 +141,7 @@ describe('AutomationBuilder', () => {
   it('does not offer tasks for an inactive provider instance', async () => {
     mockApi(
       [makeProvider({ isActive: false })],
-      [{ providerId: 1, type: 'RADARR', tasks: [ENABLED_UNMONITOR] }]
+      [providerTaskAvailability({ providerId: 1, type: 'RADARR', tasks: [ENABLED_UNMONITOR] })]
     );
     renderBuilder();
     expect(await screen.findByText(/no tasks are enabled yet/i)).toBeInTheDocument();
@@ -152,7 +149,10 @@ describe('AutomationBuilder', () => {
   });
 
   it('marks an enabled destructive task with a warning', async () => {
-    mockApi([makeProvider()], [{ providerId: 1, type: 'RADARR', tasks: [ENABLED_DELETE] }]);
+    mockApi(
+      [makeProvider()],
+      [providerTaskAvailability({ providerId: 1, type: 'RADARR', tasks: [ENABLED_DELETE] })]
+    );
     renderBuilder();
     expect(
       await screen.findByRole('radio', { name: /delete movie \+ files/i })
@@ -161,14 +161,20 @@ describe('AutomationBuilder', () => {
   });
 
   it('shows the empty state with a Providers link when no enabled tasks exist', async () => {
-    mockApi([makeProvider()], [{ providerId: 1, type: 'RADARR', tasks: [DISABLED_DELETE] }]);
+    mockApi(
+      [makeProvider()],
+      [providerTaskAvailability({ providerId: 1, type: 'RADARR', tasks: [DISABLED_DELETE] })]
+    );
     renderBuilder();
     expect(await screen.findByText(/no tasks are enabled yet/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /providers/i })).toHaveAttribute('href', '/settings');
   });
 
   it('calls onSubmit with the selected instance providerId and taskId', async () => {
-    mockApi([makeProvider()], [{ providerId: 1, type: 'RADARR', tasks: [ENABLED_UNMONITOR] }]);
+    mockApi(
+      [makeProvider()],
+      [providerTaskAvailability({ providerId: 1, type: 'RADARR', tasks: [ENABLED_UNMONITOR] })]
+    );
     const user = userEvent.setup();
     const onSubmit = vi.fn();
     renderBuilder({ onSubmit });
@@ -189,30 +195,30 @@ describe('AutomationBuilder', () => {
   });
 
   it('renders a dropdown for a select-parameter task and includes taskParameter in onSubmit', async () => {
-    const CHANGE_QUALITY_PROFILE = {
+    const CHANGE_QUALITY_PROFILE = providerTask({
       id: 'changeQualityProfile',
       label: 'Change quality profile',
-      destructive: false,
-      enabled: true,
-      parameter: {
-        type: 'select' as const,
-        label: 'Quality profile',
-        optionsRoute: 'quality-profiles' as const,
-      },
-    };
+      parameter: { type: 'select', label: 'Quality profile', optionsRoute: 'quality-profiles' },
+    });
     mockApi(
       [makeProvider()],
-      [{ providerId: 1, type: 'RADARR', tasks: [CHANGE_QUALITY_PROFILE] }],
+      [
+        providerTaskAvailability({
+          providerId: 1,
+          type: 'RADARR',
+          tasks: [CHANGE_QUALITY_PROFILE],
+        }),
+      ],
       {
         'quality-profiles': [
-          {
+          providerTaskOptionsAvailability({
             providerId: 1,
             type: 'RADARR',
             options: [
-              { id: '1', label: 'HD-1080p' },
-              { id: '2', label: 'Any' },
+              providerTaskOption({ id: '1', label: 'HD-1080p' }),
+              providerTaskOption({ id: '2', label: 'Any' }),
             ],
-          },
+          }),
         ],
       }
     );
@@ -231,23 +237,27 @@ describe('AutomationBuilder', () => {
   });
 
   it('disables submit for a parameterized task until a value is chosen', async () => {
-    const CHANGE_QUALITY_PROFILE = {
+    const CHANGE_QUALITY_PROFILE = providerTask({
       id: 'changeQualityProfile',
       label: 'Change quality profile',
-      destructive: false,
-      enabled: true,
-      parameter: {
-        type: 'select' as const,
-        label: 'Quality profile',
-        optionsRoute: 'quality-profiles' as const,
-      },
-    };
+      parameter: { type: 'select', label: 'Quality profile', optionsRoute: 'quality-profiles' },
+    });
     mockApi(
       [makeProvider()],
-      [{ providerId: 1, type: 'RADARR', tasks: [CHANGE_QUALITY_PROFILE] }],
+      [
+        providerTaskAvailability({
+          providerId: 1,
+          type: 'RADARR',
+          tasks: [CHANGE_QUALITY_PROFILE],
+        }),
+      ],
       {
         'quality-profiles': [
-          { providerId: 1, type: 'RADARR', options: [{ id: '1', label: 'HD-1080p' }] },
+          providerTaskOptionsAvailability({
+            providerId: 1,
+            type: 'RADARR',
+            options: [providerTaskOption({ id: '1', label: 'HD-1080p' })],
+          }),
         ],
       }
     );
@@ -261,7 +271,10 @@ describe('AutomationBuilder', () => {
   });
 
   it('saves a destructive automation without a count or confirmation', async () => {
-    mockApi([makeProvider()], [{ providerId: 1, type: 'RADARR', tasks: [ENABLED_DELETE] }]);
+    mockApi(
+      [makeProvider()],
+      [providerTaskAvailability({ providerId: 1, type: 'RADARR', tasks: [ENABLED_DELETE] })]
+    );
     const user = userEvent.setup();
     const onSubmit = vi.fn();
     renderBuilder({ onSubmit });

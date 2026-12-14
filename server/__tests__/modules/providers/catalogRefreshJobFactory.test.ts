@@ -4,33 +4,26 @@ import {
   mediaItems,
   metadataProviders,
 } from '@server/database/schema';
-import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { CatalogRefreshJobFactory } from '@server/modules/providers/catalogRefreshJobFactory';
 import { ProviderFactory } from '@server/modules/providers/providerFactory';
 import { ProviderSettingsService } from '@server/modules/providers/providerSettingsService';
 import type { CatalogRefreshJobLike } from '@server/modules/system/systemTaskRunner';
-import { createRadarrMovie, createSonarrSeries } from '@tests/factories';
+import {
+  jellyfinItem,
+  plexMediaItem,
+  radarrMovie,
+  sonarrSeries,
+} from '@tests/factories/anyProgram';
+import { appConfig } from '@tests/factories/serverOnly';
 import { providerSettingsCollaborators } from '@tests/helpers/collaborators';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
 import { eq } from 'drizzle-orm';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-const testConfig: AppConfig = {
-  NODE_ENV: 'test',
-  PORT: 5057,
-  COMMIT_TAG: 'test',
-  LOG_LEVEL: 'error',
-  LOG_DIR: './config/logs',
-  DB_PATH: ':memory:',
-  DB_LOGGING: false,
-  TRUST_PROXY: false,
-  BYPASS_AUTH: false,
-  TMDB_API_KEY: '',
-  SESSION_SECRET: 'test-secret',
-};
+const testConfig = appConfig();
 
 const RADARR_URL = 'http://localhost:7878';
 const SONARR_URL = 'http://localhost:8989';
@@ -79,7 +72,7 @@ describe('CatalogRefreshJobFactory', () => {
     });
     server.use(
       http.get(`${RADARR_URL}/api/v3/movie`, () =>
-        HttpResponse.json([createRadarrMovie({ id: 1, tmdbId: 603 })])
+        HttpResponse.json([radarrMovie({ id: 1, tmdbId: 603 })])
       )
     );
 
@@ -123,10 +116,10 @@ describe('CatalogRefreshJobFactory', () => {
       .returning();
     server.use(
       http.get(`${RADARR_URL}/api/v3/movie`, () =>
-        HttpResponse.json([createRadarrMovie({ id: 1, tmdbId: 603 })])
+        HttpResponse.json([radarrMovie({ id: 1, tmdbId: 603 })])
       ),
       http.get(`${radarr4kUrl}/api/v3/movie`, () =>
-        HttpResponse.json([createRadarrMovie({ id: 55, tmdbId: 603 })])
+        HttpResponse.json([radarrMovie({ id: 55, tmdbId: 603 })])
       )
     );
 
@@ -164,7 +157,15 @@ describe('CatalogRefreshJobFactory', () => {
       ),
       http.get(`${PLEX_URL}/library/sections/1/all`, () =>
         HttpResponse.json({
-          MediaContainer: { Metadata: [{ ratingKey: 'rk-1', Guid: [{ id: 'tmdb://603' }] }] },
+          MediaContainer: {
+            totalSize: 1,
+            Metadata: [
+              plexMediaItem({
+                ratingKey: 'rk-1',
+                Guid: [{ id: 'tmdb://603' }],
+              }),
+            ],
+          },
         })
       )
     );
@@ -194,7 +195,13 @@ describe('CatalogRefreshJobFactory', () => {
     server.use(
       http.get(`${jellyfinUrl}/Users/:userId/Items`, () =>
         HttpResponse.json({
-          Items: [{ Id: 'jf-603', Type: 'Movie', ProviderIds: { Tmdb: '603' } }],
+          Items: [
+            jellyfinItem({
+              Id: 'jf-603',
+              Type: 'Movie',
+              ProviderIds: { Tmdb: '603' },
+            }),
+          ],
           TotalRecordCount: 1,
         })
       )
@@ -221,7 +228,7 @@ describe('CatalogRefreshJobFactory', () => {
     });
     server.use(
       http.get(`${SONARR_URL}/api/v3/series`, () =>
-        HttpResponse.json([createSonarrSeries({ id: 5, tvdbId: 81189 })])
+        HttpResponse.json([sonarrSeries({ id: 5, tvdbId: 81189 })])
       ),
       http.get('https://api.tvmaze.com/lookup/shows', () => HttpResponse.json({ id: 169 }))
     );

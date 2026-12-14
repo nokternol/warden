@@ -16,11 +16,11 @@ import {
   type ProvidersCradle,
   registerProvidersDependencies,
 } from '@server/modules/providers/index';
-import { type SystemCradle, registerSystemDependencies } from '@server/modules/system';
+import { registerSystemDependencies, type SystemCradle } from '@server/modules/system';
 import type { AwilixContainer } from 'awilix';
 import type { NextFunction, Request, Response } from 'express';
 import type { AppConfig } from './kernel/config';
-import { type KernelCradle, createKernelContainer } from './kernel/container';
+import { createKernelContainer, type KernelCradle } from './kernel/container';
 import type { DrizzleDb } from './kernel/db';
 import { getChildLogger } from './kernel/logger';
 

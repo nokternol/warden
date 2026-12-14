@@ -5,6 +5,7 @@ Reusable React hooks for common patterns.
 ## Purpose
 
 Encapsulate reusable logic:
+
 - Data fetching patterns
 - Local state management
 - Effect abstractions

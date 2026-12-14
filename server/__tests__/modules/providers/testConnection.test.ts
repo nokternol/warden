@@ -2,7 +2,7 @@ import { MetadataProviderType } from '@server/database/schema';
 import { getChildLogger } from '@server/kernel/logger';
 import { ProviderFactory } from '@server/modules/providers/providerFactory';
 import { server } from '@tests/mocks/server';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { afterEach, describe, expect, it } from 'vitest';
 
 const log = getChildLogger('TestConnectionTest');

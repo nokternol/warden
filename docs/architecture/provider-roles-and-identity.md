@@ -242,10 +242,10 @@ others read everything). Everything that needs to know who supplies a fact deriv
   it, and the run goes on to the next reporter.
 - **The library cache's refresh kinds** give a `facts` record to every type that `reportsFacts`.
 - **Rules** say what they read (`MediaRule.reads`: `'catalog'` or one reported fact), and
-  [`suppliersOf(rule, contentType?)`](ref:path:server/modules/media/ruleRegistry.ts) answers the content
-  type's source for a catalog rule and `reportersOf(fact)` otherwise, unioned over the rule's content
-  types when none is asked. Rule offering, filter readiness and a destructive run's dependencies all read
-  it. A compile check fails when a reported fact has no rule that reads it.
+  [`suppliersOf(rule, contentType)`](ref:path:server/modules/media/ruleRegistry.ts) answers the content
+  type's source for a catalog rule and `reportersOf(fact)` otherwise; it requires its content type. Rule
+  offering, filter readiness and a destructive run's dependencies all read it. A compile check fails
+  when a reported fact has no rule that reads it.
 - **Precedence** ([`REPORTED_FACT_PRECEDENCE`](ref:path:server/modules/providers/facts.ts)) lists, for each
   fact more than one kind of provider reports, those kinds in order: play count and last watched take a
   watch-history tracker's value before a media server's.

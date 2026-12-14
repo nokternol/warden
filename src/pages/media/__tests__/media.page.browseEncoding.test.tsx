@@ -1,6 +1,7 @@
 import { contract } from '@contract/index';
 import { DataTypes, type Filter, RuleKeys } from '@contract/schemas';
 import '@testing-library/jest-dom/vitest';
+import { managedMoviePage, mediaQueryRecord } from '@tests/factories/anyProgram';
 import { render, screen, setupUser, waitFor } from '@tests/helpers/component';
 import { mockProcedure } from '@tests/mocks/contract';
 import { MOCK_RULES } from '@tests/mocks/handlers/media';
@@ -20,17 +21,6 @@ const PAGE_QUERY = {
 
 beforeEach(() => setRouterAddress(PAGE_QUERY, '/media'));
 
-const EMPTY_PAGE = {
-  items: [],
-  totalCount: 0,
-  libraryVersion: 1,
-  page: 1,
-  pageSize: 48,
-  records: [],
-  findings: [],
-  mediaPage: 'clear' as const,
-};
-
 /** Typing into the page and the save dialog runs long when the whole suite shares the machine. */
 const SAVE_FLOW_TIMEOUT = 15_000;
 
@@ -48,23 +38,17 @@ describe('MediaPage browse encoding', () => {
         mockProcedure(contract.media.browse.movie, ({ request }) => {
           const filters = new URL(request.url).searchParams.get('filters');
           browsed.push(filters === null ? [] : (JSON.parse(filters) as Filter[]));
-          return EMPTY_PAGE;
+          return managedMoviePage();
         }),
         mockProcedure(contract.mediaQueries.create, async ({ request }) => {
           const body = (await request.json()) as { name: string; filters: Filter[] };
           saved = body.filters;
-          return {
+          return mediaQueryRecord({
             id: 1,
             name: body.name,
-            contentType: 'movie' as const,
+            contentType: 'movie',
             filters: body.filters,
-            health: {
-              records: [],
-              findings: [],
-              queryList: 'clear' as const,
-            },
-            createdAt: new Date().toISOString(),
-          };
+          });
         })
       );
       const user = setupUser();
@@ -92,7 +76,7 @@ describe('MediaPage browse encoding', () => {
       mockProcedure(contract.media.browse.movie, ({ request }) => {
         const filters = new URL(request.url).searchParams.get('filters');
         browsed.push(filters === null ? [] : (JSON.parse(filters) as Filter[]));
-        return EMPTY_PAGE;
+        return managedMoviePage();
       })
     );
     render(<MediaPage />, { wrapper: Wrapper });

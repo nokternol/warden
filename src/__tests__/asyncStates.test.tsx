@@ -1,5 +1,6 @@
 import { contract } from '@contract/index';
 import userEvent from '@testing-library/user-event';
+import { managedMoviePage, refreshRecord } from '@tests/factories/anyProgram';
 import { render, screen, waitFor } from '@tests/helpers/component';
 import { mockProcedure, mockProcedureFailure } from '@tests/mocks/contract';
 import { server } from '@tests/mocks/server';
@@ -123,25 +124,19 @@ describe('loading never shows an empty state', () => {
 describe('a source that failed its last refresh', () => {
   it("names the provider in the copy's As of line above the results", async () => {
     server.use(
-      mockProcedure(contract.media.browse.movie, () => ({
-        items: [],
-        totalCount: 0,
-        libraryVersion: 1,
-        page: 1,
-        pageSize: 48,
-        records: [
-          {
-            providerId: 1,
-            provider: 'Radarr Main',
-            kind: 'catalog' as const,
-            refreshedAt: 1_794_000_000,
-            failedAt: 1_794_003_600,
-            error: 'Timed out',
-          },
-        ],
-        findings: [],
-        mediaPage: 'clear' as const,
-      }))
+      mockProcedure(contract.media.browse.movie, () =>
+        managedMoviePage({
+          records: [
+            refreshRecord({
+              providerId: 1,
+              provider: 'Radarr Main',
+              refreshedAt: 1_794_000_000,
+              failedAt: 1_794_003_600,
+              error: 'Timed out',
+            }),
+          ],
+        })
+      )
     );
     page(<MediaPage />);
     // Each content type's pane says how current its own copy is.

@@ -1,34 +1,34 @@
 import type { RefreshRecord } from '@contract/media';
 import type { ContentType } from '@contract/schemas';
+import type { MetadataProviderType } from '@server/database/schema';
 import {
   mediaIdentity,
   mediaItemPayload,
   mediaItems,
   metadataProviders,
 } from '@server/database/schema';
-import type { MetadataProviderType } from '@server/database/schema';
 import type { DrizzleDb } from '@server/kernel/db';
 import type { DomainEventBus } from '@server/kernel/eventBus';
 import {
+  isMediaServerType,
+  isMediaSourceType,
+  mediaServerOfColumn,
   type ProviderListsData,
   type ProviderListsReader,
   type RadarrMovie,
   type RefreshKind,
-  SOURCE_OWNER,
-  type SonarrSeries,
-  type StoredRefreshRecord,
-  isMediaServerType,
-  isMediaSourceType,
-  mediaServerOfColumn,
   readProviderLists,
   readRefreshRecords,
   reportsFacts,
+  SOURCE_OWNER,
+  type SonarrSeries,
+  type StoredRefreshRecord,
   titleIdColumnOf,
 } from '@server/modules/providers';
 import { and, eq } from 'drizzle-orm';
 import { EnrichmentQueries } from './enrichment/enrichment.queries';
 import { resolveFacts } from './enrichmentMerge';
-import type { MediaItem } from './mediaItem';
+import type { MediaItemOf } from './mediaItem';
 import { normalizeRadarrMovie, normalizeSonarrSeries } from './normalizeMedia';
 import { type MediaRule, suppliersOf } from './ruleRegistry';
 
@@ -47,7 +47,7 @@ export interface LibraryCopy<C extends ContentType = ContentType> {
   /** The title's ids in the media servers, as the catalog refresh linked them. */
   links: { plexRatingKey: string | null; jellyfinItemId: string | null };
   /** The copy as the query engine reads it: normalised, carrying its title group and facts. */
-  item: MediaItem;
+  item: MediaItemOf[C];
   /**
    * The title and year its title's identity holds: the name it was first refreshed with, which a
    * run item records. The provider's own record may have renamed it since.
@@ -209,7 +209,7 @@ export class LibraryCache implements ProviderListsReader {
   /** One content type's copies and their refresh records, from the loaded copy. */
   async contentOf<C extends ContentType>(contentType: C): Promise<LibraryContent<C>> {
     const library = await this.read();
-    const copies = library.copies[contentType] as LibraryCopy<C>[];
+    const copies = library.copies[contentType];
     return {
       library,
       copies,
@@ -269,17 +269,17 @@ export class LibraryCache implements ProviderListsReader {
       lists,
       version,
     };
-    for (const row of rows) {
-      const record = JSON.parse(row.data);
-      const item =
-        row.contentType === 'movie'
-          ? normalizeRadarrMovie(record, row.providerId)
-          : normalizeSonarrSeries(record, row.providerId);
+    /** One row as a copy of its content type: its item carries the ids and facts known of it. */
+    const copyOf = <C extends ContentType>(
+      row: (typeof rows)[number],
+      record: CopyRecord[C],
+      item: MediaItemOf[C]
+    ): LibraryCopy<C> => {
       item._sourceIds.identity = row.mediaIdentityId;
       if (row.plexRatingKey !== null) item._sourceIds.plex = row.plexRatingKey;
       if (row.jellyfinItemId !== null) item._sourceIds.jellyfin = row.jellyfinItemId;
       Object.assign(item, factsByTitle.get(row.mediaIdentityId));
-      const copy = {
+      return {
         mediaItemId: row.mediaItemId,
         mediaIdentityId: row.mediaIdentityId,
         providerId: row.providerId,
@@ -288,7 +288,16 @@ export class LibraryCache implements ProviderListsReader {
         item,
         identity: { title: row.title, year: row.year },
       };
-      (library.copies[row.contentType] as LibraryCopy[]).push(copy);
+    };
+    for (const row of rows) {
+      const record = JSON.parse(row.data);
+      if (row.contentType === 'movie') {
+        const item = normalizeRadarrMovie(record, row.providerId);
+        library.copies.movie.push(copyOf<'movie'>(row, record, item));
+      } else {
+        const item = normalizeSonarrSeries(record, row.providerId);
+        library.copies.series.push(copyOf<'series'>(row, record, item));
+      }
     }
     return library;
   }

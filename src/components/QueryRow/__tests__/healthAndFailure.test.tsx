@@ -2,25 +2,14 @@ import type { MediaQueryRecord } from '@app/hooks/useMediaQueries';
 import type { ReadinessFinding } from '@contract/readiness';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { mediaQueryRecord, readinessFinding } from '@tests/factories/anyProgram';
 import { describe, expect, it, vi } from 'vitest';
 import QueryRow from '../index';
 
-const query: MediaQueryRecord = {
-  id: 1,
-  name: 'Stale',
-  contentType: 'movie',
-  filters: [],
-  health: { findings: [], queryList: 'clear' },
-  createdAt: '2024-01-01T00:00:00Z',
-};
+const query: MediaQueryRecord = mediaQueryRecord({ id: 1, name: 'Stale', contentType: 'movie' });
 
-const finding = (kind: ReadinessFinding['kind'], message: string): ReadinessFinding => ({
-  id: `${kind}:${message}`,
-  kind,
-  providerIds: [],
-  message,
-  clears: '',
-});
+const finding = (kind: ReadinessFinding['kind'], message: string): ReadinessFinding =>
+  readinessFinding({ id: `${kind}:${message}`, kind, providerIds: [], message, clears: '' });
 
 describe('QueryRow', () => {
   it("marks a query broken and states its findings' messages", () => {

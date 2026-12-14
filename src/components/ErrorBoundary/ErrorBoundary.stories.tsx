@@ -84,19 +84,19 @@ export const CustomFallback: Story = () => (
   </ErrorBoundary>
 );
 
-export const NestedBoundaries: Story = () => {
-  function Widget({ id, shouldThrow }: { id: string; shouldThrow: boolean }) {
-    if (shouldThrow) {
-      throw new Error(`Widget ${id} crashed!`);
-    }
-    return (
-      <div className="bg-surface-panel p-4 rounded border border-border border">
-        <h3 className="text-text-primary font-medium">Widget {id}</h3>
-        <p className="text-text-muted text-sm mt-1">Working normally</p>
-      </div>
-    );
+function Widget({ id, shouldThrow }: { id: string; shouldThrow: boolean }) {
+  if (shouldThrow) {
+    throw new Error(`Widget ${id} crashed!`);
   }
+  return (
+    <div className="bg-surface-panel p-4 rounded border border-border border">
+      <h3 className="text-text-primary font-medium">Widget {id}</h3>
+      <p className="text-text-muted text-sm mt-1">Working normally</p>
+    </div>
+  );
+}
 
+export const NestedBoundaries: Story = () => {
   return (
     <div className="min-h-screen bg-surface-bg p-8">
       <div className="max-w-4xl mx-auto">

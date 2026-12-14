@@ -1,47 +1,18 @@
 import { MetadataProviderType } from '@server/database/schema';
 import type { ReportedFacts } from '../facts';
 import type { ActuatorTask, FactReporter, MediaActuator, ProviderTypeEntry } from '../roles';
+import type {
+  PlexLibrary,
+  PlexMediaItem,
+  PlexSectionItemsAnswer,
+  PlexSectionsAnswer,
+} from './answers/plex';
 import { BaseProviderConnection } from './baseProviderConnection';
 import { defined, isoFromUnix, playHistoryFacts } from './factMapping';
+import { readPaged } from './pagedRead';
 
-export interface PlexLibrary {
-  key: string;
-  title: string;
-  type: string;
-}
-
-export interface PlexMediaPart {
-  size?: number;
-  file?: string;
-}
-
-export interface PlexMedia {
-  container?: string;
-  videoCodec?: string;
-  audioCodec?: string;
-  videoResolution?: string;
-  Part?: PlexMediaPart[];
-}
-
-export interface PlexMediaItem {
-  ratingKey: string;
-  title: string;
-  type: string;
-  year?: number;
-  thumb?: string;
-  /** External ids (`tmdb://N`, `tvdb://N`, `imdb://ttN`); listings carry it only with includeGuids=1. */
-  Guid?: { id: string }[];
-  viewCount?: number;
-  lastViewedAt?: number;
-  addedAt?: number;
-  studio?: string;
-  duration?: number;
-  contentRating?: string;
-  originallyAvailableAt?: string;
-  Genre?: { tag: string }[];
-  Label?: { tag: string }[];
-  Media?: PlexMedia[];
-}
+/** How many items Plex returns per page of a library section. */
+export const PLEX_PAGE_SIZE = 500;
 
 /** What Plex reports about one item, from its own fields and its primary file (first Media/Part). */
 function reportedFactsOf(item: PlexMediaItem): Partial<ReportedFacts> {
@@ -146,19 +117,32 @@ export class PlexProvider extends BaseProviderConnection implements MediaActuato
   public async getLibraries(): Promise<PlexLibrary[]> {
     const resp = await this.client
       .get('library/sections', { headers: this.authHeader })
-      .json<{ MediaContainer: { Directory: PlexLibrary[] } }>();
+      .json<PlexSectionsAnswer>();
     return resp.MediaContainer.Directory;
   }
 
-  /** One section's items; Plex omits `Metadata` from a section with none, which is an empty list. */
+  /** One section's items, oldest first, page by page. Plex omits `Metadata` from an empty page. */
   public async getLibraryContents(libraryKey: string): Promise<PlexMediaItem[]> {
-    const resp = await this.client
-      .get(`library/sections/${libraryKey}/all`, {
-        headers: this.authHeader,
-        searchParams: { includeGuids: 1 },
-      })
-      .json<{ MediaContainer: { Metadata?: PlexMediaItem[] } }>();
-    return resp.MediaContainer.Metadata ?? [];
+    return readPaged(
+      PLEX_PAGE_SIZE,
+      async (start, size) => {
+        const resp = await this.client
+          .get(`library/sections/${libraryKey}/all`, {
+            headers: {
+              ...this.authHeader,
+              'X-Plex-Container-Start': String(start),
+              'X-Plex-Container-Size': String(size),
+            },
+            searchParams: { includeGuids: 1, sort: 'addedAt:asc' },
+          })
+          .json<PlexSectionItemsAnswer>();
+        return {
+          items: resp.MediaContainer.Metadata ?? [],
+          total: resp.MediaContainer.totalSize,
+        };
+      },
+      (item) => item.ratingKey
+    );
   }
 
   public async getAllItems(): Promise<PlexMediaItem[]> {

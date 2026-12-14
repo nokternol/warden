@@ -4,13 +4,13 @@ import { MediaQueryEngine } from '@server/modules/media/mediaQueryEngine';
 import { normalizeRadarrMovie } from '@server/modules/media/normalizeMedia';
 import type { RadarrMovie } from '@server/modules/providers';
 import { describe, expect, it } from 'vitest';
-import { createRadarrMovie } from '../../../../tests/factories';
+import { radarrMovie } from '../../../../tests/factories/anyProgram';
 
 let nextCopyId = 1;
 
 /** One copy of title `title` held by Radarr instance `providerId`, as the library cache loads it. */
 function copyOf(title: number, providerId: number, movie: Partial<RadarrMovie> = {}): LibraryCopy {
-  const record = createRadarrMovie({ id: nextCopyId, title: `Title ${title}`, ...movie });
+  const record = radarrMovie({ id: nextCopyId, title: `Title ${title}`, ...movie });
   const item = normalizeRadarrMovie(record, providerId);
   item._sourceIds.identity = title;
   return {

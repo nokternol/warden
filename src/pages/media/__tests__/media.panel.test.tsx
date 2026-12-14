@@ -1,6 +1,12 @@
 import { contract } from '@contract/index';
 import type { ManagedMovie, ManagedSeries } from '@contract/media';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import {
+  managedMovie,
+  managedMoviePage,
+  managedSeries,
+  managedSeriesPage,
+} from '@tests/factories/anyProgram';
 import { render } from '@tests/helpers/component';
 import { mockProcedure } from '@tests/mocks/contract';
 import { server } from '@tests/mocks/server';
@@ -20,20 +26,6 @@ const Wrapper = ({ children }: { children: React.ReactNode }) => (
   <SWRConfig value={{ provider: () => new Map() }}>{children}</SWRConfig>
 );
 
-/** One browse page holding `items`. */
-function pageOf<T>(items: T[]) {
-  return {
-    items,
-    totalCount: items.length,
-    libraryVersion: 1,
-    page: 1,
-    pageSize: 48,
-    records: [],
-    findings: [],
-    mediaPage: 'clear' as const,
-  };
-}
-
 /** Every request the page starts from now on. */
 function requestsFromNow(): string[] {
   const urls: string[] = [];
@@ -49,21 +41,20 @@ describe('MediaPage — ratings panel', () => {
   });
 
   it('shows the clicked movie’s ratings per source, read from its record, without a request', async () => {
-    const matrix: ManagedMovie = {
+    const matrix: ManagedMovie = managedMovie({
       id: 603,
       title: 'The Matrix',
-      year: 1999,
-      hasFile: true,
-      monitored: true,
       tmdbId: 603,
-      sourceCount: 1,
-      sourceProviderIds: [1],
       ratings: {
         imdb: { value: 8.7, votes: 2100000, type: 'user' },
         rottenTomatoes: { value: 83, votes: 0, type: 'user' },
       },
-    };
-    server.use(mockProcedure(contract.media.browse.movie, () => pageOf([matrix])));
+    });
+    server.use(
+      mockProcedure(contract.media.browse.movie, () =>
+        managedMoviePage({ items: [matrix], totalCount: 1 })
+      )
+    );
     render(<MediaPage />, { wrapper: Wrapper });
 
     await waitFor(() => {
@@ -83,18 +74,17 @@ describe('MediaPage — ratings panel', () => {
   });
 
   it('shows the clicked series’ community rating, read from its record, without a request', async () => {
-    const wire: ManagedSeries = {
+    const wire: ManagedSeries = managedSeries({
       id: 79126,
       title: 'The Wire',
-      year: 2002,
-      status: 'ended',
-      monitored: true,
       tvdbId: 79126,
-      sourceCount: 1,
-      sourceProviderIds: [2],
       ratings: { votes: 3100, value: 9.4 },
-    };
-    server.use(mockProcedure(contract.media.browse.series, () => pageOf([wire])));
+    });
+    server.use(
+      mockProcedure(contract.media.browse.series, () =>
+        managedSeriesPage({ items: [wire], totalCount: 1 })
+      )
+    );
     render(<MediaPage />, { wrapper: Wrapper });
     fireEvent.click(await screen.findByRole('tab', { name: /series/i }));
 

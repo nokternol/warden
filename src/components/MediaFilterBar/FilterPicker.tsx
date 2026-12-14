@@ -61,20 +61,19 @@ export function FilterPicker({ entries, onPick }: FilterPickerProps) {
     if (activeIndex >= flat.length) setActiveIndex(Math.max(0, flat.length - 1));
   }, [flat.length, activeIndex]);
 
-  if (entries.length === 0) return null;
-
-  const totalHidden = entries.reduce((sum, [, e]) => sum + e.length, 0);
+  const hasEntries = entries.length > 0;
 
   // React 18 doesn't wire up `onToggle` for popovers (that lands in React
   // 19) — attach the native event directly. Also positions the popover:
   // CSS anchor positioning isn't universally supported yet (Chrome/Edge
   // 125+ only), so this reads the trigger's own rect instead, and the UA
   // stylesheet's `[popover] { inset: 0 }` default means all four sides need
-  // an explicit override, not just top/left.
+  // an explicit override, not just top/left. It attaches again when the
+  // popover first renders, since the picker renders nothing with no entries.
   useEffect(() => {
     const popover = popoverRef.current;
     const trigger = triggerRef.current;
-    if (!popover || !trigger) return;
+    if (!hasEntries || !popover || !trigger) return;
 
     const onToggleEvent = (e: Event) => {
       const toggleEvent = e as Event & { newState: string };
@@ -100,7 +99,11 @@ export function FilterPicker({ entries, onPick }: FilterPickerProps) {
 
     popover.addEventListener('toggle', onToggleEvent);
     return () => popover.removeEventListener('toggle', onToggleEvent);
-  }, []);
+  }, [hasEntries]);
+
+  if (!hasEntries) return null;
+
+  const totalHidden = entries.reduce((sum, [, e]) => sum + e.length, 0);
 
   const pick = (entry: PickerEntry) => {
     onPick(entry);

@@ -2,24 +2,20 @@ import type { ProviderSummary } from '@app/hooks/useProviderSettings';
 import { contract } from '@contract/index';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { provider as buildProvider, providerTypeDescriptor } from '@tests/factories/anyProgram';
 import { mockProcedure } from '@tests/mocks/contract';
 import { server } from '@tests/mocks/server';
 import { describe, expect, it, vi } from 'vitest';
 import ProviderCard from '../index';
 
-const provider: ProviderSummary = {
+const provider: ProviderSummary = buildProvider({
   id: 4,
   type: 'RADARR',
   name: 'Radarr Main',
   url: 'http://radarr.local:7878/api/v3',
   address: { scheme: 'http', machine: 'radarr.local', port: 7878 },
   apiKey: '***',
-  settings: null,
-  isActive: true,
-  lastTest: null,
-  createdAt: '2024-01-01T00:00:00Z',
-  updatedAt: '2024-01-01T00:00:00Z',
-};
+});
 
 const renderCard = (props: Partial<React.ComponentProps<typeof ProviderCard>> = {}) =>
   render(
@@ -75,7 +71,13 @@ describe('ProviderCard state', () => {
       })
     );
     const user = userEvent.setup();
-    renderCard({ typeDescriptor: { type: 'RADARR', label: 'Radarr', apiPath: '/api/v4' } });
+    renderCard({
+      typeDescriptor: providerTypeDescriptor({
+        type: 'RADARR',
+        label: 'Radarr',
+        apiPath: '/api/v4',
+      }),
+    });
     await user.click(screen.getByRole('button', { name: /radarr main/i }));
     await user.click(screen.getByRole('button', { name: 'Test connection' }));
     await screen.findByText('Connected');

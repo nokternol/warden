@@ -1,4 +1,13 @@
-import type { AutomationStatus, ContentType } from '@contract/schemas';
+import type { PrimaryMediaServer } from '@contract/appSettings';
+import type {
+  AutomationKind,
+  AutomationRunStatus,
+  AutomationStatus,
+  ContentType,
+  ProviderType,
+  QueryRole,
+  RefreshKind,
+} from '@contract/schemas';
 import { sql } from 'drizzle-orm';
 import {
   index,
@@ -9,6 +18,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
 import { createdAt, updatedAt } from './columns/datetime';
+
 export { createdAt, updatedAt };
 
 // ---------------------------------------------------------------------------
@@ -43,7 +53,7 @@ export const users = sqliteTable(
     // select: false equivalent — omit from all standard queries at the call site
     plexToken: text('plexToken'),
     avatar: text('avatar'),
-    userType: text('userType').notNull().default(UserType.PLEX),
+    userType: text('userType').$type<UserType>().notNull().default(UserType.PLEX),
     isActive: integer('isActive', { mode: 'boolean' }).notNull().default(true),
     createdAt: createdAt('createdAt'),
     updatedAt: updatedAt('updatedAt'),
@@ -71,7 +81,7 @@ export const metadataProviders = sqliteTable(
   'metadata_provider',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
-    type: text('type').notNull(),
+    type: text('type').$type<ProviderType>().notNull(),
     name: text('name').notNull(),
     url: text('url').notNull(),
     // select: false equivalent — omit from all standard queries at the call site
@@ -128,7 +138,10 @@ export const appSettings = sqliteTable('app_settings', {
   /** Stored, but not applied: reported-fact precedence ranks kinds of provider and, between
    *  two media servers, takes the first connected. The owner's choice of a primary provider of a
    *  kind is a follow-up slice (#264), which reshapes this setting. */
-  primaryMediaServer: text('primaryMediaServer').notNull().default('PLEX'),
+  primaryMediaServer: text('primaryMediaServer')
+    .$type<PrimaryMediaServer>()
+    .notNull()
+    .default('PLEX'),
 });
 
 export type AppSettingsRow = typeof appSettings.$inferSelect;
@@ -140,7 +153,7 @@ export type NewAppSettingsRow = typeof appSettings.$inferInsert;
 export const mediaQueries = sqliteTable('media_queries', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   name: text('name').notNull(),
-  contentType: text('contentType').notNull().default('movie'), // 'movie' | 'series'
+  contentType: text('contentType').$type<ContentType>().notNull().default('movie'),
   createdAt: createdAt('createdAt'),
 });
 
@@ -177,7 +190,7 @@ export const automations = sqliteTable(
     taskParameter: text('taskParameter'),
     schedule: text('schedule').notNull(), // cron expression
     status: text('status').$type<AutomationStatus>().notNull().default('active'),
-    kind: text('kind').notNull().default('user'), // 'user' | 'system'
+    kind: text('kind').$type<AutomationKind>().notNull().default('user'),
     createdAt: createdAt('createdAt'),
     updatedAt: updatedAt('updatedAt'),
   },
@@ -198,7 +211,7 @@ export const automationQueries = sqliteTable(
     queryId: integer('queryId')
       .notNull()
       .references(() => mediaQueries.id, { onDelete: 'restrict' }),
-    role: text('role').notNull(), // 'include' | 'exclude'
+    role: text('role').$type<QueryRole>().notNull(),
     sortOrder: integer('sortOrder').notNull().default(0),
   },
   (table) => [index('IDX_automation_queries_automationId').on(table.automationId)]
@@ -232,10 +245,10 @@ export const automationRuns = sqliteTable(
     taskLabel: text('taskLabel'),
     providerName: text('providerName'),
     ranAt: createdAt('ranAt'),
-    status: text('status').notNull(), // 'success' | 'error' | 'skipped'
+    status: text('status').$type<AutomationRunStatus>().notNull(),
     itemCount: integer('itemCount'),
     error: text('error'),
-    kind: text('kind').notNull().default('user'), // 'user' | 'system'
+    kind: text('kind').$type<AutomationKind>().notNull().default('user'),
     /** Unix seconds: how current the library copy the run acted on was; null for system runs. */
     freshnessAsOf: integer('freshnessAsOf'),
     /** JSON `{ provider, kind, failed }[]`: the copy's records that failed or never refreshed. */
@@ -411,8 +424,7 @@ export const providerRefresh = sqliteTable(
     providerId: integer('providerId')
       .notNull()
       .references(() => metadataProviders.id, { onDelete: 'cascade' }),
-    /** 'catalog' | 'links' | 'lists' | 'facts' */
-    kind: text('kind').notNull(),
+    kind: text('kind').$type<RefreshKind>().notNull(),
     /** Unix seconds of the last successful refresh; null until one succeeds. */
     refreshedAt: integer('refreshedAt'),
     /** Unix seconds of the latest attempt, when it failed; cleared on success. */

@@ -1,7 +1,6 @@
 import type { CardDensity } from '@app/hooks/useCardDensity';
 import type { PositionState } from '@app/lib/pagedResult';
 import type { PositionRange } from '@app/lib/sightWindow';
-import { cn } from '@app/lib/utils/cn';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import type React from 'react';
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';

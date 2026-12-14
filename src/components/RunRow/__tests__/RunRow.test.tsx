@@ -1,21 +1,18 @@
 import RowTable from '@app/components/RowTable';
 import type { AutomationRunDto } from '@app/hooks/useAutomationRuns';
+import { automationRun, freshness } from '@tests/factories/anyProgram';
 import { render, screen, setupUser, within } from '@tests/helpers/component';
 import { describe, expect, it } from 'vitest';
 import RunRow, { RUN_COLUMNS } from '../index';
 
-const run: AutomationRunDto = {
+const run: AutomationRunDto = automationRun({
   id: 1,
   automationId: 1,
   automationName: 'Nightly Cleanup',
   task: { label: 'Unmonitor movie', provider: 'Radarr' },
-  ranAt: '2026-06-04T02:00:00.000Z',
   status: 'success',
   itemCount: 5,
-  error: null,
-  freshness: null,
-  createdAt: '2026-06-04T02:00:00.000Z',
-};
+});
 
 function renderRow(row: AutomationRunDto, props: { defaultExpanded?: boolean } = {}) {
   return render(
@@ -31,10 +28,10 @@ describe('RunRow', () => {
   it('says how current the copy the run acted on was', () => {
     renderRow({
       ...run,
-      freshness: {
+      freshness: freshness({
         asOf: 1_794_800_000,
         stale: [{ provider: 'Tautulli', kind: 'facts', failed: true }],
-      },
+      }),
     });
 
     expect(screen.getByRole('status', { name: 'How current this is' })).toHaveTextContent(

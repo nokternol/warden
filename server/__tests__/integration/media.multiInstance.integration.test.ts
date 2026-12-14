@@ -10,20 +10,21 @@ import { buildContainer } from '@server/container';
 import { MetadataProviderType, mediaIdentity, mediaItems } from '@server/database/schema';
 import { serveApi } from '@server/kernel/api';
 import { loadConfig } from '@server/kernel/config';
-import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import type { DrizzleDb } from '@server/kernel/db';
+import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createMediaQueryProcedures } from '@server/modules/mediaQueries';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
-import { createMockConfig, createRadarrMovie, createSonarrSeries } from '@tests/factories';
+import { radarrMovie, sonarrSeries } from '@tests/factories/anyProgram';
+import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { createApiClient, expectSuccessResponse } from '@tests/helpers/api';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
 import { refreshCatalog } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
 import express, { type Express } from 'express';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const RADARR_URL = 'http://localhost:7878';
@@ -38,12 +39,7 @@ describe('Multi-instance Radarr — identity resolution + preview fan-out', () =
   let radarr4kId: number;
 
   beforeAll(async () => {
-    const mockConfig = createMockConfig({
-      NODE_ENV: 'test',
-      PORT: 5094,
-      DB_PATH: ':memory:',
-      DB_LOGGING: false,
-    });
+    const mockConfig = appEnv();
     for (const [key, value] of Object.entries(mockConfig)) {
       process.env[key] = String(value);
     }
@@ -76,7 +72,7 @@ describe('Multi-instance Radarr — identity resolution + preview fan-out', () =
     app.use(express.json());
     app.use(requestIdMiddleware);
     app.use((req, _res, next) => {
-      req.user = { id: 1 } as unknown as NonNullable<typeof req.user>;
+      req.user = usersRow();
       next();
     });
     app.use(serveApi({ mediaQueries: createMediaQueryProcedures(container.cradle) }));
@@ -96,10 +92,10 @@ describe('Multi-instance Radarr — identity resolution + preview fan-out', () =
   it('the identity job resolves both instances into media_item, sharing one group for a shared tmdbId', async () => {
     server.use(
       http.get(`${RADARR_URL}/api/v3/movie`, () =>
-        HttpResponse.json([createRadarrMovie({ id: 1, title: 'The Matrix', tmdbId: 603 })])
+        HttpResponse.json([radarrMovie({ id: 1, title: 'The Matrix', tmdbId: 603 })])
       ),
       http.get(`${RADARR_4K_URL}/api/v3/movie`, () =>
-        HttpResponse.json([createRadarrMovie({ id: 55, title: 'The Matrix 4K', tmdbId: 603 })])
+        HttpResponse.json([radarrMovie({ id: 55, title: 'The Matrix 4K', tmdbId: 603 })])
       )
     );
 
@@ -132,12 +128,12 @@ describe('Multi-instance Radarr — identity resolution + preview fan-out', () =
     server.use(
       http.get(`${RADARR_URL}/api/v3/movie`, () =>
         HttpResponse.json([
-          createRadarrMovie({ id: 1, title: 'Alpha', tmdbId: 100 }),
-          createRadarrMovie({ id: 2, title: 'Beta', tmdbId: 200 }),
+          radarrMovie({ id: 1, title: 'Alpha', tmdbId: 100 }),
+          radarrMovie({ id: 2, title: 'Beta', tmdbId: 200 }),
         ])
       ),
       http.get(`${RADARR_4K_URL}/api/v3/movie`, () =>
-        HttpResponse.json([createRadarrMovie({ id: 1, title: 'Alpha 4K', tmdbId: 100 })])
+        HttpResponse.json([radarrMovie({ id: 1, title: 'Alpha 4K', tmdbId: 100 })])
       )
     );
 
@@ -148,8 +144,8 @@ describe('Multi-instance Radarr — identity resolution + preview fan-out', () =
     server.use(
       http.get(`${SONARR_URL}/api/v3/series`, () =>
         HttpResponse.json([
-          createSonarrSeries({ id: 1, title: 'Unlisted A', tvdbId: 0 }),
-          createSonarrSeries({ id: 2, title: 'Unlisted B', tvdbId: 0 }),
+          sonarrSeries({ id: 1, title: 'Unlisted A', tvdbId: 0 }),
+          sonarrSeries({ id: 2, title: 'Unlisted B', tvdbId: 0 }),
         ])
       ),
       http.get(`${RADARR_URL}/api/v3/movie`, () => HttpResponse.json([])),

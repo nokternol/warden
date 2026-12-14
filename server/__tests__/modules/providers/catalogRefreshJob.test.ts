@@ -6,67 +6,54 @@ import {
   mediaItems,
   metadataProviders,
 } from '@server/database/schema';
-import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { getChildLogger } from '@server/kernel/logger';
 import { CatalogRefreshJob } from '@server/modules/providers/catalogRefreshJob';
+import type { RadarrMovie } from '@server/modules/providers/connections/answers/radarr';
+import type { SonarrSeries } from '@server/modules/providers/connections/answers/sonarr';
 import { PlexProvider } from '@server/modules/providers/connections/plexProvider';
-import type { RadarrMovie } from '@server/modules/providers/connections/radarrProvider';
-import type { SonarrSeries } from '@server/modules/providers/connections/sonarrProvider';
 import { readProviderLists } from '@server/modules/providers/providerLists';
 import { readRefreshRecords } from '@server/modules/providers/providerRefresh';
+import {
+  jellyfinItem,
+  plexMediaItem,
+  radarrMovie,
+  sonarrSeries,
+} from '@tests/factories/anyProgram';
+import { appConfig } from '@tests/factories/serverOnly';
 import { emptyCatalogRun } from '@tests/helpers/collaborators';
+import { slicePage } from '@tests/mocks/handlers/slicePage';
 import { server } from '@tests/mocks/server';
 import { eq } from 'drizzle-orm';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const testConfig: AppConfig = {
-  NODE_ENV: 'test',
-  PORT: 5057,
-  COMMIT_TAG: 'test',
-  LOG_LEVEL: 'error',
-  LOG_DIR: './config/logs',
-  DB_PATH: ':memory:',
-  DB_LOGGING: false,
-  TRUST_PROXY: false,
-  BYPASS_AUTH: false,
-  TMDB_API_KEY: '',
-  SESSION_SECRET: 'test-secret',
-};
+const testConfig = appConfig();
 
-const makeMovie = (overrides: Partial<RadarrMovie> = {}): RadarrMovie => ({
-  id: 1,
-  title: 'Test Movie',
-  hasFile: true,
-  monitored: true,
-  tmdbId: 100,
-  imdbId: 'tt0000001',
-  profileId: 1,
-  qualityProfileId: 1,
-  tags: [],
-  folderName: '/movies/test',
-  path: '/movies/test',
-  ...overrides,
-});
+const makeMovie = (overrides: Partial<RadarrMovie> = {}): RadarrMovie =>
+  radarrMovie({
+    id: 1,
+    title: 'Test Movie',
+    tmdbId: 100,
+    imdbId: 'tt0000001',
+    qualityProfileId: 1,
+    ...overrides,
+  });
 
-const makeSeries = (overrides: Partial<SonarrSeries> = {}): SonarrSeries => ({
-  id: 10,
-  title: 'Test Series',
-  status: 'continuing',
-  monitored: true,
-  tvdbId: 200,
-  tmdbId: 300,
-  imdbId: 'tt0000002',
-  tvMazeId: 400,
-  profileId: 1,
-  qualityProfileId: 1,
-  languageProfileId: 1,
-  tags: [],
-  path: '/tv/test',
-  seasons: [],
-  ...overrides,
-});
+const makeSeries = (overrides: Partial<SonarrSeries> = {}): SonarrSeries =>
+  sonarrSeries({
+    id: 10,
+    title: 'Test Series',
+    status: 'continuing',
+    tvdbId: 200,
+    tmdbId: 300,
+    imdbId: 'tt0000002',
+    tvMazeId: 400,
+    qualityProfileId: 1,
+    languageProfileId: 1,
+    seasons: [],
+    ...overrides,
+  });
 
 describe('CatalogRefreshJob', () => {
   let radarrProviderId: number;
@@ -114,9 +101,12 @@ describe('CatalogRefreshJob', () => {
     await db.insert(mediaIdentity).values({ contentType: 'movie', tmdbId: 100 });
 
     const plexProvider = {
-      getAllItems: vi
-        .fn()
-        .mockResolvedValue([{ ratingKey: 'plex-key-42', Guid: [{ id: 'tmdb://100' }] }]),
+      getAllItems: vi.fn().mockResolvedValue([
+        plexMediaItem({
+          ratingKey: 'plex-key-42',
+          Guid: [{ id: 'tmdb://100' }],
+        }),
+      ]),
     };
 
     const job = new CatalogRefreshJob({
@@ -139,14 +129,25 @@ describe('CatalogRefreshJob', () => {
     ]);
     const plex = {
       getAllItems: vi.fn().mockResolvedValue([
-        { ratingKey: 'a', Guid: [{ id: 'tmdb://100' }] },
-        { ratingKey: 'b', Guid: [{ id: 'tmdb://101' }] },
+        plexMediaItem({
+          ratingKey: 'a',
+          Guid: [{ id: 'tmdb://100' }],
+        }),
+        plexMediaItem({
+          ratingKey: 'b',
+          Guid: [{ id: 'tmdb://101' }],
+        }),
       ]),
     };
     const plexSource = { providerId: plexId, name: 'Plex', provider: plex };
     await new CatalogRefreshJob({ ...emptyCatalogRun(), db, plexSource }).runForPlex();
 
-    plex.getAllItems.mockResolvedValue([{ ratingKey: 'a', Guid: [{ id: 'tmdb://100' }] }]);
+    plex.getAllItems.mockResolvedValue([
+      plexMediaItem({
+        ratingKey: 'a',
+        Guid: [{ id: 'tmdb://100' }],
+      }),
+    ]);
     await new CatalogRefreshJob({ ...emptyCatalogRun(), db, plexSource }).runForPlex();
     const afterRemoval = await db.select().from(mediaIdentity).orderBy(mediaIdentity.tmdbId);
     expect(afterRemoval.map((r) => r.plexRatingKey)).toEqual(['a', null]);
@@ -267,9 +268,13 @@ describe('CatalogRefreshJob', () => {
     await db.insert(mediaIdentity).values({ contentType: 'series', tmdbId: 100 });
 
     const jellyfinProvider = {
-      getAllItems: vi
-        .fn()
-        .mockResolvedValue([{ Id: 'jf-42', Type: 'Movie', ProviderIds: { Tmdb: '100' } }]),
+      getAllItems: vi.fn().mockResolvedValue([
+        jellyfinItem({
+          Id: 'jf-42',
+          Type: 'Movie',
+          ProviderIds: { Tmdb: '100' },
+        }),
+      ]),
     };
 
     const job = new CatalogRefreshJob({
@@ -300,9 +305,13 @@ describe('CatalogRefreshJob', () => {
     await db.insert(mediaIdentity).values({ contentType: 'series', tvdbId: 200 });
 
     const jellyfinProvider = {
-      getAllItems: vi
-        .fn()
-        .mockResolvedValue([{ Id: 'jf-show', Type: 'Series', ProviderIds: { Tvdb: '200' } }]),
+      getAllItems: vi.fn().mockResolvedValue([
+        jellyfinItem({
+          Id: 'jf-show',
+          Type: 'Series',
+          ProviderIds: { Tvdb: '200' },
+        }),
+      ]),
     };
 
     const job = new CatalogRefreshJob({
@@ -327,9 +336,20 @@ describe('CatalogRefreshJob', () => {
     await db.insert(mediaIdentity).values({ contentType: 'movie', tmdbId: 100 });
     const jellyfinProvider = {
       getAllItems: vi.fn().mockResolvedValue([
-        { Id: 'jf-hit', Type: 'Movie', ProviderIds: { Tmdb: '100' } },
-        { Id: 'jf-miss', Type: 'Movie', ProviderIds: { Tmdb: '999' } },
-        { Id: 'jf-no-ids', Type: 'Movie' },
+        jellyfinItem({
+          Id: 'jf-hit',
+          Type: 'Movie',
+          ProviderIds: { Tmdb: '100' },
+        }),
+        jellyfinItem({
+          Id: 'jf-miss',
+          Type: 'Movie',
+          ProviderIds: { Tmdb: '999' },
+        }),
+        jellyfinItem({
+          Id: 'jf-no-ids',
+          Type: 'Movie',
+        }),
       ]),
     };
 
@@ -351,8 +371,14 @@ describe('CatalogRefreshJob', () => {
 
     const plexProvider = {
       getAllItems: vi.fn().mockResolvedValue([
-        { ratingKey: 'plex-match', Guid: [{ id: 'tmdb://100' }] }, // updates 1 row
-        { ratingKey: 'plex-miss', Guid: [{ id: 'tmdb://999' }] }, // matches no row
+        plexMediaItem({
+          ratingKey: 'plex-match',
+          Guid: [{ id: 'tmdb://100' }],
+        }), // updates 1 row
+        plexMediaItem({
+          ratingKey: 'plex-miss',
+          Guid: [{ id: 'tmdb://999' }],
+        }), // matches no row
       ]),
     };
 
@@ -769,11 +795,13 @@ describe('CatalogRefreshJob', () => {
       .returning();
 
     const plexProvider = {
-      getAllItems: vi
-        .fn()
-        .mockResolvedValue([
-          { ratingKey: 'plex-series', type: 'show' as const, Guid: [{ id: 'tvdb://81189' }] },
-        ]),
+      getAllItems: vi.fn().mockResolvedValue([
+        plexMediaItem({
+          ratingKey: 'plex-series',
+          type: 'show' as const,
+          Guid: [{ id: 'tvdb://81189' }],
+        }),
+      ]),
     };
 
     const job = new CatalogRefreshJob({
@@ -799,11 +827,13 @@ describe('CatalogRefreshJob', () => {
       .returning();
 
     const plexProvider = {
-      getAllItems: vi
-        .fn()
-        .mockResolvedValue([
-          { ratingKey: 'plex-movie', type: 'movie' as const, Guid: [{ id: 'tmdb://603' }] },
-        ]),
+      getAllItems: vi.fn().mockResolvedValue([
+        plexMediaItem({
+          ratingKey: 'plex-movie',
+          type: 'movie' as const,
+          Guid: [{ id: 'tmdb://603' }],
+        }),
+      ]),
     };
 
     const job = new CatalogRefreshJob({
@@ -949,7 +979,11 @@ describe('CatalogRefreshJob', () => {
         readFileSync(path.join(__dirname, '../../../../tests/fixtures/plex', name), 'utf-8')
       );
 
-    /** Serves the captured responses exactly as the server sent them, Guid only when asked for. */
+    /**
+     * Serves the captured responses as the server sent them, Guid only when asked for. Each
+     * capture holds the first items of a larger section, so a section is served as a list of
+     * just those items, paged as Plex pages it.
+     */
     function serveCapturedPlex(): void {
       const sections = fixture('library-sections.json');
       server.use(
@@ -959,9 +993,19 @@ describe('CatalogRefreshJob', () => {
             (d: { key: string }) => d.key === params.key
           );
           const withGuids = new URL(request.url).searchParams.get('includeGuids') === '1';
-          return HttpResponse.json(
-            fixture(`section-${section.type}-all${withGuids ? '-includeGuids' : ''}.json`)
+          const captured = fixture(
+            `section-${section.type}-all${withGuids ? '-includeGuids' : ''}.json`
           );
+          const items = captured.MediaContainer.Metadata;
+          const start = Number(request.headers.get('X-Plex-Container-Start') ?? 0);
+          const size = Number(request.headers.get('X-Plex-Container-Size') ?? items.length);
+          return HttpResponse.json({
+            MediaContainer: {
+              ...captured.MediaContainer,
+              totalSize: items.length,
+              Metadata: slicePage(items, start, size),
+            },
+          });
         })
       );
     }

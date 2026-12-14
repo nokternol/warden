@@ -35,12 +35,8 @@ const Image = ({
       objectFit: 'cover',
       ...propStyle,
     };
-    return (
-      // biome-ignore lint/a11y/useAltText: test mock
-      <img src={src} alt={alt} sizes={sizes} style={fillStyle} {...dataAttrs} {...rest} />
-    );
+    return <img src={src} alt={alt} sizes={sizes} style={fillStyle} {...dataAttrs} {...rest} />;
   }
-  // biome-ignore lint/a11y/useAltText: test mock
   return <img src={src} alt={alt} sizes={sizes} style={propStyle} {...dataAttrs} {...rest} />;
 };
 

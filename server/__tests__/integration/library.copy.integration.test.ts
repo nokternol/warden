@@ -10,24 +10,22 @@ import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createMediaProcedures } from '@server/modules/media';
-import { EnrichmentQueries } from '@server/modules/media/enrichment/enrichment.queries';
 import { readRefreshRecords } from '@server/modules/providers';
-import { createMockConfig, createRadarrMovie } from '@tests/factories';
+import { radarrMovie } from '@tests/factories/anyProgram';
+import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { browsePath, createApiClient, expectSuccessResponse } from '@tests/helpers/api';
 import { refreshCatalog } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
 import express from 'express';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 const RADARR_URL = 'http://localhost:7878';
 const RADARR_B_URL = 'http://localhost:7879';
 
 async function setUp() {
-  for (const [key, value] of Object.entries(
-    createMockConfig({ NODE_ENV: 'test', DB_PATH: ':memory:', DB_LOGGING: false })
-  )) {
+  for (const [key, value] of Object.entries(appEnv())) {
     process.env[key] = String(value);
   }
   const config = loadConfig();
@@ -43,7 +41,7 @@ async function setUp() {
   app.use(express.json());
   app.use(requestIdMiddleware);
   app.use((req, _res, next) => {
-    req.user = { id: 1 } as unknown as NonNullable<typeof req.user>;
+    req.user = usersRow();
     next();
   });
   app.use(serveApi({ media: createMediaProcedures(container.cradle).procedures }));
@@ -66,7 +64,7 @@ describe('the library copy', () => {
   it('browses the titles the last catalog refresh stored, without reading Radarr', async () => {
     server.use(
       http.get(`${RADARR_URL}/api/v3/movie`, () =>
-        HttpResponse.json([createRadarrMovie({ id: 1, title: 'Heat', tmdbId: 949 })])
+        HttpResponse.json([radarrMovie({ id: 1, title: 'Heat', tmdbId: 949 })])
       )
     );
     await refreshCatalog(ctx.cradle);
@@ -95,10 +93,10 @@ describe('the library copy', () => {
     });
     server.use(
       http.get(`${RADARR_URL}/api/v3/movie`, () =>
-        HttpResponse.json([createRadarrMovie({ id: 1, title: 'Heat', tmdbId: 949 })])
+        HttpResponse.json([radarrMovie({ id: 1, title: 'Heat', tmdbId: 949 })])
       ),
       http.get(`${RADARR_B_URL}/api/v3/movie`, () =>
-        HttpResponse.json([createRadarrMovie({ id: 7, title: 'Ronin', tmdbId: 8195 })])
+        HttpResponse.json([radarrMovie({ id: 7, title: 'Ronin', tmdbId: 8195 })])
       )
     );
     await refreshCatalog(ctx.cradle);
@@ -150,7 +148,7 @@ describe('the library copy', () => {
   it('after a media reset shows no titles and says the copy is not refreshed yet', async () => {
     server.use(
       http.get(`${RADARR_URL}/api/v3/movie`, () =>
-        HttpResponse.json([createRadarrMovie({ id: 1, title: 'Heat', tmdbId: 949 })])
+        HttpResponse.json([radarrMovie({ id: 1, title: 'Heat', tmdbId: 949 })])
       )
     );
     await refreshCatalog(ctx.cradle);
@@ -179,7 +177,7 @@ describe('the library copy', () => {
       settings: { enabledTasks: ['deleteFromLibrary'] },
     });
     const deleted: string[] = [];
-    let radarr = [createRadarrMovie({ id: 1, title: 'Heat', tmdbId: 949 })];
+    let radarr = [radarrMovie({ id: 1, title: 'Heat', tmdbId: 949 })];
     server.use(
       http.get(`${RADARR_URL}/api/v3/movie`, () => HttpResponse.json(radarr)),
       http.get(`${PLEX_URL}/library/sections`, () =>
@@ -188,6 +186,7 @@ describe('the library copy', () => {
       http.get(`${PLEX_URL}/library/sections/1/all`, () =>
         HttpResponse.json({
           MediaContainer: {
+            totalSize: 1,
             Metadata: [{ ratingKey: 'rk-heat', type: 'movie', Guid: [{ id: 'tmdb://949' }] }],
           },
         })
@@ -212,7 +211,7 @@ describe('the library copy', () => {
 
     radarr = [];
     await refreshCatalog(ctx.cradle);
-    radarr = [createRadarrMovie({ id: 2, title: 'Heat', tmdbId: 949 })];
+    radarr = [radarrMovie({ id: 2, title: 'Heat', tmdbId: 949 })];
     await refreshCatalog(ctx.cradle);
     await ctx.cradle.automationExecutor.execute(automation.id);
 

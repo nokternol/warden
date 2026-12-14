@@ -19,32 +19,31 @@ import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createMediaProcedures } from '@server/modules/media';
-import { createMockConfig } from '@tests/factories';
+import { radarrMovie, sonarrSeries } from '@tests/factories/anyProgram';
+import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { browsePath, createApiClient, expectSuccessResponse } from '@tests/helpers/api';
 import { refreshCatalog } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
-import express, { type Express } from 'express';
 import type { NextFunction, Request, Response } from 'express';
-import { http, HttpResponse } from 'msw';
+import express, { type Express } from 'express';
+import { HttpResponse, http } from 'msw';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 // ─── Fixtures ─────────────────────────────────────────────────────────────────
 
 const PIN_MOVIES = [
-  {
+  radarrMovie({
     id: 1,
     title: 'Alpha',
     year: 2001,
-    hasFile: true,
-    monitored: true,
     tmdbId: 101,
     qualityProfileId: 1,
     tags: [1],
     genres: ['Action', 'Sci-Fi'],
     path: '/movies/Alpha',
-  },
-  {
+  }),
+  radarrMovie({
     id: 2,
     title: 'Bravo',
     year: 1995,
@@ -52,41 +51,33 @@ const PIN_MOVIES = [
     monitored: false,
     tmdbId: 102,
     qualityProfileId: 2,
-    tags: [],
     genres: ['Drama'],
-    path: '/movies/Bravo',
-  },
-  {
+  }),
+  radarrMovie({
     id: 3,
     title: 'Charlie',
     year: 2010,
-    hasFile: true,
-    monitored: true,
     tmdbId: 103,
     qualityProfileId: 1,
     tags: [2],
     genres: ['Action'],
-    path: '/movies/Charlie',
-  },
+  }),
 ];
 
 const PIN_SERIES = [
-  {
+  sonarrSeries({
     id: 1,
     title: 'Show A',
     year: 2008,
     status: 'ended',
-    monitored: true,
     tvdbId: 201,
     qualityProfileId: 1,
     tags: [1],
     genres: ['Drama'],
     network: 'HBO',
     seriesType: 'standard',
-    path: '/tv/Show A',
-    seasons: [],
-  },
-  {
+  }),
+  sonarrSeries({
     id: 2,
     title: 'Show B',
     year: 2015,
@@ -94,41 +85,25 @@ const PIN_SERIES = [
     monitored: false,
     tvdbId: 202,
     qualityProfileId: 2,
-    tags: [],
     genres: ['Comedy'],
     network: 'Netflix',
     seriesType: 'anime',
-    path: '/tv/Show B',
-    seasons: [],
-  },
-  {
+  }),
+  sonarrSeries({
     id: 3,
     title: 'Show C',
     year: 2018,
     status: 'ended',
-    monitored: true,
     tvdbId: 203,
     qualityProfileId: 1,
     tags: [1],
     genres: ['Drama'],
     network: 'HBO',
     seriesType: 'standard',
-    path: '/tv/Show C',
-    seasons: [],
-  },
+  }),
 ];
 
-const mockUser = {
-  id: 1,
-  email: 'test@example.com',
-  plexUsername: 'testuser',
-  plexId: null,
-  avatar: null,
-  userType: 'plex' as const,
-  isActive: true,
-  createdAt: new Date(),
-  updatedAt: new Date(),
-};
+const mockUser = usersRow();
 
 // ─── Suite ────────────────────────────────────────────────────────────────────
 
@@ -137,11 +112,7 @@ describe('Media browse — Phase 2 pinning net', () => {
   let client: ReturnType<typeof createApiClient>;
 
   beforeAll(async () => {
-    const mockConfig = createMockConfig({
-      NODE_ENV: 'test',
-      DB_PATH: ':memory:',
-      DB_LOGGING: false,
-    });
+    const mockConfig = appEnv();
     for (const [key, value] of Object.entries(mockConfig)) {
       process.env[key] = String(value);
     }

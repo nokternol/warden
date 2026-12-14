@@ -1,30 +1,18 @@
 import { MediaRuleDescriptorSchema } from '@contract/media';
-import { ContentTypeSchema, RuleKeys, dataTypeOf } from '@contract/schemas';
+import { ContentTypeSchema, dataTypeOf, RuleKeys } from '@contract/schemas';
 import { buildContainer } from '@server/container';
 import { MetadataProviderType } from '@server/database/schema';
-import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { createApiRouter } from '@server/modules';
 import type { ProviderSettingsService } from '@server/modules/providers';
+import { appConfig, usersRow } from '@tests/factories/serverOnly';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import express from 'express';
 import supertest from 'supertest';
-import { assert, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, assert, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-const testConfig: AppConfig = {
-  NODE_ENV: 'test',
-  PORT: 5057,
-  COMMIT_TAG: 'test',
-  LOG_LEVEL: 'error',
-  LOG_DIR: './config/logs',
-  DB_PATH: ':memory:',
-  DB_LOGGING: false,
-  TRUST_PROXY: false,
-  BYPASS_AUTH: false,
-  TMDB_API_KEY: '',
-  SESSION_SECRET: 'test-secret',
-};
+const testConfig = appConfig();
 
 describe('GET /api/rules', () => {
   let app: express.Express;
@@ -37,7 +25,7 @@ describe('GET /api/rules', () => {
     app = express();
     app.use(express.json());
     app.use((req, _res, next) => {
-      req.user = { id: 1, email: 'test@example.com' } as unknown as NonNullable<typeof req.user>;
+      req.user = usersRow();
       next();
     });
     app.use('/api', createApiRouter(container.cradle));

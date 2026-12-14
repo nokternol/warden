@@ -8,16 +8,17 @@ import { DataTypes, RuleKeys } from '@contract/schemas';
 import { MetadataProviderType } from '@server/database/schema';
 import {
   type FilterList,
-  type ReadinessInputs,
   filterAnswer,
   findingsFor,
   needsFix,
+  type ReadinessInputs,
 } from '@server/modules/media/filterReadiness';
 import {
+  providerTypeLabel,
   type RefreshKind,
   type StoredRefreshRecord,
-  providerTypeLabel,
 } from '@server/modules/providers';
+import { readinessFinding } from '@tests/factories/anyProgram';
 import { describe, expect, it } from 'vitest';
 
 const { RADARR, SONARR, PLEX, TAUTULLI } = MetadataProviderType;
@@ -251,7 +252,7 @@ describe('findingsFor', () => {
 
 /** A finding of `kind`, as a consumer of the answers sees one. */
 function findingOf(kind: ReadinessKind, id: string = kind): ReadinessFinding {
-  return { id, kind, providerIds: [], message: kind, clears: '' };
+  return readinessFinding({ id, kind, message: kind, clears: '' });
 }
 
 describe('filterAnswer', () => {

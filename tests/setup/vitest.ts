@@ -1,5 +1,9 @@
+import { seedFakes } from '../factories/seed';
 import '@testing-library/jest-dom';
-import { afterAll, afterEach, beforeAll } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest';
+
+// A test's fake data must not depend on which tests ran before it.
+beforeEach(() => seedFakes());
 
 // Mock ResizeObserver — fires the callback immediately with a 1200x800 container.
 // Includes borderBoxSize so @tanstack/virtual-core's observeElementRect picks up the height

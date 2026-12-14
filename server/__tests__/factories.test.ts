@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 /**
- * Factory helpers — createRadarrMovie and createSonarrSeries.
+ * Factory helpers — radarrMovie and sonarrSeries.
  * Verifies factories return valid typed objects and accept partial overrides.
  */
-import { createRadarrMovie, createSonarrSeries } from '../../tests/factories';
+import { radarrMovie, sonarrSeries } from '../../tests/factories/anyProgram';
 
-describe('createRadarrMovie', () => {
+describe('radarrMovie', () => {
   it('returns a RadarrMovie with sensible defaults', () => {
-    const movie = createRadarrMovie();
+    const movie = radarrMovie();
     expect(movie.id).toBeTypeOf('number');
     expect(movie.title).toBeTypeOf('string');
     expect(movie.hasFile).toBeTypeOf('boolean');
@@ -16,7 +16,7 @@ describe('createRadarrMovie', () => {
   });
 
   it('merges overrides into the default', () => {
-    const movie = createRadarrMovie({ id: 99, title: 'Blade Runner', year: 1982, hasFile: false });
+    const movie = radarrMovie({ id: 99, title: 'Blade Runner', year: 1982, hasFile: false });
     expect(movie.id).toBe(99);
     expect(movie.title).toBe('Blade Runner');
     expect(movie.year).toBe(1982);
@@ -24,9 +24,9 @@ describe('createRadarrMovie', () => {
   });
 });
 
-describe('createSonarrSeries', () => {
+describe('sonarrSeries', () => {
   it('returns a SonarrSeries with sensible defaults', () => {
-    const series = createSonarrSeries();
+    const series = sonarrSeries();
     expect(series.id).toBeTypeOf('number');
     expect(series.title).toBeTypeOf('string');
     expect(series.status).toBeTypeOf('string');
@@ -35,7 +35,7 @@ describe('createSonarrSeries', () => {
   });
 
   it('merges overrides into the default', () => {
-    const series = createSonarrSeries({ id: 77, title: 'The Wire', year: 2002, status: 'ended' });
+    const series = sonarrSeries({ id: 77, title: 'The Wire', year: 2002, status: 'ended' });
     expect(series.id).toBe(77);
     expect(series.title).toBe('The Wire');
     expect(series.year).toBe(2002);

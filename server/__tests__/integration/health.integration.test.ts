@@ -5,7 +5,7 @@ import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createSystemProcedures } from '@server/modules/system';
-import { createMockConfig } from '@tests/factories';
+import { appEnv } from '@tests/factories/serverOnly';
 import { createApiClient, expectErrorResponse, expectSuccessResponse } from '@tests/helpers/api';
 import express, { type Express } from 'express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -17,7 +17,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
  * - Container-based dependency injection
  * - API testing with createApiClient helper
  * - Response assertions with expectSuccessResponse helper
- * - Test data generation with createMockConfig factory
+ * - Environment built with the appEnv factory
  */
 describe('Health API Integration', () => {
   let app: Express;
@@ -25,12 +25,7 @@ describe('Health API Integration', () => {
 
   beforeAll(async () => {
     // 1. Load test configuration
-    const mockConfig = createMockConfig({
-      NODE_ENV: 'test',
-      PORT: 5057,
-      DB_PATH: ':memory:',
-      DB_LOGGING: false,
-    });
+    const mockConfig = appEnv();
 
     // Set env vars for loadConfig()
     for (const [key, value] of Object.entries(mockConfig)) {

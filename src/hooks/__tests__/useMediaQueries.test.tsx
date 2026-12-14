@@ -1,6 +1,7 @@
 import { contract } from '@contract/index';
 import { DataTypes, type MediaQueryRecord, RuleKeys } from '@contract/schemas';
 import { renderHook, waitFor } from '@testing-library/react';
+import { mediaQueryRecord } from '@tests/factories/anyProgram';
 import React from 'react';
 import { SWRConfig } from 'swr';
 import { describe, expect, it } from 'vitest';
@@ -11,17 +12,11 @@ import { useMediaQueries } from '../useMediaQueries';
 const wrapper = ({ children }: { children: React.ReactNode }) =>
   React.createElement(SWRConfig, { value: { provider: () => new Map() } }, children);
 
-const savedQuery: MediaQueryRecord = {
+const savedQuery: MediaQueryRecord = mediaQueryRecord({
   id: 1,
   name: 'My query',
   contentType: 'movie',
-  filters: [],
-  health: {
-    findings: [],
-    queryList: 'clear',
-  },
-  createdAt: '2026-01-01T00:00:00.000Z',
-};
+});
 
 describe('useMediaQueries — save', () => {
   it('posts registry-keyed filters for the given contentType, no translation', async () => {
