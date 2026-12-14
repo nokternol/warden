@@ -6,6 +6,7 @@ import {
   TautulliProvider,
 } from '@server/modules/providers/connections/tautulliProvider';
 import { tautulliHistoryRow } from '@tests/factories/anyProgram';
+import { tautulliHistoryItem } from '@tests/factories/serverOnly';
 import { slicePage } from '@tests/mocks/handlers/slicePage';
 import { server } from '@tests/mocks/server';
 import { HttpResponse, http } from 'msw';
@@ -268,7 +269,7 @@ describe('TautulliProvider — actuator tasks', () => {
 describe('TautulliProvider — reported facts', () => {
   /** One completed, stored view of `rating_key`, stopped at `stopped`. */
   function view(rating_key: string, stopped?: number): TautulliHistoryItem {
-    return tautulliHistoryRow({
+    return tautulliHistoryItem({
       row_id: 1,
       rating_key,
       title: 'T',
@@ -277,7 +278,7 @@ describe('TautulliProvider — reported facts', () => {
       play_duration: 3600,
       user: 'u',
       ...(stopped !== undefined ? { stopped } : {}),
-    }) as TautulliHistoryItem;
+    });
   }
 
   /** The facts Tautulli reports when its history holds exactly `history`. */
@@ -303,6 +304,8 @@ describe('TautulliProvider — reported facts', () => {
   });
 
   it('counts only stored views Tautulli marks fully watched, as Plex would', async () => {
+    // `row_id: null` is off-schema on purpose: Tautulli's live-activity rows carry none, and the
+    // stub drops them when `include_activity=0` is sent.
     const row = (
       row_id: number | null,
       rating_key: string,

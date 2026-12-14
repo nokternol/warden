@@ -14,7 +14,12 @@ import type { SonarrSeries } from '@server/modules/providers/connections/answers
 import { PlexProvider } from '@server/modules/providers/connections/plexProvider';
 import { readProviderLists } from '@server/modules/providers/providerLists';
 import { readRefreshRecords } from '@server/modules/providers/providerRefresh';
-import { radarrMovie, sonarrSeries } from '@tests/factories/anyProgram';
+import {
+  jellyfinItem,
+  plexMediaItem,
+  radarrMovie,
+  sonarrSeries,
+} from '@tests/factories/anyProgram';
 import { appConfig } from '@tests/factories/serverOnly';
 import { emptyCatalogRun } from '@tests/helpers/collaborators';
 import { slicePage } from '@tests/mocks/handlers/slicePage';
@@ -96,9 +101,12 @@ describe('CatalogRefreshJob', () => {
     await db.insert(mediaIdentity).values({ contentType: 'movie', tmdbId: 100 });
 
     const plexProvider = {
-      getAllItems: vi
-        .fn()
-        .mockResolvedValue([{ ratingKey: 'plex-key-42', Guid: [{ id: 'tmdb://100' }] }]),
+      getAllItems: vi.fn().mockResolvedValue([
+        plexMediaItem({
+          ratingKey: 'plex-key-42',
+          Guid: [{ id: 'tmdb://100' }],
+        }),
+      ]),
     };
 
     const job = new CatalogRefreshJob({
@@ -121,14 +129,25 @@ describe('CatalogRefreshJob', () => {
     ]);
     const plex = {
       getAllItems: vi.fn().mockResolvedValue([
-        { ratingKey: 'a', Guid: [{ id: 'tmdb://100' }] },
-        { ratingKey: 'b', Guid: [{ id: 'tmdb://101' }] },
+        plexMediaItem({
+          ratingKey: 'a',
+          Guid: [{ id: 'tmdb://100' }],
+        }),
+        plexMediaItem({
+          ratingKey: 'b',
+          Guid: [{ id: 'tmdb://101' }],
+        }),
       ]),
     };
     const plexSource = { providerId: plexId, name: 'Plex', provider: plex };
     await new CatalogRefreshJob({ ...emptyCatalogRun(), db, plexSource }).runForPlex();
 
-    plex.getAllItems.mockResolvedValue([{ ratingKey: 'a', Guid: [{ id: 'tmdb://100' }] }]);
+    plex.getAllItems.mockResolvedValue([
+      plexMediaItem({
+        ratingKey: 'a',
+        Guid: [{ id: 'tmdb://100' }],
+      }),
+    ]);
     await new CatalogRefreshJob({ ...emptyCatalogRun(), db, plexSource }).runForPlex();
     const afterRemoval = await db.select().from(mediaIdentity).orderBy(mediaIdentity.tmdbId);
     expect(afterRemoval.map((r) => r.plexRatingKey)).toEqual(['a', null]);
@@ -249,9 +268,13 @@ describe('CatalogRefreshJob', () => {
     await db.insert(mediaIdentity).values({ contentType: 'series', tmdbId: 100 });
 
     const jellyfinProvider = {
-      getAllItems: vi
-        .fn()
-        .mockResolvedValue([{ Id: 'jf-42', Type: 'Movie', ProviderIds: { Tmdb: '100' } }]),
+      getAllItems: vi.fn().mockResolvedValue([
+        jellyfinItem({
+          Id: 'jf-42',
+          Type: 'Movie',
+          ProviderIds: { Tmdb: '100' },
+        }),
+      ]),
     };
 
     const job = new CatalogRefreshJob({
@@ -282,9 +305,13 @@ describe('CatalogRefreshJob', () => {
     await db.insert(mediaIdentity).values({ contentType: 'series', tvdbId: 200 });
 
     const jellyfinProvider = {
-      getAllItems: vi
-        .fn()
-        .mockResolvedValue([{ Id: 'jf-show', Type: 'Series', ProviderIds: { Tvdb: '200' } }]),
+      getAllItems: vi.fn().mockResolvedValue([
+        jellyfinItem({
+          Id: 'jf-show',
+          Type: 'Series',
+          ProviderIds: { Tvdb: '200' },
+        }),
+      ]),
     };
 
     const job = new CatalogRefreshJob({
@@ -309,9 +336,20 @@ describe('CatalogRefreshJob', () => {
     await db.insert(mediaIdentity).values({ contentType: 'movie', tmdbId: 100 });
     const jellyfinProvider = {
       getAllItems: vi.fn().mockResolvedValue([
-        { Id: 'jf-hit', Type: 'Movie', ProviderIds: { Tmdb: '100' } },
-        { Id: 'jf-miss', Type: 'Movie', ProviderIds: { Tmdb: '999' } },
-        { Id: 'jf-no-ids', Type: 'Movie' },
+        jellyfinItem({
+          Id: 'jf-hit',
+          Type: 'Movie',
+          ProviderIds: { Tmdb: '100' },
+        }),
+        jellyfinItem({
+          Id: 'jf-miss',
+          Type: 'Movie',
+          ProviderIds: { Tmdb: '999' },
+        }),
+        jellyfinItem({
+          Id: 'jf-no-ids',
+          Type: 'Movie',
+        }),
       ]),
     };
 
@@ -333,8 +371,14 @@ describe('CatalogRefreshJob', () => {
 
     const plexProvider = {
       getAllItems: vi.fn().mockResolvedValue([
-        { ratingKey: 'plex-match', Guid: [{ id: 'tmdb://100' }] }, // updates 1 row
-        { ratingKey: 'plex-miss', Guid: [{ id: 'tmdb://999' }] }, // matches no row
+        plexMediaItem({
+          ratingKey: 'plex-match',
+          Guid: [{ id: 'tmdb://100' }],
+        }), // updates 1 row
+        plexMediaItem({
+          ratingKey: 'plex-miss',
+          Guid: [{ id: 'tmdb://999' }],
+        }), // matches no row
       ]),
     };
 
@@ -751,11 +795,13 @@ describe('CatalogRefreshJob', () => {
       .returning();
 
     const plexProvider = {
-      getAllItems: vi
-        .fn()
-        .mockResolvedValue([
-          { ratingKey: 'plex-series', type: 'show' as const, Guid: [{ id: 'tvdb://81189' }] },
-        ]),
+      getAllItems: vi.fn().mockResolvedValue([
+        plexMediaItem({
+          ratingKey: 'plex-series',
+          type: 'show' as const,
+          Guid: [{ id: 'tvdb://81189' }],
+        }),
+      ]),
     };
 
     const job = new CatalogRefreshJob({
@@ -781,11 +827,13 @@ describe('CatalogRefreshJob', () => {
       .returning();
 
     const plexProvider = {
-      getAllItems: vi
-        .fn()
-        .mockResolvedValue([
-          { ratingKey: 'plex-movie', type: 'movie' as const, Guid: [{ id: 'tmdb://603' }] },
-        ]),
+      getAllItems: vi.fn().mockResolvedValue([
+        plexMediaItem({
+          ratingKey: 'plex-movie',
+          type: 'movie' as const,
+          Guid: [{ id: 'tmdb://603' }],
+        }),
+      ]),
     };
 
     const job = new CatalogRefreshJob({

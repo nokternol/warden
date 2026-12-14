@@ -63,11 +63,21 @@ export const TmdbRawTvEnrichedSchema = TmdbTvDetailsSchema.extend({
 });
 export type TmdbRawTvEnriched = z.infer<typeof TmdbRawTvEnrichedSchema>;
 
+/** One service a title is offered on. */
+const TmdbWatchProviderSchema = z.object({
+  provider_id: z.number(),
+  provider_name: z.string().optional(),
+});
+
 /** TMDB's answer to a call for where a title streams, by region. */
 export const TmdbWatchProvidersAnswerSchema = z.object({
   results: z.record(
     z.string(),
-    z.object({ flatrate: z.array(z.object({ provider_id: z.number() })).optional() })
+    z.object({
+      flatrate: z.array(TmdbWatchProviderSchema).optional(),
+      rent: z.array(TmdbWatchProviderSchema).optional(),
+      buy: z.array(TmdbWatchProviderSchema).optional(),
+    })
   ),
 });
 export type TmdbWatchProvidersAnswer = z.infer<typeof TmdbWatchProvidersAnswerSchema>;

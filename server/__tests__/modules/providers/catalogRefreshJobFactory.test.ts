@@ -9,7 +9,12 @@ import { CatalogRefreshJobFactory } from '@server/modules/providers/catalogRefre
 import { ProviderFactory } from '@server/modules/providers/providerFactory';
 import { ProviderSettingsService } from '@server/modules/providers/providerSettingsService';
 import type { CatalogRefreshJobLike } from '@server/modules/system/systemTaskRunner';
-import { radarrMovie, sonarrSeries } from '@tests/factories/anyProgram';
+import {
+  jellyfinItem,
+  plexMediaItem,
+  radarrMovie,
+  sonarrSeries,
+} from '@tests/factories/anyProgram';
 import { appConfig } from '@tests/factories/serverOnly';
 import { providerSettingsCollaborators } from '@tests/helpers/collaborators';
 import { serviceAt } from '@tests/helpers/providerAddress';
@@ -154,7 +159,12 @@ describe('CatalogRefreshJobFactory', () => {
         HttpResponse.json({
           MediaContainer: {
             totalSize: 1,
-            Metadata: [{ ratingKey: 'rk-1', Guid: [{ id: 'tmdb://603' }] }],
+            Metadata: [
+              plexMediaItem({
+                ratingKey: 'rk-1',
+                Guid: [{ id: 'tmdb://603' }],
+              }),
+            ],
           },
         })
       )
@@ -185,7 +195,13 @@ describe('CatalogRefreshJobFactory', () => {
     server.use(
       http.get(`${jellyfinUrl}/Users/:userId/Items`, () =>
         HttpResponse.json({
-          Items: [{ Id: 'jf-603', Type: 'Movie', ProviderIds: { Tmdb: '603' } }],
+          Items: [
+            jellyfinItem({
+              Id: 'jf-603',
+              Type: 'Movie',
+              ProviderIds: { Tmdb: '603' },
+            }),
+          ],
           TotalRecordCount: 1,
         })
       )

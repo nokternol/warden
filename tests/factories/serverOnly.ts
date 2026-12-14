@@ -4,8 +4,10 @@ import * as tables from '@server/database/tableSchemas';
 import { type AppConfig, configObjectSchema, configSchema } from '@server/kernel/config';
 import { MovieCatalogRecordSchema, NormalizedMovieSchema } from '@server/modules/media/movie';
 import { NormalizedSeriesSchema, SeriesCatalogRecordSchema } from '@server/modules/media/series';
+import type { TautulliHistoryItem } from '@server/modules/providers/connections/tautulliProvider';
 import { ReportedFactsSchema } from '@server/modules/providers/facts';
 import { z } from 'zod';
+import { tautulliHistoryRow } from './anyProgram';
 import { factoryOf } from './factoryOf';
 import { nextId } from './seed';
 
@@ -84,6 +86,14 @@ export function metadataProvider(given?: Partial<MetadataProvider>): MetadataPro
     updatedAt,
     ...given,
   };
+}
+
+/**
+ * A Tautulli history row as the provider hands it on: its rating keys read as text.
+ */
+export function tautulliHistoryItem(given?: Partial<TautulliHistoryItem>): TautulliHistoryItem {
+  const { rating_key, grandparent_rating_key: _grandparent, ...row } = tautulliHistoryRow();
+  return { ...row, rating_key: String(rating_key), ...given };
 }
 
 export const appSettingsRow = factoryOf(tables.appSettingsRowSchema, () => ({

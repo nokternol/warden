@@ -4,6 +4,11 @@ import {
   TmdbProvider,
   type TmdbStreamingServices,
 } from '@server/modules/providers/connections/tmdbProvider';
+import {
+  tmdbRawMovieEnriched,
+  tmdbRawTvEnriched,
+  tmdbWatchProvidersAnswer,
+} from '@tests/factories/anyProgram';
 import { HttpResponse, http } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -19,96 +24,78 @@ const mockProvider: ProviderConfig = {
 
 const server = setupServer(
   http.get('https://api.themoviedb.org/3/movie/:id', () => {
-    return HttpResponse.json({
-      id: 603,
-      title: 'The Matrix',
-      vote_average: 8.7,
-      vote_count: 24512,
-      popularity: 98.21,
-      release_date: '1999-03-31',
-      runtime: 136,
-      genres: [{ id: 28, name: 'Action' }],
-      imdb_id: 'tt0133093',
-      // enrichment fields
-      release_dates: {
-        results: [
-          {
-            iso_3166_1: 'US',
-            release_dates: [{ certification: 'R', type: 3 }],
-          },
-        ],
-      },
-      keywords: {
-        keywords: [
-          { id: 10090, name: 'artificial reality' },
-          { id: 195, name: 'martial arts' },
-        ],
-      },
-      belongs_to_collection: {
-        id: 2344,
-        name: 'The Matrix Collection',
-      },
-      spoken_languages: [{ english_name: 'English' }],
-      origin_country: ['US', 'AU'],
-    });
+    return HttpResponse.json(
+      tmdbRawMovieEnriched({
+        id: 603,
+        title: 'The Matrix',
+        vote_average: 8.7,
+        imdb_id: 'tt0133093',
+        release_dates: {
+          results: [{ iso_3166_1: 'US', release_dates: [{ certification: 'R', type: 3 }] }],
+        },
+        keywords: {
+          keywords: [
+            { id: 10090, name: 'artificial reality' },
+            { id: 195, name: 'martial arts' },
+          ],
+        },
+        belongs_to_collection: { id: 2344, name: 'The Matrix Collection' },
+        spoken_languages: [{ english_name: 'English' }],
+        origin_country: ['US', 'AU'],
+      })
+    );
   }),
 
   http.get('https://api.themoviedb.org/3/tv/:id', () => {
-    return HttpResponse.json({
-      id: 1396,
-      name: 'Breaking Bad',
-      vote_average: 8.9,
-      vote_count: 5234,
-      popularity: 123.45,
-      first_air_date: '2008-01-20',
-      number_of_seasons: 5,
-      genres: [{ id: 18, name: 'Drama' }],
-      // enrichment fields
-      content_ratings: {
-        results: [{ iso_3166_1: 'US', rating: 'TV-MA' }],
-      },
-      keywords: {
-        results: [
-          { id: 6084, name: 'drug trade' },
-          { id: 818, name: 'based on real events' },
-        ],
-      },
-      spoken_languages: [{ english_name: 'English' }],
-      origin_country: ['US'],
-    });
+    return HttpResponse.json(
+      tmdbRawTvEnriched({
+        id: 1396,
+        name: 'Breaking Bad',
+        vote_average: 8.9,
+        content_ratings: { results: [{ iso_3166_1: 'US', rating: 'TV-MA' }] },
+        keywords: {
+          results: [
+            { id: 6084, name: 'drug trade' },
+            { id: 818, name: 'based on real events' },
+          ],
+        },
+        spoken_languages: [{ english_name: 'English' }],
+        origin_country: ['US'],
+      })
+    );
   }),
 
   http.get('https://api.themoviedb.org/3/movie/:id/watch/providers', () =>
-    HttpResponse.json({
-      id: 603,
-      results: {
-        US: {
-          flatrate: [
-            { provider_id: 8, provider_name: 'Netflix' },
-            { provider_id: 119, provider_name: 'Amazon Prime Video' },
-          ],
-          rent: [{ provider_id: 2, provider_name: 'Apple TV' }],
-          buy: [{ provider_id: 3, provider_name: 'Vudu' }],
+    HttpResponse.json(
+      tmdbWatchProvidersAnswer({
+        results: {
+          US: {
+            flatrate: [
+              { provider_id: 8, provider_name: 'Netflix' },
+              { provider_id: 119, provider_name: 'Amazon Prime Video' },
+            ],
+            rent: [{ provider_id: 2, provider_name: 'Apple TV' }],
+            buy: [{ provider_id: 3, provider_name: 'Vudu' }],
+          },
+          GB: { flatrate: [{ provider_id: 8, provider_name: 'Netflix' }] },
         },
-        GB: {
-          flatrate: [{ provider_id: 8, provider_name: 'Netflix' }],
-        },
-      },
-    })
+      })
+    )
   ),
 
   http.get('https://api.themoviedb.org/3/tv/:id/watch/providers', () =>
-    HttpResponse.json({
-      id: 1396,
-      results: {
-        US: {
-          flatrate: [
-            { provider_id: 337, provider_name: 'Disney Plus' },
-            { provider_id: 384, provider_name: 'Max' },
-          ],
+    HttpResponse.json(
+      tmdbWatchProvidersAnswer({
+        results: {
+          US: {
+            flatrate: [
+              { provider_id: 337, provider_name: 'Disney Plus' },
+              { provider_id: 384, provider_name: 'Max' },
+            ],
+          },
         },
-      },
-    })
+      })
+    )
   )
 );
 
@@ -166,22 +153,7 @@ describe('TmdbProvider.getMovieDetailsEnriched', () => {
   it('returns certification undefined when release_dates.results is empty', async () => {
     server.use(
       http.get('https://api.themoviedb.org/3/movie/:id', () => {
-        return HttpResponse.json({
-          id: 603,
-          title: 'The Matrix',
-          vote_average: 8.7,
-          vote_count: 24512,
-          popularity: 98.21,
-          release_date: '1999-03-31',
-          runtime: 136,
-          genres: [{ id: 28, name: 'Action' }],
-          imdb_id: 'tt0133093',
-          release_dates: { results: [] },
-          keywords: { keywords: [] },
-          belongs_to_collection: null,
-          spoken_languages: [],
-          origin_country: [],
-        });
+        return HttpResponse.json(tmdbRawMovieEnriched({ id: 603, release_dates: { results: [] } }));
       })
     );
 
@@ -194,29 +166,14 @@ describe('TmdbProvider.getMovieDetailsEnriched', () => {
   it('falls back to first non-US entry when no US entry exists in release_dates', async () => {
     server.use(
       http.get('https://api.themoviedb.org/3/movie/:id', () => {
-        return HttpResponse.json({
-          id: 603,
-          title: 'The Matrix',
-          vote_average: 8.7,
-          vote_count: 24512,
-          popularity: 98.21,
-          release_date: '1999-03-31',
-          runtime: 136,
-          genres: [{ id: 28, name: 'Action' }],
-          imdb_id: 'tt0133093',
-          release_dates: {
-            results: [
-              {
-                iso_3166_1: 'GB',
-                release_dates: [{ certification: '15', type: 3 }],
-              },
-            ],
-          },
-          keywords: { keywords: [] },
-          belongs_to_collection: null,
-          spoken_languages: [],
-          origin_country: [],
-        });
+        return HttpResponse.json(
+          tmdbRawMovieEnriched({
+            id: 603,
+            release_dates: {
+              results: [{ iso_3166_1: 'GB', release_dates: [{ certification: '15', type: 3 }] }],
+            },
+          })
+        );
       })
     );
 
@@ -229,22 +186,7 @@ describe('TmdbProvider.getMovieDetailsEnriched', () => {
   it('returns keywords as empty array when no keywords returned', async () => {
     server.use(
       http.get('https://api.themoviedb.org/3/movie/:id', () => {
-        return HttpResponse.json({
-          id: 603,
-          title: 'The Matrix',
-          vote_average: 8.7,
-          vote_count: 24512,
-          popularity: 98.21,
-          release_date: '1999-03-31',
-          runtime: 136,
-          genres: [{ id: 28, name: 'Action' }],
-          imdb_id: 'tt0133093',
-          release_dates: { results: [] },
-          keywords: { keywords: [] },
-          belongs_to_collection: null,
-          spoken_languages: [],
-          origin_country: [],
-        });
+        return HttpResponse.json(tmdbRawMovieEnriched({ id: 603, keywords: { keywords: [] } }));
       })
     );
 
@@ -257,22 +199,7 @@ describe('TmdbProvider.getMovieDetailsEnriched', () => {
   it('returns collectionId and collectionName as undefined when belongs_to_collection is null', async () => {
     server.use(
       http.get('https://api.themoviedb.org/3/movie/:id', () => {
-        return HttpResponse.json({
-          id: 603,
-          title: 'The Matrix',
-          vote_average: 8.7,
-          vote_count: 24512,
-          popularity: 98.21,
-          release_date: '1999-03-31',
-          runtime: 136,
-          genres: [{ id: 28, name: 'Action' }],
-          imdb_id: 'tt0133093',
-          release_dates: { results: [] },
-          keywords: { keywords: [] },
-          belongs_to_collection: null,
-          spoken_languages: [],
-          origin_country: [],
-        });
+        return HttpResponse.json(tmdbRawMovieEnriched({ id: 603, belongs_to_collection: null }));
       })
     );
 
@@ -325,22 +252,12 @@ describe('TmdbProvider.getTvDetailsEnriched', () => {
   it('falls back to first non-US entry when no US entry exists in content_ratings', async () => {
     server.use(
       http.get('https://api.themoviedb.org/3/tv/:id', () => {
-        return HttpResponse.json({
-          id: 1396,
-          name: 'Breaking Bad',
-          vote_average: 8.9,
-          vote_count: 5234,
-          popularity: 123.45,
-          first_air_date: '2008-01-20',
-          number_of_seasons: 5,
-          genres: [{ id: 18, name: 'Drama' }],
-          content_ratings: {
-            results: [{ iso_3166_1: 'GB', rating: '18' }],
-          },
-          keywords: { results: [] },
-          spoken_languages: [],
-          origin_country: [],
-        });
+        return HttpResponse.json(
+          tmdbRawTvEnriched({
+            id: 1396,
+            content_ratings: { results: [{ iso_3166_1: 'GB', rating: '18' }] },
+          })
+        );
       })
     );
 
@@ -449,7 +366,7 @@ describe('TmdbProvider watch/providers edge cases', () => {
   it('returns all-false object when API returns results: {}', async () => {
     server.use(
       http.get('https://api.themoviedb.org/3/movie/:id/watch/providers', () =>
-        HttpResponse.json({ id: 603, results: {} })
+        HttpResponse.json(tmdbWatchProvidersAnswer())
       )
     );
 
@@ -472,18 +389,19 @@ describe('TmdbProvider watch/providers edge cases', () => {
   it('returns all flags false when region has only rent entries', async () => {
     server.use(
       http.get('https://api.themoviedb.org/3/movie/:id/watch/providers', () =>
-        HttpResponse.json({
-          id: 603,
-          results: {
-            US: {
-              rent: [
-                { provider_id: 8, provider_name: 'Netflix' },
-                { provider_id: 119, provider_name: 'Amazon Prime Video' },
-                { provider_id: 337, provider_name: 'Disney Plus' },
-              ],
+        HttpResponse.json(
+          tmdbWatchProvidersAnswer({
+            results: {
+              US: {
+                rent: [
+                  { provider_id: 8, provider_name: 'Netflix' },
+                  { provider_id: 119, provider_name: 'Amazon Prime Video' },
+                  { provider_id: 337, provider_name: 'Disney Plus' },
+                ],
+              },
             },
-          },
-        })
+          })
+        )
       )
     );
 

@@ -21,7 +21,8 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  * Writes the given fields over the base, field by field into nested objects. Arrays, dates and
  * every other value replace the base's whole. The base is fresh for each build, so it is
  * written in place. An `undefined` field is skipped, unless `undefinedRemoves`: then it takes the
- * field out, so a default can make an optional field absent where the faker would invent one.
+ * field out, so a default can make an optional field absent where the faker would invent one. An
+ * empty-object default replaces the built value.
  */
 function mergeInto<T>(base: T, given: unknown, undefinedRemoves = false): T {
   if (!isPlainObject(base) || !isPlainObject(given)) return base;
@@ -32,8 +33,12 @@ function mergeInto<T>(base: T, given: unknown, undefinedRemoves = false): T {
       continue;
     }
     const current = target[key];
+    // A default of `{}` says "empty": it replaces what the faker built, so a record such as an id
+    // map holds only what a test then gives.
+    const emptiesBuilt =
+      undefinedRemoves && isPlainObject(value) && Object.keys(value).length === 0;
     target[key] =
-      isPlainObject(current) && isPlainObject(value)
+      isPlainObject(current) && isPlainObject(value) && !emptiesBuilt
         ? mergeInto(current, value, undefinedRemoves)
         : value;
   }

@@ -96,8 +96,18 @@ describe('JellyfinProvider — getAllItems', () => {
         expect(params.userId).toBe('test-user-id');
         return HttpResponse.json({
           Items: [
-            { Id: 'jf-1', Name: 'The Matrix', Type: 'Movie', ProviderIds: { Tmdb: '603' } },
-            { Id: 'jf-2', Name: 'Breaking Bad', Type: 'Series', ProviderIds: { Tvdb: '81189' } },
+            jellyfinItem({
+              Id: 'jf-1',
+              Name: 'The Matrix',
+              Type: 'Movie',
+              ProviderIds: { Tmdb: '603' },
+            }),
+            jellyfinItem({
+              Id: 'jf-2',
+              Name: 'Breaking Bad',
+              Type: 'Series',
+              ProviderIds: { Tvdb: '81189' },
+            }),
           ],
           TotalRecordCount: 2,
         });

@@ -53,6 +53,8 @@ import {
   PlexSectionItemsAnswerSchema,
   PlexSectionsAnswerSchema,
 } from '@server/modules/providers/connections/answers/plex';
+import type { PlexTvUser } from '@server/modules/providers/connections/answers/plexTv';
+import { PlexTvUserSchema } from '@server/modules/providers/connections/answers/plexTv';
 import type { RadarrMovie } from '@server/modules/providers/connections/answers/radarr';
 import {
   RadarrMovieSchema,
@@ -84,6 +86,7 @@ import {
   TmdbRawMovieEnrichedSchema,
   TmdbRawTvEnrichedSchema,
   TmdbTvDetailsSchema,
+  TmdbWatchProvidersAnswerSchema,
 } from '@server/modules/providers/connections/answers/tmdb';
 import { factoryOf } from './factoryOf';
 import { nextId } from './seed';
@@ -412,6 +415,11 @@ export const plexMediaItem = factoryOf(PlexMediaItemSchema, () => ({
   ),
 }));
 
+export const plexTvUser = factoryOf(PlexTvUserSchema, () => ({
+  id: nextId(),
+  ...absent<PlexTvUser>('username', 'title', 'thumb'),
+}));
+
 export const jellyfinLibrary = factoryOf(JellyfinLibrarySchema, () => ({
   ItemId: String(nextId()),
   CollectionType: 'movies',
@@ -420,7 +428,9 @@ export const jellyfinItem = factoryOf(JellyfinItemSchema, () => ({
   Id: String(nextId()),
   Type: 'Movie',
   ProductionYear: 1999,
-  ProviderIds: { Tmdb: String(nextId()) },
+  // A title carries no external ids unless a test gives them; a record the faker filled would
+  // merge into the ones given.
+  ProviderIds: {},
   ...absent<JellyfinItem>(
     'Genres',
     'OfficialRating',
@@ -474,6 +484,9 @@ export const tmdbRawMovieEnriched = factoryOf(TmdbRawMovieEnrichedSchema, () => 
   id: nextId(),
   imdb_id: imdbId(),
   release_date: '1999-03-31',
+}));
+export const tmdbWatchProvidersAnswer = factoryOf(TmdbWatchProvidersAnswerSchema, () => ({
+  results: {},
 }));
 export const tmdbRawTvEnriched = factoryOf(TmdbRawTvEnrichedSchema, () => ({
   id: nextId(),

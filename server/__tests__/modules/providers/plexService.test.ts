@@ -1,5 +1,6 @@
 import { UnauthorizedError } from '@server/kernel/errors';
 import { PlexService } from '@server/modules/providers/plexService';
+import { plexTvUser } from '@tests/factories/anyProgram';
 import { server } from '@tests/mocks/server';
 import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -13,12 +14,14 @@ describe('PlexService', () => {
     it('returns a shaped user on success', async () => {
       server.use(
         http.get(PLEX_USER_URL, () =>
-          HttpResponse.json({
-            id: 42,
-            email: 'user@plex.tv',
-            username: 'plexuser',
-            thumb: 'https://plex.tv/avatar.png',
-          })
+          HttpResponse.json(
+            plexTvUser({
+              id: 42,
+              email: 'user@plex.tv',
+              username: 'plexuser',
+              thumb: 'https://plex.tv/avatar.png',
+            })
+          )
         )
       );
 
@@ -35,7 +38,7 @@ describe('PlexService', () => {
     it('falls back to title when username is absent', async () => {
       server.use(
         http.get(PLEX_USER_URL, () =>
-          HttpResponse.json({ id: 99, email: 'u@plex.tv', title: 'TitleUser' })
+          HttpResponse.json(plexTvUser({ id: 99, email: 'u@plex.tv', title: 'TitleUser' }))
         )
       );
 
