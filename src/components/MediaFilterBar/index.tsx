@@ -225,7 +225,6 @@ function conditionLabel(rule: MediaRuleDescriptor, filter: Filter): string | nul
 
 function isFilterActive(filter: Filter | undefined): boolean {
   if (filter === undefined) return false;
-  if (filter.dataType === DataTypes['instance-ids']) return filter.value.length > 0;
   if (filter.dataType === DataTypes.range) {
     return filter.value.min !== undefined || filter.value.max !== undefined;
   }

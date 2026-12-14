@@ -196,9 +196,7 @@ export function mediaUrlFor(
 function filterParams(paramBase: string, filter: Filter): Record<string, string> {
   switch (filter.dataType) {
     case DataTypes['instance-ids']: {
-      const encoded = z.safeEncode(URL_TEXT['instance-ids'], filter.value);
-      if (!encoded.success) return {};
-      return { [paramBase]: encoded.data };
+      return { [paramBase]: z.encode(URL_TEXT['instance-ids'], filter.value) };
     }
     case DataTypes.range: {
       const params: Record<string, string> = {};

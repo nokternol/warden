@@ -34,6 +34,16 @@ export interface OptionFilterOption<T extends string | number> {
   unlisted?: true;
 }
 
+/** An option's words, marked when it is a chosen value the rule's options do not list. */
+function OptionText<T extends string | number>({ option }: { option: OptionFilterOption<T> }) {
+  return (
+    <>
+      {option.label}
+      {option.unlisted && <span className="opacity-75">({UNLISTED})</span>}
+    </>
+  );
+}
+
 export interface OptionFilterProps<T extends string | number> {
   /** Dimension label displayed before the control. Omit when context is clear. */
   label?: string;
@@ -71,8 +81,7 @@ export function OptionFilter<T extends string | number>({
                   : 'bg-surface-panel text-text-secondary border-border hover:bg-surface-hover'
               )}
             >
-              {opt.label}
-              {opt.unlisted && <span className="opacity-75">({UNLISTED})</span>}
+              <OptionText option={opt} />
               {isSelected && <XIcon size="md" />}
             </button>
           );
@@ -102,8 +111,7 @@ export function OptionFilter<T extends string | number>({
                   : 'text-text-secondary hover:text-text-primary hover:bg-surface-hover'
               )}
             >
-              {opt.label}
-              {opt.unlisted && <span className="opacity-75">({UNLISTED})</span>}
+              <OptionText option={opt} />
               {isSelected && <XIcon size="sm" />}
             </button>
           );

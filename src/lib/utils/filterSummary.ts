@@ -17,15 +17,13 @@ function formatRange({ min, max }: RangeValue): string {
 /** Each chosen minted id's label, with its instance's name when the rule's options name more than
  *  one instance; an id the options no longer list is named by its id and marked unlisted. */
 function namesOf(rule: MediaRuleDescriptor | undefined, chosen: readonly MintedId[]): string {
-  const items = mintedIdChoices(rule?.dataType === 'instance-ids' ? rule.options : [], chosen);
-  const instances = new Set(
-    items.flatMap((item) => (item.providerName === undefined ? [] : [item.value.providerId]))
-  );
-  return items
+  const options = rule?.dataType === 'instance-ids' ? rule.options : [];
+  const spansInstances = new Set(options.map((option) => option.providerId)).size > 1;
+  return mintedIdChoices(options, chosen)
     .filter((item) => item.chosen)
     .map((item) => {
       if (item.unlisted) return `${item.label} (${UNLISTED})`;
-      return instances.size > 1 ? `${item.label} (${item.providerName})` : item.label;
+      return spansInstances ? `${item.label} (${item.providerName})` : item.label;
     })
     .join(', ');
 }
