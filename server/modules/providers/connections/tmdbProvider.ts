@@ -1,29 +1,15 @@
 import type { ReportedFacts } from '../facts';
 import type { FactReporter, ProviderTypeEntry } from '../roles';
+import type {
+  TmdbMovieDetails,
+  TmdbRawContentRatings,
+  TmdbRawMovieEnriched,
+  TmdbRawReleaseDates,
+  TmdbRawTvEnriched,
+  TmdbTvDetails,
+  TmdbWatchProvidersAnswer,
+} from './answers/tmdb';
 import { BaseProviderConnection } from './baseProviderConnection';
-
-export interface TmdbMovieDetails {
-  id: number;
-  title: string;
-  vote_average: number;
-  vote_count: number;
-  popularity: number;
-  release_date: string;
-  runtime: number;
-  genres: Array<{ id: number; name: string }>;
-  imdb_id: string;
-}
-
-export interface TmdbTvDetails {
-  id: number;
-  name: string;
-  vote_average: number;
-  vote_count: number;
-  popularity: number;
-  first_air_date: string;
-  number_of_seasons: number;
-  genres: Array<{ id: number; name: string }>;
-}
 
 export interface TmdbMovieEnriched extends TmdbMovieDetails {
   certification?: string;
@@ -51,32 +37,6 @@ export interface TmdbStreamingServices {
   hbo: boolean;
   paramount: boolean;
   peacock: boolean;
-}
-
-interface TmdbRawReleaseDates {
-  results: Array<{
-    iso_3166_1: string;
-    release_dates: Array<{ certification: string; type: number }>;
-  }>;
-}
-
-interface TmdbRawContentRatings {
-  results: Array<{ iso_3166_1: string; rating: string }>;
-}
-
-interface TmdbRawMovieEnriched extends TmdbMovieDetails {
-  release_dates?: TmdbRawReleaseDates;
-  keywords?: { keywords: Array<{ id: number; name: string }> };
-  belongs_to_collection?: { id: number; name: string } | null;
-  spoken_languages?: Array<{ english_name: string }>;
-  origin_country?: string[];
-}
-
-interface TmdbRawTvEnriched extends TmdbTvDetails {
-  content_ratings?: TmdbRawContentRatings;
-  keywords?: { results: Array<{ id: number; name: string }> };
-  spoken_languages?: Array<{ english_name: string }>;
-  origin_country?: string[];
 }
 
 const PROVIDER_ID_TO_FLAG: Record<number, keyof TmdbStreamingServices> = {
@@ -290,14 +250,14 @@ export class TmdbProvider extends BaseProviderConnection implements FactReporter
   ): Promise<TmdbStreamingServices> {
     const data = await this.client
       .get(`movie/${tmdbId}/watch/providers`, { searchParams: this.apiParams })
-      .json<{ results: Record<string, { flatrate?: Array<{ provider_id: number }> }> }>();
+      .json<TmdbWatchProvidersAnswer>();
     return parseWatchProviders(data.results, region);
   }
 
   public async getTvWatchProviders(tmdbId: number, region: string): Promise<TmdbStreamingServices> {
     const data = await this.client
       .get(`tv/${tmdbId}/watch/providers`, { searchParams: this.apiParams })
-      .json<{ results: Record<string, { flatrate?: Array<{ provider_id: number }> }> }>();
+      .json<TmdbWatchProvidersAnswer>();
     return parseWatchProviders(data.results, region);
   }
 }

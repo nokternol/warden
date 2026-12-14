@@ -1,49 +1,14 @@
 import type { ReportedFacts } from '../facts';
 import type { FactReporter, ProviderTypeEntry } from '../roles';
+import type {
+  SeerrIssue,
+  SeerrPage,
+  SeerrRequest,
+  SeerrSearchAnswer,
+  SeerrSearchResult,
+} from './answers/seerr';
 import { BaseProviderConnection } from './baseProviderConnection';
 import { readPaged } from './pagedRead';
-
-export interface SeerrRequestedBy {
-  id: number;
-  displayName: string;
-  email: string;
-}
-
-export interface SeerrMedia {
-  tmdbId: number;
-  title: string;
-}
-
-export interface SeerrRequest {
-  id: number;
-  status: number;
-  type: string;
-  requestedBy: SeerrRequestedBy;
-  media: SeerrMedia;
-  createdAt: string;
-}
-
-export interface SeerrIssue {
-  id: number;
-  status: number;
-  media: { tmdbId: number };
-}
-
-export interface SeerrSearchResult {
-  id: number;
-  mediaType: string;
-  title?: string;
-  name?: string;
-  overview?: string;
-  mediaInfo?: unknown;
-}
-
-interface SeerrSearchResponse {
-  results: SeerrSearchResult[];
-  page: number;
-  totalPages: number;
-  totalResults: number;
-}
 
 /** How many items Seerr returns per page of a request or issue list. */
 export const SEERR_PAGE_SIZE = 100;
@@ -99,7 +64,7 @@ export class SeerrProvider extends BaseProviderConnection implements FactReporte
             headers: this.authHeader,
             searchParams: { skip: start, take: size, sortDirection: 'asc' },
           })
-          .json<{ results: T[]; pageInfo: { results: number } }>();
+          .json<SeerrPage<T>>();
         return { items: page.results, total: page.pageInfo.results };
       },
       (item) => item.id
@@ -113,7 +78,7 @@ export class SeerrProvider extends BaseProviderConnection implements FactReporte
       .get(`api/v1/search?query=${encodedQuery}`, {
         headers: this.authHeader,
       })
-      .json<SeerrSearchResponse>();
+      .json<SeerrSearchAnswer>();
     return resp.results;
   }
 }

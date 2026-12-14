@@ -1,8 +1,8 @@
+import type { RefreshKind } from '@contract/schemas';
 import { providerRefresh } from '@server/database/schema';
 import type { DrizzleDb } from '@server/kernel/db';
 
-/** The kinds of a provider's data Warden refreshes, each with its one writer. */
-export type RefreshKind = 'catalog' | 'links' | 'lists' | 'facts';
+export type { RefreshKind };
 
 /** When Warden last refreshed one kind of one provider's data, and whether the latest attempt failed. */
 export interface StoredRefreshRecord {
@@ -20,7 +20,7 @@ function nowSeconds(): number {
 /** Every refresh record, for every provider and kind. */
 export async function readRefreshRecords(db: DrizzleDb): Promise<StoredRefreshRecord[]> {
   const rows = await db.select().from(providerRefresh);
-  return rows.map((row) => ({ ...row, kind: row.kind as RefreshKind }));
+  return rows;
 }
 
 /** Records that one kind of a provider's data was refreshed now; any earlier failure clears. */

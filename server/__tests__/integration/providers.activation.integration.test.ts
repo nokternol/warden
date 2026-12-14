@@ -1,5 +1,5 @@
 import { buildContainer } from '@server/container';
-import { MetadataProviderType } from '@server/database/schema';
+import { MetadataProviderType, UserType } from '@server/database/schema';
 /**
  * Integration test for the single-active-provider-per-type invariant (D8) at the API edge.
  *
@@ -53,7 +53,7 @@ describe('POST /api/providers — single-active-provider-per-type (D8)', () => {
         plexUsername: 'testuser',
         plexId: null,
         avatar: null,
-        userType: 'plex',
+        userType: UserType.PLEX,
         isActive: true,
         createdAt: new Date(),
         updatedAt: new Date(),

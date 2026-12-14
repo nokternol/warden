@@ -7,6 +7,7 @@ import {
   type ProviderTypeEntry,
   requireParameter,
 } from '../roles';
+import type { JellyfinItem, JellyfinItemsAnswer, JellyfinLibrary } from './answers/jellyfin';
 import { BaseProviderConnection } from './baseProviderConnection';
 import { defined, playHistoryFacts } from './factMapping';
 import { readPaged } from './pagedRead';
@@ -14,66 +15,10 @@ import { readPaged } from './pagedRead';
 /** How many items Jellyfin returns per page. */
 export const JELLYFIN_PAGE_SIZE = 500;
 
-export interface JellyfinLibrary {
-  Name: string;
-  ItemId: string;
-  CollectionType: string;
-}
-
-export interface JellyfinMediaStream {
-  Type?: string;
-  Codec?: string;
-  Width?: number;
-  Height?: number;
-}
-
-export interface JellyfinMediaSource {
-  Container?: string;
-  Size?: number;
-  MediaStreams?: JellyfinMediaStream[];
-}
-
 /** Per-user watch/favorite state — only present when fetched via a user-scoped
  *  endpoint (`Users/{userId}/Items`), which is why `getAllItems` uses that route
  *  rather than the generic `/Items` one. Scoped to the single configured Jellyfin
  *  user per instance (today's one-user-per-instance model). */
-export interface JellyfinUserData {
-  PlayCount?: number;
-  LastPlayedDate?: string;
-  Played?: boolean;
-  IsFavorite?: boolean;
-}
-
-export interface JellyfinItem {
-  Id: string;
-  Name: string;
-  Type: string;
-  ProductionYear?: number;
-  /** External-id map (e.g. Tmdb, Tvdb, Imdb) — present when requested via fields=ProviderIds. */
-  ProviderIds?: Record<string, string>;
-  /** Genre/certification are collected but not yet wired as enrichment fields — see
-   *  the provider spec's implementation status (blocked on precedence-ordering
-   *  machinery, same reasoning as Plex's genres/certification gap). */
-  Genres?: string[];
-  OfficialRating?: string;
-  Studios?: { Name: string }[];
-  /** 10,000 ticks per millisecond — converted to minutes at the field-provider layer. */
-  RunTimeTicks?: number;
-  MediaSources?: JellyfinMediaSource[];
-  /** Day-granularity release date. */
-  PremiereDate?: string;
-  /** Added-to-this-library timestamp — distinct from PremiereDate. */
-  DateCreated?: string;
-  /** Free-text tags — shares the `labels` filter rule with Plex's `Label` tags. */
-  Tags?: string[];
-  UserData?: JellyfinUserData;
-}
-
-interface JellyfinItemsResponse {
-  Items: JellyfinItem[];
-  TotalRecordCount: number;
-}
-
 /**
  * Discrete resolution tier from a video stream's pixel height, matching Plex's `videoResolution`
  * convention ("1080"), since Jellyfin reports raw Width/Height rather than a tier label.
@@ -272,7 +217,7 @@ export class JellyfinProvider
               SortOrder: 'Ascending',
             },
           })
-          .json<JellyfinItemsResponse>();
+          .json<JellyfinItemsAnswer>();
         return { items: resp.Items, total: resp.TotalRecordCount };
       },
       (item) => item.Id

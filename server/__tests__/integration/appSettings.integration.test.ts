@@ -1,4 +1,5 @@
 import { buildContainer } from '@server/container';
+import { UserType } from '@server/database/schema';
 import { serveApi } from '@server/kernel/api';
 import { loadConfig } from '@server/kernel/config';
 import { closeDatabase, initializeDatabase } from '@server/kernel/db';
@@ -45,7 +46,7 @@ describe('App Settings API Integration', () => {
         plexUsername: 'testuser',
         plexId: null,
         avatar: null,
-        userType: 'plex',
+        userType: UserType.PLEX,
         isActive: true,
         createdAt: new Date(),
         updatedAt: new Date(),

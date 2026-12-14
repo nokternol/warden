@@ -1,8 +1,8 @@
 import { getChildLogger } from '@server/kernel/logger';
+import type { JellyfinItem } from '@server/modules/providers/connections/answers/jellyfin';
 import type { ProviderConfig } from '@server/modules/providers/connections/baseProviderConnection';
 import {
   JELLYFIN_PAGE_SIZE,
-  type JellyfinItem,
   JellyfinProvider,
 } from '@server/modules/providers/connections/jellyfinProvider';
 import { slicePage } from '@tests/mocks/handlers/slicePage';

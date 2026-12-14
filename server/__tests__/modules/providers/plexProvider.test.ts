@@ -1,10 +1,7 @@
 import { getChildLogger } from '@server/kernel/logger';
+import type { PlexMediaItem } from '@server/modules/providers/connections/answers/plex';
 import type { ProviderConfig } from '@server/modules/providers/connections/baseProviderConnection';
-import {
-  PLEX_PAGE_SIZE,
-  type PlexMediaItem,
-  PlexProvider,
-} from '@server/modules/providers/connections/plexProvider';
+import { PLEX_PAGE_SIZE, PlexProvider } from '@server/modules/providers/connections/plexProvider';
 import { slicePage } from '@tests/mocks/handlers/slicePage';
 import { server } from '@tests/mocks/server';
 import { HttpResponse, http } from 'msw';

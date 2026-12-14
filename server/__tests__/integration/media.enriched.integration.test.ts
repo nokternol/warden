@@ -6,6 +6,7 @@ import {
   mediaIdentity,
   mediaItems,
   metadataProviders,
+  UserType,
 } from '@server/database/schema';
 /**
  * Phase 2 — enriched predicates on the browse path.
@@ -80,7 +81,7 @@ const mockUser = {
   plexUsername: 'testuser',
   plexId: null,
   avatar: null,
-  userType: 'plex' as const,
+  userType: UserType.PLEX,
   isActive: true,
   createdAt: new Date(),
   updatedAt: new Date(),

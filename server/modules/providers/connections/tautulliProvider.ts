@@ -1,32 +1,22 @@
 import { MetadataProviderType } from '@server/database/schema';
 import type { ReportedFacts } from '../facts';
 import type { ActuatorTask, FactReporter, MediaActuator, ProviderTypeEntry } from '../roles';
+import type { TautulliHistoryPage, TautulliHistoryRow, TautulliResponse } from './answers/tautulli';
 import { BaseProviderConnection } from './baseProviderConnection';
 import { playHistoryFacts } from './factMapping';
 import { readPaged } from './pagedRead';
 
-export interface TautulliHistoryItem {
-  row_id: number;
+/** A history row with its rating keys as text: Plex rating keys are text everywhere else in Warden. */
+export type TautulliHistoryItem = Omit<
+  TautulliHistoryRow,
+  'rating_key' | 'grandparent_rating_key'
+> & {
   rating_key: string;
-  title: string;
-  user: string;
-  watched_status: number;
-  duration: number;
-  play_duration: number;
-  /** When the view ended, Unix seconds. */
-  stopped?: number;
-  media_type?: string;
   grandparent_rating_key?: string;
-}
-
-/** A history row as Tautulli sends it: keys are numbers, and a missing grandparent is `''`. */
-type RawHistoryRow = Omit<TautulliHistoryItem, 'rating_key' | 'grandparent_rating_key'> & {
-  rating_key: number | string;
-  grandparent_rating_key?: number | string;
 };
 
 /** Plex rating keys are carried as text everywhere else in Warden, so they are matched as text. */
-function toHistoryItem(row: RawHistoryRow): TautulliHistoryItem {
+function toHistoryItem(row: TautulliHistoryRow): TautulliHistoryItem {
   const { grandparent_rating_key: grandparent, ...rest } = row;
   return {
     ...rest,
@@ -34,13 +24,6 @@ function toHistoryItem(row: RawHistoryRow): TautulliHistoryItem {
     ...(grandparent !== undefined && grandparent !== ''
       ? { grandparent_rating_key: String(grandparent) }
       : {}),
-  };
-}
-
-interface TautulliResponse<T> {
-  response: {
-    result: string;
-    data: T;
   };
 }
 
@@ -149,17 +132,14 @@ export class TautulliProvider
     return readPaged(
       HISTORY_PAGE_SIZE,
       async (start, size) => {
-        const page = await this.command<{ data: RawHistoryRow[]; recordsFiltered: number }>(
-          'get_history',
-          {
-            ...filter,
-            start,
-            length: size,
-            include_activity: 0,
-            order_column: 'date',
-            order_dir: 'asc',
-          }
-        );
+        const page = await this.command<TautulliHistoryPage>('get_history', {
+          ...filter,
+          start,
+          length: size,
+          include_activity: 0,
+          order_column: 'date',
+          order_dir: 'asc',
+        });
         return { items: page.data.map(toHistoryItem), total: page.recordsFiltered };
       },
       (item) => item.row_id
@@ -167,7 +147,7 @@ export class TautulliProvider
   }
 
   public async searchHistory(title: string): Promise<TautulliHistoryItem[]> {
-    const data = await this.command<{ data: RawHistoryRow[] }>('get_history', {
+    const data = await this.command<Pick<TautulliHistoryPage, 'data'>>('get_history', {
       search: title,
       length: 100,
     });

@@ -1,5 +1,5 @@
 import { buildContainer } from '@server/container';
-import { automations, MetadataProviderType } from '@server/database/schema';
+import { automations, MetadataProviderType, UserType } from '@server/database/schema';
 /**
  * Provider CRUD API integration tests.
  *
@@ -57,7 +57,7 @@ describe('Provider CRUD API Integration', () => {
         plexUsername: 'testuser',
         plexId: null,
         avatar: null,
-        userType: 'plex',
+        userType: UserType.PLEX,
         isActive: true,
         createdAt: new Date(),
         updatedAt: new Date(),

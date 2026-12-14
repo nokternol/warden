@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { base } from './base';
 import { ReadinessFindingSchema } from './readiness';
 import {
+  AutomationKindSchema,
   AutomationRunSchema,
   AutomationSchema,
   AutomationStatusSchema,
@@ -9,6 +10,7 @@ import {
   emptyToUndefined,
   IdSchema,
   QueryIntSchema,
+  QueryRoleSchema,
   RefreshRecordSchema,
   RunItemSchema,
 } from './schemas';
@@ -16,7 +18,7 @@ import {
 /** One query an automation draws from, included in or excluded from its media set. */
 const AutomationQueryInputSchema = z.object({
   queryId: z.number().int().positive(),
-  role: z.enum(['include', 'exclude']),
+  role: QueryRoleSchema,
   sortOrder: z.number().int().optional(),
 });
 
@@ -110,7 +112,7 @@ const pageInput = {
 export const automations = {
   list: base
     .route({ method: 'GET', path: '/api/automations' })
-    .input(z.object({ kind: emptyToUndefined(z.enum(['user', 'system'])) }))
+    .input(z.object({ kind: emptyToUndefined(AutomationKindSchema) }))
     .output(z.array(AutomationSchema)),
 
   create: base

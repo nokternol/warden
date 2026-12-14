@@ -1,10 +1,7 @@
 import { getChildLogger } from '@server/kernel/logger';
+import type { SeerrIssue, SeerrRequest } from '@server/modules/providers/connections/answers/seerr';
 import type { ProviderConfig } from '@server/modules/providers/connections/baseProviderConnection';
-import {
-  type SeerrIssue,
-  SeerrProvider,
-  type SeerrRequest,
-} from '@server/modules/providers/connections/seerrProvider';
+import { SeerrProvider } from '@server/modules/providers/connections/seerrProvider';
 import { slicePage } from '@tests/mocks/handlers/slicePage';
 import { server } from '@tests/mocks/server';
 import { HttpResponse, http } from 'msw';

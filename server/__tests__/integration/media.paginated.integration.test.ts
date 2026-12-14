@@ -1,5 +1,5 @@
 import { buildContainer } from '@server/container';
-import { MetadataProviderType } from '@server/database/schema';
+import { MetadataProviderType, UserType } from '@server/database/schema';
 /**
  * Paginated Media API integration tests.
  *
@@ -53,7 +53,7 @@ const mockUser = {
   plexUsername: 'testuser',
   plexId: null,
   avatar: null,
-  userType: 'plex' as const,
+  userType: UserType.PLEX,
   isActive: true,
   createdAt: new Date(),
   updatedAt: new Date(),

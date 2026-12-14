@@ -346,10 +346,18 @@ export const AutomationLastRunSchema = z
   })
   .strict();
 
+/** Whether a query's media joins an automation's set or is taken out of it. */
+export const QueryRoleSchema = z.enum(['include', 'exclude']);
+export type QueryRole = z.infer<typeof QueryRoleSchema>;
+
+/** Whether the owner made an automation or Warden did. */
+export const AutomationKindSchema = z.enum(['user', 'system']);
+export type AutomationKind = z.infer<typeof AutomationKindSchema>;
+
 export const AutomationQuerySchema = z
   .object({
     queryId: z.number(),
-    role: z.enum(['include', 'exclude']),
+    role: QueryRoleSchema,
     sortOrder: z.number(),
   })
   .strict();
@@ -360,7 +368,7 @@ export const AutomationSchema = z
   .object({
     id: z.number(),
     name: z.string(),
-    kind: z.enum(['user', 'system']),
+    kind: AutomationKindSchema,
     query: AutomationQueryRefSchema,
     queries: z.array(AutomationQuerySchema),
     provider: ProviderRefSchema,
@@ -449,6 +457,10 @@ export const ProviderSchema = z
 /** `skipped`: the automation was invalid when due, so it never ran; the run's `error` holds why. */
 export const AutomationRunStatusSchema = z.enum(['running', 'success', 'error', 'skipped']);
 
+/** The kinds of a provider's data Warden refreshes, each with its one writer. */
+export const RefreshKindSchema = z.enum(['catalog', 'links', 'lists', 'facts']);
+export type RefreshKind = z.infer<typeof RefreshKindSchema>;
+
 /**
  * When Warden last refreshed one kind of one provider's data, and whether the latest attempt
  * failed; times are unix seconds. A record with neither time is a provider never refreshed yet.
@@ -456,7 +468,7 @@ export const AutomationRunStatusSchema = z.enum(['running', 'success', 'error', 
 export const RefreshRecordSchema = z.object({
   providerId: z.number(),
   provider: z.string(),
-  kind: z.enum(['catalog', 'links', 'lists', 'facts']),
+  kind: RefreshKindSchema,
   refreshedAt: z.number().nullable(),
   failedAt: z.number().nullable(),
   error: z.string().nullable(),

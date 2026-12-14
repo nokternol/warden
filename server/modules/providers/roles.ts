@@ -1,8 +1,8 @@
 import type { ProviderTypeDescriptor, TaskOptionsRoute } from '@contract/providers';
 import type { ContentType } from '@contract/schemas';
 import type { MetadataProviderType } from '@server/database/schema';
-import type { RadarrMovie } from './connections/radarrProvider';
-import type { SonarrSeries } from './connections/sonarrProvider';
+import type { RadarrMovie } from './connections/answers/radarr';
+import type { SonarrSeries } from './connections/answers/sonarr';
 import type { ProviderKind, ReportedFactKey, ReportedFacts } from './facts';
 
 /** A title's media-server id columns, as the catalog refresh links them. */

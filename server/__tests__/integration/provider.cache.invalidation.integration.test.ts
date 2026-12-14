@@ -1,5 +1,5 @@
 import { buildContainer } from '@server/container';
-import { MetadataProviderType } from '@server/database/schema';
+import { MetadataProviderType, UserType } from '@server/database/schema';
 import { serveApi } from '@server/kernel/api';
 /**
  * Integration tests: provider mutations clear the library cache.
@@ -36,7 +36,7 @@ const MOCK_USER = {
   plexUsername: 'testuser',
   plexId: null,
   avatar: null,
-  userType: 'plex' as const,
+  userType: UserType.PLEX,
   isActive: true,
   createdAt: new Date(),
   updatedAt: new Date(),

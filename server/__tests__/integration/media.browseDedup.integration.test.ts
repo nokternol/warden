@@ -11,7 +11,7 @@ import { buildContainer } from '@server/container';
  *
  * Run: vitest run --project server
  */
-import { MetadataProviderType, mediaIdentity } from '@server/database/schema';
+import { MetadataProviderType, mediaIdentity, UserType } from '@server/database/schema';
 import { serveApi } from '@server/kernel/api';
 import { loadConfig } from '@server/kernel/config';
 import { closeDatabase, getDb, initializeDatabase } from '@server/kernel/db';
@@ -37,7 +37,7 @@ const mockUser = {
   plexUsername: 'testuser',
   plexId: null,
   avatar: null,
-  userType: 'plex' as const,
+  userType: UserType.PLEX,
   isActive: true,
   createdAt: new Date(),
   updatedAt: new Date(),

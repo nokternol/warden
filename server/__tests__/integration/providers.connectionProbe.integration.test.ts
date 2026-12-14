@@ -1,5 +1,5 @@
 import { buildContainer } from '@server/container';
-import { MetadataProviderType } from '@server/database/schema';
+import { MetadataProviderType, UserType } from '@server/database/schema';
 /**
  * Integration tests for GET /api/providers/test: which provider types the API
  * will probe. The probe itself is covered in modules/providers/connectionProbe.test.ts.
@@ -52,7 +52,7 @@ describe('GET /api/providers/test', () => {
         plexUsername: 'testuser',
         plexId: null,
         avatar: null,
-        userType: 'plex',
+        userType: UserType.PLEX,
         isActive: true,
         createdAt: new Date(),
         updatedAt: new Date(),

@@ -1,51 +1,18 @@
 import { MetadataProviderType } from '@server/database/schema';
 import type { ReportedFacts } from '../facts';
 import type { ActuatorTask, FactReporter, MediaActuator, ProviderTypeEntry } from '../roles';
+import type {
+  PlexLibrary,
+  PlexMediaItem,
+  PlexSectionItemsAnswer,
+  PlexSectionsAnswer,
+} from './answers/plex';
 import { BaseProviderConnection } from './baseProviderConnection';
 import { defined, isoFromUnix, playHistoryFacts } from './factMapping';
 import { readPaged } from './pagedRead';
 
 /** How many items Plex returns per page of a library section. */
 export const PLEX_PAGE_SIZE = 500;
-
-export interface PlexLibrary {
-  key: string;
-  title: string;
-  type: string;
-}
-
-export interface PlexMediaPart {
-  size?: number;
-  file?: string;
-}
-
-export interface PlexMedia {
-  container?: string;
-  videoCodec?: string;
-  audioCodec?: string;
-  videoResolution?: string;
-  Part?: PlexMediaPart[];
-}
-
-export interface PlexMediaItem {
-  ratingKey: string;
-  title: string;
-  type: string;
-  year?: number;
-  thumb?: string;
-  /** External ids (`tmdb://N`, `tvdb://N`, `imdb://ttN`); listings carry it only with includeGuids=1. */
-  Guid?: { id: string }[];
-  viewCount?: number;
-  lastViewedAt?: number;
-  addedAt?: number;
-  studio?: string;
-  duration?: number;
-  contentRating?: string;
-  originallyAvailableAt?: string;
-  Genre?: { tag: string }[];
-  Label?: { tag: string }[];
-  Media?: PlexMedia[];
-}
 
 /** What Plex reports about one item, from its own fields and its primary file (first Media/Part). */
 function reportedFactsOf(item: PlexMediaItem): Partial<ReportedFacts> {
@@ -150,7 +117,7 @@ export class PlexProvider extends BaseProviderConnection implements MediaActuato
   public async getLibraries(): Promise<PlexLibrary[]> {
     const resp = await this.client
       .get('library/sections', { headers: this.authHeader })
-      .json<{ MediaContainer: { Directory: PlexLibrary[] } }>();
+      .json<PlexSectionsAnswer>();
     return resp.MediaContainer.Directory;
   }
 
@@ -168,7 +135,7 @@ export class PlexProvider extends BaseProviderConnection implements MediaActuato
             },
             searchParams: { includeGuids: 1, sort: 'addedAt:asc' },
           })
-          .json<{ MediaContainer: { totalSize: number; Metadata?: PlexMediaItem[] } }>();
+          .json<PlexSectionItemsAnswer>();
         return {
           items: resp.MediaContainer.Metadata ?? [],
           total: resp.MediaContainer.totalSize,

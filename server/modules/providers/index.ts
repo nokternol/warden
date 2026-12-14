@@ -19,19 +19,19 @@ export type {
   JellyfinMediaSource,
   JellyfinMediaStream,
   JellyfinUserData,
-} from './connections/jellyfinProvider';
+} from './connections/answers/jellyfin';
+export type { PlexMedia, PlexMediaItem, PlexMediaPart } from './connections/answers/plex';
+export type { RadarrMovie } from './connections/answers/radarr';
+export type { SeerrIssue, SeerrRequest } from './connections/answers/seerr';
+export type { SonarrSeries } from './connections/answers/sonarr';
 // Connection classes and the payload types callers read. Search (#238) imports
 // the classes directly; every other caller asks for a capability through the role interfaces and the factory's role
 // queries. Payload types that only the connections use (profiles, tags) are
 // module-private.
 export { JellyfinProvider } from './connections/jellyfinProvider';
-export type { PlexMedia, PlexMediaItem, PlexMediaPart } from './connections/plexProvider';
 export { PlexProvider } from './connections/plexProvider';
-export type { RadarrMovie } from './connections/radarrProvider';
 export { RadarrProvider } from './connections/radarrProvider';
-export type { SeerrIssue, SeerrRequest } from './connections/seerrProvider';
 export { SeerrProvider } from './connections/seerrProvider';
-export type { SonarrSeries } from './connections/sonarrProvider';
 export { SonarrProvider } from './connections/sonarrProvider';
 export type { TautulliHistoryItem } from './connections/tautulliProvider';
 export { TautulliProvider } from './connections/tautulliProvider';
