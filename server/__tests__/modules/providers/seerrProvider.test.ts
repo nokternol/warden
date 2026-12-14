@@ -91,14 +91,13 @@ describe('SeerrProvider — reported facts', () => {
   });
 
   it('keeps the newest request status when a title has several requests', async () => {
-    const requests = [
-      { id: 1, status: 2, media: { tmdbId: 100 } },
-      { id: 2, status: 5, media: { tmdbId: 100 } },
+    // Seerr answers newest first by default.
+    const ordered = [
+      { id: 2, status: 5, media: { tmdbId: 100 }, createdAt: '2026-02-01T00:00:00.000Z' },
+      { id: 1, status: 2, media: { tmdbId: 100 }, createdAt: '2026-01-01T00:00:00.000Z' },
     ];
     server.use(
       http.get('http://seerr-newest.local/api/v1/request', ({ request }) => {
-        const ascending = new URL(request.url).searchParams.get('sortDirection') === 'asc';
-        const ordered = ascending ? requests : [...requests].reverse();
         const params = new URL(request.url).searchParams;
         const skip = Number(params.get('skip') ?? 0);
         const take = Number(params.get('take') ?? 10);

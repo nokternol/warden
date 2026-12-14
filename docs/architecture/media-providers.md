@@ -269,11 +269,11 @@ Seerr server and an Overseerr server alike; there is no separate Overseerr type.
 **Auth:** API key (`X-Api-Key` header).
 
 **What the app can pull today** ([`connections/seerrProvider.ts`](ref:path:server/modules/providers/connections/seerrProvider.ts)):
-`getRequests()` and `getIssues()` (each read through the [paged read](ref:label:readPaged()), oldest first, keyed by `id`) and `search(query)`.
+`getRequests()` and `getIssues()` (each read through the [paged read](ref:label:readPaged()) in Seerr's own order, keyed by `id`) and `search(query)`.
 
 **Wired into the media-item pipeline?** Yes. It declares `facts: { reports: ['requestStatus',
 'hasIssue'], matchedBy: 'tmdbId' }`; `readReportedFacts` reads `getRequests()` and `getIssues()` into
-request status and whether any issue exists, keyed by TMDB id. Requests come oldest first, so a title's newest request sets its status. Read by the `requestStatus` and
+request status and whether any issue exists, keyed by TMDB id. The newest request by `createdAt` sets a title's status, whatever order Seerr answers in. Read by the `requestStatus` and
 `hasIssue` rules.
 [`ProviderFactory`](ref:path:server/modules/providers/providerFactory.ts) builds it for the `SEERR` type, and
 the connection probe checks `/api/v1/status`. The tests mock both an Overseerr server and a Seerr server; behaviour against a live Seerr
