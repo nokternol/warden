@@ -7,13 +7,14 @@ export default defineConfig({
   test: {
     globals: true,
     // Under `--changed`, a change to one of these runs every test: this config (Vitest's own
-    // `**/vitest.config.*/**` default matches no file), and the setup files and the mocks they load
-    // for every test, which no test imports.
+    // `**/vitest.config.*/**` default matches no file), the setup files and the mocks they load
+    // for every test, which no test imports, and the factories every test builds its data from.
     forceRerunTriggers: [
       ...configDefaults.forceRerunTriggers,
       '**/vitest.config.*',
       '**/tests/setup/**',
       '**/tests/mocks/**',
+      '**/tests/factories/**',
     ],
     coverage: {
       provider: 'v8',
