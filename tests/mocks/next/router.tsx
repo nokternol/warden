@@ -134,3 +134,8 @@ export const useRouter = () => {
     isPreview: false,
   };
 };
+
+/** The address the router shows now: the pathname and query a page reads back. */
+export function routerAddress(): { pathname: string; query: Query } {
+  return address;
+}

@@ -4,18 +4,11 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { automation as buildAutomation } from '@tests/factories/anyProgram';
 import { mockProcedure } from '@tests/mocks/contract';
+import { routerAddress, setRouterAddress } from '@tests/mocks/next/router';
 import { server } from '@tests/mocks/server';
 import { SWRConfig } from 'swr';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import RunsPage from '../index.page';
-
-const router = vi.hoisted(() => ({
-  query: {} as Record<string, string>,
-  replace: vi.fn(async () => true),
-}));
-vi.mock('next/router', () => ({
-  useRouter: () => ({ pathname: '/runs', asPath: '/runs', ...router }),
-}));
 
 const automation = (id: number, name: string): AutomationDto =>
   buildAutomation({ id, name, query: null, provider: null });
@@ -27,10 +20,27 @@ const page = () =>
     </SWRConfig>
   );
 
+/** Records the automation each runs request asks for: its parameter, or null when absent. */
+function recordRunsAsked(): string[] {
+  const asked: string[] = [];
+  server.use(
+    mockProcedure(contract.automations.runs, ({ request }) => {
+      asked.push(new URL(request.url).searchParams.get('automationId') ?? 'every');
+      return { data: [], total: 0 };
+    })
+  );
+  return asked;
+}
+
+async function choose(name: string) {
+  const user = userEvent.setup();
+  await screen.findByRole('option', { name: 'Weekly' });
+  const option = screen.getByRole('option', { name });
+  await user.selectOptions(screen.getByLabelText('Automation'), option);
+}
+
 describe('Runs by automation', () => {
   beforeEach(() => {
-    router.query = {};
-    router.replace.mockClear();
     server.use(
       mockProcedure(contract.automations.list, () => [
         automation(3, 'Nightly'),
@@ -40,32 +50,26 @@ describe('Runs by automation', () => {
   });
 
   it('a deep link shows only that automation', async () => {
-    router.query = { automationId: '3' };
-    let asked: string | null = null;
-    server.use(
-      mockProcedure(contract.automations.runs, ({ request }) => {
-        asked = new URL(request.url).searchParams.get('automationId');
-        return { data: [], total: 0 };
-      })
-    );
+    setRouterAddress({ automationId: '3' }, '/runs');
+    const asked = recordRunsAsked();
     page();
-    await waitFor(() => expect(asked).toBe('3'));
-    await waitFor(() => expect(screen.getByLabelText('Automation')).toHaveValue('3'));
+    await waitFor(() => expect(asked.length).toBeGreaterThan(0));
+    expect(asked.every((id) => id === '3')).toBe(true);
+    expect(screen.getByLabelText('Automation')).toHaveDisplayValue('Nightly');
   });
 
-  it('choosing an automation updates the URL', async () => {
-    const user = userEvent.setup();
+  it('choosing an automation shows only its runs, and the address names it', async () => {
+    setRouterAddress({}, '/runs');
+    const asked = recordRunsAsked();
     page();
-    await screen.findByRole('option', { name: 'Weekly' });
-    await user.selectOptions(screen.getByLabelText('Automation'), '4');
-    expect(router.replace).toHaveBeenCalledWith(
-      { pathname: '/runs', query: { automationId: '4' } },
-      undefined,
-      { shallow: true }
-    );
+    await choose('Weekly');
+    await waitFor(() => expect(asked.at(-1)).toBe('4'));
+    expect(routerAddress()).toEqual({ pathname: '/runs', query: { automationId: '4' } });
+    expect(screen.getByLabelText('Automation')).toHaveDisplayValue('Weekly');
   });
 
   it('the header and statuses read consistently', async () => {
+    setRouterAddress({}, '/runs');
     page();
     expect(await screen.findByRole('columnheader', { name: 'Details' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Ran at' })).toBeInTheDocument();
