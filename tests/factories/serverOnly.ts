@@ -5,6 +5,7 @@ import { type AppConfig, configObjectSchema, configSchema } from '@server/kernel
 import { MovieCatalogRecordSchema, NormalizedMovieSchema } from '@server/modules/media/movie';
 import { NormalizedSeriesSchema, SeriesCatalogRecordSchema } from '@server/modules/media/series';
 import { ReportedFactsSchema } from '@server/modules/providers/facts';
+import { z } from 'zod';
 import { factoryOf } from './factoryOf';
 import { nextId } from './seed';
 
@@ -170,27 +171,43 @@ export const providerListsRow = factoryOf(tables.providerListsRowSchema, () => (
   data: '{}',
 }));
 
+/**
+ * Makes every optional field of the schema absent from a built value: the faker would invent a
+ * value for each, and a field a test did not give should not carry one.
+ */
+function absentOptional<S extends z.ZodObject>(schema: S): { [K in keyof z.input<S>]?: undefined } {
+  const fields: Record<string, undefined> = {};
+  for (const [key, field] of Object.entries(schema.shape)) {
+    if (field instanceof z.ZodType && field.safeParse(undefined).success) fields[key] = undefined;
+  }
+  return fields;
+}
+
 // ─── Domain records ─────────────────────────────────────────────────────────
 
 export const reportedFacts = factoryOf(ReportedFactsSchema);
 
 export const movieCatalogRecord = factoryOf(MovieCatalogRecordSchema, () => ({
+  ...absentOptional(MovieCatalogRecordSchema),
   _sourceIds: { radarr: nextId(), tmdb: nextId(), imdb: `tt${nextId()}`, providerId: nextId() },
   year: 1999,
 }));
 
 export const seriesCatalogRecord = factoryOf(SeriesCatalogRecordSchema, () => ({
+  ...absentOptional(SeriesCatalogRecordSchema),
   _sourceIds: { sonarr: nextId(), tvdb: nextId(), providerId: nextId() },
   year: 2008,
 }));
 
 export const normalizedMovie = factoryOf(NormalizedMovieSchema, () => ({
+  ...absentOptional(NormalizedMovieSchema),
   _sourceIds: { radarr: nextId(), tmdb: nextId(), imdb: `tt${nextId()}`, providerId: nextId() },
   year: 1999,
   contentType: ContentTypeSchema.enum.movie,
 }));
 
 export const normalizedSeries = factoryOf(NormalizedSeriesSchema, () => ({
+  ...absentOptional(NormalizedSeriesSchema),
   _sourceIds: { sonarr: nextId(), tvdb: nextId(), providerId: nextId() },
   year: 2008,
   contentType: ContentTypeSchema.enum.series,

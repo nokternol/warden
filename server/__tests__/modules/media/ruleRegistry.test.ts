@@ -10,13 +10,13 @@ import {
   type NormalizedSeries,
   suppliersOf,
 } from '@server/modules/media/ruleRegistry';
+import { normalizedMovie, normalizedSeries } from '@tests/factories/serverOnly';
 import { describe, expect, it } from 'vitest';
 
 // ─── Fixtures ─────────────────────────────────────────────────────────────────
 
-const baseMovie: NormalizedMovie = {
+const baseMovie: NormalizedMovie = normalizedMovie({
   _sourceIds: { radarr: 1 },
-  contentType: 'movie',
   title: 'Inception',
   year: 2010,
   hasFile: true,
@@ -30,11 +30,10 @@ const baseMovie: NormalizedMovie = {
   certification: 'PG-13',
   imdbRating: 8.8,
   playCount: 3,
-};
+});
 
-const baseSeries: NormalizedSeries = {
+const baseSeries: NormalizedSeries = normalizedSeries({
   _sourceIds: { sonarr: 1 },
-  contentType: 'series',
   title: 'Breaking Bad',
   year: 2008,
   hasFile: true,
@@ -53,7 +52,7 @@ const baseSeries: NormalizedSeries = {
   seriesType: 'standard',
   network: 'AMC',
   playCount: 0,
-};
+});
 
 // ─── Registry structure ───────────────────────────────────────────────────────
 
