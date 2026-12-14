@@ -23,7 +23,7 @@ const LIST_SHIFTED = Symbol('list shifted');
 export async function readPaged<T>(
   pageSize: number,
   fetchServicePage: (start: number, size: number) => Promise<ServicePage<T>>,
-  keyOf: (item: T) => string | number
+  keyOf: (item: T) => string | number | undefined
 ): Promise<T[]> {
   const checkedPage = async (start: number, size: number) => {
     const page = await fetchServicePage(start, size);
@@ -31,7 +31,9 @@ export async function readPaged<T>(
       throw new Error('A service page holds no valid total');
     }
     for (const item of page.items) {
-      if (keyOf(item) === '') throw new Error('A service page holds an item with no key');
+      const key = keyOf(item);
+      if (key === undefined || key === '')
+        throw new Error('A service page holds an item with no key');
     }
     return page;
   };

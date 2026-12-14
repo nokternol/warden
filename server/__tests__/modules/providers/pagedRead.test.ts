@@ -178,4 +178,11 @@ describe('Paged read', () => {
 
     await expect(readPaged(2, fetchServicePage, keyOfItem)).rejects.toThrow();
   });
+
+  it('fails when an item has no key at all', async () => {
+    const items: Array<{ id?: number }> = [{ id: 1 }, {}, { id: 3 }];
+    const { fetchServicePage } = serviceList(items);
+
+    await expect(readPaged(10, fetchServicePage, (item) => item.id)).rejects.toThrow();
+  });
 });
