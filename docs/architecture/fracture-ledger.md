@@ -30,6 +30,20 @@ is graphed, dated, and verified against code, not inferred from a plan.
 
 ## Healed
 
+### The Runs page — its own way to its address (recorded and healed 2026-12-14, #280)
+
+- **Fracture:** north-star belief 8, "Each idea has one name and one way of working". The Runs page
+  reached its address its own way: it read the router's query by hand, turning the text to a number
+  with its own pattern, and sent its own `router.replace` from the Automation box, while the Media
+  page reached its address through the address bar. Two ways answered how a page reads and changes its
+  own address, and only one ordered changes and gave way to Back and links.
+- **Healed by:** the Runs page reads and changes its address through the
+  [address bar](ref:path:src/hooks/useAddressBar.ts), and the
+  [Runs URL](ref:path:src/lib/runsUrl.ts) is its one reader and writer, reading with the contract's
+  `QueryIntSchema`. The automation row's Runs link takes its address from the Runs URL. The address
+  bar's send is the only write of a page's own address in `src/`
+  ([`address-bar.md`](ref:path:docs/architecture/address-bar.md)).
+
 ### Title lookup — two mechanisms, one blocked (recorded 2026-11-01, MVP slice B4 — healed 2026-12-14, MVP slice C7)
 
 - **Fracture:** the title filter and the Search page's cross-provider metadata search both looked up a

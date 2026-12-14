@@ -26,13 +26,11 @@ pages/
 
 ```typescript
 // pages/users/[id].tsx
-import { useRouter } from 'next/router';
 import { AppLayout } from '@app/components/layout';
 import { useUserData } from '@app/hooks/useUserData';
 
-export default function UserPage() {
-  const router = useRouter();
-  const userId = Number(router.query.id);
+// userId arrives as a prop from getServerSideProps (not shown).
+export default function UserPage({ userId }: { userId: number }) {
   const { user, isLoading } = useUserData(userId);
 
   return (
@@ -42,6 +40,10 @@ export default function UserPage() {
   );
 }
 ```
+
+A page never reads or writes its own address by hand. A page that keeps the owner's choice in its
+URL reads and changes it through the address bar and one URL module of its own: see
+[`docs/architecture/address-bar.md`](../../docs/architecture/address-bar.md).
 
 ## Further Reading
 

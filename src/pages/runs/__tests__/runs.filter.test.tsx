@@ -176,10 +176,8 @@ describe('Runs by automation', () => {
   });
 
   it('the box shows a choice at once while it is on its way, and the runs follow when it lands', async () => {
-    setRouterAddress({}, '/runs');
     const asked = recordRunsAsked();
     openRuns({});
-    await screen.findByRole('option', { name: 'Weekly' });
     const release = holdRouterWrites();
     await choose('Weekly');
     expect(automationBox()).toHaveDisplayValue('Weekly');
