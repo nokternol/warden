@@ -103,12 +103,18 @@ describe('MediaPage browse encoding', () => {
       expect(browsed.at(-1)).toContainEqual({
         ruleKey: RuleKeys.tagIds,
         dataType: DataTypes['instance-ids'],
-        value: { providerId: 1, ids: [1, 2] },
+        value: [
+          { providerId: 1, id: 1 },
+          { providerId: 1, id: 2 },
+        ],
       })
     );
     const tagEntries = browsed.flat().filter((f) => f.ruleKey === RuleKeys.tagIds);
     for (const entry of tagEntries) {
-      expect(entry.value).toEqual({ providerId: 1, ids: [1, 2] });
+      expect(entry.value).toEqual([
+        { providerId: 1, id: 1 },
+        { providerId: 1, id: 2 },
+      ]);
     }
   });
 });

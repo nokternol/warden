@@ -59,7 +59,13 @@ describe('summarizeFilters', () => {
     ];
     expect(
       summarizeFilters(
-        [{ ruleKey: RuleKeys.tagIds, dataType: DataTypes['instance-ids'], value: { ids: [1] } }],
+        [
+          {
+            ruleKey: RuleKeys.tagIds,
+            dataType: DataTypes['instance-ids'],
+            value: [{ providerId: 5, id: 1 }],
+          },
+        ],
         tagRules,
         'series'
       )
@@ -83,7 +89,7 @@ describe('summarizeFilters', () => {
       one({
         ruleKey: RuleKeys.tagIds,
         dataType: DataTypes['instance-ids'],
-        value: { providerId: 3, ids: [1] },
+        value: [{ providerId: 3, id: 1 }],
       })
     ).toBe('Tags: list-import');
   });
@@ -93,7 +99,10 @@ describe('summarizeFilters', () => {
       one({
         ruleKey: RuleKeys.tagIds,
         dataType: DataTypes['instance-ids'],
-        value: { ids: [99, 98] },
+        value: [
+          { providerId: 3, id: 99 },
+          { providerId: 3, id: 98 },
+        ],
       })
     ).toBe('Tags: 2 selected');
   });

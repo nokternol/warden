@@ -924,7 +924,7 @@ describe('MediaFilterBar — multi-value controls', () => {
     await addFilter(user, /movie tags/i);
     await user.click(screen.getByRole('button', { name: /movie tags/i }));
     await user.click(screen.getByRole('menuitemcheckbox', { name: /4k/i }));
-    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('tagIds'), { ids: [1] });
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('tagIds'), [{ providerId: 1, id: 1 }]);
   });
 
   it('deselects a tag by clicking it again', async () => {
@@ -935,7 +935,7 @@ describe('MediaFilterBar — multi-value controls', () => {
         {...makeProps({
           options: RICH_OPTIONS,
           onFilterChange,
-          filters: filtersWith({ movie: { [RuleKeys.tagIds]: { ids: [1] } } }),
+          filters: filtersWith({ movie: { [RuleKeys.tagIds]: [{ providerId: 1, id: 1 }] } }),
         })}
       />
     );
@@ -1000,7 +1000,7 @@ describe('MediaFilterBar — multi-value rules across several instances', () => 
     expect(within(menu).getByText('Radarr 4K')).toBeInTheDocument();
     expect(within(menu).getByText('Radarr Standard')).toBeInTheDocument();
     await user.click(within(menu).getByRole('menuitemcheckbox', { name: /kids/i }));
-    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('tagIds'), { providerId: 3, ids: [20] });
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('tagIds'), [{ providerId: 3, id: 20 }]);
   });
 
   it('leaves a selection spanning instances unqualified and says so', async () => {
@@ -1010,14 +1010,17 @@ describe('MediaFilterBar — multi-value rules across several instances', () => 
       <MediaFilterBar
         {...twoRadarrProps({
           onFilterChange,
-          filters: filtersWith({ movie: { [RuleKeys.tagIds]: { ids: [10] } } }),
+          filters: filtersWith({ movie: { [RuleKeys.tagIds]: [{ providerId: 1, id: 10 }] } }),
         })}
       />
     );
     await user.click(screen.getByRole('button', { name: /movie tags, 1 selected/i }));
     expect(screen.queryByRole('note')).not.toBeInTheDocument();
     await user.click(screen.getByRole('menuitemcheckbox', { name: /kids/i }));
-    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('tagIds'), { ids: [10, 20] });
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('tagIds'), [
+      { providerId: 1, id: 10 },
+      { providerId: 3, id: 20 },
+    ]);
   });
 
   it('shows the spans-instances note when the current selection crosses instances', async () => {
@@ -1025,7 +1028,14 @@ describe('MediaFilterBar — multi-value rules across several instances', () => 
     render(
       <MediaFilterBar
         {...twoRadarrProps({
-          filters: filtersWith({ movie: { [RuleKeys.tagIds]: { ids: [10, 20] } } }),
+          filters: filtersWith({
+            movie: {
+              [RuleKeys.tagIds]: [
+                { providerId: 1, id: 10 },
+                { providerId: 3, id: 20 },
+              ],
+            },
+          }),
         })}
       />
     );
@@ -1049,7 +1059,7 @@ describe('MediaFilterBar — multi-value rules across several instances', () => 
     await user.click(screen.getByRole('button', { name: /movie tags/i }));
     expect(screen.queryByText('Radarr')).not.toBeInTheDocument();
     await user.click(screen.getByRole('menuitemcheckbox', { name: /4k/i }));
-    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('tagIds'), { ids: [1] });
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('tagIds'), [{ providerId: 1, id: 1 }]);
   });
 
   it('emits comma-separated strings for a string multi-value rule and undefined when emptied', async () => {
@@ -1084,10 +1094,9 @@ describe('MediaFilterBar — multi-value rules across several instances', () => 
     await user.keyboard('{ArrowDown}{ArrowDown}');
     expect(screen.getByRole('menuitemcheckbox', { name: /kids/i })).toHaveFocus();
     await user.keyboard('{Enter}');
-    expect(onFilterChange).toHaveBeenLastCalledWith(ruleKeyed('tagIds'), {
-      providerId: 3,
-      ids: [20],
-    });
+    expect(onFilterChange).toHaveBeenLastCalledWith(ruleKeyed('tagIds'), [
+      { providerId: 3, id: 20 },
+    ]);
     await user.keyboard('{ArrowUp}{ArrowUp}{ArrowUp}');
     expect(trigger).toHaveFocus();
     await user.keyboard('{ArrowDown}{Escape}');

@@ -1334,7 +1334,7 @@ describe('AutomationExecutor', () => {
         {
           ruleKey: RuleKeys.qualityProfileIds,
           dataType: DataTypes['instance-ids'],
-          value: { ids: [20] },
+          value: [{ providerId: provider.id, id: 20 }],
         },
       ]);
 
@@ -1463,7 +1463,7 @@ describe('AutomationExecutor', () => {
         {
           ruleKey: RuleKeys.qualityProfileIds,
           dataType: DataTypes['instance-ids'],
-          value: { ids: [20] },
+          value: [{ providerId: provider.id, id: 20 }],
         },
       ]);
       const automation = await automationService.create({

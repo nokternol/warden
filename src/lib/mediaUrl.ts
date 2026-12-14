@@ -180,7 +180,8 @@ function asContractValue(
   providerId: number | undefined
 ) {
   if (rule.dataType !== DataTypes['instance-ids']) return value;
-  return providerId === undefined ? { ids: value } : { providerId, ids: value };
+  if (providerId === undefined || !Array.isArray(value)) return undefined;
+  return value.map((id) => ({ providerId, id }));
 }
 
 /**
@@ -218,12 +219,12 @@ export function mediaUrlFor(
 function filterParams(paramBase: string, filter: Filter): Record<string, string> {
   switch (filter.dataType) {
     case DataTypes['instance-ids']: {
-      const ids = z.safeEncode(URL_TEXT['instance-ids'], filter.value.ids);
-      if (!ids.success) return {};
-      const { providerId } = filter.value;
-      if (providerId === undefined) return { [paramBase]: ids.data };
+      const { providerId } = filter.value[0];
+      const ids = filter.value.map(({ id }) => id);
+      const encoded = z.safeEncode(URL_TEXT['instance-ids'], ids);
+      if (!encoded.success) return {};
       return {
-        [paramBase]: ids.data,
+        [paramBase]: encoded.data,
         [`${paramBase}${QUALIFIER_SUFFIX}`]: z.encode(UrlInstance, providerId),
       };
     }

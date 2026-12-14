@@ -124,7 +124,7 @@ describe('findingsFor', () => {
     const tagsOn = (providerId: number) => ({
       ruleKey: RuleKeys.tagIds,
       dataType: DataTypes['instance-ids'],
-      value: { providerId, ids: [1] },
+      value: [{ providerId, id: 1 }],
     });
 
     it('raises inactive-instance when the instance is inactive', () => {
@@ -210,7 +210,7 @@ describe('findingsFor', () => {
     const tags = (providerId: number, id: number) => ({
       ruleKey: RuleKeys.tagIds,
       dataType: DataTypes['instance-ids'],
-      value: { providerId, ids: [id] },
+      value: [{ providerId, id }],
     });
     const f = inputs([active(1, RADARR)]);
     const findings = findingsFor(f, movies([tags(8, 1), tags(8, 2), tags(9, 1)]));
@@ -229,12 +229,12 @@ describe('findingsFor', () => {
         {
           ruleKey: RuleKeys.tagIds,
           dataType: DataTypes['instance-ids'],
-          value: { providerId: 3, ids: [1] },
+          value: [{ providerId: 3, id: 1 }],
         },
         {
           ruleKey: RuleKeys.tagIds,
           dataType: DataTypes['instance-ids'],
-          value: { providerId: 2, ids: [1] },
+          value: [{ providerId: 2, id: 1 }],
         },
         { ruleKey: RuleKeys.watched, dataType: DataTypes.boolean, value: true },
         { ruleKey: RuleKeys.productionStatus, dataType: DataTypes.string, value: 'Released' },

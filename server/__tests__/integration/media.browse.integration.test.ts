@@ -183,7 +183,7 @@ describe('Browse speaks the save encoding', () => {
       {
         ruleKey: RuleKeys.tagIds,
         dataType: DataTypes['instance-ids'],
-        value: { providerId: radarrId, ids: [1] },
+        value: [{ providerId: radarrId, id: 1 }],
       },
     ];
 

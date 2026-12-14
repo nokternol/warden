@@ -180,7 +180,7 @@ describe('runs and the refresh records they depend on', () => {
         {
           ruleKey: RuleKeys.tagIds,
           dataType: DataTypes['instance-ids'],
-          value: { providerId: 999, ids: [1] },
+          value: [{ providerId: 999, id: 1 }],
         },
       ],
     });
@@ -379,7 +379,7 @@ describe('runs and the refresh records they depend on', () => {
         {
           ruleKey: RuleKeys.tagIds,
           dataType: DataTypes['instance-ids'],
-          value: { providerId: radarrA, ids: [1] },
+          value: [{ providerId: radarrA, id: 1 }],
         },
         { ruleKey: RuleKeys.watched, dataType: DataTypes.boolean, value: true },
       ],

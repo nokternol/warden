@@ -621,7 +621,9 @@ function FilterBarWrapper({
 
   const activeQualifier = filters.movie
     .map(({ value }) =>
-      typeof value === 'object' && 'ids' in value ? value.providerId : undefined
+      Array.isArray(value) && value.length > 0 && 'providerId' in value[0]
+        ? value[0].providerId
+        : undefined
     )
     .find((providerId) => providerId !== undefined);
   const title = filters.movie.find((f) => f.ruleKey === 'title')?.value;

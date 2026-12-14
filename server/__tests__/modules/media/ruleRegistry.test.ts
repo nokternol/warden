@@ -235,14 +235,14 @@ describe('movie predicates', () => {
 
   it('tagIds — passes when item has any of the tag ids', () => {
     const rule = getRule('tagIds', 'movie')!;
-    expect(rule.predicate(baseMovie, { ids: [10, 30] })).toBe(true);
-    expect(rule.predicate(baseMovie, { ids: [99, 100] })).toBe(false);
+    expect(rule.predicate(baseMovie, [10, 30])).toBe(true);
+    expect(rule.predicate(baseMovie, [99, 100])).toBe(false);
   });
 
   it('qualityProfileIds — passes when item profile is in the ids', () => {
     const rule = getRule('qualityProfileIds', 'movie')!;
-    expect(rule.predicate(baseMovie, { ids: [1, 2] })).toBe(true);
-    expect(rule.predicate(baseMovie, { ids: [5, 6] })).toBe(false);
+    expect(rule.predicate(baseMovie, [1, 2])).toBe(true);
+    expect(rule.predicate(baseMovie, [5, 6])).toBe(false);
   });
 
   it('genres — passes when item has any of the csv genres', () => {
@@ -457,14 +457,14 @@ describe('series predicates', () => {
 
   it('tagIds — series', () => {
     const rule = getRule('tagIds', 'series')!;
-    expect(rule.predicate(baseSeries, { ids: [5, 99] })).toBe(true);
-    expect(rule.predicate(baseSeries, { ids: [99] })).toBe(false);
+    expect(rule.predicate(baseSeries, [5, 99])).toBe(true);
+    expect(rule.predicate(baseSeries, [99])).toBe(false);
   });
 
   it('qualityProfileIds — series', () => {
     const rule = getRule('qualityProfileIds', 'series')!;
-    expect(rule.predicate(baseSeries, { ids: [2, 3] })).toBe(true);
-    expect(rule.predicate(baseSeries, { ids: [99] })).toBe(false);
+    expect(rule.predicate(baseSeries, [2, 3])).toBe(true);
+    expect(rule.predicate(baseSeries, [99])).toBe(false);
   });
 
   it('genres — series', () => {
@@ -769,9 +769,9 @@ describe('Sonarr-only predicates', () => {
 
   it('languageProfileIds — series: passes when item languageProfileId is in the ids', () => {
     const rule = getRule('languageProfileIds', 'series')!;
-    expect(rule.predicate({ ...baseSeries, languageProfileId: 3 }, { ids: [3, 4] })).toBe(true);
-    expect(rule.predicate({ ...baseSeries, languageProfileId: 3 }, { ids: [99] })).toBe(false);
-    expect(rule.predicate(baseSeries, { ids: [3] })).toBe(false); // no languageProfileId
+    expect(rule.predicate({ ...baseSeries, languageProfileId: 3 }, [3, 4])).toBe(true);
+    expect(rule.predicate({ ...baseSeries, languageProfileId: 3 }, [99])).toBe(false);
+    expect(rule.predicate(baseSeries, [3])).toBe(false); // no languageProfileId
   });
 });
 

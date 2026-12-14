@@ -38,7 +38,14 @@ describe('useMediaQueries — save', () => {
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
     await result.current.save('My query', 'movie', [
-      { ruleKey: RuleKeys.tagIds, dataType: DataTypes['instance-ids'], value: { ids: [1, 2] } },
+      {
+        ruleKey: RuleKeys.tagIds,
+        dataType: DataTypes['instance-ids'],
+        value: [
+          { providerId: 1, id: 1 },
+          { providerId: 1, id: 2 },
+        ],
+      },
       { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true },
     ]);
 
@@ -46,7 +53,14 @@ describe('useMediaQueries — save', () => {
       name: 'My query',
       contentType: 'movie',
       filters: [
-        { ruleKey: RuleKeys.tagIds, dataType: DataTypes['instance-ids'], value: { ids: [1, 2] } },
+        {
+          ruleKey: RuleKeys.tagIds,
+          dataType: DataTypes['instance-ids'],
+          value: [
+            { providerId: 1, id: 1 },
+            { providerId: 1, id: 2 },
+          ],
+        },
         { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: true },
       ],
     });
@@ -69,7 +83,7 @@ describe('useMediaQueries — save', () => {
       {
         ruleKey: RuleKeys.qualityProfileIds,
         dataType: DataTypes['instance-ids'],
-        value: { providerId: 3, ids: [5] },
+        value: [{ providerId: 3, id: 5 }],
       },
     ]);
 
@@ -80,7 +94,7 @@ describe('useMediaQueries — save', () => {
         {
           ruleKey: RuleKeys.qualityProfileIds,
           dataType: DataTypes['instance-ids'],
-          value: { providerId: 3, ids: [5] },
+          value: [{ providerId: 3, id: 5 }],
         },
       ],
     });

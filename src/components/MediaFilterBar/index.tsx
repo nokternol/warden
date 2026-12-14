@@ -207,7 +207,7 @@ function conditionLabel(rule: MediaRuleDescriptor, filter: Filter): string | nul
     case 'csv-strings': {
       const count =
         filter.dataType === DataTypes['instance-ids']
-          ? filter.value.ids.length
+          ? filter.value.length
           : parseStrings(String(value)).length;
       return count > 0 ? `${rule.label} · ${count}` : null;
     }
@@ -218,7 +218,7 @@ function conditionLabel(rule: MediaRuleDescriptor, filter: Filter): string | nul
 
 function isFilterActive(filter: Filter | undefined): boolean {
   if (filter === undefined) return false;
-  if (filter.dataType === DataTypes['instance-ids']) return filter.value.ids.length > 0;
+  if (filter.dataType === DataTypes['instance-ids']) return filter.value.length > 0;
   if (filter.dataType === DataTypes.range) {
     return filter.value.min !== undefined || filter.value.max !== undefined;
   }
@@ -400,8 +400,14 @@ function RuleControl({
     case 'instance-ids': {
       const options = idOptions(rule);
       const grouped = rule.instanceScoped === true && hasMultipleInstances(scope, sources);
-      const stored = filter?.dataType === DataTypes['instance-ids'] ? filter.value : undefined;
-      const selected = selectedKeys(options, stored?.ids ?? [], stored?.providerId);
+      const stored = filter?.dataType === DataTypes['instance-ids'] ? filter.value : [];
+      const providerId =
+        new Set(stored.map((m) => m.providerId)).size === 1 ? stored[0].providerId : undefined;
+      const selected = selectedKeys(
+        options,
+        stored.map((m) => m.id),
+        providerId
+      );
       return (
         <MultiSelectFilter
           label={rule.label}
@@ -414,8 +420,19 @@ function RuleControl({
           spanNote={grouped ? SPANS_INSTANCES_NOTE : undefined}
           onChange={(next) => {
             const { ids, providerId } = storedSelection(options, selected, next);
-            if (ids.length === 0) onChange(undefined);
-            else onChange(grouped && providerId !== undefined ? { providerId, ids } : { ids });
+            if (ids.length === 0) {
+              onChange(undefined);
+            } else if (providerId !== undefined) {
+              onChange(ids.map((id) => ({ providerId, id })));
+            } else {
+              onChange(
+                ids.flatMap((id) =>
+                  options
+                    .filter((o) => o.id === id && next.includes(optionKey(o)))
+                    .map((o) => ({ providerId: o.providerId, id: o.id }))
+                )
+              );
+            }
           }}
         />
       );

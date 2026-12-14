@@ -4,7 +4,7 @@ import {
   DataTypes,
   type Filter,
   FilterSchema,
-  InstanceScopedValueSchema,
+  MintedIdListSchema,
   RangeValueSchema,
   type RuleKey,
   RuleKeySchema,
@@ -93,7 +93,7 @@ const STORED_VALUE_CODECS: { [T in keyof typeof DataTypes]: StoredValueCodec } =
     write: (value) => JSON.stringify(value),
   },
   [DataTypes['instance-ids']]: {
-    read: (text) => InstanceScopedValueSchema.parse(JSON.parse(text)),
+    read: (text) => MintedIdListSchema.parse(JSON.parse(text)),
     write: (value) => JSON.stringify(value),
   },
 };

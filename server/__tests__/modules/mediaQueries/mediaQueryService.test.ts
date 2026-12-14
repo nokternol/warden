@@ -208,7 +208,7 @@ describe('MediaQueryService', () => {
         {
           ruleKey: RuleKeys.qualityProfileIds,
           dataType: DataTypes['instance-ids'],
-          value: { providerId: inactive.id, ids: [5] },
+          value: [{ providerId: inactive.id, id: 5 }],
         },
       ],
     });
@@ -229,7 +229,7 @@ describe('MediaQueryService', () => {
         {
           ruleKey: RuleKeys.qualityProfileIds,
           dataType: DataTypes['instance-ids'],
-          value: { providerId: provider.id, ids: [5] },
+          value: [{ providerId: provider.id, id: 5 }],
         },
       ],
     });
@@ -282,7 +282,10 @@ describe('MediaQueryService', () => {
     const filter: Filter = {
       ruleKey: RuleKeys.qualityProfileIds,
       dataType: DataTypes['instance-ids'],
-      value: { providerId: provider.id, ids: [5, 6] },
+      value: [
+        { providerId: provider.id, id: 5 },
+        { providerId: provider.id, id: 6 },
+      ],
     };
 
     const created = await service.create({

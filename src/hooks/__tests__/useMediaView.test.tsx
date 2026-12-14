@@ -69,15 +69,32 @@ describe('useMediaView — reading the URL', () => {
   });
 
   it('shows the filters the URL names once the rules have loaded', async () => {
-    setRouterAddress({ title: 'batman', movieTagIds: '1,2', seriesTagIds: '3' });
+    setRouterAddress({
+      title: 'batman',
+      movieTagIds: '1,2',
+      movieTagIdsProviderId: '1',
+      seriesTagIds: '3',
+      seriesTagIdsProviderId: '1',
+    });
     const { result } = await renderReady();
     expect(result.current.filtersOf('movie')).toEqual([
       { ruleKey: RuleKeys.title, dataType: DataTypes.string, value: 'batman' },
-      { ruleKey: RuleKeys.tagIds, dataType: DataTypes['instance-ids'], value: { ids: [1, 2] } },
+      {
+        ruleKey: RuleKeys.tagIds,
+        dataType: DataTypes['instance-ids'],
+        value: [
+          { providerId: 1, id: 1 },
+          { providerId: 1, id: 2 },
+        ],
+      },
     ]);
     expect(result.current.filtersOf('series')).toEqual([
       { ruleKey: RuleKeys.title, dataType: DataTypes.string, value: 'batman' },
-      { ruleKey: RuleKeys.tagIds, dataType: DataTypes['instance-ids'], value: { ids: [3] } },
+      {
+        ruleKey: RuleKeys.tagIds,
+        dataType: DataTypes['instance-ids'],
+        value: [{ providerId: 1, id: 3 }],
+      },
     ]);
   });
 
@@ -101,12 +118,20 @@ describe('useMediaView — changing filters', () => {
 
   it('changes a one-content-type filter without touching the other', async () => {
     const { result } = await renderReady();
-    act(() => result.current.changeFilter(MOVIE_TAGS, { providerId: 5, ids: [1, 2] }));
+    act(() =>
+      result.current.changeFilter(MOVIE_TAGS, [
+        { providerId: 5, id: 1 },
+        { providerId: 5, id: 2 },
+      ])
+    );
     expect(result.current.filtersOf('movie')).toEqual([
       {
         ruleKey: RuleKeys.tagIds,
         dataType: DataTypes['instance-ids'],
-        value: { providerId: 5, ids: [1, 2] },
+        value: [
+          { providerId: 5, id: 1 },
+          { providerId: 5, id: 2 },
+        ],
       },
     ]);
     expect(result.current.filtersOf('series')).toEqual([]);
@@ -131,14 +156,14 @@ describe('useMediaView — changing filters', () => {
 describe('useMediaView — sort and Clear', () => {
   it('keeps a series filter still being typed when Clear removes the movie filters of the same key', async () => {
     const { result } = await renderReady();
-    act(() => result.current.typeFilter(SERIES_TAGS, { ids: [3] }));
+    act(() => result.current.typeFilter(SERIES_TAGS, [{ providerId: 6, id: 3 }]));
     act(() => result.current.clearFilters('movie'));
 
     await waitFor(() =>
       expect(result.current.filtersOf('series')).toContainEqual({
         ruleKey: RuleKeys.tagIds,
         dataType: DataTypes['instance-ids'],
-        value: { ids: [3] },
+        value: [{ providerId: 6, id: 3 }],
       })
     );
   });

@@ -11,16 +11,14 @@ function formatRange({ min, max }: RangeValue): string {
  *  any id has no option. */
 function namesOf(
   rule: MediaRuleDescriptor | undefined,
-  { ids, providerId }: { ids: number[]; providerId?: number }
+  minted: { providerId: number; id: number }[]
 ): string {
   const options = rule?.dataType === 'instance-ids' ? (rule.options ?? []) : [];
-  const names = ids.map(
-    (id) =>
-      options.find(
-        (o) => o.value === id && (providerId === undefined || o.providerId === providerId)
-      )?.label
+  const names = minted.map(
+    ({ providerId, id }) =>
+      options.find((o) => o.value === id && o.providerId === providerId)?.label
   );
-  return names.every(Boolean) ? names.join(', ') : `${ids.length} selected`;
+  return names.every(Boolean) ? names.join(', ') : `${minted.length} selected`;
 }
 
 function formatValue(rule: MediaRuleDescriptor | undefined, filter: Filter): string {

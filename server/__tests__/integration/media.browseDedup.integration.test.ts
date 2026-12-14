@@ -310,7 +310,7 @@ describe('Browse display dedup — multiple active Radarr instances', () => {
       {
         ruleKey: RuleKeys.tagIds,
         dataType: DataTypes['instance-ids'],
-        value: { providerId: radarr4kId, ids: [7] },
+        value: [{ providerId: radarr4kId, id: 7 }],
       },
       { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: false },
     ];

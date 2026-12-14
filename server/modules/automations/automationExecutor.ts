@@ -642,11 +642,8 @@ export class AutomationExecutor {
     const acting = isMediaSourceType(providerSettings.type) ? [providerSettings.id] : everySource;
     const filtered = queries.flatMap(({ record }) =>
       record.filters.flatMap((filter) => {
-        if (
-          filter.dataType === DataTypes['instance-ids'] &&
-          filter.value.providerId !== undefined
-        ) {
-          return [filter.value.providerId];
+        if (filter.dataType === DataTypes['instance-ids']) {
+          return [...new Set(filter.value.map(({ providerId }) => providerId))];
         }
         return getRule(filter.ruleKey, contentType)?.reads === 'catalog' ? everySource : [];
       })
