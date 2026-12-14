@@ -21,6 +21,24 @@ function serviceList<T>(items: T[]) {
   return { fetchServicePage, requests };
 }
 
+/**
+ * Like `serviceList`, but the list can change between requests: `onRequest` is called with the
+ * request's number (the first request is 1) and the live `items`, before the request is answered,
+ * and may change `items` in place.
+ */
+function changingServiceList<T>(
+  items: T[],
+  onRequest: (requestNumber: number, items: T[]) => void
+) {
+  const requests: PageRequest[] = [];
+  const fetchServicePage = async (start: number, size: number): Promise<ServicePage<T>> => {
+    requests.push({ start, size });
+    onRequest(requests.length, items);
+    return { items: items.slice(start, start + size), total: items.length };
+  };
+  return { fetchServicePage, requests };
+}
+
 interface Item {
   id: number;
 }
@@ -42,5 +60,16 @@ describe('Paged read', () => {
     const { fetchServicePage } = serviceList(items);
 
     await expect(readPaged(10, fetchServicePage, (item) => item.id)).rejects.toThrow();
+  });
+
+  it('reads the list again when an item before its position is removed mid-read', async () => {
+    const items: Item[] = [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }, { id: 6 }];
+    const { fetchServicePage } = changingServiceList(items, (requestNumber, live) => {
+      if (requestNumber === 2) live.splice(0, 1);
+    });
+
+    const result = await readPaged(2, fetchServicePage, keyOfItem);
+
+    expect(result).toEqual([{ id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }, { id: 6 }]);
   });
 });

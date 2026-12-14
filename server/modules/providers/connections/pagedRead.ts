@@ -1,43 +1,58 @@
 /**
- * One page of a service's list, as the service answered it.
+ * One page of a service's list, as the service answered it: the items it sent and the
+ * total it reports for the whole list.
  */
 export interface ServicePage<T> {
   items: T[];
   total: number;
 }
 
+/** How many times a read starts again when the list shifts under it, before it fails. */
+const READ_ATTEMPTS = 3;
+
+/** The list changed while it was read, so the pages held do not form one list. */
+const LIST_SHIFTED = Symbol('list shifted');
+
 /**
- * Reads every item of one service list, page by page, until it holds the list's total.
- *
- * @param pageSize - How many items to request per page
- * @param fetchServicePage - Function that fetches one page given start and size
- * @param keyOf - Function that extracts the item's key for detecting list shifts
- * @returns All items in the order the pages gave them
+ * Reads every item of one service list, page by page, until it holds the total the service
+ * reports. After the first page each request starts one item early, so the first item it
+ * answers must be the last item already held: a different one means the list shifted, and
+ * the read starts again. A list that keeps shifting, or a page that breaks its contract,
+ * fails the read with no partial list.
  */
 export async function readPaged<T>(
   pageSize: number,
   fetchServicePage: (start: number, size: number) => Promise<ServicePage<T>>,
   keyOf: (item: T) => string | number
 ): Promise<T[]> {
-  const all: T[] = [];
-  let start = 0;
-
-  while (true) {
-    const page = await fetchServicePage(start, pageSize);
+  const checkedPage = async (start: number, size: number) => {
+    const page = await fetchServicePage(start, size);
     for (const item of page.items) {
-      const key = keyOf(item);
-      if (key === undefined || key === null || key === '') {
-        throw new Error('Page has an item with a missing or empty key');
-      }
-      all.push(item);
+      if (keyOf(item) === '') throw new Error('A service page holds an item with no key');
     }
+    return page;
+  };
 
-    if (all.length >= page.total) {
-      break;
+  const readOnce = async (): Promise<T[] | typeof LIST_SHIFTED> => {
+    const first = await checkedPage(0, pageSize);
+    const held = [...first.items];
+    if (held.length >= first.total) return held;
+    if (held.length === 0) return LIST_SHIFTED;
+
+    while (true) {
+      const last = held[held.length - 1];
+      const page = await checkedPage(held.length - 1, pageSize + 1);
+      const [overlap, ...fresh] = page.items;
+      if (overlap === undefined || keyOf(overlap) !== keyOf(last)) return LIST_SHIFTED;
+      if (fresh.length === 0) return LIST_SHIFTED;
+      held.push(...fresh);
+      if (held.length >= page.total) return held;
     }
+  };
 
-    start += pageSize;
+  for (let attempt = 1; attempt <= READ_ATTEMPTS; attempt++) {
+    const read = await readOnce();
+    if (read !== LIST_SHIFTED) return read;
   }
-
-  return all;
+  throw new Error('The service list kept changing while it was read');
 }
