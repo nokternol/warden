@@ -6,7 +6,6 @@ import {
   mediaIdentity,
   mediaItems,
   metadataProviders,
-  UserType,
 } from '@server/database/schema';
 /**
  * Phase 2 — series browse predicates delegated to the registry.
@@ -27,7 +26,7 @@ import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createMediaProcedures } from '@server/modules/media';
 import type { ReportedFacts } from '@server/modules/providers';
-import { appEnv } from '@tests/factories/serverOnly';
+import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { browsePath, createApiClient, expectSuccessResponse } from '@tests/helpers/api';
 import { refreshCatalog, seedFacts } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
@@ -38,17 +37,7 @@ import express, { type Express } from 'express';
 import { HttpResponse, http } from 'msw';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-const mockUser = {
-  id: 1,
-  email: 'test@example.com',
-  plexUsername: 'testuser',
-  plexId: null,
-  avatar: null,
-  userType: UserType.PLEX,
-  isActive: true,
-  createdAt: new Date(),
-  updatedAt: new Date(),
-};
+const mockUser = usersRow();
 
 const GB = 1_073_741_824;
 const daysAgoIso = (d: number) => new Date(Date.now() - d * 86_400_000).toISOString();

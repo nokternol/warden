@@ -6,12 +6,7 @@ import { DataTypes, RuleKeys } from '@contract/schemas';
  * Run: vitest run --project server
  */
 import { buildContainer } from '@server/container';
-import {
-  MetadataProviderType,
-  mediaEnrichment,
-  mediaIdentity,
-  UserType,
-} from '@server/database/schema';
+import { MetadataProviderType, mediaEnrichment, mediaIdentity } from '@server/database/schema';
 import { serveApi } from '@server/kernel/api';
 import { loadConfig } from '@server/kernel/config';
 import { closeDatabase, getDb, initializeDatabase } from '@server/kernel/db';
@@ -20,7 +15,7 @@ import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createMediaProcedures } from '@server/modules/media';
 import { recordRefreshed, recordRefreshFailed } from '@server/modules/providers';
 import { radarrMovie } from '@tests/factories/anyProgram';
-import { appEnv } from '@tests/factories/serverOnly';
+import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { browsePath, createApiClient, expectSuccessResponse } from '@tests/helpers/api';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
@@ -28,17 +23,7 @@ import express, { type Express, type NextFunction, type Request, type Response }
 import { HttpResponse, http } from 'msw';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-const mockUser = {
-  id: 1,
-  email: 'test@example.com',
-  plexUsername: 'testuser',
-  plexId: null,
-  avatar: null,
-  userType: UserType.PLEX,
-  isActive: true,
-  createdAt: new Date(),
-  updatedAt: new Date(),
-};
+const mockUser = usersRow();
 
 describe('Media browse — filter readiness', () => {
   let client: ReturnType<typeof createApiClient>;

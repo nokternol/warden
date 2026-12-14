@@ -1,5 +1,5 @@
 import { buildContainer } from '@server/container';
-import { MetadataProviderType, UserType } from '@server/database/schema';
+import { MetadataProviderType } from '@server/database/schema';
 /**
  * Integration tests for GET /api/providers/test: which provider types the API
  * will probe. The probe itself is covered in modules/providers/connectionProbe.test.ts.
@@ -10,7 +10,7 @@ import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createProvidersProcedures } from '@server/modules/providers';
-import { appEnv } from '@tests/factories/serverOnly';
+import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
 import type { NextFunction, Request, Response } from 'express';
@@ -42,17 +42,7 @@ describe('GET /api/providers/test', () => {
     authedApp.use(express.json());
     authedApp.use(requestIdMiddleware);
     authedApp.use((_req: Request, _res: Response, next: NextFunction) => {
-      _req.user = {
-        id: 1,
-        email: 'test@example.com',
-        plexUsername: 'testuser',
-        plexId: null,
-        avatar: null,
-        userType: UserType.PLEX,
-        isActive: true,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      _req.user = usersRow();
       next();
     });
     authedApp.use(providerRoutes);

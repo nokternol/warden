@@ -1,12 +1,11 @@
 import { buildContainer } from '@server/container';
-import { UserType } from '@server/database/schema';
 import { serveApi } from '@server/kernel/api';
 import { loadConfig } from '@server/kernel/config';
 import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createAppSettingsProcedures } from '@server/modules/appSettings';
-import { appEnv } from '@tests/factories/serverOnly';
+import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { createApiClient, expectErrorResponse } from '@tests/helpers/api';
 import { proceduresOffered } from '@tests/helpers/scope';
 import type { NextFunction, Request, Response } from 'express';
@@ -36,17 +35,7 @@ describe('App Settings API Integration', () => {
     authedApp.use(express.json());
     authedApp.use(requestIdMiddleware);
     authedApp.use((_req: Request, _res: Response, next: NextFunction) => {
-      _req.user = {
-        id: 1,
-        email: 'test@example.com',
-        plexUsername: 'testuser',
-        plexId: null,
-        avatar: null,
-        userType: UserType.PLEX,
-        isActive: true,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      _req.user = usersRow();
       next();
     });
     authedApp.use('/api/app-settings', appSettingsRoutes);

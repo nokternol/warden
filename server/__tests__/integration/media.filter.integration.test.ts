@@ -1,6 +1,6 @@
 import { DataTypes, RuleKeys } from '@contract/schemas';
 import { buildContainer } from '@server/container';
-import { MetadataProviderType, UserType } from '@server/database/schema';
+import { MetadataProviderType } from '@server/database/schema';
 /**
  * Media filter integration tests — Cycle 1 RED
  *
@@ -15,7 +15,7 @@ import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createMediaProcedures } from '@server/modules/media';
-import { appEnv } from '@tests/factories/serverOnly';
+import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { browsePath, createApiClient, expectSuccessResponse } from '@tests/helpers/api';
 import { refreshCatalog } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
@@ -141,17 +141,7 @@ const FILTER_SERIES = [
   },
 ];
 
-const mockUser = {
-  id: 1,
-  email: 'test@example.com',
-  plexUsername: 'testuser',
-  plexId: null,
-  avatar: null,
-  userType: UserType.PLEX,
-  isActive: true,
-  createdAt: new Date(),
-  updatedAt: new Date(),
-};
+const mockUser = usersRow();
 
 // ─── Suite ────────────────────────────────────────────────────────────────────
 

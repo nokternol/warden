@@ -1,5 +1,5 @@
 import { buildContainer } from '@server/container';
-import { MetadataProviderType, UserType } from '@server/database/schema';
+import { MetadataProviderType } from '@server/database/schema';
 /**
  * Integration test for the single-active-provider-per-type invariant (D8) at the API edge.
  *
@@ -14,7 +14,7 @@ import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createProvidersProcedures } from '@server/modules/providers';
-import { appEnv } from '@tests/factories/serverOnly';
+import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { createApiClient, expectSuccessResponse, expectValidationError } from '@tests/helpers/api';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import type { NextFunction, Request, Response } from 'express';
@@ -43,17 +43,7 @@ describe('POST /api/providers — single-active-provider-per-type (D8)', () => {
     app.use(express.json());
     app.use(requestIdMiddleware);
     app.use((_req: Request, _res: Response, next: NextFunction) => {
-      _req.user = {
-        id: 1,
-        email: 'test@example.com',
-        plexUsername: 'testuser',
-        plexId: null,
-        avatar: null,
-        userType: UserType.PLEX,
-        isActive: true,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      _req.user = usersRow();
       next();
     });
     app.use(providerRoutes);

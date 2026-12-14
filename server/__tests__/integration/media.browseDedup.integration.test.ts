@@ -11,14 +11,14 @@ import { buildContainer } from '@server/container';
  *
  * Run: vitest run --project server
  */
-import { MetadataProviderType, mediaIdentity, UserType } from '@server/database/schema';
+import { MetadataProviderType, mediaIdentity } from '@server/database/schema';
 import { serveApi } from '@server/kernel/api';
 import { loadConfig } from '@server/kernel/config';
 import { closeDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createMediaProcedures } from '@server/modules/media';
-import { appEnv } from '@tests/factories/serverOnly';
+import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { browsePath, createApiClient, expectSuccessResponse } from '@tests/helpers/api';
 import { refreshCatalog } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
@@ -31,17 +31,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 const RADARR_URL = 'http://localhost:7878';
 const RADARR_4K_URL = 'http://localhost:7879';
 
-const mockUser = {
-  id: 1,
-  email: 'test@example.com',
-  plexUsername: 'testuser',
-  plexId: null,
-  avatar: null,
-  userType: UserType.PLEX,
-  isActive: true,
-  createdAt: new Date(),
-  updatedAt: new Date(),
-};
+const mockUser = usersRow();
 
 let libraryCradle: import('@server/container').Cradle;
 describe('Browse display dedup — multiple active Radarr instances', () => {

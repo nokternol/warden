@@ -1,5 +1,5 @@
 import { buildContainer } from '@server/container';
-import { MetadataProviderType, UserType } from '@server/database/schema';
+import { MetadataProviderType } from '@server/database/schema';
 import { serveApi } from '@server/kernel/api';
 /**
  * Integration tests: provider mutations clear the library cache.
@@ -17,7 +17,7 @@ import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createMediaProcedures } from '@server/modules/media';
 import { createProvidersProcedures } from '@server/modules/providers';
-import { appEnv } from '@tests/factories/serverOnly';
+import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { browsePath, createApiClient, expectSuccessResponse } from '@tests/helpers/api';
 import { refreshCatalog } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
@@ -30,17 +30,7 @@ import { server } from '../../../tests/mocks/server';
 // Helpers
 // ---------------------------------------------------------------------------
 
-const MOCK_USER = {
-  id: 1,
-  email: 'test@example.com',
-  plexUsername: 'testuser',
-  plexId: null,
-  avatar: null,
-  userType: UserType.PLEX,
-  isActive: true,
-  createdAt: new Date(),
-  updatedAt: new Date(),
-};
+const MOCK_USER = usersRow();
 
 function makeRadarrMovie(title: string, id = 1) {
   return {

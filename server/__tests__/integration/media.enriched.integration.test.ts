@@ -6,7 +6,6 @@ import {
   mediaIdentity,
   mediaItems,
   metadataProviders,
-  UserType,
 } from '@server/database/schema';
 /**
  * Phase 2 — enriched predicates on the browse path.
@@ -25,7 +24,7 @@ import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createMediaProcedures } from '@server/modules/media';
 import type { ReportedFacts } from '@server/modules/providers';
-import { appEnv } from '@tests/factories/serverOnly';
+import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { browsePath, createApiClient, expectSuccessResponse } from '@tests/helpers/api';
 import { refreshCatalog, seedFacts } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
@@ -75,17 +74,7 @@ const ENR_MOVIES = [
   },
 ];
 
-const mockUser = {
-  id: 1,
-  email: 'test@example.com',
-  plexUsername: 'testuser',
-  plexId: null,
-  avatar: null,
-  userType: UserType.PLEX,
-  isActive: true,
-  createdAt: new Date(),
-  updatedAt: new Date(),
-};
+const mockUser = usersRow();
 
 async function seedEnrichment(sourceId: number, fields: Partial<ReportedFacts>): Promise<void> {
   const db = getDb();
