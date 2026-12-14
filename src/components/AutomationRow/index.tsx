@@ -8,6 +8,7 @@ import { useLatestRun } from '@app/hooks/useAutomationRuns';
 import type { AutomationDto } from '@app/hooks/useAutomations';
 import { tasksForProvider, useProviderTasks } from '@app/hooks/useProviderTasks';
 import { RUN_STATUS } from '@app/lib/runStatus';
+import { runsUrlFor } from '@app/lib/runsUrl';
 import { cn } from '@app/lib/utils/cn';
 import { relativeTime, safeHumanSchedule } from '@app/lib/utils/time';
 import { Power, PowerOff, Trash2, Zap } from 'lucide-react';
@@ -66,7 +67,7 @@ function LastRun({ automation }: { automation: AutomationDto }) {
       <p className="text-xs text-text-muted">
         {itemCount > 0 && `${itemCount} ${itemCount === 1 ? 'item' : 'items'} · `}
         <a
-          href={`/runs?automationId=${automation.id}`}
+          href={runsUrlFor(automation.id)}
           aria-label={`Runs of ${automation.name}`}
           className="underline underline-offset-2 hover:text-text-primary inline-flex items-center max-lg:min-h-[44px]"
         >

@@ -7,6 +7,9 @@ import { z } from 'zod';
  * its one reader and writer. The router owns the data.
  */
 
+/** The Runs page's path. */
+const RUNS_PAGE_PATH = '/runs';
+
 /** The Runs URL's parameter names. */
 const RUNS_URL_PARAMETERS = { chosenAutomation: 'automationId' } as const;
 
@@ -45,4 +48,10 @@ export function runsUrlOver(address: AddressParams, chosen: number | undefined):
     ...address,
     [RUNS_URL_PARAMETERS.chosenAutomation]: z.encode(AutomationIdText, chosen),
   };
+}
+
+/** One automation's Runs address: the text a plain link uses. */
+export function runsUrlFor(automationId: number): string {
+  const text = z.encode(AutomationIdText, automationId);
+  return `${RUNS_PAGE_PATH}?${RUNS_URL_PARAMETERS.chosenAutomation}=${text}`;
 }

@@ -106,7 +106,7 @@ Feedback is split into two independent pieces, neither of which involves the dom
   row, the automation's check (`automations.readiness`) lists what stops it, how many titles it would
   act on now, and a large share flagged for review; the titles themselves open in one step.
 - **Last outcome.** The row shows the last run's outcome and reason, and links to
-  `/runs?automationId=N`. An automation's `lastRun` is read from its run record, never stored:
+  that automation's Runs address, [`runsUrlFor`](ref:label:runsUrlFor()). An automation's `lastRun` is read from its run record, never stored:
   [`AutomationRunService.lastRunsOf`](ref:path:server/modules/automations/automationRunService.ts)
   answers, in one query for any number of automations, each one's latest run that executed (succeeded
   or failed), timed when that run started, the time the Runs page shows. A skipped run, or one still
