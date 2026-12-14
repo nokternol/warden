@@ -236,6 +236,31 @@ describe('runs and the refresh records they depend on', () => {
     expect(run.error).toMatch(/Radarr B/);
   });
 
+  it('a run depends on the catalog of every instance its tags filter names', async () => {
+    await recordRefreshFailed(getDb(), radarrB, 'catalog', 'down');
+    const { connection, deleteMovies } = radarrConnection();
+
+    const { run, acted } = await runOnce({
+      providerId: radarrA,
+      connection,
+      act: deleteMovies,
+      taskId: 'deleteMovieWithFiles',
+      include: [
+        {
+          ruleKey: RuleKeys.tagIds,
+          dataType: DataTypes['instance-ids'],
+          value: [
+            { providerId: radarrA, id: 1 },
+            { providerId: radarrB, id: 1 },
+          ],
+        },
+      ],
+    });
+
+    expect(acted).toBe(false);
+    expect(run.error).toMatch(/Radarr B/);
+  });
+
   it("skips a destructive Radarr A task with an exclude, naming Radarr B, while B's catalog failed", async () => {
     await recordRefreshFailed(getDb(), radarrB, 'catalog', 'down');
     const { connection, deleteMovies } = radarrConnection();
