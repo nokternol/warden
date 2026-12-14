@@ -77,3 +77,9 @@ Builder follows CR1, CR6, CR7, CR9, CR14, CR16.
 - **AC10** (R3, O7): the Runs page tests use the shared router fake; no test asserts router call arguments.
 - **AC11** (R3): nothing the user sees changes: box, options, automation-names error, empty-state wording, loading, each row's link.
 - **AC12** (W5): the address bar doc names both users; GLOSSARY has Runs URL; the fracture ledger records the case healed; every added `ref:` link resolves.
+
+## Amendments (spec, round 1 and closure)
+
+- **W3:** the contract does not change. The Runs URL reads the number with the contract's existing `QueryIntSchema`.
+- **H1:** the contract does not expose the rule's text side; the Runs URL's own codec reads with `QueryIntSchema`.
+- **AC7:** the address bar's own tests prove the ordering of choices; the Runs page test proves only that the box reads the newest address asked for and the page adds no ordering of its own.
