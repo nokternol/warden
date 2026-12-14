@@ -1,4 +1,4 @@
-import { readRunsUrl } from '@app/lib/runsUrl';
+import { readRunsUrl, runsUrlOver } from '@app/lib/runsUrl';
 import { describe, expect, it } from 'vitest';
 
 describe('readRunsUrl', () => {
@@ -15,5 +15,14 @@ describe('readRunsUrl', () => {
     { name: 'a repeated parameter', address: { automationId: ['3', '4'] } },
   ])('reads every automation from an address with $name', ({ address }) => {
     expect(readRunsUrl(address)).toBeUndefined();
+  });
+});
+
+describe('runsUrlOver', () => {
+  it('writes the chosen automation over the address, keeping every other parameter', () => {
+    expect(runsUrlOver({ automationId: '3', source: 'dashboard' }, 4)).toStrictEqual({
+      automationId: '4',
+      source: 'dashboard',
+    });
   });
 });

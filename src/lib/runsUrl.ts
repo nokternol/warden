@@ -32,3 +32,17 @@ export function readRunsUrl(address: AddressParams): number | undefined {
   const read = z.safeDecode(AutomationIdText, text);
   return read.success ? read.data : undefined;
 }
+
+/**
+ * The address with the chosen automation written over it, keeping every other parameter.
+ */
+export function runsUrlOver(address: AddressParams, chosen: number | undefined): AddressParams {
+  if (chosen === undefined) {
+    const { [RUNS_URL_PARAMETERS.chosenAutomation]: _, ...rest } = address;
+    return rest;
+  }
+  return {
+    ...address,
+    [RUNS_URL_PARAMETERS.chosenAutomation]: z.encode(AutomationIdText, chosen),
+  };
+}
