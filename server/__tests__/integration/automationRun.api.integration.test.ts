@@ -1,5 +1,5 @@
 import { buildContainer } from '@server/container';
-import { MetadataProviderType, automations } from '@server/database/schema';
+import { automations, MetadataProviderType } from '@server/database/schema';
 /**
  * POST /api/automations/:id/run — Phase 3 Run Now
  * Async 202 + background execute; unknown id → 404; kind-agnostic and ignores disabled.

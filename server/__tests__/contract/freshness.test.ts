@@ -1,4 +1,4 @@
-import { type RefreshRecord, freshnessOf } from '@contract/schemas';
+import { freshnessOf, type RefreshRecord } from '@contract/schemas';
 import { describe, expect, it } from 'vitest';
 
 const record = (over: Partial<RefreshRecord>): RefreshRecord => ({

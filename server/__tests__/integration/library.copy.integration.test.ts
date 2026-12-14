@@ -10,7 +10,6 @@ import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createMediaProcedures } from '@server/modules/media';
-import { EnrichmentQueries } from '@server/modules/media/enrichment/enrichment.queries';
 import { readRefreshRecords } from '@server/modules/providers';
 import { createMockConfig, createRadarrMovie } from '@tests/factories';
 import { browsePath, createApiClient, expectSuccessResponse } from '@tests/helpers/api';
@@ -18,7 +17,7 @@ import { refreshCatalog } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
 import express from 'express';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 const RADARR_URL = 'http://localhost:7878';

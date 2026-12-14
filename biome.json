@@ -1,17 +1,22 @@
 {
-  "$schema": "https://biomejs.dev/schemas/1.9.4/schema.json",
-  "organizeImports": {
-    "enabled": true
+  "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
   },
   "css": {
     "parser": {
-      "cssModules": true
+      "cssModules": true,
+      "tailwindDirectives": true
     }
   },
   "linter": {
     "enabled": true,
     "rules": {
-      "recommended": true,
+      "preset": "recommended",
       "suspicious": {
         "noExplicitAny": "warn"
       },
@@ -22,7 +27,12 @@
         "noUnusedVariables": "warn"
       },
       "a11y": {
-        "useSemanticElements": "off"
+        "useSemanticElements": "off",
+        "useAriaPropsSupportedByRole": "off",
+        "noStaticElementInteractions": "off"
+      },
+      "performance": {
+        "noImgElement": "off"
       }
     }
   },
@@ -47,24 +57,25 @@
     }
   },
   "files": {
-    "ignore": [
-      "node_modules",
-      ".next",
-      "dist",
-      "coverage",
-      "cypress/downloads",
-      "cypress/screenshots",
-      "cypress/videos",
-      "yarn.lock",
-      "package-lock.json",
-      "*.log",
-      "public",
-      "graphify-out"
+    "includes": [
+      "**",
+      "!**/node_modules",
+      "!**/.next",
+      "!**/dist",
+      "!**/coverage",
+      "!**/cypress/downloads",
+      "!**/cypress/screenshots",
+      "!**/cypress/videos",
+      "!**/yarn.lock",
+      "!**/package-lock.json",
+      "!**/*.log",
+      "!**/public",
+      "!**/graphify-out"
     ]
   },
   "overrides": [
     {
-      "include": ["**/*.stories.tsx"],
+      "includes": ["**/*.stories.tsx"],
       "linter": {
         "rules": {
           "a11y": {
@@ -78,7 +89,7 @@
       }
     },
     {
-      "include": ["**/*.css"],
+      "includes": ["**/*.css"],
       "linter": {
         "rules": {
           "correctness": {
@@ -89,11 +100,44 @@
       }
     },
     {
-      "include": ["src/components/MediaFilterBar/FilterPicker.tsx"],
+      "includes": ["**/src/components/MediaFilterBar/FilterPicker.tsx"],
       "linter": {
         "rules": {
           "a11y": {
             "useFocusableInteractive": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["server/__tests__/workflows/**"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noTemplateCurlyInString": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/pages/_document.page.tsx"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noDocumentImportInPage": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/styles/globals.css"],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noImportantStyles": "off"
+          },
+          "suspicious": {
+            "noUnknownAtRules": "off"
           }
         }
       }

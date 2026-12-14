@@ -1,4 +1,4 @@
-import { type TitleRating, ratingsOf } from '@contract/ratings';
+import { ratingsOf, type TitleRating } from '@contract/ratings';
 import type { RadarrMovie, SonarrSeries } from '../providers';
 import type { NormalizedMovie } from './movie';
 import type { NormalizedSeries } from './series';

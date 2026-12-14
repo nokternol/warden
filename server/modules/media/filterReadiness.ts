@@ -1,15 +1,15 @@
 import {
-  type FindingDescription,
-  type ReadinessFinding,
   describeFinding,
+  type FindingDescription,
   isInformational,
+  type ReadinessFinding,
 } from '@contract/readiness';
 import { type ContentType, DataTypes, type Filter } from '@contract/schemas';
 import { scope } from '@contract/scope';
 import type { MetadataProviderType } from '../../database/schema';
-import { SOURCE_OWNER, providerTypeLabel } from '../providers';
+import { providerTypeLabel, SOURCE_OWNER } from '../providers';
 import { type Library, type LibraryCache, reporterReliability } from './libraryCache';
-import { type MediaRule, getRule, offeredSuppliersOf, suppliersOf } from './ruleRegistry';
+import { getRule, type MediaRule, offeredSuppliersOf, suppliersOf } from './ruleRegistry';
 
 /**
  * A configured provider instance, active or not, as readiness names one a filter value refers to.

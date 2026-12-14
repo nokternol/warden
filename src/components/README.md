@@ -5,6 +5,7 @@ Primitive UI building blocks styled for dark theme.
 ## Purpose
 
 Provide reusable UI primitives:
+
 - Buttons, badges, cards
 - Icons, loading states, skeletons
 - Empty states and stat cards
@@ -12,16 +13,16 @@ Provide reusable UI primitives:
 
 ## Components
 
-| Component | Purpose |
-|-----------|---------|
-| `Button` | Primary, secondary, danger buttons with loading/disabled states |
-| `Badge` | Status indicators (success, warning, error, info) |
-| `Card` | Content containers with optional headers and footers |
-| `Icon` | Lucide icons with consistent sizing |
-| `LoadingSpinner` | Loading indicators with customizable sizes |
-| `Skeleton` | Content placeholders for loading states |
-| `StatCard` | Metric display cards with icons and trends |
-| `EmptyState` | Empty state illustrations with actions |
+| Component        | Purpose                                                         |
+| ---------------- | --------------------------------------------------------------- |
+| `Button`         | Primary, secondary, danger buttons with loading/disabled states |
+| `Badge`          | Status indicators (success, warning, error, info)               |
+| `Card`           | Content containers with optional headers and footers            |
+| `Icon`           | Lucide icons with consistent sizing                             |
+| `LoadingSpinner` | Loading indicators with customizable sizes                      |
+| `Skeleton`       | Content placeholders for loading states                         |
+| `StatCard`       | Metric display cards with icons and trends                      |
+| `EmptyState`     | Empty state illustrations with actions                          |
 
 ## Usage
 

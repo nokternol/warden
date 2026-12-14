@@ -6,28 +6,20 @@ import { DataTypes, RuleKeys } from '@contract/schemas';
  * Run: vitest run --project server
  */
 import { buildContainer } from '@server/container';
-import {
-  MetadataProviderType,
-  automationRuns,
-  automations,
-  mediaEnrichment,
-  mediaIdentity,
-} from '@server/database/schema';
+import { MetadataProviderType, mediaEnrichment, mediaIdentity } from '@server/database/schema';
 import { serveApi } from '@server/kernel/api';
 import { loadConfig } from '@server/kernel/config';
 import { closeDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createMediaProcedures } from '@server/modules/media';
-import { EnrichmentQueries } from '@server/modules/media/enrichment/enrichment.queries';
-import { recordRefreshFailed, recordRefreshed } from '@server/modules/providers';
+import { recordRefreshed, recordRefreshFailed } from '@server/modules/providers';
 import { createMockConfig, createRadarrMovie } from '@tests/factories';
 import { browsePath, createApiClient, expectSuccessResponse } from '@tests/helpers/api';
-import { seedFacts } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 const mockUser = {

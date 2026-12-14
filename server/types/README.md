@@ -20,14 +20,14 @@ Every API endpoint returns a consistent shape:
 
 All application errors extend `AppError`:
 
-| Class | Status | Type | When to use |
-|-------|--------|------|-------------|
-| `AppError` | 500 | `INTERNAL_ERROR` | Base class / generic server errors |
-| `NotFoundError` | 404 | `NOT_FOUND` | Resource doesn't exist |
-| `ValidationError` | 400 | `VALIDATION_ERROR` | Bad input (carries `errors` field map) |
-| `UnauthorizedError` | 401 | `UNAUTHORIZED` | No valid authentication |
-| `ForbiddenError` | 403 | `FORBIDDEN` | Authenticated but insufficient permissions |
-| `ConflictError` | 409 | `CONFLICT` | Duplicate resource or state conflict |
+| Class               | Status | Type               | When to use                                |
+| ------------------- | ------ | ------------------ | ------------------------------------------ |
+| `AppError`          | 500    | `INTERNAL_ERROR`   | Base class / generic server errors         |
+| `NotFoundError`     | 404    | `NOT_FOUND`        | Resource doesn't exist                     |
+| `ValidationError`   | 400    | `VALIDATION_ERROR` | Bad input (carries `errors` field map)     |
+| `UnauthorizedError` | 401    | `UNAUTHORIZED`     | No valid authentication                    |
+| `ForbiddenError`    | 403    | `FORBIDDEN`        | Authenticated but insufficient permissions |
+| `ConflictError`     | 409    | `CONFLICT`         | Duplicate resource or state conflict       |
 
 ### `isOperational` Flag
 

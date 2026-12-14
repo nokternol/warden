@@ -1,28 +1,28 @@
 import type { RefreshRecord } from '@contract/media';
 import type { ContentType } from '@contract/schemas';
+import type { MetadataProviderType } from '@server/database/schema';
 import {
   mediaIdentity,
   mediaItemPayload,
   mediaItems,
   metadataProviders,
 } from '@server/database/schema';
-import type { MetadataProviderType } from '@server/database/schema';
 import type { DrizzleDb } from '@server/kernel/db';
 import type { DomainEventBus } from '@server/kernel/eventBus';
 import {
+  isMediaServerType,
+  isMediaSourceType,
+  mediaServerOfColumn,
   type ProviderListsData,
   type ProviderListsReader,
   type RadarrMovie,
   type RefreshKind,
-  SOURCE_OWNER,
-  type SonarrSeries,
-  type StoredRefreshRecord,
-  isMediaServerType,
-  isMediaSourceType,
-  mediaServerOfColumn,
   readProviderLists,
   readRefreshRecords,
   reportsFacts,
+  SOURCE_OWNER,
+  type SonarrSeries,
+  type StoredRefreshRecord,
   titleIdColumnOf,
 } from '@server/modules/providers';
 import { and, eq } from 'drizzle-orm';

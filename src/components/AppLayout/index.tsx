@@ -1,6 +1,6 @@
 import MobileNav from '@app/components/MobileNav';
 import { cn } from '@app/lib/utils/cn';
-import { type HTMLAttributes, createContext, useRef, useState } from 'react';
+import { createContext, type HTMLAttributes, useRef, useState } from 'react';
 import styles from './AppLayout.module.css';
 
 /** The part of the page that scrolls, as the content inside it sees it. */

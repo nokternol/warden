@@ -5,7 +5,7 @@ import { probeConnection } from '@server/modules/providers/connectionProbe';
 import { ProviderFactory } from '@server/modules/providers/providerFactory';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import winston from 'winston';
 

@@ -119,7 +119,7 @@ function SortFieldPicker({
   useEffect(() => {
     if (!open) return;
     const selectedIndex = SORT_FIELDS.findIndex((f_) => f_.field === field);
-    itemRefs.current[selectedIndex >= 0 ? selectedIndex : 0]?.focus();
+    itemRefs.current[Math.max(selectedIndex, 0)]?.focus();
   }, [open, field]);
 
   const handleMenuKeyDown = (e: React.KeyboardEvent, index: number) => {

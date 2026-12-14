@@ -2,9 +2,9 @@ import MediaCard from '@app/components/MediaCard';
 import type { MediaSourceDescriptor } from '@app/hooks/useMediaSources';
 import type { RefreshRecord } from '@contract/media';
 import {
+  describeFinding,
   type FindingDescription,
   type ReadinessFinding,
-  describeFinding,
 } from '@contract/readiness';
 import type { Story } from '@ladle/react';
 import { BrowseResults, type MediaSlice } from './index';

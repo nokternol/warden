@@ -7,7 +7,6 @@ import {
 } from '@server/database/schema';
 import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
-import { EnrichmentQueries } from '@server/modules/media/enrichment/enrichment.queries';
 import { resetMediaData } from '@server/modules/media/mediaReset';
 import { seedFacts } from '@tests/helpers/library';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';

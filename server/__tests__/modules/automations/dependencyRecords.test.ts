@@ -1,5 +1,5 @@
 import { DataTypes, type Filter, RuleKeys } from '@contract/schemas';
-import { MetadataProviderType, automationRuns } from '@server/database/schema';
+import { automationRuns, MetadataProviderType } from '@server/database/schema';
 import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { DomainEventBus } from '@server/kernel/eventBus';
@@ -14,8 +14,8 @@ import {
   PlexProvider,
   ProviderSettingsService,
   RadarrProvider,
-  recordRefreshFailed,
   recordRefreshed,
+  recordRefreshFailed,
 } from '@server/modules/providers';
 import { createRadarrMovie } from '@tests/factories';
 /**

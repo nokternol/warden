@@ -1,8 +1,8 @@
 import type { AutomationReadiness } from '@contract/automations';
 import {
+  describeFinding,
   type FindingDescription,
   type ReadinessFinding,
-  describeFinding,
 } from '@contract/readiness';
 import type { Story } from '@ladle/react';
 import ReadinessBlocks from './ReadinessBlocks';

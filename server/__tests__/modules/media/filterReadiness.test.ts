@@ -8,15 +8,15 @@ import { DataTypes, RuleKeys } from '@contract/schemas';
 import { MetadataProviderType } from '@server/database/schema';
 import {
   type FilterList,
-  type ReadinessInputs,
   filterAnswer,
   findingsFor,
   needsFix,
+  type ReadinessInputs,
 } from '@server/modules/media/filterReadiness';
 import {
+  providerTypeLabel,
   type RefreshKind,
   type StoredRefreshRecord,
-  providerTypeLabel,
 } from '@server/modules/providers';
 import { describe, expect, it } from 'vitest';
 

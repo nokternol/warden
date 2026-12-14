@@ -25,7 +25,6 @@ import { closeDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createMediaProcedures } from '@server/modules/media';
-import { EnrichmentQueries } from '@server/modules/media/enrichment/enrichment.queries';
 import type { ReportedFacts } from '@server/modules/providers';
 import { createMockConfig } from '@tests/factories';
 import { browsePath, createApiClient, expectSuccessResponse } from '@tests/helpers/api';
@@ -33,9 +32,9 @@ import { refreshCatalog, seedFacts } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
 import { and, eq } from 'drizzle-orm';
-import express, { type Express } from 'express';
 import type { NextFunction, Request, Response } from 'express';
-import { http, HttpResponse } from 'msw';
+import express, { type Express } from 'express';
+import { HttpResponse, http } from 'msw';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 const mockUser = {

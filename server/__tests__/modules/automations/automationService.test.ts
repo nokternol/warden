@@ -1,6 +1,6 @@
 import { DataTypes, RuleKeys } from '@contract/schemas';
 import { type Scope, scope } from '@contract/scope';
-import { MetadataProviderType, automations } from '@server/database/schema';
+import { automations, MetadataProviderType } from '@server/database/schema';
 import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { ForbiddenError, NotFoundError, ValidationError } from '@server/kernel/errors';

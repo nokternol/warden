@@ -5,6 +5,7 @@ MSW (Mock Service Worker) handlers for API mocking.
 ## Purpose
 
 Provide shared API mocks for all test frameworks:
+
 - Vitest (unit tests)
 - Cypress (E2E tests)
 - Ladle (component stories)
@@ -71,10 +72,10 @@ it('surfaces a failure', async () => {
 
 MSW is initialized in two places depending on the test environment:
 
-| Setup file | Environment | Purpose |
-|---|---|---|
-| `tests/setup/vitest.ts` | `happy-dom` (client tests) | Starts MSW browser worker; intercepts requests made by client-side React code |
-| `tests/setup/vitest.server.ts` | `node` (server tests) | Starts MSW node server; intercepts **outbound** `fetch`/`ky` calls made by server-side services to external APIs (Radarr, Sonarr, etc.) |
+| Setup file                     | Environment                | Purpose                                                                                                                                 |
+| ------------------------------ | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `tests/setup/vitest.ts`        | `happy-dom` (client tests) | Starts MSW browser worker; intercepts requests made by client-side React code                                                           |
+| `tests/setup/vitest.server.ts` | `node` (server tests)      | Starts MSW node server; intercepts **outbound** `fetch`/`ky` calls made by server-side services to external APIs (Radarr, Sonarr, etc.) |
 
 The `vitest.server.ts` setup uses `onUnhandledRequest: 'warn'` so service tests that fire unexpected requests produce a console warning rather than failing the suite.
 

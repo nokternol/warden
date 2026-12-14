@@ -17,8 +17,8 @@ import { createProvidersProcedures } from '@server/modules/providers';
 import { createMockConfig } from '@tests/factories';
 import { createApiClient, expectSuccessResponse, expectValidationError } from '@tests/helpers/api';
 import { serviceAt } from '@tests/helpers/providerAddress';
-import express, { type Express } from 'express';
 import type { NextFunction, Request, Response } from 'express';
+import express, { type Express } from 'express';
 import { afterAll, beforeAll, describe, it } from 'vitest';
 
 describe('POST /api/providers — single-active-provider-per-type (D8)', () => {

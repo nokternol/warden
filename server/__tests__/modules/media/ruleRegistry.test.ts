@@ -1,18 +1,16 @@
-import { type RuleKey, RuleKeySchema, dataTypeOf } from '@contract/schemas';
+import { dataTypeOf, type RuleKey } from '@contract/schemas';
 import { scope } from '@contract/scope';
 import { MetadataProviderType } from '@server/database/schema';
 import type { Library } from '@server/modules/media/libraryCache';
 import {
-  MEDIA_RULES,
-  type MediaRule,
-  type NormalizedMovie,
-  type NormalizedSeries,
   describeRule,
   getRule,
+  MEDIA_RULES,
+  type NormalizedMovie,
+  type NormalizedSeries,
   suppliersOf,
 } from '@server/modules/media/ruleRegistry';
-import { MOCK_RULES } from '@tests/mocks/handlers/media';
-import { assert, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 const ALL_RULES = Object.values(MEDIA_RULES).flat();
 

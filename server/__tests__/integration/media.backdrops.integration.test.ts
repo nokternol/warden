@@ -7,7 +7,7 @@ import { createBackdropsProcedures } from '@server/modules/media';
 import { createMockConfig } from '@tests/factories';
 import { server } from '@tests/mocks/server';
 import express, { type Express } from 'express';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 

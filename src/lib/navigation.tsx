@@ -1,5 +1,5 @@
 import type { SidebarItem } from '@app/types/navigation';
-import { type Scope, isOfferedPage, scope } from '@contract/scope';
+import { isOfferedPage, type Scope, scope } from '@contract/scope';
 import {
   Clapperboard,
   History,

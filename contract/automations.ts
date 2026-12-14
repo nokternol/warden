@@ -6,11 +6,11 @@ import {
   AutomationSchema,
   AutomationStatusSchema,
   ContentTypeSchema,
+  emptyToUndefined,
   IdSchema,
   QueryIntSchema,
   RefreshRecordSchema,
   RunItemSchema,
-  emptyToUndefined,
 } from './schemas';
 
 /** One query an automation draws from, included in or excluded from its media set. */

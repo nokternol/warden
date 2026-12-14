@@ -1,7 +1,7 @@
 import type { AutomationReadiness } from '@contract/automations';
 import { contract } from '@contract/index';
 import type { ManagedMovie, ManagedSeries } from '@contract/media';
-import { type RequestHandler, delay } from 'msw';
+import { delay, type RequestHandler } from 'msw';
 import { worker } from './browser';
 import { mockProcedure } from './contract';
 import { browsePage } from './handlers/media';

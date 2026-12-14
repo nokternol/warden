@@ -1,6 +1,6 @@
 import {
-  MetadataProviderType,
   enrichmentField,
+  MetadataProviderType,
   mediaEnrichment,
   mediaIdentity,
   metadataProviders,
@@ -28,6 +28,7 @@ const EVERY_REPORTED_FACT: Record<ReportedFactKey, true> = {
   labels: true,
   isFavorite: true,
 };
+
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 

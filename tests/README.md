@@ -5,6 +5,7 @@ Shared test infrastructure for Vitest, Cypress, and Ladle.
 ## Purpose
 
 Provide centralized testing utilities:
+
 - Mock API handlers (MSW)
 - Test helpers (render, createApiClient, etc.)
 - Test data factories

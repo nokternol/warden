@@ -7,8 +7,8 @@ import {
   type Filter,
   FilterSchema,
   MintedIdListSchema,
-  type RangeValue,
   mintedIdText,
+  type RangeValue,
 } from '@contract/schemas';
 import { z } from 'zod';
 

@@ -1,5 +1,5 @@
 import { type Scope, scope } from '@contract/scope';
-import { type AwilixContainer, InjectionMode, asClass, asValue, createContainer } from 'awilix';
+import { type AwilixContainer, asClass, asValue, createContainer, InjectionMode } from 'awilix';
 import type { AppConfig } from './config';
 import type { DrizzleDb } from './db';
 import { DomainEventBus } from './eventBus';

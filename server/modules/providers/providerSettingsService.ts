@@ -2,9 +2,9 @@ import type { ProviderAddress } from '@contract/providers';
 import {
   type MetadataProvider,
   type MetadataProviderType,
+  metadataProviders,
   type NewMetadataProvider,
   type RawMetadataProvider,
-  metadataProviders,
 } from '@server/database/schema';
 import type { DrizzleDb } from '@server/kernel/db';
 import { NotFoundError, ValidationError } from '@server/kernel/errors';

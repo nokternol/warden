@@ -9,14 +9,13 @@
 
 // HTTP surface — the auth procedures of the API contract.
 export { createAuthProcedures } from './auth.procedures';
-
-// The session store — constructed directly by server/index.ts at startup,
-// before the container exists, so it's a value export rather than
-// container-only like authService.
-export { DrizzleStore } from './drizzleStore';
+export type { AuthCradle } from './auth.registrations';
 
 // Container contribution — the app builder composes Cradle from this slice
 // and calls the registration; the class stays module-private unless
 // consumers construct it directly.
 export { registerAuthDependencies } from './auth.registrations';
-export type { AuthCradle } from './auth.registrations';
+// The session store — constructed directly by server/index.ts at startup,
+// before the container exists, so it's a value export rather than
+// container-only like authService.
+export { DrizzleStore } from './drizzleStore';

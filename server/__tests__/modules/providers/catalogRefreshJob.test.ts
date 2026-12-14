@@ -18,7 +18,7 @@ import { readRefreshRecords } from '@server/modules/providers/providerRefresh';
 import { emptyCatalogRun } from '@tests/helpers/collaborators';
 import { server } from '@tests/mocks/server';
 import { eq } from 'drizzle-orm';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const testConfig: AppConfig = {

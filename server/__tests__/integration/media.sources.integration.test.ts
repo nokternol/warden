@@ -19,8 +19,8 @@ import { createMediaProcedures } from '@server/modules/media';
 import { createMockConfig } from '@tests/factories';
 import { createApiClient, expectSuccessResponse } from '@tests/helpers/api';
 import { serviceAt } from '@tests/helpers/providerAddress';
-import express, { type Express } from 'express';
 import type { NextFunction, Request, Response } from 'express';
+import express, { type Express } from 'express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const mockUser = {

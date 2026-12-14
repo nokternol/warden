@@ -1,8 +1,8 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { type Client, createClient } from '@libsql/client';
-import { drizzle } from 'drizzle-orm/libsql';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
+import { drizzle } from 'drizzle-orm/libsql';
 import { migrate } from 'drizzle-orm/libsql/migrator';
 import type { AppConfig } from '../kernel/config';
 import { getChildLogger } from '../kernel/logger';
@@ -20,7 +20,7 @@ const MIGRATIONS_DIR = path.resolve(__dirname, 'migrations');
  * request while a job writes a whole library. A power cut can lose the last commits but cannot corrupt
  * the database.
  */
-export async function useCheapWrites(client: Client): Promise<void> {
+export async function enableCheapWrites(client: Client): Promise<void> {
   await client.execute('PRAGMA journal_mode = WAL');
   await client.execute('PRAGMA synchronous = NORMAL');
 }
@@ -78,7 +78,7 @@ export async function initializeDatabase(config: AppConfig): Promise<DrizzleDb> 
     _client = createClient({ url });
     _db = drizzle(_client, { schema });
 
-    if (url !== ':memory:') await useCheapWrites(_client);
+    if (url !== ':memory:') await enableCheapWrites(_client);
     if (url !== ':memory:')
       await backUpBeforeMigrating(_client, url.slice('file:'.length), MIGRATIONS_DIR);
 

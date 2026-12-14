@@ -8,9 +8,9 @@ import { createAppSettingsProcedures } from '@server/modules/appSettings';
 import { createMockConfig } from '@tests/factories';
 import { createApiClient, expectErrorResponse } from '@tests/helpers/api';
 import { proceduresOffered } from '@tests/helpers/scope';
-import express, { type Express } from 'express';
 import type { NextFunction, Request, Response } from 'express';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import express, { type Express } from 'express';
+import { afterAll, beforeAll, describe, it } from 'vitest';
 
 describe('App Settings API Integration', () => {
   let authedApp: Express;

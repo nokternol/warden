@@ -1,4 +1,4 @@
-import { type Freshness, type RefreshRecord, freshnessOf } from '@contract/media';
+import { type Freshness, freshnessOf, type RefreshRecord } from '@contract/media';
 
 const KIND_NOUN: Record<Freshness['stale'][number]['kind'], string> = {
   catalog: 'library',

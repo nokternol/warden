@@ -1,8 +1,8 @@
 import type { AppConfig } from '@server/kernel/config';
 import { TmdbService } from '@server/modules/providers/tmdbService';
 import { server } from '@tests/mocks/server';
-import { http, HttpResponse, delay } from 'msw';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { delay, HttpResponse, http } from 'msw';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 const config: AppConfig = {
   NODE_ENV: 'test',

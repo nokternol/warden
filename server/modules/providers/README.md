@@ -77,12 +77,12 @@ matches the answers to titles and stores only the declared facts. The precedence
 
 ### Auth patterns
 
-| Provider | Auth method |
-|---|---|
-| Radarr, Sonarr, Tautulli | `?apikey=` query param |
-| Jellyfin | `X-Emby-Authorization` header |
-| Seerr (and Overseerr servers) | `X-Api-Key` header |
-| Plex (metadata) | `X-Plex-Token` header |
+| Provider                      | Auth method                   |
+| ----------------------------- | ----------------------------- |
+| Radarr, Sonarr, Tautulli      | `?apikey=` query param        |
+| Jellyfin                      | `X-Emby-Authorization` header |
+| Seerr (and Overseerr servers) | `X-Api-Key` header            |
+| Plex (metadata)               | `X-Plex-Token` header         |
 
 ### The Plex split
 

@@ -5,6 +5,7 @@ Reusable testing utilities for API and component tests.
 ## Purpose
 
 Provide consistent testing patterns:
+
 - API testing with supertest
 - Component testing with React Testing Library
 - Test data factories
@@ -55,7 +56,13 @@ await waitForLoadingToFinish();
 Generate consistent test data:
 
 ```typescript
-import { generateId, randomEmail, randomString, createMockConfig, timestamp } from '@tests/factories';
+import {
+  generateId,
+  randomEmail,
+  randomString,
+  createMockConfig,
+  timestamp,
+} from '@tests/factories';
 
 const user = {
   id: generateId(),

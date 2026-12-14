@@ -2,7 +2,7 @@ import { getChildLogger } from '@server/kernel/logger';
 import type { ProviderConfig } from '@server/modules/providers/connections/baseProviderConnection';
 import { SonarrProvider } from '@server/modules/providers/connections/sonarrProvider';
 import { server } from '@tests/mocks/server';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { afterEach, describe, expect, it } from 'vitest';
 
 const logger = getChildLogger('TestSonarrProvider');

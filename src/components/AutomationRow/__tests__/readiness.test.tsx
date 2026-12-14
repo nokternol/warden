@@ -8,9 +8,9 @@ import { mockProcedure } from '@tests/mocks/contract';
 import { server } from '@tests/mocks/server';
 import { delay } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
+import AutomationRow from '../index';
 import ReadinessBlocks from '../ReadinessBlocks';
 import RunConfirmation from '../RunConfirmation';
-import AutomationRow from '../index';
 
 const finding = (
   kind: ReadinessFinding['kind'],

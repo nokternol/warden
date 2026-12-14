@@ -1,4 +1,4 @@
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 
 // Request and issue payloads served identically by an Overseerr server (port 5055) and a
 // Seerr server (port 5056): Seerr is API-compatible with Overseerr.

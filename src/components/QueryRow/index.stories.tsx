@@ -1,8 +1,8 @@
 import type { MediaQueryRecord } from '@app/hooks/useMediaQueries';
 import {
+  describeFinding,
   type FindingDescription,
   type ReadinessFinding,
-  describeFinding,
 } from '@contract/readiness';
 import { DataTypes, RuleKeys } from '@contract/schemas';
 import type { Story } from '@ladle/react';

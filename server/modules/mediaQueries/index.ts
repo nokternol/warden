@@ -14,12 +14,11 @@
 
 // HTTP surface — the mediaQueries procedures of the API contract.
 export { createMediaQueryProcedures } from './mediaQueries.procedures';
-
+export type { MediaQueriesCradle } from './mediaQueries.registrations';
 // Container contribution — the app builder composes Cradle from this slice
 // and calls the registration; the class stays module-private unless
 // consumers construct it directly.
 export { registerMediaQueriesDependencies } from './mediaQueries.registrations';
-export type { MediaQueriesCradle } from './mediaQueries.registrations';
 
 // The service and the shapes it produces.
 export type {

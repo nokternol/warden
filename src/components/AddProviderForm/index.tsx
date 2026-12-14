@@ -2,10 +2,10 @@ import Button from '@app/components/Button';
 import type { TestStatus } from '@app/components/ConnectionTestIcon';
 import { ConnectionTestResult } from '@app/components/ConnectionTestIcon/result';
 import ServiceAddressFields, {
-  type ServiceAddressFieldValues,
-  type ServiceAddressInput,
   addressParts,
   emptyAddressFields,
+  type ServiceAddressFieldValues,
+  type ServiceAddressInput,
 } from '@app/components/ServiceAddressFields';
 import type { CreateProviderParams } from '@app/hooks/useProviderSettings';
 import { descriptorFor } from '@app/hooks/useProviderTypes';

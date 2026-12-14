@@ -1,4 +1,4 @@
-import { type PageFetcher, PagedResult, type PagedView } from '@app/lib/pagedResult';
+import { PagedResult, type PagedView, type PageFetcher } from '@app/lib/pagedResult';
 import { type PositionRange, SightWindow } from '@app/lib/sightWindow';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 

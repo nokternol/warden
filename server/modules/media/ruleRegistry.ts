@@ -1,10 +1,10 @@
 import type { MediaRuleDescriptor } from '@contract/media';
 import { MediaRuleDescriptorSchema, RuleOptionSchemas } from '@contract/media';
 import type { ContentType, RangeValue, RuleKey, RuleValue } from '@contract/schemas';
-import { type DataTypeOf, type DataTypes, RuleKeys, dataTypeOf } from '@contract/schemas';
-import { type Scope, isOfferedProviderType } from '@contract/scope';
+import { type DataTypeOf, type DataTypes, dataTypeOf, RuleKeys } from '@contract/schemas';
+import { isOfferedProviderType, type Scope } from '@contract/scope';
 import type { MetadataProviderType } from '../../database/schema';
-import { type ReportedFactKey, type ReportedFacts, SOURCE_OWNER, reportersOf } from '../providers';
+import { type ReportedFactKey, reportersOf, SOURCE_OWNER } from '../providers';
 import type { Library } from './libraryCache';
 import type { MediaItem } from './mediaItem';
 import type { NormalizedMovie } from './movie';
@@ -37,13 +37,7 @@ export type RulesByKey = { readonly [K in RuleKey]: readonly RuleOf<K>[] };
 
 /** The section headings rules are grouped under in the filter bar. */
 export type RuleGroup =
-  | 'Movies'
-  | 'Series'
-  | 'Library'
-  | 'Media server'
-  | 'Play History'
-  | 'Requests'
-  | 'Metadata';
+  'Movies' | 'Series' | 'Library' | 'Media server' | 'Play History' | 'Requests' | 'Metadata';
 
 /** What a rule is, apart from its test: everything a rule is served, supplied and judged by. */
 export interface MediaRule {

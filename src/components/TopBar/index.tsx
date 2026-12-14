@@ -35,7 +35,7 @@ export default function TopBar({
           {breadcrumbs && breadcrumbs.length > 0 && (
             <nav className={styles.breadcrumbsNav} aria-label="Breadcrumb">
               {breadcrumbs.map((crumb, index) => (
-                <div key={`breadcrumb-${crumb.label}-${index}`} className={styles.breadcrumbItem}>
+                <div key={crumb.href ?? crumb.label} className={styles.breadcrumbItem}>
                   {crumb.href ? (
                     <a href={crumb.href} className={styles.breadcrumbLink}>
                       {crumb.label}

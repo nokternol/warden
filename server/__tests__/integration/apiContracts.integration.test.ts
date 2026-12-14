@@ -16,8 +16,7 @@ import { createAutomationProcedures } from '@server/modules/automations';
 import { AutomationService } from '@server/modules/automations/automationService';
 import { createMediaQueryProcedures } from '@server/modules/mediaQueries';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
-import { ProviderSettingsService } from '@server/modules/providers';
-import { createProvidersProcedures } from '@server/modules/providers';
+import { createProvidersProcedures, ProviderSettingsService } from '@server/modules/providers';
 import { createMockConfig } from '@tests/factories';
 import { createApiClient, expectErrorResponse } from '@tests/helpers/api';
 import {

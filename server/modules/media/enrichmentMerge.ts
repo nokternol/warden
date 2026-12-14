@@ -1,9 +1,9 @@
 import type { MetadataProviderType } from '../../database/schema';
 import {
+  providerKindOf,
   REPORTED_FACT_PRECEDENCE,
   type ReportedFactKey,
   type ReportedFacts,
-  providerKindOf,
 } from '../providers';
 import type { StoredFact } from './enrichment/enrichment.queries';
 

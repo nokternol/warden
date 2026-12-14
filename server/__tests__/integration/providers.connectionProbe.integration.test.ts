@@ -13,9 +13,9 @@ import { createProvidersProcedures } from '@server/modules/providers';
 import { createMockConfig } from '@tests/factories';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
-import express, { type Express } from 'express';
 import type { NextFunction, Request, Response } from 'express';
-import { http, HttpResponse } from 'msw';
+import express, { type Express } from 'express';
+import { HttpResponse, http } from 'msw';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 

@@ -1,5 +1,4 @@
 import { scope } from '@contract/scope';
-import type { MetadataProviderType } from '@server/database/schema';
 import type { DrizzleDb } from '@server/kernel/db';
 import { DomainEventBus } from '@server/kernel/eventBus';
 import { AutomationRunService } from '@server/modules/automations/automationRunService';

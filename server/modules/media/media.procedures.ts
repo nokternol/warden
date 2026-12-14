@@ -1,19 +1,11 @@
 import type { Sort } from '@contract/media';
 import type { ContentType, Filter } from '@contract/schemas';
-import type { MetadataProviderType } from '@server/database/schema';
 import { api } from '@server/kernel/api';
 import type { KernelCradle } from '@server/kernel/container';
 import { getChildLogger } from '@server/kernel/logger';
-import {
-  type ProviderListsData,
-  type ProvidersCradle,
-  type RadarrMovie,
-  SOURCE_OWNER,
-  type SonarrSeries,
-} from '@server/modules/providers';
-import type { ReportedFacts } from '../providers';
+import type { ProvidersCradle, RadarrMovie, SonarrSeries } from '@server/modules/providers';
 import { filterAnswer, findingsFor } from './filterReadiness';
-import type { CopyRecord, Library, LibraryCopy } from './libraryCache';
+import type { CopyRecord } from './libraryCache';
 import { paginateItems } from './media.pagination';
 import type { MediaCradle } from './media.registrations';
 import { sortMedia } from './media.sort';

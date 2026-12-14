@@ -1,7 +1,7 @@
 import { api } from '@app/lib/api/client';
 import { useApi } from '@app/lib/api/useApi';
 import { renderHook, waitFor } from '@testing-library/react';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 import type React from 'react';
 import { SWRConfig } from 'swr';
 import { describe, expect, it } from 'vitest';

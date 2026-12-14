@@ -1,6 +1,6 @@
 import type { SearchResult } from '@contract/media';
-import { MetadataProviderType } from '@server/database/schema';
 import type { MetadataProvider } from '@server/database/schema';
+import { MetadataProviderType } from '@server/database/schema';
 import { api } from '@server/kernel/api';
 import { getChildLogger } from '@server/kernel/logger';
 import {

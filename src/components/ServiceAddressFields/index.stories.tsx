@@ -1,9 +1,9 @@
 import type { Story } from '@ladle/react';
 import { useState } from 'react';
 import ServiceAddressFields, {
-  type ServiceAddressFieldValues,
   addressParts,
   emptyAddressFields,
+  type ServiceAddressFieldValues,
 } from './index';
 
 /** The fields as an add form shows them: http, no machine, the type's default port. */

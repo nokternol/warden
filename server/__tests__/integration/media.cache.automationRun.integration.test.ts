@@ -1,24 +1,12 @@
 import { DataTypes, RuleKeys } from '@contract/schemas';
 import { buildContainer } from '@server/container';
 import { MetadataProviderType } from '@server/database/schema';
-/**
- * Integration test: an automation run plans on the library copy as the last catalog refresh stored
- * it, reading no library from the provider, and a Radarr run counts only its own instance's copies.
- *
- * Run: vitest run --project server
- */
-import { serveApi } from '@server/kernel/api';
 import { loadConfig } from '@server/kernel/config';
 import { closeDatabase, initializeDatabase } from '@server/kernel/db';
-import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
-import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
-import { createMediaProcedures } from '@server/modules/media';
 import { createMockConfig } from '@tests/factories';
-import { browsePath, createApiClient, expectSuccessResponse } from '@tests/helpers/api';
 import { refreshCatalog } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
-import express, { type NextFunction, type Request, type Response } from 'express';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { server } from '../../../tests/mocks/server';
 

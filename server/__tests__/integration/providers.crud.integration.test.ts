@@ -1,5 +1,5 @@
 import { buildContainer } from '@server/container';
-import { MetadataProviderType, automations } from '@server/database/schema';
+import { automations, MetadataProviderType } from '@server/database/schema';
 /**
  * Provider CRUD API integration tests.
  *
@@ -17,8 +17,8 @@ import { createProvidersProcedures } from '@server/modules/providers';
 import { createMockConfig } from '@tests/factories';
 import { createApiClient, expectErrorResponse, expectSuccessResponse } from '@tests/helpers/api';
 import { serviceAt } from '@tests/helpers/providerAddress';
-import express, { type Express } from 'express';
 import type { NextFunction, Request, Response } from 'express';
+import express, { type Express } from 'express';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 describe('Provider CRUD API Integration', () => {

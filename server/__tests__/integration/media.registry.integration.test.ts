@@ -21,10 +21,10 @@ import { browsePath, createApiClient, expectSuccessResponse } from '@tests/helpe
 import { refreshCatalog } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
-import express, { type Express } from 'express';
 import type { NextFunction, Request, Response } from 'express';
-import { http, HttpResponse } from 'msw';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import express, { type Express } from 'express';
+import { HttpResponse, http } from 'msw';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const REG_MOVIES = [
   {

@@ -1,4 +1,4 @@
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 
 const RADARR_URL = 'http://localhost:7878/api/v3';
 

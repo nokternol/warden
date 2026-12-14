@@ -7,7 +7,7 @@ import { ProviderSettingsService } from '@server/modules/providers';
 import { ProviderFactory } from '@server/modules/providers/providerFactory';
 import { providerSettingsCollaborators } from '@tests/helpers/collaborators';
 import { serviceAt } from '@tests/helpers/providerAddress';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { server } from '../../../../tests/mocks/server';
 

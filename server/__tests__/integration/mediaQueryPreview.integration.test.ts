@@ -1,31 +1,22 @@
 import { DataTypes, RuleKeys } from '@contract/schemas';
 import { buildContainer } from '@server/container';
-import {
-  MetadataProviderType,
-  mediaIdentity,
-  mediaItems,
-  metadataProviders,
-} from '@server/database/schema';
+import { MetadataProviderType } from '@server/database/schema';
 import { serveApi } from '@server/kernel/api';
 import { loadConfig } from '@server/kernel/config';
-import { closeDatabase, getDb, initializeDatabase } from '@server/kernel/db';
+import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
-import { EnrichmentQueries } from '@server/modules/media/enrichment/enrichment.queries';
-import { resetMediaData } from '@server/modules/media/mediaReset';
 import { createMediaQueryProcedures } from '@server/modules/mediaQueries';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
-import { createMockConfig } from '@tests/factories';
-import { createRadarrMovie } from '@tests/factories';
+import { createMockConfig, createRadarrMovie } from '@tests/factories';
 import { createApiClient, expectErrorResponse, expectSuccessResponse } from '@tests/helpers/api';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
 import { refreshCatalog } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
-import { eq } from 'drizzle-orm';
 import express, { type Express } from 'express';
-import { http, HttpResponse } from 'msw';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { HttpResponse, http } from 'msw';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const RADARR_URL = 'http://localhost:7878';
 

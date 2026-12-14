@@ -7,7 +7,7 @@ import {
 } from '@server/modules/providers/connections/providerClient';
 import { RadarrProvider } from '@server/modules/providers/connections/radarrProvider';
 import { server } from '@tests/mocks/server';
-import { http, HttpResponse, delay } from 'msw';
+import { delay, HttpResponse, http } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import winston from 'winston';
 import Transport from 'winston-transport';

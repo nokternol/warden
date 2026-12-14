@@ -1,5 +1,5 @@
 import { createApiClient } from '@app/lib/api/client';
-import { type Scope, isOfferedPage, scope } from '@contract/scope';
+import { isOfferedPage, type Scope, scope } from '@contract/scope';
 import type { GetServerSidePropsContext } from 'next';
 
 type PageRefusal = { notFound: true } | { redirect: { destination: string; permanent: false } };

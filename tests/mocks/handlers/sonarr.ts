@@ -1,4 +1,4 @@
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 
 const SONARR_URL = 'http://localhost:8989/api/v3';
 

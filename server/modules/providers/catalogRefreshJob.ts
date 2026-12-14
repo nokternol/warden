@@ -5,7 +5,7 @@ import { and, eq, isNotNull, isNull, ne, notInArray, or } from 'drizzle-orm';
 import { yieldToEventLoop } from '../../kernel/yieldToEventLoop';
 import { resolveGroup } from './groupResolver';
 import { type ProviderListsData, storeProviderLists } from './providerLists';
-import { failureMessage, recordRefreshFailed, recordRefreshed } from './providerRefresh';
+import { failureMessage, recordRefreshed, recordRefreshFailed } from './providerRefresh';
 import type {
   JellyfinLinks,
   MediaSource,

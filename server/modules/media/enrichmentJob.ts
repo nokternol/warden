@@ -1,8 +1,8 @@
 import { mediaIdentity } from '../../database/schema';
 import type { DrizzleDb } from '../../kernel/db';
 import { yieldToEventLoop } from '../../kernel/yieldToEventLoop';
-import { failureMessage, recordRefreshFailed, recordRefreshed } from '../providers';
 import type { FactReporterInstance, ReportedFactKey, ReportedFacts } from '../providers';
+import { failureMessage, recordRefreshed, recordRefreshFailed } from '../providers';
 import type { EnrichmentQueries } from './enrichment/enrichment.queries';
 
 interface Deps {

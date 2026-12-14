@@ -13,9 +13,8 @@ import { buildContainer } from '@server/container';
  * Run: vitest run --project server
  */
 import {
-  MetadataProviderType,
   automationRuns,
-  automations,
+  MetadataProviderType,
   mediaIdentity,
   mediaItems,
   mediaQueryFilterValues,
@@ -23,7 +22,6 @@ import {
 import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { ConflictError, ValidationError } from '@server/kernel/errors';
-import { DomainEventBus } from '@server/kernel/eventBus';
 import { getChildLogger } from '@server/kernel/logger';
 import { AutomationExecutor } from '@server/modules/automations/automationExecutor';
 import { AutomationRunService } from '@server/modules/automations/automationRunService';
@@ -33,18 +31,16 @@ import { MediaQueryEngine } from '@server/modules/media/mediaQueryEngine';
 import type { NormalizedMovie } from '@server/modules/media/ruleRegistry';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
 import { PlexProvider, ProviderSettingsService } from '@server/modules/providers';
-import { CatalogRefreshJob } from '@server/modules/providers/catalogRefreshJob';
 import {
   automationServiceCollaborators,
   executorCollaborators,
   providerSettingsCollaborators,
 } from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
-import { seedFacts } from '@tests/helpers/library';
 import { libraryCacheHolding, libraryCacheOver } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { desc, eq } from 'drizzle-orm';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRadarrMovie } from '../../../../tests/factories';
 import { server } from '../../../../tests/mocks/server';

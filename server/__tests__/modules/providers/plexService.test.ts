@@ -1,7 +1,7 @@
 import { UnauthorizedError } from '@server/kernel/errors';
 import { PlexService } from '@server/modules/providers/plexService';
 import { server } from '@tests/mocks/server';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 const PLEX_USER_URL = 'https://plex.tv/api/v2/user';

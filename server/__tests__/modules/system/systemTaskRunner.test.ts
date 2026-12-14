@@ -1,10 +1,10 @@
-import { SystemTaskRunner } from '@server/modules/system/systemTaskRunner';
 import type {
   CatalogRefreshJobFactoryLike,
   CatalogRefreshJobLike,
   EnrichmentJobFactoryLike,
   EnrichmentJobLike,
 } from '@server/modules/system/systemTaskRunner';
+import { SystemTaskRunner } from '@server/modules/system/systemTaskRunner';
 import { describe, expect, it, vi } from 'vitest';
 
 function makeCatalogRefreshJob(counts?: {

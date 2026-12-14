@@ -1,5 +1,5 @@
 import { buildContainer } from '@server/container';
-import { MetadataProviderType, automations, mediaIdentity } from '@server/database/schema';
+import { automations, MetadataProviderType, mediaIdentity } from '@server/database/schema';
 /**
  * Integration test for Phase 1 — system task execution via DI (D1).
  *
@@ -11,15 +11,15 @@ import { MetadataProviderType, automations, mediaIdentity } from '@server/databa
  * Run: yarn vitest run --project server server/__tests__/integration/system.task.execution.integration.test.ts
  */
 import { loadConfig } from '@server/kernel/config';
-import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import type { DrizzleDb } from '@server/kernel/db';
+import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { EnrichmentQueries } from '@server/modules/media/enrichment/enrichment.queries';
 import { ensureSystemJobs } from '@server/modules/system/ensureSystemJobs';
 import { createMockConfig } from '@tests/factories';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
 import { eq } from 'drizzle-orm';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 describe('system task execution via container — system:enrichment', () => {

@@ -1,16 +1,15 @@
-import type { AutomationLastRun, AutomationStatus } from '@contract/schemas';
-import type { ContentType } from '@contract/schemas';
+import type { AutomationLastRun, AutomationStatus, ContentType } from '@contract/schemas';
 import type { Scope } from '@contract/scope';
 import { Cron } from 'croner';
-import { type SQL, eq, inArray } from 'drizzle-orm';
+import { eq, inArray, type SQL } from 'drizzle-orm';
 import {
   type Automation as AutomationRow,
-  type MetadataProviderType,
-  type NewAutomation,
   automationQueries,
   automations,
+  type MetadataProviderType,
   mediaQueries,
   metadataProviders,
+  type NewAutomation,
 } from '../../database/schema';
 import type { DrizzleDb } from '../../kernel/db';
 import { ForbiddenError, NotFoundError, ValidationError } from '../../kernel/errors';
@@ -18,9 +17,9 @@ import type { DomainEventBus } from '../../kernel/eventBus';
 import { getChildLogger } from '../../kernel/logger';
 import {
   ADDRESS_COLUMN_BY_TYPE,
+  contentTypeOfSourceType,
   type IProviderFactory,
   type ProviderSettingsService,
-  contentTypeOfSourceType,
   runnableTask,
 } from '../providers';
 import type { AutomationRunService } from './automationRunService';

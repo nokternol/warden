@@ -3,8 +3,8 @@ import type {
   AutomationMatches,
   AutomationReadiness,
 } from '@contract/automations';
-import { type RefreshRecord, freshnessOf } from '@contract/media';
-import { type ReadinessFinding, instanceName } from '@contract/readiness';
+import { freshnessOf, type RefreshRecord } from '@contract/media';
+import { instanceName, type ReadinessFinding } from '@contract/readiness';
 import {
   type AutomationRunStatus,
   type ContentType,
@@ -15,15 +15,6 @@ import type { Scope } from '@contract/scope';
 import type { MetadataProvider, MetadataProviderType } from '../../database/schema';
 import type { DomainEventBus } from '../../kernel/eventBus';
 import { getChildLogger } from '../../kernel/logger';
-import {
-  type MediaQueryEngine,
-  actuatorIdOf,
-  findingsFor,
-  getRule,
-  isAddressedActuator,
-  needsFix,
-  reporterReliability,
-} from '../media';
 import type {
   FilterReadiness,
   Library,
@@ -31,18 +22,27 @@ import type {
   LibraryCopy,
   ReporterReliability,
 } from '../media';
+import {
+  actuatorIdOf,
+  findingsFor,
+  getRule,
+  isAddressedActuator,
+  type MediaQueryEngine,
+  needsFix,
+  reporterReliability,
+} from '../media';
 import type { MediaQueryRecord, MediaQueryService } from '../mediaQueries';
 import {
-  ADDRESS_COLUMN_BY_TYPE,
   type ActuatorTask,
+  ADDRESS_COLUMN_BY_TYPE,
   type IProviderFactory,
-  type ProviderSettingsService,
-  SOURCE_OWNER,
   isMediaSourceType,
   mediaServerOfColumn,
   offeredTasks,
+  type ProviderSettingsService,
   providerTypeLabel,
   runnableTask,
+  SOURCE_OWNER,
 } from '../providers';
 import type { AutomationRunService, RunTargets } from './automationRunService';
 import type { AutomationQueryDto, AutomationService } from './automationService';

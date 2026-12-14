@@ -4,10 +4,11 @@
  * injects (the `DrizzleDb` type and its lifecycle accessors) takes it from
  * here, so the kernel is the only infrastructure import path.
  */
+
+export type { DrizzleDb } from '../database';
 export {
   _resetDatabase,
   closeDatabase,
   getDb,
   initializeDatabase,
 } from '../database';
-export type { DrizzleDb } from '../database';

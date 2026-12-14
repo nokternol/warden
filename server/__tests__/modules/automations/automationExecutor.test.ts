@@ -1,9 +1,9 @@
 import { type ContentType, DataTypes, type Filter, RuleKeys } from '@contract/schemas';
 import { type Scope, scope } from '@contract/scope';
 import {
-  MetadataProviderType,
   automationRuns,
   automations,
+  MetadataProviderType,
   mediaIdentity,
   mediaItems,
 } from '@server/database/schema';
@@ -15,8 +15,6 @@ import { AutomationExecutor } from '@server/modules/automations/automationExecut
 import { AutomationRunService } from '@server/modules/automations/automationRunService';
 import { AutomationScheduler } from '@server/modules/automations/automationScheduler';
 import { AutomationService } from '@server/modules/automations/automationService';
-import type { MediaItem } from '@server/modules/media';
-import { EnrichmentQueries } from '@server/modules/media/enrichment/enrichment.queries';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
 import {
   type IProviderFactory,
@@ -35,10 +33,9 @@ import {
   providerSettingsCollaborators,
 } from '@tests/helpers/collaborators';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
-import { seedFacts } from '@tests/helpers/library';
-import { libraryCacheHolding, libraryCacheOver } from '@tests/helpers/library';
+import { libraryCacheHolding, libraryCacheOver, seedFacts } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRadarrMovie, createSonarrSeries } from '../../../../tests/factories';
 import { server } from '../../../../tests/mocks/server';

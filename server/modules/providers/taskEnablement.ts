@@ -1,4 +1,4 @@
-import { type Scope, isOfferedTask } from '@contract/scope';
+import { isOfferedTask, type Scope } from '@contract/scope';
 import type { MetadataProvider } from '@server/database/schema';
 import { ValidationError } from '../../kernel/errors';
 import { type ActuatorTask, type ActuatorTaskDescriptor, isMediaActuator } from './roles';

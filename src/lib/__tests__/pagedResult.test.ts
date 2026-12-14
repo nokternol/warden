@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type PageAnswer, type PageFetcher, PagedResult } from '../pagedResult';
+import { type PageAnswer, PagedResult, type PageFetcher } from '../pagedResult';
 
 /** A page fetcher that records every page asked for and answers only when told to. */
 function recordingFetcher(pageSize = 10) {

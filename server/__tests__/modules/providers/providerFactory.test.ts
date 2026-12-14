@@ -1,5 +1,5 @@
-import { MetadataProviderType } from '@server/database/schema';
 import type { MetadataProvider } from '@server/database/schema';
+import { MetadataProviderType } from '@server/database/schema';
 import { getChildLogger } from '@server/kernel/logger';
 import { JellyfinProvider } from '@server/modules/providers/connections/jellyfinProvider';
 import { PlexProvider } from '@server/modules/providers/connections/plexProvider';
@@ -10,7 +10,7 @@ import { TautulliProvider } from '@server/modules/providers/connections/tautulli
 import { TvMazeProvider } from '@server/modules/providers/connections/tvmazeProvider';
 import { ProviderFactory } from '@server/modules/providers/providerFactory';
 import { server } from '@tests/mocks/server';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { afterEach, describe, expect, it } from 'vitest';
 
 const log = getChildLogger('TestProviderFactory');

@@ -1,4 +1,3 @@
-import StatusDot from '@app/components/StatusDot';
 import type { AutomationDto } from '@app/hooks/useAutomations';
 import { contract } from '@contract/index';
 import { render, screen, waitFor } from '@testing-library/react';

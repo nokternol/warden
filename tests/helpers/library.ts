@@ -1,8 +1,8 @@
 import type { ContentType } from '@contract/schemas';
 import type { Cradle } from '@server/container';
 import {
-  MetadataProviderType,
   enrichmentField,
+  MetadataProviderType,
   mediaEnrichment,
   metadataProviders,
 } from '@server/database/schema';
@@ -13,16 +13,16 @@ import { LibraryCache } from '@server/modules/media/libraryCache';
 import type { ReportedFacts } from '@server/modules/providers';
 import {
   type IProviderFactory,
+  isMediaServerType,
   type ProviderSettingsService,
   type RadarrMovie,
   type RadarrProvider,
   type RefreshKind,
-  type SonarrProvider,
-  type SonarrSeries,
-  isMediaServerType,
   readRefreshRecords,
   recordRefreshed,
   reportsFacts,
+  type SonarrProvider,
+  type SonarrSeries,
 } from '@server/modules/providers';
 import { CatalogRefreshJob } from '@server/modules/providers/catalogRefreshJob';
 import { ProviderFactory } from '@server/modules/providers/providerFactory';

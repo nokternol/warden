@@ -1,4 +1,4 @@
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 
 /**
  * Empty setup lists for any Radarr or Sonarr instance a test configures without mocking them, so

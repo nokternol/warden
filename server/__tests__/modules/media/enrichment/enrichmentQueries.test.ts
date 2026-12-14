@@ -1,6 +1,6 @@
 import {
-  MetadataProviderType,
   enrichmentField,
+  MetadataProviderType,
   mediaIdentity,
   metadataProviders,
 } from '@server/database/schema';

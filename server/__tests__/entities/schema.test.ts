@@ -1,8 +1,8 @@
 import {
   MetadataProviderType,
-  UserType,
   metadataProviders,
   sessions,
+  UserType,
   users,
 } from '@server/database/schema';
 /**
@@ -18,8 +18,7 @@ import {
  */
 import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
-import { eq } from 'drizzle-orm';
-import { getTableColumns, getTableName } from 'drizzle-orm';
+import { eq, getTableColumns, getTableName } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 const testConfig: AppConfig = {

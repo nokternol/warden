@@ -21,8 +21,8 @@
     "test:e2e:ci": "start-server-and-test dev http://localhost:5057 test:e2e:headless",
     "ladle": "ladle serve",
     "ladle:build": "ladle build",
-    "lint": "biome check --write src server contract",
-    "lint:ci": "biome check src server contract",
+    "lint": "biome check --write src server contract tests",
+    "lint:ci": "biome check --error-on-warnings src server contract tests",
     "lint:fast": "{ git diff --name-only --diff-filter=ACMR HEAD; git ls-files --others --exclude-standard; } | sort -u | xargs -r yarn biome check --write --no-errors-on-unmatched",
     "format": "biome format --write .",
     "format:check": "biome format .",
@@ -72,7 +72,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
-    "@biomejs/biome": "^1.9.4",
+    "@biomejs/biome": "^2.6.11",
     "@ladle/react": "^4.1.2",
     "@svgr/webpack": "^8.1.0",
     "@tailwindcss/aspect-ratio": "^0.4.2",

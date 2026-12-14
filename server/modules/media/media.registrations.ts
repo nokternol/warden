@@ -1,4 +1,4 @@
-import { type AwilixContainer, type NameAndRegistrationPair, asClass } from 'awilix';
+import { type AwilixContainer, asClass, type NameAndRegistrationPair } from 'awilix';
 import { EnrichmentQueries } from './enrichment/enrichment.queries';
 import { EnrichmentJobFactory } from './enrichmentJobFactory';
 import { FilterReadiness } from './filterReadiness';

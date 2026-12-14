@@ -2,8 +2,8 @@ import { isOfferedRule } from '@contract/scope';
 import { api } from '@server/kernel/api';
 import type { KernelCradle } from '@server/kernel/container';
 import type { MediaCradle } from './media.registrations';
-import { MEDIA_RULES, describeRule } from './ruleRegistry';
 import type { MediaRule, MediaRuleDescriptor } from './ruleRegistry';
+import { describeRule, MEDIA_RULES } from './ruleRegistry';
 
 const RULES: readonly MediaRule[] = Object.values(MEDIA_RULES).flat();
 

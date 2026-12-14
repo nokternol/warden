@@ -11,8 +11,8 @@ import { FilterReadiness } from '@server/modules/media/filterReadiness';
 import { LibraryCache } from '@server/modules/media/libraryCache';
 import {
   ProviderSettingsService,
-  recordRefreshFailed,
   recordRefreshed,
+  recordRefreshFailed,
 } from '@server/modules/providers';
 import { providerSettingsCollaborators } from '@tests/helpers/collaborators';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

@@ -1,4 +1,4 @@
-import { type ReadinessFinding, describeFinding } from '@contract/readiness';
+import { describeFinding, type ReadinessFinding } from '@contract/readiness';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import ReadinessNotice from '../index';

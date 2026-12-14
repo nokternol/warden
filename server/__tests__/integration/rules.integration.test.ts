@@ -1,5 +1,5 @@
 import { MediaRuleDescriptorSchema } from '@contract/media';
-import { ContentTypeSchema, RuleKeys, dataTypeOf } from '@contract/schemas';
+import { ContentTypeSchema, dataTypeOf, RuleKeys } from '@contract/schemas';
 import { buildContainer } from '@server/container';
 import { MetadataProviderType } from '@server/database/schema';
 import type { AppConfig } from '@server/kernel/config';
@@ -9,7 +9,7 @@ import type { ProviderSettingsService } from '@server/modules/providers';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import express from 'express';
 import supertest from 'supertest';
-import { assert, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, assert, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 const testConfig: AppConfig = {

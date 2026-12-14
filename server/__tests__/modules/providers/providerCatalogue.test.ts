@@ -1,16 +1,16 @@
 import { MetadataProviderType } from '@server/database/schema';
 import {
   ADDRESS_COLUMN_BY_TYPE,
-  MEDIA_SERVER_BY_COLUMN,
-  PROVIDER_CATALOGUE,
-  SOURCE_OWNER,
   contentTypeOfSourceType,
   isMediaServerType,
   isMediaSourceType,
+  MEDIA_SERVER_BY_COLUMN,
   mediaServerOfColumn,
+  PROVIDER_CATALOGUE,
   providerKindOf,
   reportersOf,
   reportsFacts,
+  SOURCE_OWNER,
   titleIdColumnOf,
 } from '@server/modules/providers/providerCatalogue';
 import { describe, expect, it } from 'vitest';

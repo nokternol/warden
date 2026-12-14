@@ -5,6 +5,7 @@ Next.js pages (routes) with file-based routing.
 ## Purpose
 
 Define application routes using Next.js file-based routing:
+
 - Pages map to URLs (e.g., `pages/users/[id].tsx` → `/users/123`)
 - Special files (`_app.tsx`, `_document.tsx`) configure the app
 - API routes in `pages/api/` (proxied to Express backend)

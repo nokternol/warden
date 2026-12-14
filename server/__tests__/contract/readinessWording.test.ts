@@ -3,7 +3,7 @@
  *
  * Run: vitest run --project server
  */
-import { type FindingDescription, describeFinding } from '@contract/readiness';
+import { describeFinding, type FindingDescription } from '@contract/readiness';
 import { describe, expect, it } from 'vitest';
 
 describe('describeFinding', () => {

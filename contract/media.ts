@@ -11,10 +11,10 @@ import {
 
 export {
   type Freshness,
-  type RefreshRecord,
   FreshnessSchema,
-  RefreshRecordSchema,
   freshnessOf,
+  type RefreshRecord,
+  RefreshRecordSchema,
 } from './schemas';
 
 // ─── Browse query ───────────────────────────────────────────────────────────────

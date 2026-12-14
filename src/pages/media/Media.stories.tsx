@@ -1,8 +1,8 @@
 import AppLayout from '@app/components/AppLayout';
 import type { MediaSlice } from '@app/components/BrowseResults';
 import {
-  type ServedOptions,
   instanceOption,
+  type ServedOptions,
   servedWith,
   textOptions,
 } from '@app/components/MediaFilterBar/servedRules';

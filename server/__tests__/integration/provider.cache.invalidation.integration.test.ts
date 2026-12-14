@@ -22,7 +22,7 @@ import { browsePath, createApiClient, expectSuccessResponse } from '@tests/helpe
 import { refreshCatalog } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { server } from '../../../tests/mocks/server';
 
