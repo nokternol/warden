@@ -349,13 +349,15 @@ for every actuator. Deleting a provider leaves its minted ids in any filter valu
 those ids match nothing and the query reports `inactive-instance`; the filter never widens to another
 instance's ids, which name different tags and profiles.
 
-The client mirrors this: when a rule's owning content type has more than one active instance
-(`useMediaSources()`), `MediaFilterBar` gives `MultiSelectFilter` each option's instance as its group,
-so options render in labeled per-instance sections. If every currently-selected option resolves to
-exactly one instance, the bar reports that instance for the value to be saved with; a selection spanning
-instances (or none) falls back to the unqualified interpretation, and the control shows a note saying so. With exactly one
-active instance the control renders flat and saves unqualified values — the stored shape of a
-single-instance deployment carries no `providerId`.
+The client mirrors this. A tags or profiles control
+([`MediaFilterBar`](ref:path:src/components/MediaFilterBar/index.tsx)) lists the rule's options, then
+every chosen minted id they no longer list, marked unlisted, so a tag its service deleted stays visible
+and can be unticked; matching chosen values to options lives once, in
+[`choiceList.ts`](ref:path:src/lib/choiceList.ts). Ticking keeps each item's minted id, so a value can
+span instances. The control groups its items only when they fall into more than one group: each listed
+item under its instance, keyed by the instance so two instances with one name stay apart, and every
+item whose instance lists nothing else under one heading that names no instance. A query's summary
+names each chosen value, adding the instance's name when the rule's options span instances.
 
 ## Remaining limitations
 

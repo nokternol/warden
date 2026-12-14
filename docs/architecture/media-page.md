@@ -73,9 +73,11 @@ data-type control as every other rule; a free-text one looks like a search box. 
 range control: [`NumberRangeFilter`](ref:path:src/components/filters/NumberRangeFilter/index.tsx) on
 desktop and [`MobileRangeInputs`](ref:path:src/components/filters/MobileRangeInputs/index.tsx) in the
 mobile sheet. Every chip comes from one path, and removing one, like clearing its control, returns a
-picked rule to the filter picker; typing never does. One departure stays: an id control groups its
-options by the instances active now (the `sources` answer), not by the instance each option names
-(#286).
+picked rule to the filter picker; typing never does. A control lists its options and then every chosen
+value they no longer list, marked unlisted, so a chosen value never vanishes while its filter still
+applies; its chip names it the same way. Matching chosen values to options lives once, in
+[`choiceList.ts`](ref:path:src/lib/choiceList.ts). An id control groups its options by the instance
+each names, only when they name more than one.
 
 ## The contract owns the sort vocabulary
 
@@ -143,8 +145,8 @@ Reading drops, where the parameter enters, one that names no offered rule for it
 value its rule cannot take. The app both writes and reads the address, so each data type has one
 two-way codec (`URL_TEXT` in [`mediaUrl.ts`](ref:path:src/lib/mediaUrl.ts)), keyed so a data type
 without one fails to compile: a number or range bound is non-empty numeric text, a yes/no is `true` or
-`false`, ids are comma-separated positive whole numbers (at least one), an instance is a positive whole
-number. Reading decodes each parameter with its rule's codec, then parses the filter through the
+`false`, and minted ids are comma-separated `<providerId>:<id>` pairs of positive whole numbers (at
+least one, none repeated). Reading decodes each parameter with its rule's codec, then parses the filter through the
 contract's `FilterSchema`, the same check browsing and saving use, which fills in its data type.
 Writing encodes with the same codecs. Writing drops the same parameters,
 so the address always holds what the page shows. Until the rules have loaded nothing can be read, so
