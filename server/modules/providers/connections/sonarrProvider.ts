@@ -20,6 +20,7 @@ export type SonarrImage = {
 export type SonarrSeries = {
   id: number;
   title: string;
+  sortTitle?: string;
   year?: number;
   status: string;
   monitored: boolean;

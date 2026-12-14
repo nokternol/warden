@@ -7,26 +7,26 @@ import { getRule } from './ruleRegistry';
  * The conditions one evaluation answers: the filters of each included and each excluded query.
  * `contentType` picks the rule set, which an evaluation over no copies still needs.
  */
-export interface Conditions {
-  contentType: ContentType;
+export interface Conditions<C extends ContentType = ContentType> {
+  contentType: C;
   include: Filter[][];
   exclude: Filter[][];
 }
 
 /** One title the conditions select, among the copies they were evaluated over. */
-export interface SelectedTitle {
+export interface SelectedTitle<C extends ContentType = ContentType> {
   mediaIdentityId: number;
   /** Every copy of the title among the given copies, in the given order. */
-  copies: LibraryCopy[];
+  copies: LibraryCopy<C>[];
   /**
    * The copies that alone meet every filter of an included query the title meets; may be empty.
    * It only chooses which copy represents the title; it never decides selection or targets.
    */
-  met: LibraryCopy[];
+  met: LibraryCopy<C>[];
 }
 
 /** Whether one copy, on its own, meets one filter. */
-type CopyTest = (copy: LibraryCopy) => boolean;
+type CopyTest<C extends ContentType> = (copy: LibraryCopy<C>) => boolean;
 
 /**
  * A filter as a test of one copy, its rule looked up once. A key naming no rule throws: treating
@@ -34,7 +34,7 @@ type CopyTest = (copy: LibraryCopy) => boolean;
  * profile is a minted id, a claim about its instance's id space, so a copy is tested only against
  * the ids chosen in its own instance.
  */
-function testOf(filter: Filter, contentType: ContentType): CopyTest {
+function testOf<C extends ContentType>(filter: Filter, contentType: C): CopyTest<C> {
   const { ruleKey } = filter;
   const rule = getRule(ruleKey, contentType);
   if (!rule)
@@ -51,8 +51,8 @@ function testOf(filter: Filter, contentType: ContentType): CopyTest {
 }
 
 /** The given copies grouped by title, each title keyed where its first copy appears. */
-function titlesOf(copies: LibraryCopy[]): Map<number, LibraryCopy[]> {
-  const titles = new Map<number, LibraryCopy[]>();
+function titlesOf<C extends ContentType>(copies: LibraryCopy<C>[]): Map<number, LibraryCopy<C>[]> {
+  const titles = new Map<number, LibraryCopy<C>[]>();
   for (const copy of copies) {
     const group = titles.get(copy.mediaIdentityId);
     if (group) group.push(copy);
@@ -71,12 +71,15 @@ export class MediaQueryEngine {
    * The titles `conditions` select among `copies`, in the order each title's first copy appears.
    * Owns no data and reads nothing else. Every rule is looked up before any copy is read.
    */
-  select(copies: LibraryCopy[], conditions: Conditions): SelectedTitle[] {
+  select<C extends ContentType>(
+    copies: LibraryCopy<C>[],
+    conditions: Conditions<C>
+  ): SelectedTitle<C>[] {
     const resolve = (filters: Filter[]) => filters.map((f) => testOf(f, conditions.contentType));
     const include = conditions.include.map(resolve);
     const exclude = conditions.exclude.map(resolve);
     return [...titlesOf(copies)].flatMap(([mediaIdentityId, group]) => {
-      const titleMeets = (query: CopyTest[]) =>
+      const titleMeets = (query: CopyTest<C>[]) =>
         query.every((test) => group.some((copy) => test(copy)));
       const metQueries = include.filter(titleMeets);
       if (metQueries.length === 0 || exclude.some(titleMeets)) return [];

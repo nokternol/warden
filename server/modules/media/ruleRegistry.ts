@@ -5,10 +5,8 @@ import { type DataTypeOf, type DataTypes, dataTypeOf, RuleKeys } from '@contract
 import { isOfferedProviderType, type Scope } from '@contract/scope';
 import type { MetadataProviderType } from '../../database/schema';
 import { type ReportedFactKey, reportersOf, SOURCE_OWNER } from '../providers';
-import type { Library } from './libraryCache';
-import type { MediaItem } from './mediaItem';
-import type { NormalizedMovie } from './movie';
-import type { NormalizedSeries } from './series';
+import type { Library, LibraryCopy } from './libraryCache';
+import type { MediaItem, MediaItemOf } from './mediaItem';
 
 export type { NormalizedMovie } from './movie';
 export type { NormalizedSeries } from './series';
@@ -24,26 +22,11 @@ type PredicateValue<K extends RuleKey> = K extends RuleKey
     : RuleValue<K>
   : never;
 
-/** One rule for rule key K: its test takes exactly the value a filter of K holds. It declares no
- *  data type: that comes from the contract by its key. */
-export type RuleOf<K extends RuleKey> = MediaRule & {
-  key: K;
-  predicate: (item: MediaItem, value: PredicateValue<K>) => boolean;
-};
-
-/** The registry keyed by rule key: each key holds its rules, one per content type. A missing key,
- *  or a predicate taking another key's value, fails to compile. */
-export type RulesByKey = { readonly [K in RuleKey]: readonly RuleOf<K>[] };
-
-/** The section headings rules are grouped under in the filter bar. */
-export type RuleGroup =
-  'Movies' | 'Series' | 'Library' | 'Media server' | 'Play History' | 'Requests' | 'Metadata';
-
-/** What a rule is, apart from its test: everything a rule is served, supplied and judged by. */
+/** What a rule is, apart from its test: everything a rule is served, supplied and judged by, and
+ *  the same for every content type it serves. */
 export interface MediaRule {
   key: RuleKey;
   label: string;
-  contentTypes: readonly ContentType[];
   /** What the predicate reads: the content type's catalog record, or one reported fact. Who
    *  supplies a rule follows from it (`suppliersOf`). */
   reads: 'catalog' | ReportedFactKey;
@@ -56,25 +39,59 @@ export interface MediaRule {
   /** A shorter label for places the rule's section heading already gives context
    *  ("Status" under a "Series" heading). Absent means `label`. */
   shortLabel?: string;
-  /** How the rule reads its options from the library copy, when they are not a fixed list. */
-  readOptions?: OptionReader;
-  /** For a range rule that reads one number per title: that number, or undefined when the title
-   *  holds none. Its span over the library is the rule's held range. */
-  numberOf?: (item: MediaItem) => number | undefined;
   /** The section heading the rule is shown under. Absent for the universal controls
    *  (title, year) that sit outside every section. */
   group?: RuleGroup;
 }
 
-export type { MediaRuleDescriptor };
+/** One rule for rule key K, serving content type C: its test takes exactly the value a filter of K
+ *  holds, and its readers receive exactly the title type of C. It declares no data type: that
+ *  comes from the contract by its key. Each reader is a property, so its parameter is checked
+ *  strictly. */
+export type RuleOf<K extends RuleKey, C extends ContentType = ContentType> = MediaRule & {
+  key: K;
+  predicate: (item: MediaItemOf[C], value: PredicateValue<K>) => boolean;
+  /** For a range rule that reads one number per title: that number, or undefined when the title
+   *  holds none. Its span over the library is the rule's held range. */
+  numberOf?: (item: MediaItemOf[C]) => number | undefined;
+  /** How the rule reads its options from the library copy, when they are not a fixed list: given
+   *  one list of copies per content type it serves. */
+  readOptions?: (
+    copies: readonly (readonly LibraryCopy<C>[])[],
+    library: Library,
+    contentTypes: readonly C[]
+  ) => unknown[];
+};
 
-/** How a rule reads its options from the library copy, given its content types. Owns no data. */
-export type OptionReader = (library: Library, contentTypes: readonly ContentType[]) => unknown[];
+/** The rules of rule key K: one definition serving both content types, or one per content type
+ *  it serves. */
+export type RuleEntry<K extends RuleKey> =
+  | ({ both: RuleOf<K, ContentType> } & { [C in ContentType]?: never })
+  | { [C in ContentType]?: RuleOf<K, C> };
+
+/** The registry keyed by rule key: each key holds one entry. A missing key, or a predicate taking
+ *  another key's value, fails to compile. */
+export type RulesByKey = { readonly [K in RuleKey]: RuleEntry<K> };
+
+/** An entry of any rule key. */
+export type AnyRuleEntry = { [K in RuleKey]: RuleEntry<K> }[RuleKey];
+
+/** The part of a rule its description reads. */
+type DescribedRule<C extends ContentType> = MediaRule &
+  Pick<RuleOf<RuleKey, C>, 'numberOf' | 'readOptions'>;
+
+/** The section headings rules are grouped under in the filter bar. */
+export type RuleGroup =
+  'Movies' | 'Series' | 'Library' | 'Media server' | 'Play History' | 'Requests' | 'Metadata';
+
+export type { MediaRuleDescriptor };
 
 /** Reads one stored list of each active instance owning the rule's content types: every entry,
  *  used or not, its id the value, named by its instance. */
-function instanceListOptions(part: 'tags' | 'qualityProfiles' | 'languageProfiles'): OptionReader {
-  return (library, contentTypes) =>
+function instanceListOptions<C extends ContentType>(
+  part: 'tags' | 'qualityProfiles' | 'languageProfiles'
+): NonNullable<RuleOf<RuleKey, C>['readOptions']> {
+  return (_copies, library, contentTypes) =>
     library.providers
       .filter((p) => contentTypes.some((c) => SOURCE_OWNER[c] === p.type))
       .flatMap((p) =>
@@ -88,14 +105,16 @@ function instanceListOptions(part: 'tags' | 'qualityProfiles' | 'languageProfile
 }
 
 /**
- * A rule as the client sees it, with the content types it is supplied for, or `undefined` when the rule has no control to
- * offer (a multi-value rule naming no lookup, a number rule with no options).
+ * A rule as the client sees it, with the content types it serves and those a live, offered
+ * supplier serves it for, or `undefined` when the rule has no control to offer (a multi-value rule
+ * naming no lookup, a number rule with no options).
  * Projects through the contract's `MediaRuleDescriptorSchema`, an allowlist that
  * drops every engine concern: the predicate and what it reads.
  */
 export function toDescriptor(
   rule: MediaRule,
   resolved: {
+    contentTypes: readonly ContentType[];
     suppliedFor: readonly ContentType[];
     options?: readonly unknown[];
     heldRange?: { min: number; max: number } | null;
@@ -109,37 +128,56 @@ export function toDescriptor(
   return described.success ? described.data : undefined;
 }
 
-/**
- * The descriptor a rule is served as, given one read of the library copy, or `undefined` when it
- * is not served. Resolves what the copy decides: the content types a live, offered supplier serves
- * it for, and the options its reader finds.
- */
-export function describeRule(
-  rule: MediaRule,
+/** One case of a rule as the client sees it, given one list of copies per content type it serves. */
+function describeCase<C extends ContentType>(
+  rule: DescribedRule<C>,
+  contentTypes: readonly C[],
+  copies: readonly (readonly LibraryCopy<C>[])[],
   library: Library,
   scope: Scope
 ): MediaRuleDescriptor | undefined {
   const activeTypes = new Set(library.providers.map((p) => p.type));
-  const suppliedFor = rule.contentTypes.filter((c) =>
+  const suppliedFor = contentTypes.filter((c) =>
     offeredSuppliersOf(rule, c, scope).some((type) => activeTypes.has(type))
   );
   return toDescriptor(rule, {
+    contentTypes,
     suppliedFor,
-    options: optionsOf(rule, library),
-    heldRange: rule.numberOf && heldRangeOf(rule.numberOf, rule.contentTypes, library),
+    options: optionsOf(rule, copies, library, contentTypes),
+    heldRange: rule.numberOf && heldRangeOf(rule.numberOf, copies),
   });
 }
 
-/** The span of `numberOf` over the copies of `contentTypes`, or null when no copy holds one. Read
- *  in one pass, holding no list of the numbers, so any library size is one walk of its copies. */
-function heldRangeOf(
-  numberOf: (item: MediaItem) => number | undefined,
-  contentTypes: readonly ContentType[],
-  library: Library
+/**
+ * The descriptors a rule key is served as, given one read of the library copy: one for each case
+ * of its entry that can be described. A case resolves what the copy decides: the content types a
+ * live, offered supplier serves it for, and the options its reader finds.
+ */
+export function describeRule(
+  entry: AnyRuleEntry,
+  library: Library,
+  scope: Scope
+): MediaRuleDescriptor[] {
+  const { movie, series } = library.copies;
+  const descriptors =
+    'both' in entry
+      ? [describeCase(entry.both, ['movie', 'series'], [movie, series], library, scope)]
+      : [
+          entry.movie && describeCase(entry.movie, ['movie'], [movie], library, scope),
+          entry.series && describeCase(entry.series, ['series'], [series], library, scope),
+        ];
+  return descriptors.flatMap((descriptor) => descriptor ?? []);
+}
+
+/** The span of `numberOf` over the given copies, or null when no copy holds one. Read in one
+ *  pass, holding no list of the numbers, so any library size is one walk of its copies. */
+function heldRangeOf<C extends ContentType>(
+  numberOf: (item: MediaItemOf[C]) => number | undefined,
+  copies: readonly (readonly LibraryCopy<C>[])[]
 ): { min: number; max: number } | null {
   let span: { min: number; max: number } | null = null;
-  for (const c of contentTypes) {
-    for (const copy of library.copies[c]) {
+  for (const list of copies) {
+    for (const copy of list) {
       const n = numberOf(copy.item);
       if (n === undefined) continue;
       span = span ? { min: Math.min(span.min, n), max: Math.max(span.max, n) } : { min: n, max: n };
@@ -155,23 +193,26 @@ const OPTION_SCHEMAS: {
 
 /** The options a rule reads from the copy, each kept only if it has its data type's option shape,
  *  so one malformed stored entry never removes the rule; a rule with no reader keeps its own. */
-function optionsOf(rule: MediaRule, library: Library): readonly unknown[] | undefined {
+function optionsOf<C extends ContentType>(
+  rule: DescribedRule<C>,
+  copies: readonly (readonly LibraryCopy<C>[])[],
+  library: Library,
+  contentTypes: readonly C[]
+): readonly unknown[] | undefined {
   if (!rule.readOptions) return rule.options;
   const schema = OPTION_SCHEMAS[dataTypeOf(rule.key)];
   return rule
-    .readOptions(library, rule.contentTypes)
+    .readOptions(copies, library, contentTypes)
     .filter((option) => schema?.safeParse(option).success);
 }
 
-/** Reads the distinct values `pick` gives over the copies of the rule's content types, sorted;
- *  an array contributes each element. Each value is its own label. */
-function distinctValues(pick: (item: MediaItem) => string | string[] | undefined): OptionReader {
-  return (library, contentTypes) =>
-    [
-      ...new Set(
-        contentTypes.flatMap((c) => library.copies[c].flatMap((copy) => pick(copy.item) ?? []))
-      ),
-    ]
+/** Reads the distinct values `pick` gives over the given copies, sorted; an array contributes each
+ *  element. Each value is its own label. */
+function distinctValues<C extends ContentType>(
+  pick: (item: MediaItemOf[C]) => string | string[] | undefined
+): NonNullable<RuleOf<RuleKey, C>['readOptions']> {
+  return (copies) =>
+    [...new Set(copies.flatMap((list) => list.flatMap((copy) => pick(copy.item) ?? [])))]
       .filter(Boolean)
       .sort()
       .map((value) => ({ value, label: value }));
@@ -217,32 +258,75 @@ function inRange(actual: number | undefined, { min, max }: RangeValue): boolean 
 
 // ─── Registry ─────────────────────────────────────────────────────────────────
 
+/** The tagIds rule, the same for both content types. */
+const TAGS = {
+  key: RuleKeys.tagIds,
+  label: 'Tags',
+  reads: 'catalog',
+  readOptions: instanceListOptions('tags'),
+  predicate: (item, ids) => {
+    return ids.some((id) => (item.tags ?? []).includes(id));
+  },
+} satisfies RuleOf<typeof RuleKeys.tagIds, ContentType>;
+
+/** The qualityProfileIds rule, the same for both content types. */
+const QUALITY_PROFILES = {
+  key: RuleKeys.qualityProfileIds,
+  label: 'Quality profile',
+  reads: 'catalog',
+  readOptions: instanceListOptions('qualityProfiles'),
+  predicate: (item, ids) => {
+    return item.qualityProfileId !== undefined && ids.includes(item.qualityProfileId);
+  },
+} satisfies RuleOf<typeof RuleKeys.qualityProfileIds, ContentType>;
+
+/** The genres rule, the same for both content types. */
+const GENRES = {
+  key: RuleKeys.genres,
+  label: 'Genres',
+  reads: 'catalog',
+  readOptions: distinctValues((item) => item.genres),
+  predicate: (item, value) => {
+    const genres = parseCsvStrings(value);
+    return (item.genres ?? []).some((g) => genres.includes(g));
+  },
+} satisfies RuleOf<typeof RuleKeys.genres, ContentType>;
+
+/** The studio rule, the same for both content types. */
+const STUDIO = {
+  key: RuleKeys.studio,
+  label: 'Studio',
+  reads: 'studio',
+  readOptions: distinctValues((item) => item.studio),
+  predicate: (item, value) => {
+    if (!item.studio) return false;
+    return parseCsvStrings(value).includes(item.studio);
+  },
+} satisfies RuleOf<typeof RuleKeys.studio, ContentType>;
+
 export const MEDIA_RULES = {
-  [RuleKeys.title]: [
-    {
+  [RuleKeys.title]: {
+    both: {
       key: RuleKeys.title,
       label: 'Title',
-      contentTypes: ['movie', 'series'],
       reads: 'catalog',
       predicate: (item, value) => item.title.toLowerCase().includes(value.toLowerCase()),
     },
-  ],
-  [RuleKeys.year]: [
-    {
+  },
+  [RuleKeys.year]: {
+    both: {
       key: RuleKeys.year,
       label: 'Year',
-      contentTypes: ['movie', 'series'],
       reads: 'catalog',
       numberOf: yearOf,
       predicate: (item, value) => inRange(yearOf(item), value),
     },
-  ],
-  [RuleKeys.watched]: [
-    {
+  },
+  [RuleKeys.watched]: {
+    both: {
       key: RuleKeys.watched,
       label: 'Watched',
       group: 'Play History',
-      contentTypes: ['movie', 'series'],
       reads: 'playCount',
       valueLabels: { true: 'Watched', false: 'Unwatched' },
       // A title with no play data is unknown, not unwatched: it matches neither value, so an
@@ -252,52 +336,48 @@ export const MEDIA_RULES = {
         return item.playCount > 0 === value;
       },
     },
-  ],
-  [RuleKeys.addedDaysAgo]: [
-    {
+  },
+  [RuleKeys.addedDaysAgo]: {
+    both: {
       key: RuleKeys.addedDaysAgo,
       label: 'Added (days ago)',
       group: 'Library',
-      contentTypes: ['movie', 'series'],
       reads: 'catalog',
       predicate: (item, value) => {
         if (!item.addedDate) return false;
         return inRange(daysElapsed(item.addedDate), value);
       },
     },
-  ],
-  [RuleKeys.addedToMediaServerDaysAgo]: [
-    {
+  },
+  [RuleKeys.addedToMediaServerDaysAgo]: {
+    both: {
       key: RuleKeys.addedToMediaServerDaysAgo,
       label: 'Added to media server (days ago)',
       group: 'Media server',
-      contentTypes: ['movie', 'series'],
       reads: 'addedToMediaServerAt',
       predicate: (item, value) => {
         if (!item.addedToMediaServerAt) return false;
         return inRange(daysElapsed(item.addedToMediaServerAt), value);
       },
     },
-  ],
-  [RuleKeys.sizeOnDiskGb]: [
-    {
+  },
+  [RuleKeys.sizeOnDiskGb]: {
+    both: {
       key: RuleKeys.sizeOnDiskGb,
       label: 'Size on disk (GB)',
       group: 'Library',
-      contentTypes: ['movie', 'series'],
       reads: 'catalog',
       predicate: (item, value) => {
         if (item.sizeOnDiskBytes === undefined) return false;
         return inRange(item.sizeOnDiskBytes / 1_073_741_824, value);
       },
     },
-  ],
-  [RuleKeys.certification]: [
-    {
+  },
+  [RuleKeys.certification]: {
+    both: {
       key: RuleKeys.certification,
       label: 'Certification',
       group: 'Library',
-      contentTypes: ['movie', 'series'],
       reads: 'catalog',
       predicate: (item, value) => {
         if (!item.certification) return false;
@@ -305,50 +385,46 @@ export const MEDIA_RULES = {
         return certs.includes(item.certification.toLowerCase());
       },
     },
-  ],
-  [RuleKeys.hasFile]: [
-    {
+  },
+  [RuleKeys.hasFile]: {
+    both: {
       key: RuleKeys.hasFile,
       label: 'Has file',
       group: 'Library',
-      contentTypes: ['movie', 'series'],
       reads: 'catalog',
       valueLabels: { true: 'Downloaded', false: 'Missing' },
       predicate: (item, value) => item.hasFile === value,
     },
-  ],
-  [RuleKeys.fileSizeGb]: [
-    {
+  },
+  [RuleKeys.fileSizeGb]: {
+    both: {
       key: RuleKeys.fileSizeGb,
       label: 'File size (GB)',
       group: 'Media server',
-      contentTypes: ['movie', 'series'],
       reads: 'fileSizeBytes',
       predicate: (item, value) => {
         if (item.fileSizeBytes === undefined) return false;
         return inRange(item.fileSizeBytes / 1_073_741_824, value);
       },
     },
-  ],
-  [RuleKeys.releaseDaysAgo]: [
-    {
+  },
+  [RuleKeys.releaseDaysAgo]: {
+    both: {
       key: RuleKeys.releaseDaysAgo,
       label: 'Release date (days ago)',
       group: 'Media server',
-      contentTypes: ['movie', 'series'],
       reads: 'releaseDate',
       predicate: (item, value) => {
         if (!item.releaseDate) return false;
         return inRange(daysElapsed(item.releaseDate), value);
       },
     },
-  ],
-  [RuleKeys.fileContainer]: [
-    {
+  },
+  [RuleKeys.fileContainer]: {
+    both: {
       key: RuleKeys.fileContainer,
       label: 'File container',
       group: 'Media server',
-      contentTypes: ['movie', 'series'],
       reads: 'fileContainer',
       readOptions: distinctValues((item) => item.fileContainer),
       predicate: (item, value) => {
@@ -356,13 +432,12 @@ export const MEDIA_RULES = {
         return parseCsvStrings(value).includes(item.fileContainer);
       },
     },
-  ],
-  [RuleKeys.videoCodec]: [
-    {
+  },
+  [RuleKeys.videoCodec]: {
+    both: {
       key: RuleKeys.videoCodec,
       label: 'Video codec',
       group: 'Media server',
-      contentTypes: ['movie', 'series'],
       reads: 'videoCodec',
       readOptions: distinctValues((item) => item.videoCodec),
       predicate: (item, value) => {
@@ -370,13 +445,12 @@ export const MEDIA_RULES = {
         return parseCsvStrings(value).includes(item.videoCodec);
       },
     },
-  ],
-  [RuleKeys.audioCodec]: [
-    {
+  },
+  [RuleKeys.audioCodec]: {
+    both: {
       key: RuleKeys.audioCodec,
       label: 'Audio codec',
       group: 'Media server',
-      contentTypes: ['movie', 'series'],
       reads: 'audioCodec',
       readOptions: distinctValues((item) => item.audioCodec),
       predicate: (item, value) => {
@@ -384,13 +458,12 @@ export const MEDIA_RULES = {
         return parseCsvStrings(value).includes(item.audioCodec);
       },
     },
-  ],
-  [RuleKeys.fileResolution]: [
-    {
+  },
+  [RuleKeys.fileResolution]: {
+    both: {
       key: RuleKeys.fileResolution,
       label: 'File resolution',
       group: 'Media server',
-      contentTypes: ['movie', 'series'],
       reads: 'fileResolution',
       readOptions: distinctValues((item) => item.fileResolution),
       predicate: (item, value) => {
@@ -398,13 +471,12 @@ export const MEDIA_RULES = {
         return parseCsvStrings(value).includes(item.fileResolution);
       },
     },
-  ],
-  [RuleKeys.labels]: [
-    {
+  },
+  [RuleKeys.labels]: {
+    both: {
       key: RuleKeys.labels,
       label: 'Labels',
       group: 'Media server',
-      contentTypes: ['movie', 'series'],
       reads: 'labels',
       readOptions: distinctValues((item) => item.labels),
       predicate: (item, value) => {
@@ -412,266 +484,160 @@ export const MEDIA_RULES = {
         return (item.labels ?? []).some((l) => labels.includes(l));
       },
     },
-  ],
-  [RuleKeys.monitored]: [
-    {
+  },
+  [RuleKeys.monitored]: {
+    both: {
       key: RuleKeys.monitored,
       label: 'Monitored',
       group: 'Library',
-      contentTypes: ['movie', 'series'],
       reads: 'catalog',
       valueLabels: { true: 'Monitored', false: 'Unmonitored' },
       predicate: (item, value) => item.monitored === value,
     },
-  ],
-  [RuleKeys.isFavorite]: [
-    {
+  },
+  [RuleKeys.isFavorite]: {
+    both: {
       key: RuleKeys.isFavorite,
       label: 'Favorite',
       group: 'Media server',
-      contentTypes: ['movie', 'series'],
       reads: 'isFavorite',
       valueLabels: { true: 'Favorited', false: 'Not Favorited' },
       // A title no media server reported a favourite flag for is unknown, not "not a favourite":
       // it matches neither value.
       predicate: (item, value) => item.isFavorite !== undefined && item.isFavorite === value,
     },
-  ],
-  [RuleKeys.tagIds]: [
-    {
-      key: RuleKeys.tagIds,
-      label: 'Tags',
-      group: 'Movies',
-      contentTypes: ['movie'],
-      reads: 'catalog',
-      readOptions: instanceListOptions('tags'),
-      predicate: (item, ids) => {
-        return ids.some((id) => (item.tags ?? []).includes(id));
-      },
-    },
-    {
-      key: RuleKeys.tagIds,
-      label: 'Tags',
-      group: 'Series',
-      contentTypes: ['series'],
-      reads: 'catalog',
-      readOptions: instanceListOptions('tags'),
-      predicate: (item, ids) => {
-        return ids.some((id) => (item.tags ?? []).includes(id));
-      },
-    },
-  ],
-  [RuleKeys.qualityProfileIds]: [
-    {
-      key: RuleKeys.qualityProfileIds,
-      label: 'Quality profile',
-      group: 'Movies',
-      contentTypes: ['movie'],
-      reads: 'catalog',
-      readOptions: instanceListOptions('qualityProfiles'),
-      predicate: (item, ids) => {
-        return item.qualityProfileId !== undefined && ids.includes(item.qualityProfileId);
-      },
-    },
-    {
-      key: RuleKeys.qualityProfileIds,
-      label: 'Quality profile',
-      group: 'Series',
-      contentTypes: ['series'],
-      reads: 'catalog',
-      readOptions: instanceListOptions('qualityProfiles'),
-      predicate: (item, ids) => {
-        return item.qualityProfileId !== undefined && ids.includes(item.qualityProfileId);
-      },
-    },
-  ],
-  [RuleKeys.genres]: [
-    {
-      key: RuleKeys.genres,
-      label: 'Genres',
-      group: 'Movies',
-      contentTypes: ['movie'],
-      reads: 'catalog',
-      readOptions: distinctValues((item) => item.genres),
-      predicate: (item, value) => {
-        const genres = parseCsvStrings(value);
-        return (item.genres ?? []).some((g) => genres.includes(g));
-      },
-    },
-    {
-      key: RuleKeys.genres,
-      label: 'Genres',
-      group: 'Series',
-      contentTypes: ['series'],
-      reads: 'catalog',
-      readOptions: distinctValues((item) => item.genres),
-      predicate: (item, value) => {
-        const genres = parseCsvStrings(value);
-        return (item.genres ?? []).some((g) => genres.includes(g));
-      },
-    },
-  ],
-  [RuleKeys.studio]: [
-    {
-      key: RuleKeys.studio,
-      label: 'Studio',
-      group: 'Movies',
-      contentTypes: ['movie'],
-      reads: 'studio',
-      readOptions: distinctValues((item) => item.studio),
-      predicate: (item, value) => {
-        if (!item.studio) return false;
-        return parseCsvStrings(value).includes(item.studio);
-      },
-    },
-    {
-      key: RuleKeys.studio,
-      label: 'Studio',
-      group: 'Series',
-      contentTypes: ['series'],
-      reads: 'studio',
-      readOptions: distinctValues((item) => item.studio),
-      predicate: (item, value) => {
-        const series = item as NormalizedSeries;
-        if (!series.studio) return false;
-        return parseCsvStrings(value).includes(series.studio);
-      },
-    },
-  ],
-  [RuleKeys.runtimeMinutes]: [
-    {
+  },
+  [RuleKeys.tagIds]: {
+    movie: { ...TAGS, group: 'Movies' },
+    series: { ...TAGS, group: 'Series' },
+  },
+  [RuleKeys.qualityProfileIds]: {
+    movie: { ...QUALITY_PROFILES, group: 'Movies' },
+    series: { ...QUALITY_PROFILES, group: 'Series' },
+  },
+  [RuleKeys.genres]: {
+    movie: { ...GENRES, group: 'Movies' },
+    series: { ...GENRES, group: 'Series' },
+  },
+  [RuleKeys.studio]: {
+    movie: { ...STUDIO, group: 'Movies' },
+    series: { ...STUDIO, group: 'Series' },
+  },
+  [RuleKeys.runtimeMinutes]: {
+    movie: {
       key: RuleKeys.runtimeMinutes,
       label: 'Runtime (minutes)',
       group: 'Movies',
-      contentTypes: ['movie'],
       reads: 'runtimeMinutes',
       predicate: (item, value) => {
-        const movie = item as NormalizedMovie;
-        if (movie.runtimeMinutes === undefined) return false;
-        return inRange(movie.runtimeMinutes, value);
+        if (item.runtimeMinutes === undefined) return false;
+        return inRange(item.runtimeMinutes, value);
       },
     },
-  ],
-  [RuleKeys.imdbRating]: [
-    {
+  },
+  [RuleKeys.imdbRating]: {
+    movie: {
       key: RuleKeys.imdbRating,
       label: 'IMDB rating',
       group: 'Movies',
-      contentTypes: ['movie'],
       reads: 'catalog',
       predicate: (item, value) => {
-        const movie = item as NormalizedMovie;
-        if (movie.imdbRating === undefined) return false;
-        return inRange(movie.imdbRating, value);
+        if (item.imdbRating === undefined) return false;
+        return inRange(item.imdbRating, value);
       },
     },
-  ],
-  [RuleKeys.movieFileCount]: [
-    {
+  },
+  [RuleKeys.movieFileCount]: {
+    movie: {
       key: RuleKeys.movieFileCount,
       label: 'Movie file count',
       group: 'Movies',
-      contentTypes: ['movie'],
       reads: 'catalog',
       predicate: (item, value) => {
-        const movie = item as NormalizedMovie;
-        if (movie.movieFileCount === undefined) return false;
-        return inRange(movie.movieFileCount, value);
+        if (item.movieFileCount === undefined) return false;
+        return inRange(item.movieFileCount, value);
       },
     },
-  ],
-  [RuleKeys.releaseGroups]: [
-    {
+  },
+  [RuleKeys.releaseGroups]: {
+    movie: {
       key: RuleKeys.releaseGroups,
       label: 'Release group',
       group: 'Movies',
-      contentTypes: ['movie'],
       reads: 'catalog',
-      readOptions: distinctValues((item) => (item as NormalizedMovie).releaseGroups),
+      readOptions: distinctValues((item) => item.releaseGroups),
       predicate: (item, value) => {
-        const movie = item as NormalizedMovie;
         const groups = parseCsvStrings(value);
-        return (movie.releaseGroups ?? []).some((g) => groups.includes(g));
+        return (item.releaseGroups ?? []).some((g) => groups.includes(g));
       },
     },
-  ],
-  [RuleKeys.inCinemasDaysAgo]: [
-    {
+  },
+  [RuleKeys.inCinemasDaysAgo]: {
+    movie: {
       key: RuleKeys.inCinemasDaysAgo,
       label: 'In cinemas (days ago)',
       group: 'Movies',
-      contentTypes: ['movie'],
       reads: 'catalog',
       predicate: (item, value) => {
-        const movie = item as NormalizedMovie;
-        if (!movie.inCinemasDate) return false;
-        return inRange(daysElapsed(movie.inCinemasDate), value);
+        if (!item.inCinemasDate) return false;
+        return inRange(daysElapsed(item.inCinemasDate), value);
       },
     },
-  ],
-  [RuleKeys.physicalReleaseDaysAgo]: [
-    {
+  },
+  [RuleKeys.physicalReleaseDaysAgo]: {
+    movie: {
       key: RuleKeys.physicalReleaseDaysAgo,
       label: 'Physical release (days ago)',
       group: 'Movies',
-      contentTypes: ['movie'],
       reads: 'catalog',
       predicate: (item, value) => {
-        const movie = item as NormalizedMovie;
-        if (!movie.physicalReleaseDate) return false;
-        return inRange(daysElapsed(movie.physicalReleaseDate), value);
+        if (!item.physicalReleaseDate) return false;
+        return inRange(daysElapsed(item.physicalReleaseDate), value);
       },
     },
-  ],
-  [RuleKeys.digitalReleaseDaysAgo]: [
-    {
+  },
+  [RuleKeys.digitalReleaseDaysAgo]: {
+    movie: {
       key: RuleKeys.digitalReleaseDaysAgo,
       label: 'Digital release (days ago)',
       group: 'Movies',
-      contentTypes: ['movie'],
       reads: 'catalog',
       predicate: (item, value) => {
-        const movie = item as NormalizedMovie;
-        if (!movie.digitalReleaseDate) return false;
-        return inRange(daysElapsed(movie.digitalReleaseDate), value);
+        if (!item.digitalReleaseDate) return false;
+        return inRange(daysElapsed(item.digitalReleaseDate), value);
       },
     },
-  ],
-  [RuleKeys.collectionName]: [
-    {
+  },
+  [RuleKeys.collectionName]: {
+    movie: {
       key: RuleKeys.collectionName,
       label: 'Collection',
       group: 'Movies',
-      contentTypes: ['movie'],
       reads: 'catalog',
-      readOptions: distinctValues((item) => (item as NormalizedMovie).collectionName),
+      readOptions: distinctValues((item) => item.collectionName),
       predicate: (item, value) => {
-        const movie = item as NormalizedMovie;
-        if (!movie.collectionName) return false;
-        return parseCsvStrings(value).includes(movie.collectionName);
+        if (!item.collectionName) return false;
+        return parseCsvStrings(value).includes(item.collectionName);
       },
     },
-  ],
-  [RuleKeys.isAvailable]: [
-    {
+  },
+  [RuleKeys.isAvailable]: {
+    movie: {
       key: RuleKeys.isAvailable,
       label: 'Available',
       group: 'Movies',
-      contentTypes: ['movie'],
       reads: 'catalog',
       valueLabels: { true: 'Available', false: 'Unavailable' },
       predicate: (item, value) => {
-        const movie = item as NormalizedMovie;
-        return movie.isAvailable === value;
+        return item.isAvailable === value;
       },
     },
-  ],
-  [RuleKeys.radarrStatus]: [
-    {
+  },
+  [RuleKeys.radarrStatus]: {
+    movie: {
       key: RuleKeys.radarrStatus,
       label: 'Radarr status',
       group: 'Movies',
-      contentTypes: ['movie'],
       reads: 'catalog',
       options: [
         { value: 'tba', label: 'TBA' },
@@ -681,18 +647,16 @@ export const MEDIA_RULES = {
         { value: 'deleted', label: 'Deleted' },
       ],
       predicate: (item, value) => {
-        const movie = item as NormalizedMovie;
-        if (!movie.radarrStatus) return false;
-        return movie.radarrStatus === value;
+        if (!item.radarrStatus) return false;
+        return item.radarrStatus === value;
       },
     },
-  ],
-  [RuleKeys.seriesStatus]: [
-    {
+  },
+  [RuleKeys.seriesStatus]: {
+    series: {
       key: RuleKeys.seriesStatus,
       label: 'Series status',
       group: 'Series',
-      contentTypes: ['series'],
       reads: 'catalog',
       options: [
         { value: 'continuing', label: 'Continuing' },
@@ -700,17 +664,15 @@ export const MEDIA_RULES = {
       ],
       shortLabel: 'Status',
       predicate: (item, value) => {
-        const series = item as NormalizedSeries;
-        return series.seriesStatus === value;
+        return item.seriesStatus === value;
       },
     },
-  ],
-  [RuleKeys.seriesType]: [
-    {
+  },
+  [RuleKeys.seriesType]: {
+    series: {
       key: RuleKeys.seriesType,
       label: 'Series type',
       group: 'Series',
-      contentTypes: ['series'],
       reads: 'catalog',
       options: [
         { value: 'standard', label: 'Standard' },
@@ -719,145 +681,125 @@ export const MEDIA_RULES = {
       ],
       shortLabel: 'Type',
       predicate: (item, value) => {
-        const series = item as NormalizedSeries;
-        return series.seriesType === value;
+        return item.seriesType === value;
       },
     },
-  ],
-  [RuleKeys.network]: [
-    {
+  },
+  [RuleKeys.network]: {
+    series: {
       key: RuleKeys.network,
       label: 'Network',
       group: 'Series',
-      contentTypes: ['series'],
       reads: 'catalog',
-      readOptions: distinctValues((item) => (item as NormalizedSeries).network),
+      readOptions: distinctValues((item) => item.network),
       predicate: (item, value) => {
-        const series = item as NormalizedSeries;
-        if (!series.network) return false;
-        return parseCsvStrings(value).includes(series.network);
+        if (!item.network) return false;
+        return parseCsvStrings(value).includes(item.network);
       },
     },
-  ],
-  [RuleKeys.communityRating]: [
-    {
+  },
+  [RuleKeys.communityRating]: {
+    series: {
       key: RuleKeys.communityRating,
       label: 'Community rating',
       group: 'Series',
-      contentTypes: ['series'],
       reads: 'catalog',
       predicate: (item, value) => {
-        const series = item as NormalizedSeries;
-        if (series.communityRating === undefined) return false;
-        return inRange(series.communityRating, value);
+        if (item.communityRating === undefined) return false;
+        return inRange(item.communityRating, value);
       },
     },
-  ],
-  [RuleKeys.ended]: [
-    {
+  },
+  [RuleKeys.ended]: {
+    series: {
       key: RuleKeys.ended,
       label: 'Ended',
       group: 'Series',
-      contentTypes: ['series'],
       reads: 'catalog',
       valueLabels: { true: 'Finished', false: 'Running' },
       predicate: (item, value) => {
-        const series = item as NormalizedSeries;
-        return series.ended === value;
+        return item.ended === value;
       },
     },
-  ],
-  [RuleKeys.lastAiredDaysAgo]: [
-    {
+  },
+  [RuleKeys.lastAiredDaysAgo]: {
+    series: {
       key: RuleKeys.lastAiredDaysAgo,
       label: 'Last aired (days ago)',
       group: 'Series',
-      contentTypes: ['series'],
       reads: 'catalog',
       predicate: (item, value) => {
-        const series = item as NormalizedSeries;
-        if (!series.lastAiredAt) return false;
-        return inRange(daysElapsed(series.lastAiredAt), value);
+        if (!item.lastAiredAt) return false;
+        return inRange(daysElapsed(item.lastAiredAt), value);
       },
     },
-  ],
-  [RuleKeys.episodePercentage]: [
-    {
+  },
+  [RuleKeys.episodePercentage]: {
+    series: {
       key: RuleKeys.episodePercentage,
       label: 'Episode completion (%)',
       group: 'Series',
-      contentTypes: ['series'],
       reads: 'catalog',
       predicate: (item, value) => {
-        const series = item as NormalizedSeries;
-        if (series.episodePercentage === undefined) return false;
-        return inRange(series.episodePercentage, value);
+        if (item.episodePercentage === undefined) return false;
+        return inRange(item.episodePercentage, value);
       },
     },
-  ],
-  [RuleKeys.seasonCount]: [
-    {
+  },
+  [RuleKeys.seasonCount]: {
+    series: {
       key: RuleKeys.seasonCount,
       label: 'Season count',
       group: 'Series',
-      contentTypes: ['series'],
       reads: 'catalog',
       predicate: (item, value) => {
-        const series = item as NormalizedSeries;
-        if (series.seasonCount === undefined) return false;
-        return inRange(series.seasonCount, value);
+        if (item.seasonCount === undefined) return false;
+        return inRange(item.seasonCount, value);
       },
     },
-  ],
-  [RuleKeys.episodeCount]: [
-    {
+  },
+  [RuleKeys.episodeCount]: {
+    series: {
       key: RuleKeys.episodeCount,
       label: 'Episode count',
       group: 'Series',
-      contentTypes: ['series'],
       reads: 'catalog',
       predicate: (item, value) => {
-        const series = item as NormalizedSeries;
-        const count = series.totalEpisodeCount ?? series.episodeCount;
+        const count = item.totalEpisodeCount ?? item.episodeCount;
         if (count === undefined) return false;
         return inRange(count, value);
       },
     },
-  ],
-  [RuleKeys.nextAiringInDays]: [
-    {
+  },
+  [RuleKeys.nextAiringInDays]: {
+    series: {
       key: RuleKeys.nextAiringInDays,
       label: 'Next airing (days)',
       group: 'Series',
-      contentTypes: ['series'],
       reads: 'catalog',
       predicate: (item, value) => {
-        const series = item as NormalizedSeries;
-        if (!series.nextAiring) return false;
-        return inRange(daysUntil(series.nextAiring), value);
+        if (!item.nextAiring) return false;
+        return inRange(daysUntil(item.nextAiring), value);
       },
     },
-  ],
-  [RuleKeys.languageProfileIds]: [
-    {
+  },
+  [RuleKeys.languageProfileIds]: {
+    series: {
       key: RuleKeys.languageProfileIds,
       label: 'Language profile',
       group: 'Series',
-      contentTypes: ['series'],
       reads: 'catalog',
       readOptions: instanceListOptions('languageProfiles'),
       predicate: (item, ids) => {
-        const series = item as NormalizedSeries;
-        return series.languageProfileId !== undefined && ids.includes(series.languageProfileId);
+        return item.languageProfileId !== undefined && ids.includes(item.languageProfileId);
       },
     },
-  ],
-  [RuleKeys.productionStatus]: [
-    {
+  },
+  [RuleKeys.productionStatus]: {
+    both: {
       key: RuleKeys.productionStatus,
       label: 'Production status',
       group: 'Metadata',
-      contentTypes: ['movie', 'series'],
       reads: 'productionStatus',
       options: [
         { value: 'Released', label: 'Released' },
@@ -872,13 +814,12 @@ export const MEDIA_RULES = {
         return item.productionStatus === value;
       },
     },
-  ],
-  [RuleKeys.requestStatus]: [
-    {
+  },
+  [RuleKeys.requestStatus]: {
+    both: {
       key: RuleKeys.requestStatus,
       label: 'Request status',
       group: 'Requests',
-      contentTypes: ['movie', 'series'],
       reads: 'requestStatus',
       options: [
         { value: 1, label: 'Pending' },
@@ -891,43 +832,39 @@ export const MEDIA_RULES = {
         return item.requestStatus !== undefined && item.requestStatus === value;
       },
     },
-  ],
-  [RuleKeys.hasIssue]: [
-    {
+  },
+  [RuleKeys.hasIssue]: {
+    both: {
       key: RuleKeys.hasIssue,
       label: 'Has issue',
       group: 'Requests',
-      contentTypes: ['movie', 'series'],
       reads: 'hasIssue',
       valueLabels: { true: 'Has Issue', false: 'No Issue' },
       // Truthy/falsy: "has issue" treats unknown (null/undefined) and false alike as "no issue".
       predicate: (item, value) => Boolean(item.hasIssue) === value,
     },
-  ],
-  [RuleKeys.lastWatchedDaysAgo]: [
-    {
+  },
+  [RuleKeys.lastWatchedDaysAgo]: {
+    both: {
       key: RuleKeys.lastWatchedDaysAgo,
       label: 'Last watched (days ago)',
       group: 'Play History',
-      contentTypes: ['movie', 'series'],
       reads: 'lastWatchedAt',
       predicate: (item, value) => {
         if (!item.lastWatchedAt) return false;
         return inRange(daysElapsed(item.lastWatchedAt), value);
       },
     },
-  ],
+  },
 } satisfies RulesByKey;
 
 /**
- * The provider types that supply what `rule` reads: the content type's source for a catalog rule,
- * every type declaring the reported fact otherwise. With no content type, the union over the
- * rule's content types.
+ * The provider types that supply what `rule` reads for one content type: that content type's
+ * source for a catalog rule, every type declaring the reported fact otherwise.
  */
-export function suppliersOf(rule: MediaRule, contentType?: ContentType): MetadataProviderType[] {
+export function suppliersOf(rule: MediaRule, contentType: ContentType): MetadataProviderType[] {
   if (rule.reads !== 'catalog') return reportersOf(rule.reads);
-  const contentTypes = contentType ? [contentType] : rule.contentTypes;
-  return [...new Set(contentTypes.map((c) => SOURCE_OWNER[c]))];
+  return [SOURCE_OWNER[contentType]];
 }
 
 /**
@@ -944,20 +881,24 @@ export function offeredSuppliersOf(
 
 // ─── Lookup ───────────────────────────────────────────────────────────────────
 
-/** The registry read key by key, so indexing with a generic key gives that key's own rules. */
+/** The registry read key by key, so indexing with a generic key gives that key's own entry. */
 const RULES_BY_KEY: RulesByKey = MEDIA_RULES;
 
-export function getRule<K extends RuleKey>(
+/** The rule of `key` serving `contentType`, or undefined when it serves none. */
+export function getRule<K extends RuleKey, C extends ContentType>(
   key: K,
-  contentType: ContentType
-): RuleOf<K> | undefined {
-  return RULES_BY_KEY[key].find((rule) => rule.contentTypes.includes(contentType));
+  contentType: C
+): RuleOf<K, C> | undefined {
+  const entry: RuleEntry<K> = RULES_BY_KEY[key];
+  if ('both' in entry) return entry.both;
+  return entry[contentType];
 }
 
 // ─── Every reported fact must be read by at least one rule ────────────────────
 // `reads` is declared per rule, not inferred (a predicate body isn't TS-introspectable): a
 // reported fact no rule reads would be stored and merged onto the item, and never filterable, so
 // it fails to compile here, naming it.
-type _ReadFact = (typeof MEDIA_RULES)[RuleKey][number]['reads'];
+type _CaseOf<E> = E extends unknown ? E[keyof E] : never;
+type _ReadFact = _CaseOf<(typeof MEDIA_RULES)[RuleKey]>['reads'];
 type _ReportedFactWithNoRule = Exclude<ReportedFactKey, _ReadFact>;
 const _everyReportedFactHasARule: Record<_ReportedFactWithNoRule, never> = {};

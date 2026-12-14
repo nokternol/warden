@@ -58,5 +58,7 @@ export interface MovieCatalogRecord {
   youTubeTrailerId?: string;
 }
 
-/** A movie as rules read it: its catalog record and the facts other providers report about it. */
-export type NormalizedMovie = MovieCatalogRecord & Partial<ReportedFacts>;
+/** A movie as rules read it: its catalog record, its content type, and the facts other providers report about it. */
+export type NormalizedMovie = MovieCatalogRecord & {
+  contentType: 'movie';
+} & Partial<ReportedFacts>;

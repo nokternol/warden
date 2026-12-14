@@ -76,7 +76,11 @@ async function seedFixtures() {
 
 /** A Radarr catalog item as the executor targets it. */
 function catalogMovie(providerId: number, radarrId: number, title: string): NormalizedMovie {
-  return { _sourceIds: { radarr: radarrId, providerId, tmdb: radarrId * 100 }, title };
+  return {
+    _sourceIds: { radarr: radarrId, providerId, tmdb: radarrId * 100 },
+    contentType: 'movie',
+    title,
+  };
 }
 
 /** A movie query's run targets: each item's copy in the library copy, recorded if new. */

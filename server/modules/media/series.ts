@@ -49,5 +49,7 @@ export interface SeriesCatalogRecord {
   languageProfileId?: number;
 }
 
-/** A series as rules read it: its catalog record and the facts other providers report about it. */
-export type NormalizedSeries = SeriesCatalogRecord & Partial<ReportedFacts>;
+/** A series as rules read it: its catalog record, its content type, and the facts other providers report about it. */
+export type NormalizedSeries = SeriesCatalogRecord & {
+  contentType: 'series';
+} & Partial<ReportedFacts>;
