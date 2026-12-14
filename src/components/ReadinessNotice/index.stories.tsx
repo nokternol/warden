@@ -4,14 +4,16 @@ import {
   type ReadinessFinding,
 } from '@contract/readiness';
 import type { Story } from '@ladle/react';
+import { readinessFinding } from '@tests/factories/anyProgram';
 import ReadinessNotice from './index';
 
-const finding = (description: FindingDescription): ReadinessFinding => ({
-  id: JSON.stringify(description),
-  kind: description.kind,
-  providerIds: [],
-  ...describeFinding(description),
-});
+const finding = (description: FindingDescription): ReadinessFinding =>
+  readinessFinding({
+    id: JSON.stringify(description),
+    kind: description.kind,
+    providerIds: [],
+    ...describeFinding(description),
+  });
 
 const Frame = ({ children }: { children: React.ReactNode }) => (
   <div className="p-6 max-w-3xl">{children}</div>

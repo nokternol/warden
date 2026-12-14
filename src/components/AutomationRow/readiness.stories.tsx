@@ -5,16 +5,18 @@ import {
   type ReadinessFinding,
 } from '@contract/readiness';
 import type { Story } from '@ladle/react';
+import { automationReadiness, readinessFinding, refreshRecord } from '@tests/factories/anyProgram';
 import ReadinessBlocks from './ReadinessBlocks';
 import RunConfirmation from './RunConfirmation';
 import WouldActOn from './WouldActOn';
 
-const finding = (description: FindingDescription): ReadinessFinding => ({
-  id: JSON.stringify(description),
-  kind: description.kind,
-  providerIds: [],
-  ...describeFinding(description),
-});
+const finding = (description: FindingDescription): ReadinessFinding =>
+  readinessFinding({
+    id: JSON.stringify(description),
+    kind: description.kind,
+    providerIds: [],
+    ...describeFinding(description),
+  });
 
 const unsupplied = finding({
   kind: 'no-provider',
@@ -23,14 +25,8 @@ const unsupplied = finding({
   offered: true,
 });
 
-const readiness = (over: Partial<AutomationReadiness>): AutomationReadiness => ({
-  needsFix: [],
-  problems: [],
-  count: 214,
-  contentType: 'movie',
-  records: [],
-  ...over,
-});
+const readiness = (over: Partial<AutomationReadiness>): AutomationReadiness =>
+  automationReadiness({ count: 214, ...over });
 
 const Frame = ({ children }: { children: React.ReactNode }) => (
   <div className="p-6 max-w-4xl">{children}</div>
@@ -75,14 +71,13 @@ export const RunConfirmationSkipped: Story = () => (
         problems: ["Radarr instance 1, this automation's provider, is not an active provider"],
         needsFix: [unsupplied],
         records: [
-          {
+          refreshRecord({
             providerId: 2,
             provider: 'Radarr 4K',
-            kind: 'catalog',
             refreshedAt: 1_794_800_000,
             failedAt: 1_794_816_000,
             error: 'Timed out',
-          },
+          }),
         ],
       })}
       taskLabel="Delete movie + files"

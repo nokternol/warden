@@ -12,7 +12,16 @@ import {
   MediaRuleDescriptorSchema,
   MediaSourceDescriptorSchema,
 } from '@contract/media';
-import { type ProviderTypeDescriptor, ProviderTypeDescriptorSchema } from '@contract/providers';
+import {
+  type ProviderTask,
+  ProviderTaskAvailabilitySchema,
+  ProviderTaskOptionSchema,
+  ProviderTaskOptionsAvailabilitySchema,
+  ProviderTaskSchema,
+  type ProviderTypeDescriptor,
+  ProviderTypeDescriptorSchema,
+} from '@contract/providers';
+import { type ReadinessFinding, ReadinessFindingSchema } from '@contract/readiness';
 import {
   type AutomationDto,
   AutomationKindSchema,
@@ -21,6 +30,7 @@ import {
   AutomationSchema,
   AutomationStatusSchema,
   ContentTypeSchema,
+  FreshnessSchema,
   MediaQueryRecordSchema,
   ProviderAddressSchema,
   ProviderSchema,
@@ -160,6 +170,32 @@ export const provider = factoryOf(ProviderSchema, () => ({
   updatedAt: SOME_TIME,
 }));
 
+export const providerTask = factoryOf(ProviderTaskSchema, () => ({
+  id: `task-${nextId()}`,
+  destructive: false,
+  enabled: true,
+  ...absent<ProviderTask>('affects', 'parameter'),
+}));
+
+export const providerTaskAvailability = factoryOf(ProviderTaskAvailabilitySchema, () => ({
+  providerId: nextId(),
+  type: ProviderTypeSchema.enum.RADARR,
+  tasks: [],
+}));
+
+export const providerTaskOption = factoryOf(ProviderTaskOptionSchema, () => ({
+  id: String(nextId()),
+}));
+
+export const providerTaskOptionsAvailability = factoryOf(
+  ProviderTaskOptionsAvailabilitySchema,
+  () => ({
+    providerId: nextId(),
+    type: ProviderTypeSchema.enum.RADARR,
+    options: [],
+  })
+);
+
 export const automation = factoryOf(AutomationSchema, () => ({
   id: nextId(),
   query: { id: nextId(), name: 'Unwatched movies', contentType: ContentTypeSchema.enum.movie },
@@ -210,6 +246,12 @@ export const mediaSourceDescriptor = factoryOf(MediaSourceDescriptorSchema, () =
   instances: [],
 }));
 
+export const readinessFinding = factoryOf(ReadinessFindingSchema, () => ({
+  id: `finding-${nextId()}`,
+  providerIds: [],
+  ...absent<ReadinessFinding>('queryId', 'ruleKey'),
+}));
+
 export const automationReadiness = factoryOf(AutomationReadinessSchema, () => ({
   needsFix: [],
   problems: [],
@@ -249,6 +291,11 @@ export const managedSeriesPage = factoryOf(browsePageSchema(ManagedSeriesSchema)
   records: [],
   findings: [],
   mediaPage: 'clear',
+}));
+
+export const freshness = factoryOf(FreshnessSchema, () => ({
+  asOf: 1_794_816_000,
+  stale: [],
 }));
 
 export const refreshRecord = factoryOf(RefreshRecordSchema, () => ({

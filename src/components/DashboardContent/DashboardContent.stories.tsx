@@ -5,6 +5,7 @@ import type { AutomationDto } from '@app/hooks/useAutomations';
 
 import type { SidebarItem } from '@app/types/navigation';
 import type { Story } from '@ladle/react';
+import { automation } from '@tests/factories/anyProgram';
 import { DashboardContent } from './index';
 
 // ── Shared chrome ──────────────────────────────────────────────────────────────
@@ -57,30 +58,25 @@ const hoursFromNow = (h: number) => new Date(now.getTime() + h * 3_600_000).toIS
 function mockAutomation(
   overrides: Partial<AutomationDto> & { id: number; name: string }
 ): AutomationDto {
-  const { id, name, ...rest } = overrides;
-  return {
-    id,
-    name,
-    kind: 'user' as const,
-    query: { id: 1, name: 'Movies > 2yr, unwatched', contentType: 'movie' as const },
-    queries: [{ queryId: 1, role: 'include' as const, sortOrder: 0 }],
+  return automation({
+    query: { id: 1, name: 'Movies > 2yr, unwatched', contentType: 'movie' },
+    queries: [{ queryId: 1, role: 'include', sortOrder: 0 }],
     provider: { id: 1, name: 'My Plex', type: 'PLEX' },
     taskId: 'deleteFromLibrary',
     schedule: '0 2 * * 0',
-    status: 'active',
     createdAt: hoursAgo(48),
     updatedAt: hoursAgo(2),
-    ...rest,
-  };
+    ...overrides,
+  });
 }
 
 // ── Fixture data ────────────────────────────────────────────────────────────────
 
-const activeAutomations: AutomationDto[] = [
+const activeAutomations = (): AutomationDto[] => [
   mockAutomation({
     id: 1,
     name: 'Archive stale movies',
-    query: { id: 1, name: 'Movies > 2yr, unwatched', contentType: 'movie' as const },
+    query: { id: 1, name: 'Movies > 2yr, unwatched', contentType: 'movie' },
     taskId: 'deleteFromLibrary',
     lastRun: { at: hoursAgo(2), itemCount: 12, status: 'success' },
     nextRun: hoursFromNow(120),
@@ -88,7 +84,7 @@ const activeAutomations: AutomationDto[] = [
   mockAutomation({
     id: 2,
     name: 'Refresh missing metadata',
-    query: { id: 2, name: 'All movies, rating absent', contentType: 'movie' as const },
+    query: { id: 2, name: 'All movies, rating absent', contentType: 'movie' },
     taskId: 'refreshMetadata',
     lastRun: { at: hoursAgo(22), itemCount: 847, status: 'success' },
     nextRun: hoursFromNow(2),
@@ -96,7 +92,7 @@ const activeAutomations: AutomationDto[] = [
   mockAutomation({
     id: 3,
     name: 'Tag recent additions',
-    query: { id: 3, name: 'Added in last 30 days', contentType: 'movie' as const },
+    query: { id: 3, name: 'Added in last 30 days', contentType: 'movie' },
     taskId: 'addTag',
     provider: { id: 2, name: 'My Radarr', type: 'RADARR' },
     lastRun: { at: hoursAgo(14), itemCount: 3, status: 'success' },
@@ -104,39 +100,41 @@ const activeAutomations: AutomationDto[] = [
   }),
 ];
 
-const disabledAutomation = mockAutomation({
-  id: 5,
-  name: 'Notify on 4K availability',
-  status: 'disabled',
-  lastRun: { at: hoursAgo(336), itemCount: 6, status: 'success' },
-});
+const disabledAutomation = () =>
+  mockAutomation({
+    id: 5,
+    name: 'Notify on 4K availability',
+    status: 'disabled',
+    lastRun: { at: hoursAgo(336), itemCount: 6, status: 'success' },
+  });
 
-const neverRunAutomation = mockAutomation({
-  id: 6,
-  name: 'Clean watched shorts',
-  nextRun: hoursFromNow(288),
-});
+const neverRunAutomation = () =>
+  mockAutomation({
+    id: 6,
+    name: 'Clean watched shorts',
+    nextRun: hoursFromNow(288),
+  });
 
 // ── Stories ────────────────────────────────────────────────────────────────────
 
 /** Default state: mix of active and disabled automations. */
 export const Default: Story = () => (
   <Shell>
-    <DashboardContent automations={[...activeAutomations.slice(0, 2), disabledAutomation]} />
+    <DashboardContent automations={[...activeAutomations().slice(0, 2), disabledAutomation()]} />
   </Shell>
 );
 
 /** All automations healthy, no errors. */
 export const AllActive: Story = () => (
   <Shell>
-    <DashboardContent automations={activeAutomations} />
+    <DashboardContent automations={activeAutomations()} />
   </Shell>
 );
 
 /** Automation that has never been run. */
 export const WithNeverRun: Story = () => (
   <Shell>
-    <DashboardContent automations={[activeAutomations[0], neverRunAutomation]} />
+    <DashboardContent automations={[activeAutomations()[0], neverRunAutomation()]} />
   </Shell>
 );
 

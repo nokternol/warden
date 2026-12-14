@@ -1,5 +1,5 @@
-import type { Freshness } from '@contract/media';
 import type { Story } from '@ladle/react';
+import { freshness } from '@tests/factories/anyProgram';
 import AsOfLine from './index';
 
 const Frame = ({ children }: { children: React.ReactNode }) => (
@@ -8,21 +8,19 @@ const Frame = ({ children }: { children: React.ReactNode }) => (
 
 const at = (iso: string) => Math.floor(new Date(iso).getTime() / 1000);
 
-const fresh: Freshness = { asOf: at('2026-11-15T14:03:00Z'), stale: [] };
-
 export const Fresh: Story = () => (
   <Frame>
-    <AsOfLine freshness={fresh} />
+    <AsOfLine freshness={freshness({ asOf: at('2026-11-15T14:03:00Z') })} />
   </Frame>
 );
 
 export const AProviderFailed: Story = () => (
   <Frame>
     <AsOfLine
-      freshness={{
+      freshness={freshness({
         asOf: at('2026-11-15T13:00:00Z'),
         stale: [{ provider: 'Radarr 4K', kind: 'catalog', failed: true }],
-      }}
+      })}
     />
   </Frame>
 );
@@ -30,13 +28,13 @@ export const AProviderFailed: Story = () => (
 export const FailedAndNotRefreshed: Story = () => (
   <Frame>
     <AsOfLine
-      freshness={{
+      freshness={freshness({
         asOf: at('2026-11-14T22:00:00Z'),
         stale: [
           { provider: 'Tautulli', kind: 'facts', failed: true },
           { provider: 'Seerr', kind: 'facts', failed: false },
         ],
-      }}
+      })}
     />
   </Frame>
 );
@@ -44,7 +42,10 @@ export const FailedAndNotRefreshed: Story = () => (
 export const NeverRefreshed: Story = () => (
   <Frame>
     <AsOfLine
-      freshness={{ asOf: null, stale: [{ provider: 'Radarr', kind: 'catalog', failed: false }] }}
+      freshness={freshness({
+        asOf: null,
+        stale: [{ provider: 'Radarr', kind: 'catalog', failed: false }],
+      })}
     />
   </Frame>
 );

@@ -1,6 +1,15 @@
 import type { AutomationReadiness } from '@contract/automations';
 import { contract } from '@contract/index';
 import type { ManagedMovie, ManagedSeries } from '@contract/media';
+import {
+  automationReadiness,
+  managedMovie,
+  managedSeries,
+  provider,
+  providerTask,
+  providerTaskAvailability,
+  refreshRecord,
+} from '@tests/factories/anyProgram';
 import { delay, type RequestHandler } from 'msw';
 import { worker } from './browser';
 import { mockProcedure } from './contract';
@@ -11,54 +20,48 @@ function library<T>(count: number, title: (i: number) => T): T[] {
   return Array.from({ length: count }, (_, i) => title(i));
 }
 
-const LARGE_MOVIES = library<ManagedMovie>(2000, (i) => ({
-  id: i + 1,
-  title: `Movie ${i + 1}`,
-  year: 1950 + (i % 75),
-  hasFile: true,
-  monitored: true,
-  tmdbId: 1000 + i,
-  images: [],
-  sourceCount: 1,
-  sourceProviderIds: [1],
-}));
+const LARGE_MOVIES = library<ManagedMovie>(2000, (i) =>
+  managedMovie({
+    id: i + 1,
+    title: `Movie ${i + 1}`,
+    year: 1950 + (i % 75),
+    sourceProviderIds: [1],
+  })
+);
 
-const LARGE_SERIES = library<ManagedSeries>(1500, (i) => ({
-  id: i + 1,
-  title: `Series ${i + 1}`,
-  year: 1950 + (i % 75),
-  status: 'ended',
-  monitored: true,
-  tvdbId: 80000 + i,
-  images: [],
-  sourceCount: 1,
-  sourceProviderIds: [2],
-}));
+const LARGE_SERIES = library<ManagedSeries>(1500, (i) =>
+  managedSeries({
+    id: i + 1,
+    title: `Series ${i + 1}`,
+    year: 1950 + (i % 75),
+    status: 'ended',
+    sourceProviderIds: [2],
+  })
+);
 
 /** Each page answers after a short wait, as a real library copy does. */
 const PAGE_WAIT_MS = 300;
 
 /** Radarr instance 1 offers one destructive task. */
 const destructiveRadarrTask = mockProcedure(contract.providers.tasks, () => [
-  {
+  providerTaskAvailability({
     providerId: 1,
     type: 'RADARR',
     tasks: [
-      {
+      providerTask({
         id: 'deleteMovieWithFiles',
         label: 'Delete movie + files',
         destructive: true,
-        enabled: true,
-      },
+      }),
     ],
-  },
+  }),
 ]);
 
 /**
  * API answers a Ladle story needs beyond the shared handlers, by name. A story asks for a set by
  * setting `meta = { mocks: '<name>' }`; Ladle's global provider (`.ladle/components.tsx`) applies it
- * before the story renders. Stories live under `src/`, which the Next build type-checks without
- * `tests/`, so a story names its mocks rather than importing them.
+ * before the story renders. A story imports only `@tests/factories/*` from `tests/`, so it names
+ * its mocks rather than importing them.
  */
 const storyMocks: Record<string, RequestHandler[]> = {
   /** 2,000 movies and 1,500 series, each page answering after a short wait. */
@@ -98,63 +101,45 @@ const storyMocks: Record<string, RequestHandler[]> = {
   /** One Radarr instance offering a non-destructive task and a destructive one. */
   builderDestructiveTask: [
     mockProcedure(contract.providers.list, () => [
-      {
+      provider({
         id: 1,
         type: 'RADARR',
         name: 'Radarr Main',
         url: 'http://localhost:7878/api/v3',
-        address: { scheme: 'http', machine: 'localhost', port: 7878 },
         apiKey: '***',
-        settings: null,
-        isActive: true,
-        lastTest: null,
-        createdAt: '2024-01-01T00:00:00Z',
-        updatedAt: '2024-01-01T00:00:00Z',
-      },
+      }),
     ]),
     mockProcedure(contract.providers.tasks, () => [
-      {
+      providerTaskAvailability({
         providerId: 1,
         type: 'RADARR',
         tasks: [
-          { id: 'unmonitorMovie', label: 'Unmonitor movie', destructive: false, enabled: true },
-          {
+          providerTask({ id: 'unmonitorMovie', label: 'Unmonitor movie' }),
+          providerTask({
             id: 'deleteMovieWithFiles',
             label: 'Delete movie + files',
             destructive: true,
-            enabled: true,
-          },
+          }),
         ],
-      },
+      }),
     ]),
   ],
 };
 
 function readiness(count: number): AutomationReadiness {
-  return {
-    needsFix: [],
-    problems: [],
+  return automationReadiness({
     count,
-    contentType: 'movie',
     records: [
-      {
-        providerId: 1,
-        provider: 'Radarr',
-        kind: 'catalog',
-        refreshedAt: 1_794_816_000,
-        failedAt: null,
-        error: null,
-      },
-      {
+      refreshRecord({ providerId: 1, provider: 'Radarr', refreshedAt: 1_794_816_000 }),
+      refreshRecord({
         providerId: 2,
         provider: 'Radarr 4K',
-        kind: 'catalog',
         refreshedAt: 1_794_800_000,
         failedAt: 1_794_816_000,
         error: 'Timed out',
-      },
+      }),
     ],
-  };
+  });
 }
 
 /**

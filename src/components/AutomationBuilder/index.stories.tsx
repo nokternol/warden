@@ -6,6 +6,14 @@ import { apiKey } from '@app/lib/api/useApi';
 import type { ProviderTaskOptionsAvailability, TaskOptionsRoute } from '@contract/providers';
 import { DataTypes, RuleKeys } from '@contract/schemas';
 import type { Story } from '@ladle/react';
+import {
+  mediaQueryRecord,
+  provider,
+  providerTask,
+  providerTaskAvailability,
+  providerTaskOption,
+  providerTaskOptionsAvailability,
+} from '@tests/factories/anyProgram';
 import { SWRConfig, unstable_serialize } from 'swr';
 import AutomationBuilder from './index';
 
@@ -13,34 +21,16 @@ import AutomationBuilder from './index';
 // exactly as `useApi` keys the procedures the hooks call, so each state is
 // deterministic for the visual pass.
 function makeProvider(overrides: Partial<ProviderSummary> = {}): ProviderSummary {
-  return {
-    id: 1,
-    type: 'RADARR',
-    name: 'Radarr Main',
-    url: 'http://localhost:7878/api/v3',
-    address: { scheme: 'http', machine: 'localhost', port: 7878 },
-    apiKey: '***',
-    settings: null,
-    isActive: true,
-    lastTest: null,
-    createdAt: '2024-01-01T00:00:00Z',
-    updatedAt: '2024-01-01T00:00:00Z',
-    ...overrides,
-  };
+  return provider({ id: 1, type: 'RADARR', name: 'Radarr Main', ...overrides });
 }
 
-const queries: MediaQueryRecord[] = [
-  {
+const queries = (): MediaQueryRecord[] => [
+  mediaQueryRecord({
     id: 1,
     name: 'Old Movies',
     contentType: 'movie',
     filters: [{ ruleKey: RuleKeys.year, dataType: DataTypes.range, value: { max: 2015 } }],
-    health: {
-      findings: [],
-      queryList: 'clear',
-    },
-    createdAt: '2024-01-01T00:00:00Z',
-  },
+  }),
 ];
 
 function withData(
@@ -71,7 +61,7 @@ function withData(
     >
       <div className="max-w-2xl p-6">
         <AutomationBuilder
-          queries={queries}
+          queries={queries()}
           onSubmit={() => {}}
           onCancel={() => {}}
           isSubmitting={false}
@@ -88,32 +78,24 @@ export const Populated: Story = () =>
       makeProvider({ id: 2, type: 'SONARR', name: 'Sonarr Main' }),
     ],
     [
-      {
+      providerTaskAvailability({
         providerId: 1,
         type: 'RADARR',
         tasks: [
-          { id: 'unmonitorMovie', label: 'Unmonitor movie', destructive: false, enabled: true },
-          {
-            id: 'triggerSearch',
-            label: 'Trigger download search',
-            destructive: false,
-            enabled: true,
-          },
-          {
+          providerTask({ id: 'unmonitorMovie', label: 'Unmonitor movie' }),
+          providerTask({ id: 'triggerSearch', label: 'Trigger download search' }),
+          providerTask({
             id: 'deleteMovieWithFiles',
             label: 'Delete movie + files',
             destructive: true,
-            enabled: true,
-          },
+          }),
         ],
-      },
-      {
+      }),
+      providerTaskAvailability({
         providerId: 2,
         type: 'SONARR',
-        tasks: [
-          { id: 'unmonitorSeries', label: 'Unmonitor series', destructive: false, enabled: true },
-        ],
-      },
+        tasks: [providerTask({ id: 'unmonitorSeries', label: 'Unmonitor series' })],
+      }),
     ]
   );
 
@@ -125,7 +107,7 @@ export const DestructiveTask: Story = () => (
   <SWRConfig value={{ provider: () => new Map() }}>
     <div className="max-w-2xl p-6">
       <AutomationBuilder
-        queries={queries}
+        queries={queries()}
         onSubmit={() => {}}
         onCancel={() => {}}
         isSubmitting={false}
@@ -139,25 +121,22 @@ export const MultipleInstances: Story = () =>
   withData(
     [makeProvider({ id: 1, name: 'Radarr 4K' }), makeProvider({ id: 2, name: 'Radarr 1080p' })],
     [
-      {
+      providerTaskAvailability({
         providerId: 1,
         type: 'RADARR',
-        tasks: [
-          { id: 'unmonitorMovie', label: 'Unmonitor movie', destructive: false, enabled: true },
-        ],
-      },
-      {
+        tasks: [providerTask({ id: 'unmonitorMovie', label: 'Unmonitor movie' })],
+      }),
+      providerTaskAvailability({
         providerId: 2,
         type: 'RADARR',
         tasks: [
-          {
+          providerTask({
             id: 'deleteMovieWithFiles',
             label: 'Delete movie + files',
             destructive: true,
-            enabled: true,
-          },
+          }),
         ],
-      },
+      }),
     ]
   );
 
@@ -165,34 +144,32 @@ export const ParameterizedTask: Story = () =>
   withData(
     [makeProvider({ id: 1, name: 'Radarr Main' })],
     [
-      {
+      providerTaskAvailability({
         providerId: 1,
         type: 'RADARR',
         tasks: [
-          {
+          providerTask({
             id: 'changeQualityProfile',
             label: 'Change quality profile',
-            destructive: false,
-            enabled: true,
             parameter: {
               type: 'select',
               label: 'Quality profile',
               optionsRoute: 'quality-profiles',
             },
-          },
+          }),
         ],
-      },
+      }),
     ],
     {
       'quality-profiles': [
-        {
+        providerTaskOptionsAvailability({
           providerId: 1,
           type: 'RADARR',
           options: [
-            { id: '1', label: 'HD-1080p' },
-            { id: '2', label: 'Any' },
+            providerTaskOption({ id: '1', label: 'HD-1080p' }),
+            providerTaskOption({ id: '2', label: 'Any' }),
           ],
-        },
+        }),
       ],
     }
   );
@@ -201,17 +178,17 @@ export const Empty: Story = () =>
   withData(
     [makeProvider()],
     [
-      {
+      providerTaskAvailability({
         providerId: 1,
         type: 'RADARR',
         tasks: [
-          {
+          providerTask({
             id: 'deleteMovieWithFiles',
             label: 'Delete movie + files',
             destructive: true,
             enabled: false,
-          },
+          }),
         ],
-      },
+      }),
     ]
   );
