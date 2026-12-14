@@ -5,6 +5,7 @@ import {
   SeerrProvider,
   type SeerrRequest,
 } from '@server/modules/providers/connections/seerrProvider';
+import { slicePage } from '@tests/mocks/handlers/slicePage';
 import { server } from '@tests/mocks/server';
 import { HttpResponse, http } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
@@ -34,24 +35,27 @@ describe.each([
   });
 
   it('reads every page of requests, not just the first', async () => {
-    const skips: string[] = [];
+    const items = Array.from({ length: 107 }, (_, id) => ({ id }));
     server.use(
       http.get('http://seerr-paged.local/api/v1/request', ({ request }) => {
-        const skip = Number(new URL(request.url).searchParams.get('skip'));
-        skips.push(String(skip));
-        const count = skip === 0 ? 100 : 7;
+        const params = new URL(request.url).searchParams;
+        const skip = Number(params.get('skip') ?? 0);
+        const take = Number(params.get('take') ?? 10);
         return HttpResponse.json({
-          pageInfo: {},
-          results: Array.from({ length: count }, (_, i) => ({ id: skip + i })),
+          pageInfo: { results: items.length },
+          results: slicePage(items, skip, take),
         });
       })
     );
-    const requests = await new SeerrProvider(
-      { url: 'http://seerr-paged.local', apiKey: 'k' } as never,
-      { debug() {}, info() {}, warn() {}, error() {} } as never
-    ).getRequests();
+    const pagedProvider = new SeerrProvider(
+      { name: 'Paged Seerr', url: 'http://seerr-paged.local', apiKey: 'k', settings: {} },
+      logger
+    );
+
+    const requests = await pagedProvider.getRequests();
+
     expect(requests).toHaveLength(107);
-    expect(skips).toEqual(['0', '100']);
+    expect(requests.map((r) => r.id)).toEqual(items.map((item) => item.id));
   });
 });
 
@@ -86,5 +90,36 @@ describe('SeerrProvider — reported facts', () => {
         [555, { hasIssue: true }],
       ])
     );
+  });
+
+  it('keeps the newest request status when a title has several requests', async () => {
+    const requests = [
+      { id: 1, status: 2, media: { tmdbId: 100 } },
+      { id: 2, status: 5, media: { tmdbId: 100 } },
+    ];
+    server.use(
+      http.get('http://seerr-newest.local/api/v1/request', ({ request }) => {
+        const ascending = new URL(request.url).searchParams.get('sortDirection') === 'asc';
+        const ordered = ascending ? requests : [...requests].reverse();
+        const params = new URL(request.url).searchParams;
+        const skip = Number(params.get('skip') ?? 0);
+        const take = Number(params.get('take') ?? 10);
+        return HttpResponse.json({
+          pageInfo: { results: ordered.length },
+          results: slicePage(ordered, skip, take),
+        });
+      }),
+      http.get('http://seerr-newest.local/api/v1/issue', () =>
+        HttpResponse.json({ pageInfo: { results: 0 }, results: [] })
+      )
+    );
+    const newestProvider = new SeerrProvider(
+      { name: 'Seerr', url: 'http://seerr-newest.local', apiKey: 'k', settings: {} },
+      logger
+    );
+
+    const facts = await newestProvider.readReportedFacts();
+
+    expect(facts.get(100)?.requestStatus).toBe(5);
   });
 });

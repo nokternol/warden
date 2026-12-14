@@ -74,9 +74,12 @@ describe('system task execution via container — system:enrichment', () => {
               createdAt: '',
             },
           ],
+          pageInfo: { results: 1 },
         })
       ),
-      http.get('http://overseerr.test/api/v1/issue', () => HttpResponse.json({ results: [] }))
+      http.get('http://overseerr.test/api/v1/issue', () =>
+        HttpResponse.json({ results: [], pageInfo: { results: 0 } })
+      )
     );
     await container.cradle.providerSettingsService.create({
       type: MetadataProviderType.SEERR,

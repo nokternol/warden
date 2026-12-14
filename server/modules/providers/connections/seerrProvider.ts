@@ -1,6 +1,7 @@
 import type { ReportedFacts } from '../facts';
 import type { FactReporter, ProviderTypeEntry } from '../roles';
 import { BaseProviderConnection } from './baseProviderConnection';
+import { readPaged } from './pagedRead';
 
 export interface SeerrRequestedBy {
   id: number;
@@ -44,7 +45,8 @@ interface SeerrSearchResponse {
   totalResults: number;
 }
 
-const SEERR_PAGE_SIZE = 100;
+/** How many items Seerr returns per page of a request or issue list. */
+export const SEERR_PAGE_SIZE = 100;
 
 export class SeerrProvider extends BaseProviderConnection implements FactReporter {
   /** How this provider type is presented, reached and what it can do. */
@@ -73,29 +75,35 @@ export class SeerrProvider extends BaseProviderConnection implements FactReporte
     const [requests, issues] = await Promise.all([this.getRequests(), this.getIssues()]);
     const facts = new Map<number, Partial<ReportedFacts>>();
     const of = (tmdbId: number) => facts.get(tmdbId) ?? facts.set(tmdbId, {}).get(tmdbId)!;
+    // Requests come oldest first, so a title's newest request sets its status.
     for (const request of requests) of(request.media.tmdbId).requestStatus = request.status;
     for (const issue of issues) of(issue.media.tmdbId).hasIssue = true;
     return facts;
   }
 
   public async getRequests(): Promise<SeerrRequest[]> {
-    return this.allPages<SeerrRequest>('api/v1/request');
+    return this.readAll('api/v1/request');
   }
 
   public async getIssues(): Promise<SeerrIssue[]> {
-    return this.allPages<SeerrIssue>('api/v1/issue');
+    return this.readAll('api/v1/issue');
   }
 
-  /** Every result of a paged list. Seerr answers with 10 unless asked for more. */
-  private async allPages<T>(path: string): Promise<T[]> {
-    const results: T[] = [];
-    for (let skip = 0; ; skip += SEERR_PAGE_SIZE) {
-      const page = await this.client
-        .get(path, { headers: this.authHeader, searchParams: { take: SEERR_PAGE_SIZE, skip } })
-        .json<{ results: T[] }>();
-      results.push(...page.results);
-      if (page.results.length < SEERR_PAGE_SIZE) return results;
-    }
+  /** Every item of a paged list, oldest first, page by page. */
+  private readAll<T extends { id: number }>(path: string): Promise<T[]> {
+    return readPaged(
+      SEERR_PAGE_SIZE,
+      async (start, size) => {
+        const page = await this.client
+          .get(path, {
+            headers: this.authHeader,
+            searchParams: { skip: start, take: size, sortDirection: 'asc' },
+          })
+          .json<{ results: T[]; pageInfo: { results: number } }>();
+        return { items: page.results, total: page.pageInfo.results };
+      },
+      (item) => item.id
+    );
   }
 
   public async search(query: string): Promise<SeerrSearchResult[]> {

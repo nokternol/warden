@@ -28,7 +28,7 @@ export const seerrHandlers = [
   }),
 
   http.get('http://localhost:5055/api/v1/issue', () => {
-    return HttpResponse.json({ results: mockIssues });
+    return HttpResponse.json({ results: mockIssues, pageInfo: { results: mockIssues.length } });
   }),
 
   // Seerr server
@@ -40,6 +40,6 @@ export const seerrHandlers = [
   }),
 
   http.get('http://localhost:5056/api/v1/issue', () => {
-    return HttpResponse.json({ results: mockIssues });
+    return HttpResponse.json({ results: mockIssues, pageInfo: { results: mockIssues.length } });
   }),
 ];
