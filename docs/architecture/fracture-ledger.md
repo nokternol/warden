@@ -990,6 +990,17 @@ Earlier entries in this ledger use the names that were current when they healed 
 
 ## Open
 
+### A whole number in the address — two schemas, two rules (recorded 2026-12-14, #280)
+
+- **Departure:** north-star belief 8, "Two ways of answering one question is a defect, however well each
+  works". Both sides answer "is this text a whole number, and which one": [`IdSchema`](ref:label:IdSchema)
+  restates [`QueryIntSchema`](ref:label:QueryIntSchema)'s digit pattern, and its text branch accepts
+  `"0"` though its number branch accepts only positive numbers, so one id reads differently as text and
+  as a number.
+- **Sides:** `IdSchema` and `QueryIntSchema` in [`contract/schemas.ts`](ref:path:contract/schemas.ts).
+- **Heals by:** one statement of the digit rule that both read, with an id's text branch held to the
+  same positive rule as its number branch.
+
 ### Wording an active filter — chips in the filter bar and in a saved query's summary (recorded 2026-12-14, MVP slice C22)
 
 - **Departure:** north-star belief 8, "Two ways of answering one question is a defect, however well each
