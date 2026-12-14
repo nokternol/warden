@@ -1,10 +1,16 @@
 import type { FilterChange } from '@app/hooks/useMediaView';
-import { type ChoiceItem, choiceList, chosenValue } from '@app/lib/choiceList';
+import { type ChoiceItem, chosenValue, mintedIdChoices, stringChoices } from '@app/lib/choiceList';
 import { type ContentScope, scopeOf } from '@app/lib/mediaUrl';
 import { parseStrings, toCsv } from '@app/lib/multiValueFilter';
 import { cn } from '@app/lib/utils/cn';
 import type { MediaRuleDescriptor } from '@contract/media';
-import { type ContentType, DataTypes, type Filter, type RangeValue } from '@contract/schemas';
+import {
+  type ContentType,
+  DataTypes,
+  type Filter,
+  type MintedId,
+  type RangeValue,
+} from '@contract/schemas';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { MobileRangeInputs } from '../filters/MobileRangeInputs';
 import { MultiSelectFilter } from '../filters/MultiSelectFilter';
@@ -129,10 +135,10 @@ function booleanOptions(rule: DescriptorOf<'boolean'>) {
 const UNNAMED_INSTANCES = 'Other instances';
 
 /** Each instance a control's listed items name, with its name. */
-function instanceNamesOf(items: readonly ChoiceItem[]): Map<number, string> {
+function instanceNamesOf(items: readonly ChoiceItem<MintedId>[]): Map<number, string> {
   return new Map(
     items.flatMap((item) =>
-      item.providerName === undefined ? [] : [[item.minted.providerId, item.providerName]]
+      item.providerName === undefined ? [] : [[item.value.providerId, item.providerName]]
     )
   );
 }
@@ -140,13 +146,13 @@ function instanceNamesOf(items: readonly ChoiceItem[]): Map<number, string> {
 /** The group an item is listed under: its instance, named from that instance's listed items, or the
  *  one group of instances that list nothing. Keyed by instance, since two instances can share a name. */
 function instanceGroupOf(
-  item: ChoiceItem,
+  item: ChoiceItem<MintedId>,
   names: Map<number, string>
 ): { key: string; heading: string } {
-  const name = names.get(item.minted.providerId);
+  const name = names.get(item.value.providerId);
   return name === undefined
     ? { key: UNNAMED_INSTANCES, heading: UNNAMED_INSTANCES }
-    : { key: String(item.minted.providerId), heading: name };
+    : { key: String(item.value.providerId), heading: name };
 }
 
 // ─── Value access + range collapse ────────────────────────────────────────────
@@ -390,7 +396,7 @@ function RuleControl({
 
     case 'instance-ids': {
       const chosen = filter?.dataType === DataTypes['instance-ids'] ? filter.value : [];
-      const items = choiceList(rule, chosen);
+      const items = mintedIdChoices(rule, chosen);
       const names = instanceNamesOf(items);
       // Grouped exactly when the items fall into more than one group.
       const grouped = new Set(items.map((item) => instanceGroupOf(item, names).key)).size > 1;
@@ -413,15 +419,23 @@ function RuleControl({
       );
     }
 
-    case 'csv-strings':
+    case 'csv-strings': {
+      const chosen =
+        filter?.dataType === DataTypes['csv-strings'] ? parseStrings(filter.value) : [];
+      const items = stringChoices(rule.options, chosen);
       return (
         <MultiSelectFilter
           label={rule.label}
-          options={rule.options ?? []}
-          selected={parseStrings(value as string | undefined)}
-          onChange={(v) => onChange(toCsv(v))}
+          options={items.map((item) => ({
+            value: item.key,
+            label: item.label,
+            unlisted: item.unlisted,
+          }))}
+          selected={items.filter((item) => item.chosen).map((item) => item.key)}
+          onChange={(next) => onChange(toCsv(chosenValue(items, next) ?? []))}
         />
       );
+    }
 
     default:
       return null;

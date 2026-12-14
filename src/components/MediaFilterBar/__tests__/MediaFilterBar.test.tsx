@@ -1160,6 +1160,27 @@ describe('MediaFilterBar — multi-value rules across several instances', () => 
     expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('tagIds'), [{ providerId: 1, id: 1 }]);
   });
 
+  it('shows a chosen genre no title holds any more, marked unlisted, and unticks it', async () => {
+    const onFilterChange = vi.fn();
+    const user = setupUser();
+    render(
+      <MediaFilterBar
+        {...makeProps({
+          options: { movie: { genres: textOptions(['Drama', 'Comedy']) } },
+          onFilterChange,
+          filters: filtersWith({ movie: { [RuleKeys.genres]: 'Drama,Western' } }),
+        })}
+      />
+    );
+    await user.click(screen.getByRole('button', { name: /movie genres, 2 selected/i }));
+    const western = screen.getByRole('menuitemcheckbox', {
+      name: /western.*unlisted|unlisted.*western/i,
+    });
+    expect(western).toBeChecked();
+    await user.click(western);
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('genres'), 'Drama');
+  });
+
   it('emits comma-separated strings for a string multi-value rule and undefined when emptied', async () => {
     const onFilterChange = vi.fn();
     const user = setupUser();
