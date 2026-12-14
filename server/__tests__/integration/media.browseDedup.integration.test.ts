@@ -18,6 +18,7 @@ import { closeDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createMediaProcedures } from '@server/modules/media';
+import { radarrMovie } from '@tests/factories/anyProgram';
 import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { browsePath, createApiClient, expectSuccessResponse } from '@tests/helpers/api';
 import { refreshCatalog } from '@tests/helpers/library';
@@ -91,34 +92,22 @@ describe('Browse display dedup — multiple active Radarr instances', () => {
     server.use(
       http.get(`${RADARR_URL}/api/v3/movie`, () =>
         HttpResponse.json([
-          {
+          radarrMovie({
             id: 1,
             title: 'The Matrix',
-            hasFile: true,
-            monitored: true,
             tmdbId: 603,
-            profileId: 1,
             qualityProfileId: 1,
-            tags: [],
-            folderName: '/m/matrix',
-            path: '/m/matrix',
-          },
+          }),
         ])
       ),
       http.get(`${RADARR_4K_URL}/api/v3/movie`, () =>
         HttpResponse.json([
-          {
+          radarrMovie({
             id: 55,
             title: 'The Matrix (4K)',
-            hasFile: true,
-            monitored: true,
             tmdbId: 603,
-            profileId: 1,
             qualityProfileId: 1,
-            tags: [],
-            folderName: '/m/matrix4k',
-            path: '/m/matrix4k',
-          },
+          }),
         ])
       )
     );
@@ -137,34 +126,23 @@ describe('Browse display dedup — multiple active Radarr instances', () => {
     server.use(
       http.get(`${RADARR_URL}/api/v3/movie`, () =>
         HttpResponse.json([
-          {
+          radarrMovie({
             id: 1,
             title: 'Downloaded 4K only',
             hasFile: false, // this instance's copy has no file
-            monitored: true,
             tmdbId: 700,
-            profileId: 1,
             qualityProfileId: 1,
-            tags: [],
-            folderName: '/m/d4k',
-            path: '/m/d4k',
-          },
+          }),
         ])
       ),
       http.get(`${RADARR_4K_URL}/api/v3/movie`, () =>
         HttpResponse.json([
-          {
+          radarrMovie({
             id: 66,
             title: 'Downloaded 4K only',
-            hasFile: true, // 4k copy has a file
-            monitored: true,
             tmdbId: 700,
-            profileId: 1,
             qualityProfileId: 1,
-            tags: [],
-            folderName: '/m/d4k-4k',
-            path: '/m/d4k-4k',
-          },
+          }),
         ])
       )
     );
@@ -187,18 +165,12 @@ describe('Browse display dedup — multiple active Radarr instances', () => {
     server.use(
       http.get(`${RADARR_URL}/api/v3/movie`, () =>
         HttpResponse.json([
-          {
+          radarrMovie({
             id: 9,
             title: 'Solo',
-            hasFile: true,
-            monitored: true,
             tmdbId: 900,
-            profileId: 1,
             qualityProfileId: 1,
-            tags: [],
-            folderName: '/m/solo',
-            path: '/m/solo',
-          },
+          }),
         ])
       ),
       http.get(`${RADARR_4K_URL}/api/v3/movie`, () => HttpResponse.json([]))
@@ -214,18 +186,13 @@ describe('Browse display dedup — multiple active Radarr instances', () => {
   });
 
   it('keeps copies whose primary id is 0 as separate titles, even on different instances', async () => {
-    const row = (id: number, title: string) => ({
-      id,
-      title,
-      hasFile: true,
-      monitored: true,
-      tmdbId: 0,
-      profileId: 1,
-      qualityProfileId: 1,
-      tags: [],
-      folderName: `/m/${id}`,
-      path: `/m/${id}`,
-    });
+    const row = (id: number, title: string) =>
+      radarrMovie({
+        id,
+        title,
+        tmdbId: 0,
+        qualityProfileId: 1,
+      });
     server.use(
       http.get(`${RADARR_URL}/api/v3/movie`, () => HttpResponse.json([row(1, 'Unlisted A')])),
       http.get(`${RADARR_4K_URL}/api/v3/movie`, () => HttpResponse.json([row(2, 'Unlisted B')]))
@@ -241,20 +208,15 @@ describe('Browse display dedup — multiple active Radarr instances', () => {
 
   it('shows copies the catalog refresh grouped as one title as one row, by the same rule everywhere', async () => {
     // No TMDB id, so only the refresh's grouping rule (here, the shared IMDb id) joins them.
-    const row = (id: number) => ({
-      id,
-      title: 'Imported Without TMDB',
-      year: 2001,
-      hasFile: true,
-      monitored: true,
-      tmdbId: 0,
-      imdbId: 'tt0123456',
-      profileId: 1,
-      qualityProfileId: 1,
-      tags: [],
-      folderName: `/m/${id}`,
-      path: `/m/${id}`,
-    });
+    const row = (id: number) =>
+      radarrMovie({
+        id,
+        title: 'Imported Without TMDB',
+        year: 2001,
+        tmdbId: 0,
+        imdbId: 'tt0123456',
+        qualityProfileId: 1,
+      });
     server.use(
       http.get(`${RADARR_URL}/api/v3/movie`, () => HttpResponse.json([row(1)])),
       http.get(`${RADARR_4K_URL}/api/v3/movie`, () => HttpResponse.json([row(2)]))
@@ -270,18 +232,15 @@ describe('Browse display dedup — multiple active Radarr instances', () => {
   });
 
   it('shows a title met only by different copies through its first copy in the requested order', async () => {
-    const row = (id: number, title: string, hasFile: boolean, tags: number[]) => ({
-      id,
-      title,
-      hasFile,
-      monitored: true,
-      tmdbId: 800,
-      profileId: 1,
-      qualityProfileId: 1,
-      tags,
-      folderName: `/m/${id}`,
-      path: `/m/${id}`,
-    });
+    const row = (id: number, title: string, hasFile: boolean, tags: number[]) =>
+      radarrMovie({
+        id,
+        title,
+        hasFile,
+        tmdbId: 800,
+        qualityProfileId: 1,
+        tags,
+      });
     server.use(
       http.get(`${RADARR_URL}/api/v3/movie`, () =>
         HttpResponse.json([row(1, 'Zeta Cut', false, [])])

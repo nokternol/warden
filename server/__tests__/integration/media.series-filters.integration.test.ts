@@ -26,6 +26,7 @@ import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createMediaProcedures } from '@server/modules/media';
 import type { ReportedFacts } from '@server/modules/providers';
+import { sonarrSeries } from '@tests/factories/anyProgram';
 import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { browsePath, createApiClient, expectSuccessResponse } from '@tests/helpers/api';
 import { refreshCatalog, seedFacts } from '@tests/helpers/library';
@@ -47,22 +48,18 @@ function series(
   title: string,
   extra: Record<string, unknown>
 ): Record<string, unknown> {
-  return {
+  return sonarrSeries({
     id,
     title,
     year: 2010,
     status: 'ended',
-    monitored: true,
     tvdbId: id,
     qualityProfileId: 1,
-    tags: [],
     genres: [],
     network: 'HBO',
     seriesType: 'standard',
-    path: `/tv/${id}`,
-    seasons: [],
     ...extra,
-  };
+  });
 }
 
 describe('Media browse — series registry predicates', () => {

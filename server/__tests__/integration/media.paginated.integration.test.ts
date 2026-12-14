@@ -15,6 +15,7 @@ import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createMediaProcedures } from '@server/modules/media';
+import { radarrMovie } from '@tests/factories/anyProgram';
 import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import {
   browsePath,
@@ -33,18 +34,15 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 // ─── Fixtures ─────────────────────────────────────────────────────────────────
 
 function makeMovies(count: number) {
-  return Array.from({ length: count }, (_, i) => ({
-    id: i + 1,
-    title: `Movie ${i + 1}`,
-    hasFile: i % 2 === 0,
-    monitored: true,
-    tmdbId: 1000 + i,
-    profileId: 1,
-    qualityProfileId: 1,
-    tags: [],
-    folderName: `/movies/Movie${i + 1}`,
-    path: `/movies/Movie${i + 1}`,
-  }));
+  return Array.from({ length: count }, (_, i) =>
+    radarrMovie({
+      id: i + 1,
+      title: `Movie ${i + 1}`,
+      hasFile: i % 2 === 0,
+      tmdbId: 1000 + i,
+      qualityProfileId: 1,
+    })
+  );
 }
 
 const mockUser = usersRow();

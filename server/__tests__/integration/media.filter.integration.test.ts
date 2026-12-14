@@ -15,6 +15,7 @@ import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createMediaProcedures } from '@server/modules/media';
+import { radarrMovie, sonarrSeries } from '@tests/factories/anyProgram';
 import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { browsePath, createApiClient, expectSuccessResponse } from '@tests/helpers/api';
 import { refreshCatalog } from '@tests/helpers/library';
@@ -28,117 +29,81 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 // ─── Fixtures ─────────────────────────────────────────────────────────────────
 
 const FILTER_MOVIES = [
-  {
+  radarrMovie({
     id: 1,
     title: 'Batman Begins',
     year: 2005,
-    hasFile: true,
-    monitored: true,
     tmdbId: 272,
-    profileId: 1,
     qualityProfileId: 1,
     tags: [1, 2],
-    folderName: '/movies/Batman Begins',
-    path: '/movies/Batman Begins',
-  },
-  {
+  }),
+  radarrMovie({
     id: 2,
     title: 'Batman Returns',
     year: 1992,
     hasFile: false,
     monitored: false,
     tmdbId: 364,
-    profileId: 1,
     qualityProfileId: 2,
     tags: [1],
-    folderName: '/movies/Batman Returns',
-    path: '/movies/Batman Returns',
-  },
-  {
+  }),
+  radarrMovie({
     id: 3,
     title: 'The Matrix',
     year: 1999,
-    hasFile: true,
-    monitored: true,
     tmdbId: 603,
-    profileId: 1,
     qualityProfileId: 1,
     tags: [2],
-    folderName: '/movies/The Matrix',
-    path: '/movies/The Matrix',
-  },
-  {
+  }),
+  radarrMovie({
     id: 4,
     title: 'Dark Knight',
     year: 2008,
-    hasFile: true,
-    monitored: true,
     tmdbId: 155,
-    profileId: 1,
     qualityProfileId: 2,
-    tags: [],
-    folderName: '/movies/Dark Knight',
-    path: '/movies/Dark Knight',
-  },
+  }),
 ];
 
 const FILTER_SERIES = [
-  {
+  sonarrSeries({
     id: 1,
     title: 'Breaking Bad',
     year: 2008,
     status: 'ended',
-    monitored: true,
     tvdbId: 81189,
-    profileId: 1,
     qualityProfileId: 1,
-    languageProfileId: 1,
     tags: [1],
-    path: '/tv/Breaking Bad',
     seasons: [{ seasonNumber: 1, monitored: true }],
-  },
-  {
+  }),
+  sonarrSeries({
     id: 2,
     title: 'Better Call Saul',
     year: 2015,
     status: 'ended',
     monitored: false,
     tvdbId: 273181,
-    profileId: 1,
     qualityProfileId: 2,
-    languageProfileId: 1,
-    tags: [],
-    path: '/tv/Better Call Saul',
     seasons: [{ seasonNumber: 1, monitored: false }],
-  },
-  {
+  }),
+  sonarrSeries({
     id: 3,
     title: 'Succession',
     year: 2018,
     status: 'ended',
-    monitored: true,
     tvdbId: 320785,
-    profileId: 1,
     qualityProfileId: 1,
-    languageProfileId: 1,
     tags: [1],
-    path: '/tv/Succession',
     seasons: [{ seasonNumber: 1, monitored: true }],
-  },
-  {
+  }),
+  sonarrSeries({
     id: 4,
     title: 'The Boys',
     year: 2019,
     status: 'continuing',
-    monitored: true,
     tvdbId: 360893,
-    profileId: 1,
     qualityProfileId: 2,
-    languageProfileId: 1,
-    tags: [],
-    path: '/tv/The Boys',
     seasons: [{ seasonNumber: 1, monitored: true }],
-  },
+  }),
 ];
 
 const mockUser = usersRow();

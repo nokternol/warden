@@ -19,6 +19,7 @@ import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createMediaProcedures } from '@server/modules/media';
+import { radarrMovie, sonarrSeries } from '@tests/factories/anyProgram';
 import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { browsePath, createApiClient, expectSuccessResponse } from '@tests/helpers/api';
 import { refreshCatalog } from '@tests/helpers/library';
@@ -32,19 +33,17 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 // ─── Fixtures ─────────────────────────────────────────────────────────────────
 
 const PIN_MOVIES = [
-  {
+  radarrMovie({
     id: 1,
     title: 'Alpha',
     year: 2001,
-    hasFile: true,
-    monitored: true,
     tmdbId: 101,
     qualityProfileId: 1,
     tags: [1],
     genres: ['Action', 'Sci-Fi'],
     path: '/movies/Alpha',
-  },
-  {
+  }),
+  radarrMovie({
     id: 2,
     title: 'Bravo',
     year: 1995,
@@ -52,41 +51,33 @@ const PIN_MOVIES = [
     monitored: false,
     tmdbId: 102,
     qualityProfileId: 2,
-    tags: [],
     genres: ['Drama'],
-    path: '/movies/Bravo',
-  },
-  {
+  }),
+  radarrMovie({
     id: 3,
     title: 'Charlie',
     year: 2010,
-    hasFile: true,
-    monitored: true,
     tmdbId: 103,
     qualityProfileId: 1,
     tags: [2],
     genres: ['Action'],
-    path: '/movies/Charlie',
-  },
+  }),
 ];
 
 const PIN_SERIES = [
-  {
+  sonarrSeries({
     id: 1,
     title: 'Show A',
     year: 2008,
     status: 'ended',
-    monitored: true,
     tvdbId: 201,
     qualityProfileId: 1,
     tags: [1],
     genres: ['Drama'],
     network: 'HBO',
     seriesType: 'standard',
-    path: '/tv/Show A',
-    seasons: [],
-  },
-  {
+  }),
+  sonarrSeries({
     id: 2,
     title: 'Show B',
     year: 2015,
@@ -94,28 +85,22 @@ const PIN_SERIES = [
     monitored: false,
     tvdbId: 202,
     qualityProfileId: 2,
-    tags: [],
     genres: ['Comedy'],
     network: 'Netflix',
     seriesType: 'anime',
-    path: '/tv/Show B',
-    seasons: [],
-  },
-  {
+  }),
+  sonarrSeries({
     id: 3,
     title: 'Show C',
     year: 2018,
     status: 'ended',
-    monitored: true,
     tvdbId: 203,
     qualityProfileId: 1,
     tags: [1],
     genres: ['Drama'],
     network: 'HBO',
     seriesType: 'standard',
-    path: '/tv/Show C',
-    seasons: [],
-  },
+  }),
 ];
 
 const mockUser = usersRow();

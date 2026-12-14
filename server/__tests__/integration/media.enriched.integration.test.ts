@@ -24,6 +24,7 @@ import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createMediaProcedures } from '@server/modules/media';
 import type { ReportedFacts } from '@server/modules/providers';
+import { radarrMovie } from '@tests/factories/anyProgram';
 import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { browsePath, createApiClient, expectSuccessResponse } from '@tests/helpers/api';
 import { refreshCatalog, seedFacts } from '@tests/helpers/library';
@@ -36,42 +37,30 @@ import { HttpResponse, http } from 'msw';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 const ENR_MOVIES = [
-  {
+  radarrMovie({
     id: 1,
     title: 'Requested',
     year: 2001,
-    hasFile: true,
-    monitored: true,
     tmdbId: 1,
     qualityProfileId: 1,
-    tags: [],
     genres: [],
-    path: '/m/1',
-  },
-  {
+  }),
+  radarrMovie({
     id: 2,
     title: 'Pending',
     year: 2002,
-    hasFile: true,
-    monitored: true,
     tmdbId: 2,
     qualityProfileId: 1,
-    tags: [],
     genres: [],
-    path: '/m/2',
-  },
-  {
+  }),
+  radarrMovie({
     id: 3,
     title: 'NoEnrichment',
     year: 2003,
-    hasFile: true,
-    monitored: true,
     tmdbId: 3,
     qualityProfileId: 1,
-    tags: [],
     genres: [],
-    path: '/m/3',
-  },
+  }),
 ];
 
 const mockUser = usersRow();

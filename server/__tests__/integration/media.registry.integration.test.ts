@@ -16,6 +16,7 @@ import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createMediaProcedures } from '@server/modules/media';
+import { radarrMovie } from '@tests/factories/anyProgram';
 import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { browsePath, createApiClient, expectSuccessResponse } from '@tests/helpers/api';
 import { refreshCatalog } from '@tests/helpers/library';
@@ -27,44 +28,32 @@ import { HttpResponse, http } from 'msw';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const REG_MOVIES = [
-  {
+  radarrMovie({
     id: 1,
     title: 'Rated PG13',
     year: 2001,
-    hasFile: true,
-    monitored: true,
     tmdbId: 1,
     qualityProfileId: 1,
-    tags: [],
     genres: ['Action'],
     certification: 'PG-13',
-    path: '/m/1',
-  },
-  {
+  }),
+  radarrMovie({
     id: 2,
     title: 'Rated R',
     year: 2002,
-    hasFile: true,
-    monitored: true,
     tmdbId: 2,
     qualityProfileId: 1,
-    tags: [],
     genres: ['Action'],
     certification: 'R',
-    path: '/m/2',
-  },
-  {
+  }),
+  radarrMovie({
     id: 3,
     title: 'Unrated',
     year: 2003,
-    hasFile: true,
-    monitored: true,
     tmdbId: 3,
     qualityProfileId: 1,
-    tags: [],
     genres: ['Action'],
-    path: '/m/3',
-  },
+  }),
 ];
 
 const mockUser = usersRow();
@@ -137,32 +126,24 @@ describe('Media browse — registry-delegated predicates', () => {
   describe('addedDaysAgoGte', () => {
     it('returns only movies added at least N days ago', async () => {
       const client = await clientWithMovies([
-        {
+        radarrMovie({
           id: 1,
           title: 'Old',
           year: 2001,
-          hasFile: true,
-          monitored: true,
           tmdbId: 1,
           qualityProfileId: 1,
-          tags: [],
           genres: [],
           added: daysAgoIso(10),
-          path: '/m/1',
-        },
-        {
+        }),
+        radarrMovie({
           id: 2,
           title: 'New',
           year: 2002,
-          hasFile: true,
-          monitored: true,
           tmdbId: 2,
           qualityProfileId: 1,
-          tags: [],
           genres: [],
           added: daysAgoIso(2),
-          path: '/m/2',
-        },
+        }),
       ]);
       const res = await client.get(
         browsePath(
@@ -177,32 +158,24 @@ describe('Media browse — registry-delegated predicates', () => {
 
     it('returns only movies added at most N days ago', async () => {
       const client = await clientWithMovies([
-        {
+        radarrMovie({
           id: 1,
           title: 'Old',
           year: 2001,
-          hasFile: true,
-          monitored: true,
           tmdbId: 1,
           qualityProfileId: 1,
-          tags: [],
           genres: [],
           added: daysAgoIso(10),
-          path: '/m/1',
-        },
-        {
+        }),
+        radarrMovie({
           id: 2,
           title: 'New',
           year: 2002,
-          hasFile: true,
-          monitored: true,
           tmdbId: 2,
           qualityProfileId: 1,
-          tags: [],
           genres: [],
           added: daysAgoIso(2),
-          path: '/m/2',
-        },
+        }),
       ]);
       const res = await client.get(
         browsePath(
@@ -218,32 +191,24 @@ describe('Media browse — registry-delegated predicates', () => {
 
   describe('sizeOnDiskGb range', () => {
     const sizedMovies = [
-      {
+      radarrMovie({
         id: 1,
         title: 'Small',
         year: 2001,
-        hasFile: true,
-        monitored: true,
         tmdbId: 1,
         qualityProfileId: 1,
-        tags: [],
         genres: [],
         statistics: { sizeOnDisk: 1 * GB },
-        path: '/m/1',
-      },
-      {
+      }),
+      radarrMovie({
         id: 2,
         title: 'Large',
         year: 2002,
-        hasFile: true,
-        monitored: true,
         tmdbId: 2,
         qualityProfileId: 1,
-        tags: [],
         genres: [],
         statistics: { sizeOnDisk: 50 * GB },
-        path: '/m/2',
-      },
+      }),
     ];
 
     it('returns only movies at least N GB on disk', async () => {
@@ -275,32 +240,24 @@ describe('Media browse — registry-delegated predicates', () => {
 
   describe('imdbRating range', () => {
     const ratedMovies = [
-      {
+      radarrMovie({
         id: 1,
         title: 'Low',
         year: 2001,
-        hasFile: true,
-        monitored: true,
         tmdbId: 1,
         qualityProfileId: 1,
-        tags: [],
         genres: [],
         ratings: { imdb: { value: 4.5 } },
-        path: '/m/1',
-      },
-      {
+      }),
+      radarrMovie({
         id: 2,
         title: 'High',
         year: 2002,
-        hasFile: true,
-        monitored: true,
         tmdbId: 2,
         qualityProfileId: 1,
-        tags: [],
         genres: [],
         ratings: { imdb: { value: 8.5 } },
-        path: '/m/2',
-      },
+      }),
     ];
 
     it('returns only movies with IMDB rating at least N', async () => {

@@ -17,6 +17,7 @@ import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createMediaProcedures } from '@server/modules/media';
 import { createProvidersProcedures } from '@server/modules/providers';
+import { radarrMovie } from '@tests/factories/anyProgram';
 import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { browsePath, createApiClient, expectSuccessResponse } from '@tests/helpers/api';
 import { refreshCatalog } from '@tests/helpers/library';
@@ -33,16 +34,12 @@ import { server } from '../../../tests/mocks/server';
 const MOCK_USER = usersRow();
 
 function makeRadarrMovie(title: string, id = 1) {
-  return {
+  return radarrMovie({
     id,
     title,
-    hasFile: true,
-    monitored: true,
     tmdbId: 603,
     qualityProfileId: 1,
-    tags: [],
-    path: `/movies/${title}`,
-  };
+  });
 }
 
 // ---------------------------------------------------------------------------
