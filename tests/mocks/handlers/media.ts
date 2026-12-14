@@ -118,7 +118,6 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
       { value: 1, label: 'action', providerId: 1, providerName: 'Radarr' },
       { value: 2, label: 'sci-fi', providerId: 1, providerName: 'Radarr' },
     ],
-    instanceScoped: true,
   },
   {
     key: 'qualityProfileIds',
@@ -131,7 +130,6 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
       { value: 1, label: 'HD-1080p', providerId: 1, providerName: 'Radarr' },
       { value: 2, label: 'Any', providerId: 1, providerName: 'Radarr' },
     ],
-    instanceScoped: true,
   },
   {
     key: 'genres',
@@ -180,7 +178,6 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     suppliedFor: ['series'],
     dataType: 'instance-ids',
     options: [{ value: 1, label: 'drama', providerId: 2, providerName: 'Sonarr' }],
-    instanceScoped: true,
   },
   {
     key: 'qualityProfileIds',
@@ -193,7 +190,6 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
       { value: 1, label: 'HD-1080p', providerId: 2, providerName: 'Sonarr' },
       { value: 2, label: 'Any', providerId: 2, providerName: 'Sonarr' },
     ],
-    instanceScoped: true,
   },
   {
     key: 'genres',

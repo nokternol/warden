@@ -325,9 +325,9 @@ Non-destructive runs proceed, and nothing here judges a run by how much it would
 
 **Instance-scoped filter values.** `qualityProfileIds`, `languageProfileIds` and `tagIds` are
 provider-*minted* numeric id spaces — each instance numbers its own profiles/tags independently, so
-instance A's id `1` and instance B's id `1` are two unrelated things. `MediaRule.instanceScoped`
-(`ruleRegistry.ts`) marks exactly these rule variants (movie/series × tags/profiles, plus series language
-profiles); every other rule (strings, universal facts, computed measures) is unaffected. The value of an
+instance A's id `1` and instance B's id `1` are two unrelated things. Their rules are exactly those
+whose data type is `instance-ids` (movie/series × tags/profiles, plus series language profiles); every
+other rule (strings, universal facts, computed measures) is unaffected. The value of an
 instance-scoped rule is a non-empty list of [minted ids](ref:label:MintedIdSchema), `{ providerId, id }`:
 each is an id and the configured instance whose namespace it belongs to, with no id repeated
 ([`MintedIdListSchema`](ref:path:contract/schemas.ts)). There is no unqualified form, so a

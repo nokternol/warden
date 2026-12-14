@@ -481,7 +481,6 @@ const ALL_RULES: GatedRule[] = [
     dataType: 'instance-ids',
     options: [],
     providers: ['SONARR'],
-    instanceScoped: true,
   },
 ];
 
@@ -958,15 +957,10 @@ const TWO_RADARR_OPTIONS: ServedOptions = {
   },
 };
 
-/** The registry marks id lookups owned by an instance as `instanceScoped`; the
- *  shared fixture predates that, so these tests opt the rules in. */
-const instanceScoped = (rules: MediaRuleDescriptor[]): MediaRuleDescriptor[] =>
-  rules.map((r) => (r.dataType === 'instance-ids' ? { ...r, instanceScoped: true } : r));
-
 describe('MediaFilterBar — multi-value rules across several instances', () => {
   const twoRadarrProps = (overrides: BarProps = {}) =>
     makeProps({
-      rules: instanceScoped(makeProps().rules),
+      rules: makeProps().rules,
       options: TWO_RADARR_OPTIONS,
       ...overrides,
     });
@@ -1128,7 +1122,7 @@ describe('MediaFilterBar — multi-value rules across several instances', () => 
     render(
       <MediaFilterBar
         {...makeProps({
-          rules: instanceScoped(makeProps().rules),
+          rules: makeProps().rules,
           options: RICH_OPTIONS,
           onFilterChange,
         })}
@@ -1747,7 +1741,6 @@ describe('MediaFilterBar — renders a rule it has never seen', () => {
       contentTypes: ['movie'],
       suppliedFor: ['movie'],
       dataType: 'instance-ids',
-      instanceScoped: true,
       options: [
         { value: 1, label: 'HD-1080p', providerId: 1, providerName: 'Radarr 4K' },
         { value: 2, label: 'Any', providerId: 3, providerName: 'Radarr Standard' },

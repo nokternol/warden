@@ -186,9 +186,6 @@ const ruleDescriptorBase = {
   /** The content types an active, offered provider supplies what the rule reads for; a rule
    *  is served whether or not anything supplies it, so this may be empty. */
   suppliedFor: z.array(ContentTypeSchema).readonly(),
-  /** True for rules whose values are a provider-defined id space (quality profiles, tags) —
-   *  the client must qualify these per instance when more than one is active. */
-  instanceScoped: z.boolean().optional(),
   /** A shorter label for where the section heading already gives context; absent means `label`. */
   shortLabel: z.string().optional(),
   /** The section heading the rule is shown under; absent for the universal title and year. */

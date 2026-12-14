@@ -53,11 +53,6 @@ export interface MediaRule {
   /** What the predicate reads: the content type's catalog record, or one reported fact. Who
    *  supplies a rule follows from it (`suppliersOf`). */
   reads: 'catalog' | ReportedFactKey;
-  /** True for rules whose values are a provider-*defined* id space (a quality profile id is
-   *  minted by one instance) — the client must qualify these per instance when more than one
-   *  is active. Flows into `MediaRuleDescriptor` automatically; the client learns the class
-   *  from the registry projection instead of keeping its own list. */
-  instanceScoped?: boolean;
   /** What a boolean rule's two values read as in the UI (*Monitored* / *Unmonitored*).
    *  Absent means the generic *Yes* / *No*. */
   valueLabels?: { true: string; false: string };
@@ -456,7 +451,6 @@ export const MEDIA_RULES = {
       contentTypes: ['movie'],
       reads: 'catalog',
       readOptions: instanceListOptions('tags'),
-      instanceScoped: true,
       predicate: (item, ids) => {
         return ids.some((id) => (item.tags ?? []).includes(id));
       },
@@ -468,7 +462,6 @@ export const MEDIA_RULES = {
       contentTypes: ['series'],
       reads: 'catalog',
       readOptions: instanceListOptions('tags'),
-      instanceScoped: true,
       predicate: (item, ids) => {
         return ids.some((id) => (item.tags ?? []).includes(id));
       },
@@ -482,7 +475,6 @@ export const MEDIA_RULES = {
       contentTypes: ['movie'],
       reads: 'catalog',
       readOptions: instanceListOptions('qualityProfiles'),
-      instanceScoped: true,
       predicate: (item, ids) => {
         return item.qualityProfileId !== undefined && ids.includes(item.qualityProfileId);
       },
@@ -494,7 +486,6 @@ export const MEDIA_RULES = {
       contentTypes: ['series'],
       reads: 'catalog',
       readOptions: instanceListOptions('qualityProfiles'),
-      instanceScoped: true,
       predicate: (item, ids) => {
         return item.qualityProfileId !== undefined && ids.includes(item.qualityProfileId);
       },
@@ -861,7 +852,6 @@ export const MEDIA_RULES = {
       contentTypes: ['series'],
       reads: 'catalog',
       readOptions: instanceListOptions('languageProfiles'),
-      instanceScoped: true,
       predicate: (item, ids) => {
         const series = item as NormalizedSeries;
         return series.languageProfileId !== undefined && ids.includes(series.languageProfileId);

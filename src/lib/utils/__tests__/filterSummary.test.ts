@@ -27,7 +27,6 @@ const RULES: MediaRuleDescriptor[] = [
     key: 'tagIds',
     label: 'Tags',
     dataType: 'instance-ids',
-    instanceScoped: true,
     options: [
       { value: 1, label: 'list-import', providerId: 3, providerName: 'Radarr' },
       { value: 1, label: 'other-instance', providerId: 4, providerName: 'Radarr 2' },

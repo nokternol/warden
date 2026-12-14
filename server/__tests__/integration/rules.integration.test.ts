@@ -260,7 +260,6 @@ describe('GET /api/rules', () => {
         'contentTypes',
         'suppliedFor',
         'dataType',
-        'instanceScoped',
         'valueLabels',
         'options',
         'heldRange',

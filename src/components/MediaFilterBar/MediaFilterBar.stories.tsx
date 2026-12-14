@@ -178,7 +178,6 @@ const ALL_RULES: GatedRule[] = [
     dataType: 'instance-ids',
     options: [],
     providers: ['RADARR'],
-    instanceScoped: true,
   },
   {
     key: 'qualityProfileIds',
@@ -189,7 +188,6 @@ const ALL_RULES: GatedRule[] = [
     dataType: 'instance-ids',
     options: [],
     providers: ['RADARR'],
-    instanceScoped: true,
   },
   {
     key: 'genres',
@@ -335,7 +333,6 @@ const ALL_RULES: GatedRule[] = [
     dataType: 'instance-ids',
     options: [],
     providers: ['SONARR'],
-    instanceScoped: true,
   },
   {
     key: 'qualityProfileIds',
@@ -346,7 +343,6 @@ const ALL_RULES: GatedRule[] = [
     dataType: 'instance-ids',
     options: [],
     providers: ['SONARR'],
-    instanceScoped: true,
   },
   {
     key: 'genres',
@@ -367,7 +363,6 @@ const ALL_RULES: GatedRule[] = [
     dataType: 'instance-ids',
     options: [],
     providers: ['SONARR'],
-    instanceScoped: true,
   },
   {
     key: 'seriesType',

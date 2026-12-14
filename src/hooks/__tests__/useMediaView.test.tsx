@@ -31,7 +31,6 @@ const MOVIE_TAGS: MediaRuleDescriptor = {
   suppliedFor: ['movie'],
   dataType: 'instance-ids',
   options: [],
-  instanceScoped: true,
 };
 const SERIES_TAGS: MediaRuleDescriptor = {
   ...MOVIE_TAGS,

@@ -181,26 +181,6 @@ describe('getRule', () => {
   });
 });
 
-// ─── instanceScoped classification ─────────────────────────────────────────────
-// Rules whose values are provider-*defined* id spaces (a quality profile id is
-// minted by one instance) must be flagged so the client knows to qualify them
-// per instance rather than treating them as universal.
-
-describe('instanceScoped classification', () => {
-  it('flags qualityProfileIds and tagIds as instance-scoped for both content types', () => {
-    expect(getRule('qualityProfileIds', 'movie')!.instanceScoped).toBe(true);
-    expect(getRule('qualityProfileIds', 'series')!.instanceScoped).toBe(true);
-    expect(getRule('tagIds', 'movie')!.instanceScoped).toBe(true);
-    expect(getRule('tagIds', 'series')!.instanceScoped).toBe(true);
-  });
-
-  it('leaves universal rules unscoped', () => {
-    expect(getRule('genres', 'movie')!.instanceScoped).toBeFalsy();
-    expect(getRule('certification', 'movie')!.instanceScoped).toBeFalsy();
-    expect(getRule('network', 'series')!.instanceScoped).toBeFalsy();
-  });
-});
-
 // ─── Movie predicates ────────────────────────────────────────────────────────
 
 describe('movie predicates', () => {
@@ -760,10 +740,9 @@ describe('Sonarr-only predicates', () => {
     expect(rule.predicate(baseSeries, { min: 0 })).toBe(false); // no nextAiring
   });
 
-  it('languageProfileIds is instance-ids, instance-scoped — same shape as qualityProfileIds', () => {
+  it('languageProfileIds is instance-ids — same shape as qualityProfileIds', () => {
     const rule = getRule('languageProfileIds', 'series')!;
     expect(dataTypeOf(rule.key)).toBe('instance-ids');
-    expect(rule.instanceScoped).toBe(true);
     expect(suppliersOf(rule, 'series')).toEqual([MetadataProviderType.SONARR]);
   });
 
@@ -772,24 +751,6 @@ describe('Sonarr-only predicates', () => {
     expect(rule.predicate({ ...baseSeries, languageProfileId: 3 }, [3, 4])).toBe(true);
     expect(rule.predicate({ ...baseSeries, languageProfileId: 3 }, [99])).toBe(false);
     expect(rule.predicate(baseSeries, [3])).toBe(false); // no languageProfileId
-  });
-});
-
-// ─── MSW rule mocks ────────────────────────────────────────────────────────────
-
-describe('MSW media.rules mock', () => {
-  it('declares the same instanceScoped class as the registry for every rule it lists', () => {
-    for (const mock of MOCK_RULES) {
-      for (const contentType of mock.contentTypes) {
-        const key = RuleKeySchema.safeParse(mock.key);
-        assert(key.success, mock.key);
-        const rule = getRule(key.data, contentType);
-        expect(rule, `${mock.key}/${contentType}`).toBeDefined();
-        expect(Boolean(mock.instanceScoped), `${mock.key}/${contentType}`).toBe(
-          Boolean(rule!.instanceScoped)
-        );
-      }
-    }
   });
 });
 
