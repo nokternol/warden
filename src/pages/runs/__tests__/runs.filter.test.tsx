@@ -1,10 +1,10 @@
 import type { AutomationDto } from '@app/hooks/useAutomations';
 import { contract } from '@contract/index';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { automation as buildAutomation } from '@tests/factories/anyProgram';
+import { automationRun, automation as buildAutomation } from '@tests/factories/anyProgram';
 import { mockProcedure } from '@tests/mocks/contract';
-import { routerAddress, setRouterAddress } from '@tests/mocks/next/router';
+import { goBack, routerAddress, setRouterAddress } from '@tests/mocks/next/router';
 import { server } from '@tests/mocks/server';
 import { SWRConfig } from 'swr';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -25,8 +25,19 @@ function recordRunsAsked(): string[] {
   const asked: string[] = [];
   server.use(
     mockProcedure(contract.automations.runs, ({ request }) => {
-      asked.push(new URL(request.url).searchParams.get('automationId') ?? 'every');
-      return { data: [], total: 0 };
+      const automationId = new URL(request.url).searchParams.get('automationId');
+      asked.push(automationId ?? 'every');
+      return {
+        data: [
+          automationRun({
+            id: 1,
+            automationName: automationId
+              ? 'Run of automation ' + automationId
+              : 'Run of every automation',
+          }),
+        ],
+        total: 1,
+      };
     })
   );
   return asked;
@@ -85,6 +96,19 @@ describe('Runs by automation', () => {
     await waitFor(() => expect(asked.length).toBeGreaterThan(0));
     expect(asked.every((id) => id === 'every')).toBe(true);
     expect(screen.getByLabelText('Automation')).toHaveDisplayValue('All automations');
+  });
+
+  it('the box and the runs follow the address when it changes from outside: a link, then Back', async () => {
+    setRouterAddress({ automationId: '3' }, '/runs');
+    recordRunsAsked();
+    page();
+    await waitFor(() => expect(screen.getByLabelText('Automation')).toHaveDisplayValue('Nightly'));
+    act(() => setRouterAddress({ automationId: '4' }, '/runs'));
+    expect(screen.getByLabelText('Automation')).toHaveDisplayValue('Weekly');
+    expect(await screen.findByText('Run of automation 4')).toBeInTheDocument();
+    act(() => goBack());
+    expect(screen.getByLabelText('Automation')).toHaveDisplayValue('Nightly');
+    expect(await screen.findByText('Run of automation 3')).toBeInTheDocument();
   });
 
   it('the header and statuses read consistently', async () => {
