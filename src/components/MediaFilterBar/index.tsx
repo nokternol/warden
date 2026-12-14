@@ -386,6 +386,7 @@ function RuleControl({
           options={items.map((item) => ({
             value: item.key,
             label: item.label,
+            groupKey: grouped ? String(item.minted.providerId) : undefined,
             group: grouped ? instanceNames.get(item.minted.providerId) : undefined,
             unlisted: item.unlisted,
           }))}

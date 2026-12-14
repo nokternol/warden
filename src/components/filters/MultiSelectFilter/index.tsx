@@ -27,7 +27,10 @@ import { useEffect, useId, useRef, useState } from 'react';
 export interface MultiSelectOption<T extends string | number> {
   value: T;
   label: string;
-  /** Heading the option is listed under. Options sharing a group render together. */
+  /** The group the option belongs to, when two groups can share a heading; absent means the
+   *  heading is the group. */
+  groupKey?: string;
+  /** Heading the option is listed under. */
   group?: string;
   /** True when this item is a chosen value the rule's options do not list. */
   unlisted?: boolean;
@@ -40,17 +43,26 @@ export interface MultiSelectFilterProps<T extends string | number> {
   onChange: (selected: T[]) => void;
 }
 
-/** Splits options into groups in first-seen order; ungrouped options form one headingless group. */
+/** Options listed under one heading. */
+interface OptionGroup<T extends string | number> {
+  key: string | undefined;
+  heading: string | undefined;
+  members: MultiSelectOption<T>[];
+}
+
+/** Splits options into groups in first-seen order, by `groupKey` when an option has one and by its
+ *  heading otherwise; ungrouped options form one headingless group. */
 function groupsOf<T extends string | number>(
   options: readonly MultiSelectOption<T>[]
-): Array<[string | undefined, MultiSelectOption<T>[]]> {
-  const groups = new Map<string | undefined, MultiSelectOption<T>[]>();
+): OptionGroup<T>[] {
+  const groups = new Map<string | undefined, OptionGroup<T>>();
   for (const option of options) {
-    const members = groups.get(option.group) ?? [];
-    members.push(option);
-    groups.set(option.group, members);
+    const key = option.groupKey ?? option.group;
+    const group = groups.get(key) ?? { key, heading: option.group, members: [] };
+    group.members.push(option);
+    groups.set(key, group);
   }
-  return Array.from(groups.entries());
+  return Array.from(groups.values());
 }
 
 /** What an empty menu says: the library held no values when it was last refreshed. */
@@ -89,7 +101,7 @@ export function MultiSelectFilter<T extends string | number>({
 
   const groups = groupsOf(options);
   // Keyboard indices follow the order the menu renders, which groups can reorder.
-  const renderOrder = groups.flatMap(([, members]) => members);
+  const renderOrder = groups.flatMap(({ members }) => members);
   const indexOf = new Map(renderOrder.map((option, index) => [option.value, index]));
   const activeCount = selected.length;
 
@@ -204,18 +216,18 @@ export function MultiSelectFilter<T extends string | number>({
             {options.length === 0 && (
               <p className="px-3 py-2 text-xs text-text-muted">{NO_OPTIONS_NOTE}</p>
             )}
-            {groups.map(([group, members]) => (
+            {groups.map(({ key, heading, members }) => (
               <div
-                key={group ?? ''}
-                role={group === undefined ? undefined : 'group'}
-                aria-label={group}
+                key={key ?? ''}
+                role={heading === undefined ? undefined : 'group'}
+                aria-label={heading}
               >
-                {group !== undefined && (
+                {heading !== undefined && (
                   <div
                     className="px-3 pt-2 pb-1 text-xs font-semibold uppercase tracking-wider text-text-muted select-none first:pt-1.5"
                     aria-hidden="true"
                   >
-                    {group}
+                    {heading}
                   </div>
                 )}
                 {members.map((option) => {

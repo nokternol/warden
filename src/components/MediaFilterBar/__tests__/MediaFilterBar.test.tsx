@@ -1076,6 +1076,36 @@ describe('MediaFilterBar — multi-value rules across several instances', () => 
     expect(within(menu).queryByText('Radarr B')).not.toBeInTheDocument();
   });
 
+  it('lists two instances with the same name in separate groups', async () => {
+    const user = setupUser();
+    render(
+      <MediaFilterBar
+        {...twoRadarrProps({
+          options: {
+            movie: {
+              tagIds: [
+                instanceOption(3, 'Kids', 1, 'Radarr'),
+                instanceOption(5, 'Keep', 2, 'Radarr'),
+              ],
+            },
+          },
+        })}
+      />
+    );
+    await addFilter(user, /movie tags/i);
+    await user.click(screen.getByRole('button', { name: /movie tags/i }));
+    const menu = screen.getByRole('menu', { name: /movie tags/i });
+    const [first, second] = within(menu).getAllByText('Radarr');
+    expect(within(menu).getAllByText('Radarr')).toHaveLength(2);
+    const kids = within(menu).getByRole('menuitemcheckbox', { name: /kids/i });
+    const keep = within(menu).getByRole('menuitemcheckbox', { name: /keep/i });
+    const follows = (a: Element, b: Element) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(first, kids)).toBe(true);
+    expect(follows(kids, second)).toBe(true);
+    expect(follows(second, keep)).toBe(true);
+  });
+
   it('does not group options with a single instance', async () => {
     const onFilterChange = vi.fn();
     const user = setupUser();
