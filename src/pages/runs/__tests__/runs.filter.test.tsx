@@ -78,6 +78,15 @@ describe('Runs by automation', () => {
     expect(screen.getByLabelText('Automation')).toHaveDisplayValue('All automations');
   });
 
+  it("an address naming no readable automation shows every automation's runs", async () => {
+    setRouterAddress({ automationId: 'x' }, '/runs');
+    const asked = recordRunsAsked();
+    page();
+    await waitFor(() => expect(asked.length).toBeGreaterThan(0));
+    expect(asked.every((id) => id === 'every')).toBe(true);
+    expect(screen.getByLabelText('Automation')).toHaveDisplayValue('All automations');
+  });
+
   it('the header and statuses read consistently', async () => {
     setRouterAddress({}, '/runs');
     page();
