@@ -125,14 +125,28 @@ function booleanOptions(rule: DescriptorOf<'boolean'>) {
   ];
 }
 
-/** Each instance a control's listed items name, with its name: whether to group the items, and
- *  each group's heading. */
+/** The heading over chosen tags or profiles whose instance lists nothing else, so has no name here. */
+const UNNAMED_INSTANCES = 'Other instances';
+
+/** Each instance a control's listed items name, with its name. */
 function instanceNamesOf(items: readonly ChoiceItem[]): Map<number, string> {
   return new Map(
     items.flatMap((item) =>
       item.providerName === undefined ? [] : [[item.minted.providerId, item.providerName]]
     )
   );
+}
+
+/** The group an item is listed under: its instance, named from that instance's listed items, or the
+ *  one group of instances that list nothing. Keyed by instance, since two instances can share a name. */
+function instanceGroupOf(
+  item: ChoiceItem,
+  names: Map<number, string>
+): { key: string; heading: string } {
+  const name = names.get(item.minted.providerId);
+  return name === undefined
+    ? { key: UNNAMED_INSTANCES, heading: UNNAMED_INSTANCES }
+    : { key: String(item.minted.providerId), heading: name };
 }
 
 // ─── Value access + range collapse ────────────────────────────────────────────
@@ -377,19 +391,22 @@ function RuleControl({
     case 'instance-ids': {
       const chosen = filter?.dataType === DataTypes['instance-ids'] ? filter.value : [];
       const items = choiceList(rule, chosen);
-      const instanceNames = instanceNamesOf(items);
-      // Group only when the items themselves name more than one instance.
-      const grouped = instanceNames.size > 1;
+      const names = instanceNamesOf(items);
+      // Grouped exactly when the items fall into more than one group.
+      const grouped = new Set(items.map((item) => instanceGroupOf(item, names).key)).size > 1;
       return (
         <MultiSelectFilter
           label={rule.label}
-          options={items.map((item) => ({
-            value: item.key,
-            label: item.label,
-            groupKey: grouped ? String(item.minted.providerId) : undefined,
-            group: grouped ? instanceNames.get(item.minted.providerId) : undefined,
-            unlisted: item.unlisted,
-          }))}
+          options={items.map((item) => {
+            const group = grouped ? instanceGroupOf(item, names) : undefined;
+            return {
+              value: item.key,
+              label: item.label,
+              groupKey: group?.key,
+              group: group?.heading,
+              unlisted: item.unlisted,
+            };
+          })}
           selected={items.filter((item) => item.chosen).map((item) => item.key)}
           onChange={(next) => onChange(chosenValue(items, next))}
         />

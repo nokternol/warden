@@ -1106,6 +1106,41 @@ describe('MediaFilterBar — multi-value rules across several instances', () => 
     expect(follows(second, keep)).toBe(true);
   });
 
+  it('lists a chosen tag whose instance lists no other tag under a heading that names no instance', async () => {
+    const user = setupUser();
+    render(
+      <MediaFilterBar
+        {...twoRadarrProps({
+          options: {
+            movie: {
+              tagIds: [
+                instanceOption(3, 'Kids', 1, 'Radarr A'),
+                instanceOption(5, 'Keep', 2, 'Radarr B'),
+              ],
+            },
+          },
+          filters: filtersWith({
+            movie: {
+              [RuleKeys.tagIds]: [
+                { providerId: 1, id: 3 },
+                { providerId: 7, id: 9 },
+              ],
+            },
+          }),
+        })}
+      />
+    );
+    await user.click(screen.getByRole('button', { name: /movie tags, 2 selected/i }));
+    const menu = screen.getByRole('menu', { name: /movie tags/i });
+    const unlisted = within(menu).getByRole('menuitemcheckbox', { name: /unlisted/i });
+    const group = unlisted.closest('[role="group"]');
+    expect(group).not.toBeNull();
+    const heading = group?.getAttribute('aria-label');
+    expect(heading).toBeTruthy();
+    expect(heading).not.toBe('Radarr A');
+    expect(heading).not.toBe('Radarr B');
+  });
+
   it('does not group options with a single instance', async () => {
     const onFilterChange = vi.fn();
     const user = setupUser();
