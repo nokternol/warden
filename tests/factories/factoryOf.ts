@@ -1,0 +1,62 @@
+import type { z } from 'zod';
+import { fake } from 'zod-schema-faker/v4';
+
+/** Every field optional at every depth; arrays and other values are given whole. */
+export type DeepPartial<T> = T extends readonly unknown[]
+  ? T
+  : T extends Date
+    ? T
+    : T extends object
+      ? { [K in keyof T]?: DeepPartial<T[K]> }
+      : T;
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return (
+    typeof value === 'object' && value !== null && !Array.isArray(value) && !(value instanceof Date)
+  );
+}
+
+/**
+ * Writes the given fields over the base, field by field into nested objects. Arrays, dates and
+ * every other value replace the base's whole. The base is fresh for each build, so it is
+ * written in place.
+ */
+function mergeInto<T>(base: T, given: unknown): T {
+  if (!isPlainObject(base) || !isPlainObject(given)) return base;
+  const target: Record<string, unknown> = base;
+  for (const [key, value] of Object.entries(given)) {
+    if (value === undefined) continue;
+    const current = target[key];
+    target[key] =
+      isPlainObject(current) && isPlainObject(value) ? mergeInto(current, value) : value;
+  }
+  return base;
+}
+
+/**
+ * Turns a Zod schema into a test-data factory: a function that builds fake values of the schema
+ * from only the fields given. It fakes the schema's input, writes the realistic defaults over it,
+ * then decodes and writes the given fields. Nothing re-parses the result, so a test may build a
+ * value that breaks a refinement on purpose. With `{ as: 'input' }` it gives the input form, not
+ * decoded, for data the code under test parses itself.
+ */
+export function factoryOf<S extends z.ZodType>(
+  schema: S,
+  defaults: (() => DeepPartial<z.input<S>>) | undefined,
+  options: { as: 'input' }
+): (given?: DeepPartial<z.input<S>>) => z.input<S>;
+export function factoryOf<S extends z.ZodType>(
+  schema: S,
+  defaults?: () => DeepPartial<z.input<S>>
+): (given?: DeepPartial<z.output<S>>) => z.output<S>;
+export function factoryOf<S extends z.ZodType>(
+  schema: S,
+  defaults?: () => DeepPartial<z.input<S>>,
+  options?: { as: 'input' }
+) {
+  return (given?: unknown) => {
+    const input = mergeInto(fake(schema), defaults?.());
+    if (options?.as === 'input') return mergeInto(input, given);
+    return mergeInto(schema.parse(input), given);
+  };
+}

@@ -912,7 +912,7 @@
     "@babel/helper-string-parser" "^7.27.1"
     "@babel/helper-validator-identifier" "^7.28.5"
 
-"@biomejs/biome@2.6.11":
+"@biomejs/biome@^2.6.11":
   version "2.6.11"
   resolved "https://registry.yarnpkg.com/@biomejs/biome/-/biome-2.6.11.tgz#9763f4347ded3115a1bd33b4f5b8c27d9c4bd636"
   integrity sha512-wq+B0OXvf8+cCQZmkkxA86PGQnzoDnfi5H3fKGMxVSR01eM9ujMHddkTbxGjt1uiUey/H7R6+7NJo7Z6HMY3uA==
@@ -1214,6 +1214,11 @@
   version "0.27.3"
   resolved "https://registry.yarnpkg.com/@esbuild/win32-x64/-/win32-x64-0.27.3.tgz#0eaf705c941a218a43dba8e09f1df1d6cd2f1f17"
   integrity sha512-4uJGhsxuptu3OcpVAzli+/gWusVGwZZHTlS63hh++ehExkVT8SgiEf7/uC/PclrPPkLhZqGgCTjd0VWLo6xMqA==
+
+"@faker-js/faker@^10":
+  version "10.6.0"
+  resolved "https://registry.yarnpkg.com/@faker-js/faker/-/faker-10.6.0.tgz#b6b0248f0f59e0ac69ad6803167d58bb824f929d"
+  integrity sha512-3RQHgEtvL1Frl/d1cSreo7qhJ3Gk1OdNUai/CtZ8G+wYeRQnJih3s9xJ9/kgYekPQRdwgh0HXRPqMlzWGwivIQ==
 
 "@hapi/address@^5.1.1":
   version "5.1.1"
@@ -3941,6 +3946,11 @@ dotenv@^17.3.1:
   resolved "https://registry.npmjs.org/dotenv/-/dotenv-17.3.1.tgz"
   integrity sha512-IO8C/dzEb6O3F9/twg6ZLXz164a2fhTnEWb95H23Dm4OuN+92NmEAlTrupP9VW6Jm3sO26tQlqyvyi4CsnY9GA==
 
+drange@^2.0.1:
+  version "2.1.0"
+  resolved "https://registry.yarnpkg.com/drange/-/drange-2.1.0.tgz#3aaadb901241b391d29158c31655449495ae2a59"
+  integrity sha512-iCkOtdldk0yyAtCCXfCOFtrbFBrkk2kn/rIY/W8mlH30IIIm7jfGtqnmZ6BIGuhqOWGo4H+Rbj+k5UO+tL/oPw==
+
 drizzle-kit@^0.31.0:
   version "0.31.9"
   resolved "https://registry.npmjs.org/drizzle-kit/-/drizzle-kit-0.31.9.tgz"
@@ -3955,6 +3965,11 @@ drizzle-orm@^0.44.0:
   version "0.44.7"
   resolved "https://registry.npmjs.org/drizzle-orm/-/drizzle-orm-0.44.7.tgz"
   integrity sha512-quIpnYznjU9lHshEOAYLoZ9s3jweleHlZIAWR/jX9gAWNg/JhQ1wj0KGRf7/Zm+obRrYd9GjPVJg790QY9N5AQ==
+
+drizzle-zod@0.8.3:
+  version "0.8.3"
+  resolved "https://registry.yarnpkg.com/drizzle-zod/-/drizzle-zod-0.8.3.tgz#8c61aba8216195c7670ea5038b4f38c6ebc3868f"
+  integrity sha512-66yVOuvGhKJnTdiqj1/Xaaz9/qzOdRJADpDa68enqS6g3t0kpNkwNYjUuaeXgZfO/UWuIM9HIhSlJ6C5ZraMww==
 
 dunder-proto@^1.0.1:
   version "1.0.1"
@@ -6917,6 +6932,14 @@ radash@^12.1.1:
   resolved "https://registry.yarnpkg.com/radash/-/radash-12.1.1.tgz#4858a08a04318a07d6d92d17d11b7528938edd93"
   integrity sha512-h36JMxKRqrAxVD8201FrCpyeNuUY9Y5zZwujr20fFO77tpUtGa6EZzfKw/3WaiBX95fq7+MpsuMLNdSnORAwSA==
 
+randexp@^0.7.0:
+  version "0.7.0"
+  resolved "https://registry.yarnpkg.com/randexp/-/randexp-0.7.0.tgz#796adb7c4013073acf9ea8f2bbcaad0c4197d402"
+  integrity sha512-jMFphGN7ZferYYGXRfULcL9civvbSoy98V/cAMfdWJ841PyIA8o535NKZGIiTPfIcu8v8hlENLUgYLlgoGBE2Q==
+  dependencies:
+    drange "^2.0.1"
+    ret "^0.7.0"
+
 random-bytes@~1.0.0:
   version "1.0.0"
   resolved "https://registry.npmjs.org/random-bytes/-/random-bytes-1.0.0.tgz"
@@ -7230,6 +7253,11 @@ restore-cursor@^5.0.0:
   dependencies:
     onetime "^7.0.0"
     signal-exit "^4.1.0"
+
+ret@^0.7.0:
+  version "0.7.0"
+  resolved "https://registry.yarnpkg.com/ret/-/ret-0.7.0.tgz#f44aa4c7e62b9983225654604e472b391f44d6be"
+  integrity sha512-obKsEk96AhpwA4y3VXNMjY0bq5UukMECyKfz4u1wWwskiCa5Z1ruSqAXU0VfylTAgwBJ9UUs9ojoBc3kjLGVQg==
 
 rettime@^0.10.1:
   version "0.10.1"
@@ -8724,6 +8752,11 @@ yoctocolors-cjs@^2.1.3:
   version "2.1.3"
   resolved "https://registry.npmjs.org/yoctocolors-cjs/-/yoctocolors-cjs-2.1.3.tgz"
   integrity sha512-U/PBtDf35ff0D8X8D0jfdzHYEPFxAI7jJlxZXwCSez5M3190m+QobIfh+sWDWSHMCWWJN2AWamkegn6vr6YBTw==
+
+zod-schema-faker@3.0.1:
+  version "3.0.1"
+  resolved "https://registry.yarnpkg.com/zod-schema-faker/-/zod-schema-faker-3.0.1.tgz#582a7ef793b010c37cd53c5d4302904559fcdb89"
+  integrity sha512-gzppccqgB9gNtd0JXTn+Xu75JXeo1+OMKXAkVtuDWxHgBXfm9QsMvzpDwVIpS0ljLIwRGLepGXy7fmAEdiu9Xw==
 
 zod@^4.3.6:
   version "4.3.6"

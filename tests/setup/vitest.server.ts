@@ -1,4 +1,9 @@
-import { afterAll, afterEach, beforeAll } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest';
+import { seedFakes } from '../factories/seed';
+
+// A test's fake data must not depend on which tests ran before it.
+beforeEach(() => seedFakes());
+
 import { server } from '../mocks/server';
 
 // Start MSW in Node environment for server-side service tests.
