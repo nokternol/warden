@@ -1,6 +1,7 @@
 import { contract } from '@contract/index';
 import type { Filter } from '@contract/schemas';
 import '@testing-library/jest-dom/vitest';
+import { managedMoviePage, managedSeriesPage, mediaQueryRecord } from '@tests/factories/anyProgram';
 import { fireEvent, render, screen, setupUser, waitFor } from '@tests/helpers/component';
 import { mockProcedure } from '@tests/mocks/contract';
 import { routerWrites, setRouterAddress } from '@tests/mocks/next/router';
@@ -8,17 +9,6 @@ import { server } from '@tests/mocks/server';
 import { SWRConfig } from 'swr';
 import { beforeEach, describe, expect, it } from 'vitest';
 import MediaPage from '../index.page';
-
-const pageOf = () => ({
-  items: [],
-  totalCount: 0,
-  libraryVersion: 1,
-  page: 1,
-  pageSize: 48,
-  records: [],
-  findings: [],
-  mediaPage: 'clear' as const,
-});
 
 /** Typing into the page and the save dialog runs long when the whole suite shares the machine. */
 const SAVE_FLOW_TIMEOUT = 15_000;
@@ -34,14 +24,12 @@ function recordSaves(browsed: Filter[][] = []) {
     mockProcedure(contract.mediaQueries.create, async ({ request }) => {
       const body = (await request.json()) as (typeof saved)[number];
       saved.push({ ...body, onScreen: browsed.at(-1) });
-      return {
+      return mediaQueryRecord({
         id: saved.length,
         name: body.name,
         contentType: body.contentType as 'movie' | 'series',
         filters: body.filters,
-        health: { findings: [], queryList: 'clear' as const },
-        createdAt: new Date().toISOString(),
-      };
+      });
     })
   );
   return saved;
@@ -63,8 +51,8 @@ describe('MediaPage — Save', () => {
     async () => {
       setRouterAddress({ tab: 'series', seriesStatus: 'ended', imdbRating: '7' });
       server.use(
-        mockProcedure(contract.media.browse.movie, pageOf),
-        mockProcedure(contract.media.browse.series, pageOf)
+        mockProcedure(contract.media.browse.movie, () => managedMoviePage()),
+        mockProcedure(contract.media.browse.series, () => managedSeriesPage())
       );
       const saved = recordSaves();
       const user = setupUser();
@@ -88,7 +76,7 @@ describe('MediaPage — Save', () => {
     server.use(
       mockProcedure(contract.media.browse.movie, ({ request }) => {
         browsed.push(JSON.parse(new URL(request.url).searchParams.get('filters') ?? '[]'));
-        return pageOf();
+        return managedMoviePage();
       })
     );
     const saved = recordSaves(browsed);
@@ -109,8 +97,8 @@ describe('MediaPage — Save', () => {
   it('offers Save and counts the badge only for the filters applying to the tab on screen', async () => {
     setRouterAddress({ tab: 'series', imdbRatingMin: '7' });
     server.use(
-      mockProcedure(contract.media.browse.movie, pageOf),
-      mockProcedure(contract.media.browse.series, pageOf)
+      mockProcedure(contract.media.browse.movie, () => managedMoviePage()),
+      mockProcedure(contract.media.browse.series, () => managedSeriesPage())
     );
     render(<MediaPage />, { wrapper: Wrapper });
 
@@ -122,8 +110,8 @@ describe('MediaPage — Save', () => {
   it("clears the filters applying to the tab on screen and leaves the other tab's own filters", async () => {
     setRouterAddress({ tab: 'series', seriesStatus: 'ended', title: 'Lost', imdbRatingMin: '7' });
     server.use(
-      mockProcedure(contract.media.browse.movie, pageOf),
-      mockProcedure(contract.media.browse.series, pageOf)
+      mockProcedure(contract.media.browse.movie, () => managedMoviePage()),
+      mockProcedure(contract.media.browse.series, () => managedSeriesPage())
     );
     const user = setupUser();
     render(<MediaPage />, { wrapper: Wrapper });

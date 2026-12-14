@@ -3,30 +3,26 @@ import { contract } from '@contract/index';
 import type { ProviderTypeDescriptor } from '@contract/providers';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { provider, providerTask, providerTypeDescriptor } from '@tests/factories/anyProgram';
 import { mockProcedure } from '@tests/mocks/contract';
 import { server } from '@tests/mocks/server';
 import { describe, expect, it, vi } from 'vitest';
 import ProviderCard from '../index';
 
-const mockProvider: ProviderSummary = {
+const mockProvider: ProviderSummary = provider({
   id: 1,
   type: 'RADARR',
   name: 'Radarr Main',
   url: 'http://localhost:7878/api/v3',
   address: { scheme: 'http', machine: 'localhost', port: 7878 },
   apiKey: '***',
-  settings: null,
-  isActive: true,
-  lastTest: null,
-  createdAt: '2024-01-01T00:00:00Z',
-  updatedAt: '2024-01-01T00:00:00Z',
-};
+});
 
-const radarrType: ProviderTypeDescriptor = {
+const radarrType: ProviderTypeDescriptor = providerTypeDescriptor({
   type: 'RADARR',
   label: 'Radarr',
   apiPath: '/api/v3',
-};
+});
 
 describe('ProviderCard', () => {
   it("shows its type's served label and no filter line, collapsed or expanded", async () => {
@@ -77,13 +73,13 @@ describe('ProviderCard', () => {
       <ProviderCard
         provider={mockProvider}
         tasks={[
-          { id: 'unmonitorMovie', label: 'Unmonitor movie', destructive: false, enabled: true },
-          {
+          providerTask({ id: 'unmonitorMovie', label: 'Unmonitor movie' }),
+          providerTask({
             id: 'deleteMovieWithFiles',
             label: 'Delete movie + files',
             destructive: true,
             enabled: false,
-          },
+          }),
         ]}
         onUpdate={vi.fn()}
         onDelete={vi.fn()}
@@ -104,9 +100,7 @@ describe('ProviderCard', () => {
     render(
       <ProviderCard
         provider={mockProvider}
-        tasks={[
-          { id: 'unmonitorMovie', label: 'Unmonitor movie', destructive: false, enabled: false },
-        ]}
+        tasks={[providerTask({ id: 'unmonitorMovie', label: 'Unmonitor movie', enabled: false })]}
         onUpdate={onUpdate}
         onDelete={vi.fn()}
       />
@@ -127,9 +121,7 @@ describe('ProviderCard', () => {
     render(
       <ProviderCard
         provider={mockProvider}
-        tasks={[
-          { id: 'unmonitorMovie', label: 'Unmonitor movie', destructive: false, enabled: false },
-        ]}
+        tasks={[providerTask({ id: 'unmonitorMovie', label: 'Unmonitor movie', enabled: false })]}
         onUpdate={onUpdate}
         onDelete={vi.fn()}
       />
@@ -247,7 +239,11 @@ describe('ProviderCard', () => {
           url: 'https://api.themoviedb.org/3',
           address: null,
         },
-        { type: 'TMDB', label: 'TMDB', apiPath: '', defaultUrl: 'https://api.themoviedb.org/3' }
+        providerTypeDescriptor({
+          type: 'TMDB',
+          label: 'TMDB',
+          defaultUrl: 'https://api.themoviedb.org/3',
+        })
       );
 
       expect(screen.queryByLabelText('Machine')).not.toBeInTheDocument();

@@ -3,42 +3,35 @@ import type { AutomationReadiness } from '@contract/automations';
 import { contract } from '@contract/index';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {
+  automationReadiness,
+  automationRun,
+  automation as buildAutomation,
+  providerTask,
+  providerTaskAvailability,
+} from '@tests/factories/anyProgram';
 import { mockProcedure } from '@tests/mocks/contract';
 import { server } from '@tests/mocks/server';
 import { SWRConfig } from 'swr';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AutomationRow from '../index';
 
-const automation: AutomationDto = {
+const automation: AutomationDto = buildAutomation({
   id: 7,
   name: 'Archive old movies',
-  kind: 'user',
   query: { id: 1, name: 'Stale Movies', contentType: 'movie' },
   queries: [{ queryId: 1, role: 'include', sortOrder: 0 }],
   provider: { id: 1, name: 'Radarr', type: 'RADARR' },
   taskId: 'deleteMovieWithFiles',
   schedule: '0 2 * * *',
-  status: 'active',
   nextRun: new Date(Date.now() + 3_600_000).toISOString(),
-  createdAt: '2024-01-01T00:00:00Z',
-  updatedAt: '2024-01-01T00:00:00Z',
-};
-
-const task = (destructive: boolean) => ({
-  id: 'deleteMovieWithFiles',
-  label: 'Delete movie + files',
-  destructive,
-  enabled: true,
 });
 
-const readiness = (over: Partial<AutomationReadiness>): AutomationReadiness => ({
-  needsFix: [],
-  problems: [],
-  count: 214,
-  contentType: 'movie',
-  records: [],
-  ...over,
-});
+const task = (destructive: boolean) =>
+  providerTask({ id: 'deleteMovieWithFiles', label: 'Delete movie + files', destructive });
+
+const readiness = (over: Partial<AutomationReadiness>): AutomationReadiness =>
+  automationReadiness({ count: 214, ...over });
 
 function renderRow(props: Partial<React.ComponentProps<typeof AutomationRow>> = {}) {
   return render(
@@ -51,7 +44,7 @@ function renderRow(props: Partial<React.ComponentProps<typeof AutomationRow>> = 
 beforeEach(() => {
   server.use(
     mockProcedure(contract.providers.tasks, () => [
-      { providerId: 1, type: 'RADARR', tasks: [task(false)] },
+      providerTaskAvailability({ providerId: 1, type: 'RADARR', tasks: [task(false)] }),
     ]),
     mockProcedure(contract.automations.runs, () => ({ data: [], total: 0 })),
     mockProcedure(contract.automations.readiness, () => readiness({}))
@@ -89,18 +82,16 @@ describe('what a row says', () => {
     server.use(
       mockProcedure(contract.automations.runs, () => ({
         data: [
-          {
+          automationRun({
             id: 9,
             automationId: 7,
             automationName: 'Archive old movies',
             task: { label: 'Unmonitor movie', provider: 'Radarr' },
             ranAt: '2026-01-02T00:00:00.000Z',
-            status: 'skipped' as const,
+            status: 'skipped',
             itemCount: null,
             error: 'Radarr is not an active provider',
-            freshness: null,
-            createdAt: '2026-01-02T00:00:00.000Z',
-          },
+          }),
         ],
         total: 1,
       }))
@@ -133,7 +124,9 @@ describe('Run Now on a destructive task', () => {
 
   it('confirms a task the catalogue no longer describes, since it could be destructive', async () => {
     server.use(
-      mockProcedure(contract.providers.tasks, () => [{ providerId: 1, type: 'RADARR', tasks: [] }])
+      mockProcedure(contract.providers.tasks, () => [
+        providerTaskAvailability({ providerId: 1, type: 'RADARR', tasks: [] }),
+      ])
     );
     const user = userEvent.setup();
     const onRun = vi.fn();

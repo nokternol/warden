@@ -2,28 +2,21 @@ import type { AutomationDto } from '@app/hooks/useAutomations';
 import { contract } from '@contract/index';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { automation, providerTask, providerTaskAvailability } from '@tests/factories/anyProgram';
 import { mockProcedure } from '@tests/mocks/contract';
 import { server } from '@tests/mocks/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AutomationRow from '../index';
 
-const mockAutomation: AutomationDto = {
+const mockAutomation: AutomationDto = automation({
   id: 1,
   name: 'Archive old movies',
-  kind: 'user',
-  query: {
-    id: 1,
-    name: 'Stale Movies',
-    contentType: 'movie',
-  },
+  query: { id: 1, name: 'Stale Movies', contentType: 'movie' },
   queries: [{ queryId: 1, role: 'include', sortOrder: 0 }],
   provider: { id: 1, name: 'Radarr', type: 'RADARR' },
   taskId: 'deleteMovieWithFiles',
   schedule: '0 2 * * *',
-  status: 'active',
-  createdAt: '2024-01-01T00:00:00Z',
-  updatedAt: '2024-01-01T00:00:00Z',
-};
+});
 
 const enabledRunButton = async () => {
   const button = screen.getByTitle('Run now');
@@ -35,18 +28,11 @@ describe('AutomationRow', () => {
   beforeEach(() => {
     server.use(
       mockProcedure(contract.providers.tasks, () => [
-        {
+        providerTaskAvailability({
           providerId: 1,
           type: 'RADARR',
-          tasks: [
-            {
-              id: mockAutomation.taskId,
-              label: 'Unmonitor movie',
-              destructive: false,
-              enabled: true,
-            },
-          ],
-        },
+          tasks: [providerTask({ id: mockAutomation.taskId, label: 'Unmonitor movie' })],
+        }),
       ])
     );
   });

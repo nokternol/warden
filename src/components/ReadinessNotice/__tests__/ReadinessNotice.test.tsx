@@ -1,15 +1,11 @@
 import { describeFinding, type ReadinessFinding } from '@contract/readiness';
 import { render, screen } from '@testing-library/react';
+import { readinessFinding } from '@tests/factories/anyProgram';
 import { describe, expect, it } from 'vitest';
 import ReadinessNotice from '../index';
 
-const finding = (kind: ReadinessFinding['kind'], message: string): ReadinessFinding => ({
-  id: `${kind}:${message}`,
-  kind,
-  providerIds: [],
-  message,
-  clears: '',
-});
+const finding = (kind: ReadinessFinding['kind'], message: string): ReadinessFinding =>
+  readinessFinding({ id: `${kind}:${message}`, kind, providerIds: [], message, clears: '' });
 
 describe('ReadinessNotice', () => {
   it("states each finding's message", () => {
@@ -45,7 +41,9 @@ describe('ReadinessNotice', () => {
       offered: true,
     });
     render(
-      <ReadinessNotice findings={[{ id: 'a', kind: 'no-provider', providerIds: [], ...worded }]} />
+      <ReadinessNotice
+        findings={[readinessFinding({ id: 'a', kind: 'no-provider', providerIds: [], ...worded })]}
+      />
     );
     expect(screen.getByRole('status', { name: 'Filter warnings' })).toHaveTextContent(
       'Activate a Plex or Tautulli provider.'

@@ -2,6 +2,7 @@ import type { AutomationRunDto } from '@app/hooks/useAutomationRuns';
 import { contract } from '@contract/index';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { automationRun, runItem } from '@tests/factories/anyProgram';
 import { mockProcedure } from '@tests/mocks/contract';
 import { server } from '@tests/mocks/server';
 import { HttpResponse, http } from 'msw';
@@ -9,18 +10,15 @@ import { SWRConfig } from 'swr';
 import { describe, expect, it } from 'vitest';
 import RunRow from '../index';
 
-const run: AutomationRunDto = {
+const run: AutomationRunDto = automationRun({
   id: 50,
   automationId: 1,
   automationName: 'Nightly',
   task: { label: 'Unmonitor movie', provider: 'Radarr' },
-  ranAt: '2026-06-04T02:00:00.000Z',
   status: 'error',
   itemCount: 150,
   error: `Connection refused ${'x'.repeat(120)} at the end`,
-  freshness: null,
-  createdAt: '2026-06-04T02:00:00.000Z',
-};
+});
 
 const row = () =>
   render(
@@ -45,13 +43,9 @@ describe('RunRow details', () => {
         const url = new URL(request.url);
         const offset = Number(url.searchParams.get('offset') ?? 0);
         const limit = Number(url.searchParams.get('limit') ?? 100);
-        const all = Array.from({ length: 150 }, (_, i) => ({
-          id: i,
-          mediaItemId: i,
-          title: `Title ${i}`,
-          year: null,
-          deleted: false,
-        }));
+        const all = Array.from({ length: 150 }, (_, i) =>
+          runItem({ id: i, mediaItemId: i, title: `Title ${i}`, year: null })
+        );
         return { data: all.slice(offset, offset + limit), total: 150 };
       })
     );
@@ -75,13 +69,9 @@ describe('RunRow details', () => {
         return HttpResponse.json({
           status: 'ok',
           data: {
-            data: Array.from({ length: 100 }, (_, i) => ({
-              id: i,
-              mediaItemId: i,
-              title: `Title ${i}`,
-              year: 2000,
-              deleted: false,
-            })),
+            data: Array.from({ length: 100 }, (_, i) =>
+              runItem({ id: i, mediaItemId: i, title: `Title ${i}`, year: 2000 })
+            ),
             total: 150,
           },
         });

@@ -1,21 +1,11 @@
 import { contract } from '@contract/index';
 import { DataTypes, type Filter, RuleKeys } from '@contract/schemas';
 import { renderHook, waitFor } from '@testing-library/react';
+import { managedMoviePage, refreshRecord } from '@tests/factories/anyProgram';
 import { mockProcedure } from '@tests/mocks/contract';
 import { server } from '@tests/mocks/server';
 import { describe, expect, it } from 'vitest';
 import { useMovies } from '../useMovies';
-
-const EMPTY_PAGE = {
-  items: [],
-  totalCount: 0,
-  libraryVersion: 1,
-  page: 1,
-  pageSize: 48,
-  records: [],
-  findings: [],
-  mediaPage: 'clear' as const,
-};
 
 describe('useMovies', () => {
   it('loads the first page: the count and the titles it holds', async () => {
@@ -32,21 +22,9 @@ describe('useMovies', () => {
 
   it("takes the copy's refresh records and findings from the newest answer", async () => {
     const records = [
-      {
-        providerId: 1,
-        provider: 'Radarr Main',
-        kind: 'catalog' as const,
-        refreshedAt: 1_794_000_000,
-        failedAt: null,
-        error: null,
-      },
+      refreshRecord({ providerId: 1, provider: 'Radarr Main', refreshedAt: 1_794_000_000 }),
     ];
-    server.use(
-      mockProcedure(contract.media.browse.movie, () => ({
-        ...EMPTY_PAGE,
-        records,
-      }))
-    );
+    server.use(mockProcedure(contract.media.browse.movie, () => managedMoviePage({ records })));
     const { result } = renderHook(() => useMovies());
 
     await waitFor(() => expect(result.current.records).toEqual(records));
@@ -59,7 +37,7 @@ describe('useMovies', () => {
     server.use(
       mockProcedure(contract.media.browse.movie, ({ request }) => {
         capturedUrl.value = request.url;
-        return EMPTY_PAGE;
+        return managedMoviePage();
       })
     );
     const filters: Filter[] = [

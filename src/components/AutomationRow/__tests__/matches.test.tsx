@@ -3,34 +3,32 @@ import type { AutomationReadiness } from '@contract/automations';
 import { contract } from '@contract/index';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {
+  automationMatch,
+  automationMatches,
+  automationReadiness,
+  automation as buildAutomation,
+  refreshRecord,
+} from '@tests/factories/anyProgram';
 import { mockProcedure } from '@tests/mocks/contract';
 import { server } from '@tests/mocks/server';
 import { describe, expect, it } from 'vitest';
 import AutomationRow from '../index';
 
-const readiness = (over: Partial<AutomationReadiness>): AutomationReadiness => ({
-  needsFix: [],
-  problems: [],
-  count: 3,
-  contentType: 'movie',
-  records: [],
-  ...over,
-});
+const readiness = (over: Partial<AutomationReadiness>): AutomationReadiness =>
+  automationReadiness({ count: 3, ...over });
 
 /** A Radarr automation, named for its id so each test's row reads its own check. */
-const automation = (id: number): AutomationDto => ({
-  id,
-  name: `Unmonitor stale ${id}`,
-  kind: 'user',
-  query: { id: 1, name: 'Stale Movies', contentType: 'movie' },
-  queries: [{ queryId: 1, role: 'include', sortOrder: 0 }],
-  provider: { id: 1, name: 'Radarr', type: 'RADARR' },
-  taskId: 'unmonitorMovie',
-  schedule: '0 2 * * *',
-  status: 'active',
-  createdAt: '2024-01-01T00:00:00Z',
-  updatedAt: '2024-01-01T00:00:00Z',
-});
+const automation = (id: number): AutomationDto =>
+  buildAutomation({
+    id,
+    name: `Unmonitor stale ${id}`,
+    query: { id: 1, name: 'Stale Movies', contentType: 'movie' },
+    queries: [{ queryId: 1, role: 'include', sortOrder: 0 }],
+    provider: { id: 1, name: 'Radarr', type: 'RADARR' },
+    taskId: 'unmonitorMovie',
+    schedule: '0 2 * * *',
+  });
 
 const row = (id: number) =>
   render(
@@ -52,14 +50,15 @@ describe('What an automation would act on now, on its row', () => {
   it('lists the titles it would act on, in one step', async () => {
     server.use(
       mockProcedure(contract.automations.readiness, () => readiness({ count: 2 })),
-      mockProcedure(contract.automations.matches, () => ({
-        data: [
-          { mediaItemId: 1, title: 'Alien', year: 1979 },
-          { mediaItemId: 2, title: 'Heat', year: 1995 },
-        ],
-        total: 2,
-        records: [],
-      }))
+      mockProcedure(contract.automations.matches, () =>
+        automationMatches({
+          data: [
+            automationMatch({ mediaItemId: 1, title: 'Alien', year: 1979 }),
+            automationMatch({ mediaItemId: 2, title: 'Heat', year: 1995 }),
+          ],
+          total: 2,
+        })
+      )
     );
     const user = userEvent.setup();
     row(702);
@@ -88,20 +87,21 @@ describe('What an automation would act on now, on its row', () => {
   it('says how current the copy its titles come from is', async () => {
     server.use(
       mockProcedure(contract.automations.readiness, () => readiness({ count: 1 })),
-      mockProcedure(contract.automations.matches, () => ({
-        data: [{ mediaItemId: 1, title: 'Alien', year: 1979 }],
-        total: 1,
-        records: [
-          {
-            providerId: 1,
-            provider: 'Radarr',
-            kind: 'catalog' as const,
-            refreshedAt: 1_794_816_000,
-            failedAt: 1_794_900_000,
-            error: 'Timed out',
-          },
-        ],
-      }))
+      mockProcedure(contract.automations.matches, () =>
+        automationMatches({
+          data: [automationMatch({ mediaItemId: 1, title: 'Alien', year: 1979 })],
+          total: 1,
+          records: [
+            refreshRecord({
+              providerId: 1,
+              provider: 'Radarr',
+              refreshedAt: 1_794_816_000,
+              failedAt: 1_794_900_000,
+              error: 'Timed out',
+            }),
+          ],
+        })
+      )
     );
     const user = userEvent.setup();
     row(704);

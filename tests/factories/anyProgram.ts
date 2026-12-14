@@ -277,6 +277,8 @@ export const automationMatches = factoryOf(AutomationMatchesSchema, () => ({
 export const managedMoviePage = factoryOf(browsePageSchema(ManagedMovieSchema), () => ({
   items: [],
   totalCount: 0,
+  page: 1,
+  pageSize: 48,
   libraryVersion: 1,
   records: [],
   findings: [],
@@ -287,6 +289,8 @@ export const managedMoviePage = factoryOf(browsePageSchema(ManagedMovieSchema), 
 export const managedSeriesPage = factoryOf(browsePageSchema(ManagedSeriesSchema), () => ({
   items: [],
   totalCount: 0,
+  page: 1,
+  pageSize: 48,
   libraryVersion: 1,
   records: [],
   findings: [],

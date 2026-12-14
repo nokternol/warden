@@ -2,14 +2,15 @@ import { contract } from '@contract/index';
 import type { ProviderTypeDescriptor } from '@contract/providers';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { providerTypeDescriptor } from '@tests/factories/anyProgram';
 import { describe, expect, it, vi } from 'vitest';
 import { mockProcedure } from '../../../../tests/mocks/contract';
 import { server } from '../../../../tests/mocks/server';
 import AddProviderForm from '../index';
 
 const types: ProviderTypeDescriptor[] = [
-  { type: 'RADARR', label: 'Radarr', apiPath: '/api/v3' },
-  { type: 'SEERR', label: 'Seerr', apiPath: '' },
+  providerTypeDescriptor({ type: 'RADARR', label: 'Radarr', apiPath: '/api/v3' }),
+  providerTypeDescriptor({ type: 'SEERR', label: 'Seerr', apiPath: '' }),
 ];
 
 describe('AddProviderForm', () => {
@@ -63,7 +64,12 @@ describe('AddProviderForm', () => {
 
   it('shows scheme (http), machine, port filled with the default port, and URL base, and no whole-address field', () => {
     const served: ProviderTypeDescriptor[] = [
-      { type: 'RADARR', label: 'Radarr', apiPath: '/api/v3', defaultPort: 7878 },
+      providerTypeDescriptor({
+        type: 'RADARR',
+        label: 'Radarr',
+        apiPath: '/api/v3',
+        defaultPort: 7878,
+      }),
     ];
     render(<AddProviderForm types={served} onSubmit={vi.fn()} onCancel={vi.fn()} />);
 
@@ -84,7 +90,12 @@ describe('AddProviderForm', () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();
     const served: ProviderTypeDescriptor[] = [
-      { type: 'RADARR', label: 'Radarr', apiPath: '/api/v4', defaultPort: 7878 },
+      providerTypeDescriptor({
+        type: 'RADARR',
+        label: 'Radarr',
+        apiPath: '/api/v4',
+        defaultPort: 7878,
+      }),
     ];
 
     render(<AddProviderForm types={served} onSubmit={onSubmit} onCancel={vi.fn()} />);
@@ -106,7 +117,12 @@ describe('AddProviderForm', () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();
     const served: ProviderTypeDescriptor[] = [
-      { type: 'RADARR', label: 'Radarr', apiPath: '/api/v3', defaultPort: 7878 },
+      providerTypeDescriptor({
+        type: 'RADARR',
+        label: 'Radarr',
+        apiPath: '/api/v3',
+        defaultPort: 7878,
+      }),
     ];
 
     render(<AddProviderForm types={served} onSubmit={onSubmit} onCancel={vi.fn()} />);
@@ -123,8 +139,13 @@ describe('AddProviderForm', () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();
     const served: ProviderTypeDescriptor[] = [
-      { type: 'RADARR', label: 'Radarr', apiPath: '/api/v3' },
-      { type: 'TMDB', label: 'TMDB', apiPath: '', defaultUrl: 'https://api.themoviedb.org/3' },
+      providerTypeDescriptor({ type: 'RADARR', label: 'Radarr', apiPath: '/api/v3' }),
+      providerTypeDescriptor({
+        type: 'TMDB',
+        label: 'TMDB',
+        apiPath: '',
+        defaultUrl: 'https://api.themoviedb.org/3',
+      }),
     ];
 
     render(<AddProviderForm types={served} onSubmit={onSubmit} onCancel={vi.fn()} />);
@@ -146,7 +167,12 @@ describe('AddProviderForm', () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn().mockRejectedValue(new Error(refusal));
     const served: ProviderTypeDescriptor[] = [
-      { type: 'RADARR', label: 'Radarr', apiPath: '/api/v3', defaultPort: 7878 },
+      providerTypeDescriptor({
+        type: 'RADARR',
+        label: 'Radarr',
+        apiPath: '/api/v3',
+        defaultPort: 7878,
+      }),
     ];
 
     render(<AddProviderForm types={served} onSubmit={onSubmit} onCancel={vi.fn()} />);
@@ -180,8 +206,8 @@ describe('AddProviderForm', () => {
     const onSubmit = vi.fn();
     server.use(mockProcedure(contract.providers.test, () => ({ ok: true })));
     const served: ProviderTypeDescriptor[] = [
-      { type: 'PLEX', label: 'Plex', apiPath: '' },
-      { type: 'RADARR', label: 'Radarr', apiPath: '/api/v3' },
+      providerTypeDescriptor({ type: 'PLEX', label: 'Plex', apiPath: '' }),
+      providerTypeDescriptor({ type: 'RADARR', label: 'Radarr', apiPath: '/api/v3' }),
     ];
 
     render(<AddProviderForm types={served} onSubmit={onSubmit} onCancel={vi.fn()} />);

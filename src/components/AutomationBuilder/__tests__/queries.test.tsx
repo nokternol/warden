@@ -2,40 +2,25 @@ import type { MediaQueryRecord } from '@app/hooks/useMediaQueries';
 import { contract } from '@contract/index';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {
+  mediaQueryRecord,
+  provider,
+  providerTask,
+  providerTaskAvailability,
+} from '@tests/factories/anyProgram';
 import { mockProcedure } from '@tests/mocks/contract';
 import { server } from '@tests/mocks/server';
 import { SWRConfig } from 'swr';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AutomationBuilder from '../index';
 
-const query = (id: number, name: string): MediaQueryRecord => ({
-  id,
-  name,
-  contentType: 'movie',
-  filters: [],
-  health: {
-    findings: [],
-    queryList: 'clear',
-  },
-  createdAt: '2024-01-01T00:00:00Z',
-});
+const query = (id: number, name: string): MediaQueryRecord =>
+  mediaQueryRecord({ id, name, contentType: 'movie' });
 const QUERIES = [query(1, 'Old Movies'), query(2, 'Watchlist')];
 
-const PROVIDER = {
-  id: 1,
-  type: 'RADARR' as const,
-  name: 'Radarr Main',
-  url: 'http://r/api/v3',
-  address: { scheme: 'http' as const, machine: 'r' },
-  apiKey: '***' as const,
-  settings: null,
-  isActive: true,
-  lastTest: null,
-  createdAt: '2024-01-01T00:00:00Z',
-  updatedAt: '2024-01-01T00:00:00Z',
-};
-const DELETE = { id: 'del', label: 'Delete movie', destructive: true, enabled: true };
-const UNMONITOR = { id: 'un', label: 'Unmonitor movie', destructive: false, enabled: true };
+const PROVIDER = provider({ id: 1, type: 'RADARR', name: 'Radarr Main' });
+const DELETE = providerTask({ id: 'del', label: 'Delete movie', destructive: true });
+const UNMONITOR = providerTask({ id: 'un', label: 'Unmonitor movie' });
 
 function renderBuilder(props: Partial<React.ComponentProps<typeof AutomationBuilder>> = {}) {
   return render(
@@ -55,7 +40,7 @@ beforeEach(() => {
   server.use(
     mockProcedure(contract.providers.list, () => [PROVIDER]),
     mockProcedure(contract.providers.tasks, () => [
-      { providerId: 1, type: 'RADARR', tasks: [UNMONITOR, DELETE] },
+      providerTaskAvailability({ providerId: 1, type: 'RADARR', tasks: [UNMONITOR, DELETE] }),
     ]),
     mockProcedure(contract.mediaQueries.preview, () => ({ count: 5 }) as never)
   );

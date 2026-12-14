@@ -1,7 +1,12 @@
 import type { AutomationDto } from '@app/hooks/useAutomations';
 import { contract } from '@contract/index';
-import type { RefreshRecord } from '@contract/media';
 import userEvent from '@testing-library/user-event';
+import {
+  automation,
+  managedMoviePage,
+  managedSeriesPage,
+  refreshRecord,
+} from '@tests/factories/anyProgram';
 import { render, screen, waitFor } from '@tests/helpers/component';
 import { mockProcedure } from '@tests/mocks/contract';
 import { server } from '@tests/mocks/server';
@@ -14,32 +19,24 @@ const Wrapper = ({ children }: { children: React.ReactNode }) => (
 );
 
 const SYSTEM_AUTOMATIONS: AutomationDto[] = [
-  {
+  automation({
     id: 101,
     name: 'Identity Resolution',
     kind: 'system',
     query: null,
     provider: null,
-    queries: [],
     taskId: 'system:identity-resolution',
     schedule: '0 */6 * * *',
-    status: 'active',
-    createdAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-01-01T00:00:00Z',
-  },
-  {
+  }),
+  automation({
     id: 102,
     name: 'Enrichment',
     kind: 'system',
     query: null,
     provider: null,
-    queries: [],
     taskId: 'system:enrichment',
     schedule: '0 3 * * *',
-    status: 'active',
-    createdAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-01-01T00:00:00Z',
-  },
+  }),
 ];
 
 function useSystemList() {
@@ -54,35 +51,26 @@ function useSystemList() {
 describe('SystemPage', () => {
   it('says how current the library copy is beside the title count, naming a failed provider', async () => {
     useSystemList();
-    const page = (records: RefreshRecord[]) => ({
-      items: [],
-      totalCount: 3,
-      libraryVersion: 1,
-      page: 1,
-      pageSize: 1,
-      records,
-      findings: [],
-      mediaPage: 'clear' as const,
-    });
-    const radarr = {
+    const radarr = refreshRecord({
       providerId: 1,
       provider: 'Radarr',
-      kind: 'catalog' as const,
       refreshedAt: 1_794_800_000,
-      failedAt: null,
-      error: null,
-    };
-    const tautulli = {
+    });
+    const tautulli = refreshRecord({
       providerId: 3,
       provider: 'Tautulli',
-      kind: 'facts' as const,
+      kind: 'facts',
       refreshedAt: null,
       failedAt: 1_794_800_000,
       error: 'down',
-    };
+    });
     server.use(
-      mockProcedure(contract.media.browse.movie, () => page([radarr, tautulli])),
-      mockProcedure(contract.media.browse.series, () => page([tautulli]))
+      mockProcedure(contract.media.browse.movie, () =>
+        managedMoviePage({ totalCount: 3, page: 1, pageSize: 1, records: [radarr, tautulli] })
+      ),
+      mockProcedure(contract.media.browse.series, () =>
+        managedSeriesPage({ totalCount: 3, page: 1, pageSize: 1, records: [tautulli] })
+      )
     );
 
     render(<SystemPage />, { wrapper: Wrapper });

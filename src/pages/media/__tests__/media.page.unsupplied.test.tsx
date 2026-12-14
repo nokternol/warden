@@ -1,6 +1,7 @@
 import { contract } from '@contract/index';
 import { DataTypes, type Filter, RuleKeys } from '@contract/schemas';
 import '@testing-library/jest-dom/vitest';
+import { managedMoviePage, readinessFinding } from '@tests/factories/anyProgram';
 import { render, screen, waitFor } from '@tests/helpers/component';
 import { mockProcedure } from '@tests/mocks/contract';
 import { MOCK_RULES } from '@tests/mocks/handlers/media';
@@ -12,14 +13,14 @@ import MediaPage from '../index.page';
 
 beforeEach(() => setRouterAddress({ watched: 'true' }, '/media'));
 
-const NO_PROVIDER = {
+const NO_PROVIDER = readinessFinding({
   id: 'no-provider::watched',
-  kind: 'no-provider' as const,
+  kind: 'no-provider',
   ruleKey: 'watched',
   providerIds: [],
   message: 'Watched filter needs a Plex, Jellyfin or Tautulli provider, and none is active',
   clears: 'Activate a Plex, Jellyfin or Tautulli provider.',
-};
+});
 
 const Wrapper = ({ children }: { children: React.ReactNode }) => (
   <SWRConfig value={{ provider: () => new Map() }}>{children}</SWRConfig>
@@ -38,16 +39,10 @@ describe('MediaPage — a filter no active service supplies', () => {
         ) as Filter[];
         browsed.push(filters);
         const applied = filters.some((f) => f.ruleKey === 'watched');
-        return {
-          items: [],
-          totalCount: 0,
-          libraryVersion: 1,
-          page: 1,
-          pageSize: 48,
-          records: [],
+        return managedMoviePage({
           findings: applied ? [NO_PROVIDER] : [],
-          mediaPage: applied ? ('warns' as const) : ('clear' as const),
-        };
+          mediaPage: applied ? 'warns' : 'clear',
+        });
       })
     );
     render(<MediaPage />, { wrapper: Wrapper });

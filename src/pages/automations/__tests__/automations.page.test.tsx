@@ -1,5 +1,6 @@
 import { contract } from '@contract/index';
 import userEvent from '@testing-library/user-event';
+import { providerTask, providerTaskAvailability } from '@tests/factories/anyProgram';
 import { render, screen, waitFor, within } from '@tests/helpers/component';
 import { mockProcedure, mockProcedureFailure } from '@tests/mocks/contract';
 import { MOCK_AUTOMATIONS } from '@tests/mocks/handlers/automations';
@@ -145,11 +146,11 @@ describe('AutomationsPage', () => {
   it('confirms a created automation by name once the builder closes', async () => {
     server.use(
       mockProcedure(contract.providers.tasks, () => [
-        {
+        providerTaskAvailability({
           providerId: 1,
           type: 'RADARR',
-          tasks: [{ id: 'un', label: 'Unmonitor movie', destructive: false, enabled: true }],
-        },
+          tasks: [providerTask({ id: 'un', label: 'Unmonitor movie' })],
+        }),
       ]),
       mockProcedure(contract.automations.create, () => ({
         ...MOCK_AUTOMATIONS[0],
@@ -178,11 +179,11 @@ describe('AutomationsPage', () => {
         MOCK_AUTOMATIONS.flatMap((a) =>
           a.provider
             ? [
-                {
+                providerTaskAvailability({
                   providerId: a.provider.id,
                   type: a.provider.type,
-                  tasks: [{ id: a.taskId, label: 'Unmonitor', destructive: false, enabled: true }],
-                },
+                  tasks: [providerTask({ id: a.taskId, label: 'Unmonitor' })],
+                }),
               ]
             : []
         )

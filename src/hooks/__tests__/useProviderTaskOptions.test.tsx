@@ -1,5 +1,6 @@
 import { contract } from '@contract/index';
 import { renderHook, waitFor } from '@testing-library/react';
+import { providerTaskOption, providerTaskOptionsAvailability } from '@tests/factories/anyProgram';
 import React from 'react';
 import { SWRConfig } from 'swr';
 import { describe, expect, it } from 'vitest';
@@ -14,14 +15,14 @@ describe('useProviderTaskOptions', () => {
   it('fetches instance-keyed options for the given route', async () => {
     server.use(
       mockProcedure(contract.providers.taskOptions, () => [
-        {
+        providerTaskOptionsAvailability({
           providerId: 1,
           type: 'RADARR',
           options: [
-            { id: '1', label: 'HD-1080p' },
-            { id: '2', label: 'Any' },
+            providerTaskOption({ id: '1', label: 'HD-1080p' }),
+            providerTaskOption({ id: '2', label: 'Any' }),
           ],
-        },
+        }),
       ])
     );
 

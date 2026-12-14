@@ -2,27 +2,22 @@ import { contract } from '@contract/index';
 import type { ProviderTypeDescriptor } from '@contract/providers';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { providerTypeDescriptor } from '@tests/factories/anyProgram';
 import { mockProcedure } from '@tests/mocks/contract';
 import { server } from '@tests/mocks/server';
 import { describe, expect, it, vi } from 'vitest';
 import AddProviderForm from '../index';
 
 const TYPES: ProviderTypeDescriptor[] = [
-  {
-    type: 'PLEX',
-    label: 'Plex',
-    apiPath: '',
-    apiKeyRequired: true,
-    defaultPort: 32400,
-  },
-  {
+  providerTypeDescriptor({ type: 'PLEX', label: 'Plex', apiKeyRequired: true, defaultPort: 32400 }),
+  providerTypeDescriptor({
     type: 'RADARR',
     label: 'Radarr',
     apiPath: '/api/v3',
     apiKeyRequired: true,
     defaultPort: 7878,
-  },
-  { type: 'TVMAZE', label: 'TVmaze', apiPath: '', defaultUrl: 'https://t' },
+  }),
+  providerTypeDescriptor({ type: 'TVMAZE', label: 'TVmaze', apiPath: '', defaultUrl: 'https://t' }),
 ];
 
 const fill = async (user: ReturnType<typeof userEvent.setup>, key = 'secret') => {
