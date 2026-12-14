@@ -92,4 +92,90 @@ describe('Paged read', () => {
 
     await expect(readPaged(1, fetchServicePage, keyOfItem)).rejects.toThrow();
   });
+
+  it('reads an empty list in one request', async () => {
+    const { fetchServicePage, requests } = serviceList<Item>([]);
+
+    const result = await readPaged(2, fetchServicePage, keyOfItem);
+
+    expect(result).toEqual([]);
+    expect(requests).toHaveLength(1);
+  });
+
+  it('reads a service that ignores start and size in one request', async () => {
+    const items: Item[] = [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }];
+    let requestCount = 0;
+    const fetchServicePage = async (): Promise<ServicePage<Item>> => {
+      requestCount++;
+      return { items, total: items.length };
+    };
+
+    const result = await readPaged(2, fetchServicePage, keyOfItem);
+
+    expect(result).toEqual(items);
+    expect(requestCount).toBe(1);
+  });
+
+  it('reads the list again when the first page comes back empty', async () => {
+    const items: Item[] = [{ id: 1 }, { id: 2 }, { id: 3 }];
+    let requestCount = 0;
+    const fetchServicePage = async (start: number, size: number): Promise<ServicePage<Item>> => {
+      requestCount++;
+      if (requestCount === 1) return { items: [], total: items.length };
+      return {
+        items: items.slice(Math.max(start, 0), Math.max(start, 0) + size),
+        total: items.length,
+      };
+    };
+
+    const result = await readPaged(2, fetchServicePage, keyOfItem);
+
+    expect(result).toEqual(items);
+  });
+
+  it('reads the list again when a later page comes back empty', async () => {
+    const items: Item[] = [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }];
+    const { fetchServicePage: answer } = serviceList(items);
+    let requestCount = 0;
+    const fetchServicePage = async (start: number, size: number): Promise<ServicePage<Item>> => {
+      requestCount++;
+      if (requestCount === 2) return { items: [], total: items.length };
+      return answer(start, size);
+    };
+
+    const result = await readPaged(2, fetchServicePage, keyOfItem);
+
+    expect(result).toEqual(items);
+  });
+
+  it('fails when the service cannot fill the total it reports', { timeout: 2000 }, async () => {
+    const items: Item[] = [{ id: 1 }, { id: 2 }, { id: 3 }];
+    const fetchServicePage = async (start: number, size: number): Promise<ServicePage<Item>> => ({
+      items: items.slice(start, start + size),
+      total: 5,
+    });
+
+    await expect(readPaged(2, fetchServicePage, keyOfItem)).rejects.toThrow();
+  });
+
+  it('reads the list when it holds still on the third attempt', async () => {
+    const items: Item[] = [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }, { id: 6 }];
+    // Attempt 1 is requests 1-2, attempt 2 is requests 3-4, attempt 3 is requests 5-6.
+    const { fetchServicePage } = changingServiceList(items, (requestNumber, live) => {
+      if (requestNumber === 2 || requestNumber === 4) live.splice(0, 1);
+    });
+
+    const result = await readPaged(2, fetchServicePage, keyOfItem);
+
+    expect(result).toEqual([{ id: 3 }, { id: 4 }, { id: 5 }, { id: 6 }]);
+  });
+
+  it('fails when the list shifts on three attempts', { timeout: 2000 }, async () => {
+    const items: Item[] = [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }, { id: 6 }];
+    const { fetchServicePage } = changingServiceList(items, (requestNumber, live) => {
+      if (requestNumber === 2 || requestNumber === 4 || requestNumber === 6) live.splice(0, 1);
+    });
+
+    await expect(readPaged(2, fetchServicePage, keyOfItem)).rejects.toThrow();
+  });
 });
