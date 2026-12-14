@@ -8,6 +8,7 @@ import SidebarNav from '@app/components/SidebarNav';
 import TopBar from '@app/components/TopBar';
 import { RUNS_PAGE_SIZE, useAutomationRuns } from '@app/hooks/useAutomationRuns';
 import { useAutomations } from '@app/hooks/useAutomations';
+import { runsUrlOver } from '@app/lib/runsUrl';
 import { guardPage } from '@app/lib/utils/guardPage';
 import { History } from 'lucide-react';
 import type { GetServerSideProps } from 'next';
@@ -47,10 +48,11 @@ export default function RunsPage() {
             className="field"
             value={automationId ?? ''}
             onChange={(e) => {
+              const chosen = e.target.value ? Number(e.target.value) : undefined;
               void router.replace(
                 {
                   pathname: router.pathname,
-                  query: e.target.value ? { automationId: e.target.value } : {},
+                  query: runsUrlOver(router.query, chosen),
                 },
                 undefined,
                 { shallow: true }

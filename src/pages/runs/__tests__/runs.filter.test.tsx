@@ -159,6 +159,17 @@ describe('Runs by automation', () => {
     }
   );
 
+  it('every choice keeps a parameter the page does not know', async () => {
+    recordRunsAsked();
+    openRuns({ automationId: '3', source: 'dashboard' });
+    await choose('Weekly');
+    await waitFor(() =>
+      expect(routerAddress().query).toStrictEqual({ automationId: '4', source: 'dashboard' })
+    );
+    await choose('All automations');
+    await waitFor(() => expect(routerAddress().query).toStrictEqual({ source: 'dashboard' }));
+  });
+
   it('the header and statuses read consistently', async () => {
     openRuns({});
     expect(await screen.findByRole('columnheader', { name: 'Details' })).toBeInTheDocument();
