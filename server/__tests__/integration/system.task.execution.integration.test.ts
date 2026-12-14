@@ -15,7 +15,7 @@ import type { DrizzleDb } from '@server/kernel/db';
 import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { EnrichmentQueries } from '@server/modules/media/enrichment/enrichment.queries';
 import { ensureSystemJobs } from '@server/modules/system/ensureSystemJobs';
-import { createMockConfig } from '@tests/factories';
+import { appEnv } from '@tests/factories/serverOnly';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
 import { eq } from 'drizzle-orm';
@@ -27,11 +27,7 @@ describe('system task execution via container — system:enrichment', () => {
   let container: ReturnType<typeof buildContainer>;
 
   beforeAll(async () => {
-    const mockConfig = createMockConfig({
-      NODE_ENV: 'test',
-      DB_PATH: ':memory:',
-      DB_LOGGING: false,
-    });
+    const mockConfig = appEnv();
     for (const [key, value] of Object.entries(mockConfig)) {
       process.env[key] = String(value);
     }

@@ -10,7 +10,7 @@ import { CatalogRefreshJobFactory } from '@server/modules/providers/catalogRefre
 import { ProviderFactory } from '@server/modules/providers/providerFactory';
 import { ProviderSettingsService } from '@server/modules/providers/providerSettingsService';
 import type { CatalogRefreshJobLike } from '@server/modules/system/systemTaskRunner';
-import { createRadarrMovie, createSonarrSeries } from '@tests/factories';
+import { radarrMovie, sonarrSeries } from '@tests/factories/anyProgram';
 import { providerSettingsCollaborators } from '@tests/helpers/collaborators';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
@@ -79,7 +79,7 @@ describe('CatalogRefreshJobFactory', () => {
     });
     server.use(
       http.get(`${RADARR_URL}/api/v3/movie`, () =>
-        HttpResponse.json([createRadarrMovie({ id: 1, tmdbId: 603 })])
+        HttpResponse.json([radarrMovie({ id: 1, tmdbId: 603 })])
       )
     );
 
@@ -123,10 +123,10 @@ describe('CatalogRefreshJobFactory', () => {
       .returning();
     server.use(
       http.get(`${RADARR_URL}/api/v3/movie`, () =>
-        HttpResponse.json([createRadarrMovie({ id: 1, tmdbId: 603 })])
+        HttpResponse.json([radarrMovie({ id: 1, tmdbId: 603 })])
       ),
       http.get(`${radarr4kUrl}/api/v3/movie`, () =>
-        HttpResponse.json([createRadarrMovie({ id: 55, tmdbId: 603 })])
+        HttpResponse.json([radarrMovie({ id: 55, tmdbId: 603 })])
       )
     );
 
@@ -224,7 +224,7 @@ describe('CatalogRefreshJobFactory', () => {
     });
     server.use(
       http.get(`${SONARR_URL}/api/v3/series`, () =>
-        HttpResponse.json([createSonarrSeries({ id: 5, tvdbId: 81189 })])
+        HttpResponse.json([sonarrSeries({ id: 5, tvdbId: 81189 })])
       ),
       http.get('https://api.tvmaze.com/lookup/shows', () => HttpResponse.json({ id: 169 }))
     );

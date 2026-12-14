@@ -42,7 +42,7 @@ import { serviceAt } from '@tests/helpers/providerAddress';
 import { desc, eq } from 'drizzle-orm';
 import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createRadarrMovie } from '../../../../tests/factories';
+import { radarrMovie } from '../../../../tests/factories/anyProgram';
 import { server } from '../../../../tests/mocks/server';
 
 const testConfig: AppConfig = {
@@ -89,7 +89,7 @@ describe('filter readiness, as automations see it', () => {
     unmonitorCalls = 0;
     server.use(
       http.get(`${RADARR_URL}/api/v3/movie`, () =>
-        HttpResponse.json([createRadarrMovie({ id: 1, title: 'The Matrix', tags: [1] })])
+        HttpResponse.json([radarrMovie({ id: 1, title: 'The Matrix', tags: [1] })])
       ),
       http.put(`${RADARR_URL}/api/v3/movie/editor`, () => {
         unmonitorCalls += 1;
@@ -211,8 +211,8 @@ describe('filter readiness, as automations see it', () => {
       server.use(
         http.get(`${RADARR_URL}/api/v3/movie`, () =>
           HttpResponse.json([
-            createRadarrMovie({ id: 1, title: 'Kept', tags: [1] }),
-            createRadarrMovie({ id: 2, title: 'Dropped', tags: [] }),
+            radarrMovie({ id: 1, title: 'Kept', tags: [1] }),
+            radarrMovie({ id: 2, title: 'Dropped', tags: [] }),
           ])
         )
       );
@@ -360,7 +360,7 @@ describe('a non-source actuator whose query names a source instance', () => {
         {
           providerId: radarr.id,
           rows: [1, 2].map((n) =>
-            createRadarrMovie({ id: n, tmdbId: n * 100, title: `Movie ${n}`, tags: [7] })
+            radarrMovie({ id: n, tmdbId: n * 100, title: `Movie ${n}`, tags: [7] })
           ),
         },
       ]),

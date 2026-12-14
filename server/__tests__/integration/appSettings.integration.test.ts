@@ -6,7 +6,7 @@ import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createAppSettingsProcedures } from '@server/modules/appSettings';
-import { createMockConfig } from '@tests/factories';
+import { appEnv } from '@tests/factories/serverOnly';
 import { createApiClient, expectErrorResponse } from '@tests/helpers/api';
 import { proceduresOffered } from '@tests/helpers/scope';
 import type { NextFunction, Request, Response } from 'express';
@@ -18,11 +18,7 @@ describe('App Settings API Integration', () => {
   let authedClient: ReturnType<typeof createApiClient>;
 
   beforeAll(async () => {
-    const mockConfig = createMockConfig({
-      NODE_ENV: 'test',
-      DB_PATH: ':memory:',
-      DB_LOGGING: false,
-    });
+    const mockConfig = appEnv();
 
     for (const [key, value] of Object.entries(mockConfig)) {
       process.env[key] = String(value);

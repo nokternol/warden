@@ -6,7 +6,7 @@ import { LibraryCache, reporterReliability } from '@server/modules/media/library
 import { getRule } from '@server/modules/media/ruleRegistry';
 import type { RefreshKind, StoredRefreshRecord } from '@server/modules/providers';
 import { CatalogRefreshJob } from '@server/modules/providers/catalogRefreshJob';
-import { createRadarrMovie } from '@tests/factories';
+import { radarrMovie } from '@tests/factories/anyProgram';
 import { emptyCatalogRun } from '@tests/helpers/collaborators';
 import { seedFacts } from '@tests/helpers/library';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -43,7 +43,7 @@ describe('LibraryCache', () => {
           name: 'Radarr',
           provider: {
             getMovies: async () =>
-              titles.map((title, i) => createRadarrMovie({ id: i + 1, title, tmdbId: 100 + i })),
+              titles.map((title, i) => radarrMovie({ id: i + 1, title, tmdbId: 100 + i })),
           },
         },
       ],

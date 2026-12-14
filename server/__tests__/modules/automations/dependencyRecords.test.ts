@@ -17,7 +17,7 @@ import {
   recordRefreshed,
   recordRefreshFailed,
 } from '@server/modules/providers';
-import { createRadarrMovie } from '@tests/factories';
+import { radarrMovie } from '@tests/factories/anyProgram';
 /**
  * A destructive run does not act when a provider it depends on failed its last refresh or has
  * never refreshed (north-star belief 7); a non-destructive run proceeds. Nothing here judges a
@@ -74,8 +74,8 @@ describe('runs and the refresh records they depend on', () => {
       apiKey: 'k',
     }));
     await refreshCopies(db, [
-      { providerId: radarrA, name: 'Radarr A', rows: [createRadarrMovie({ id: 1, tmdbId: 100 })] },
-      { providerId: radarrB, name: 'Radarr B', rows: [createRadarrMovie({ id: 9, tmdbId: 900 })] },
+      { providerId: radarrA, name: 'Radarr A', rows: [radarrMovie({ id: 1, tmdbId: 100 })] },
+      { providerId: radarrB, name: 'Radarr B', rows: [radarrMovie({ id: 9, tmdbId: 900 })] },
     ]);
     for (const id of [radarrA, radarrB]) await recordRefreshed(db, id, 'lists');
   });

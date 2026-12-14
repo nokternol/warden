@@ -7,7 +7,7 @@ import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createRulesProcedures } from '@server/modules/media';
-import { createMockConfig } from '@tests/factories';
+import { appEnv } from '@tests/factories/serverOnly';
 import { createApiClient, expectSuccessResponse } from '@tests/helpers/api';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import express from 'express';
@@ -40,11 +40,7 @@ describe('GET /api/rules under the scope declaration', () => {
   let cradle: Cradle;
 
   beforeAll(async () => {
-    const mockConfig = createMockConfig({
-      NODE_ENV: 'test',
-      DB_PATH: ':memory:',
-      DB_LOGGING: false,
-    });
+    const mockConfig = appEnv();
     for (const [key, value] of Object.entries(mockConfig)) {
       process.env[key] = String(value);
     }

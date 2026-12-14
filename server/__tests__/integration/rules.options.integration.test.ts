@@ -7,7 +7,8 @@ import { MetadataProviderType, mediaItems } from '@server/database/schema';
 import { loadConfig } from '@server/kernel/config';
 import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { createApiRouter } from '@server/modules';
-import { createMockConfig, createRadarrMovie, createSonarrSeries } from '@tests/factories';
+import { radarrMovie, sonarrSeries } from '@tests/factories/anyProgram';
+import { appEnv } from '@tests/factories/serverOnly';
 import { refreshCatalog, seedFacts } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
@@ -21,9 +22,7 @@ const RADARR_B = 'http://localhost:7879';
 const SONARR = 'http://localhost:8989';
 
 async function setUp() {
-  for (const [key, value] of Object.entries(
-    createMockConfig({ NODE_ENV: 'test', DB_PATH: ':memory:', DB_LOGGING: false })
-  )) {
+  for (const [key, value] of Object.entries(appEnv())) {
     process.env[key] = String(value);
   }
   const config = loadConfig();
@@ -102,7 +101,7 @@ describe('GET /api/rules — options', () => {
     const a = await addRadarr('Radarr A', RADARR_A);
     server.use(
       http.get(`${RADARR_A}/api/v3/movie`, () =>
-        HttpResponse.json([createRadarrMovie({ id: 1, tags: [1] })])
+        HttpResponse.json([radarrMovie({ id: 1, tags: [1] })])
       ),
       http.get(`${RADARR_A}/api/v3/tag`, () =>
         HttpResponse.json([
@@ -126,10 +125,10 @@ describe('GET /api/rules — options', () => {
     await addSonarr('Sonarr', SONARR);
     server.use(
       http.get(`${RADARR_A}/api/v3/movie`, () =>
-        HttpResponse.json([createRadarrMovie({ id: 1, genres: ['Action'] })])
+        HttpResponse.json([radarrMovie({ id: 1, genres: ['Action'] })])
       ),
       http.get(`${SONARR}/api/v3/series`, () =>
-        HttpResponse.json([createSonarrSeries({ id: 1, genres: ['Drama'] })])
+        HttpResponse.json([sonarrSeries({ id: 1, genres: ['Drama'] })])
       )
     );
     await refreshCatalog(ctx.cradle);
@@ -147,9 +146,9 @@ describe('GET /api/rules — options', () => {
     server.use(
       http.get(`${RADARR_A}/api/v3/movie`, () =>
         HttpResponse.json([
-          createRadarrMovie({ id: 1, tmdbId: 1 }),
-          createRadarrMovie({ id: 2, tmdbId: 2 }),
-          createRadarrMovie({ id: 3, tmdbId: 3 }),
+          radarrMovie({ id: 1, tmdbId: 1 }),
+          radarrMovie({ id: 2, tmdbId: 2 }),
+          radarrMovie({ id: 3, tmdbId: 3 }),
         ])
       )
     );
@@ -173,13 +172,13 @@ describe('GET /api/rules — options', () => {
     server.use(
       http.get(`${RADARR_A}/api/v3/movie`, () =>
         HttpResponse.json([
-          createRadarrMovie({
+          radarrMovie({
             id: 1,
             tmdbId: 1,
             statistics: { movieFileCount: 1, sizeOnDisk: 1, releaseGroups: ['SPARKS', 'RARBG'] },
             collection: { name: 'Alpha Collection', tmdbId: 10 },
           }),
-          createRadarrMovie({
+          radarrMovie({
             id: 2,
             tmdbId: 2,
             statistics: { movieFileCount: 1, sizeOnDisk: 1, releaseGroups: ['RARBG'] },
@@ -188,7 +187,7 @@ describe('GET /api/rules — options', () => {
         ])
       ),
       http.get(`${SONARR}/api/v3/series`, () =>
-        HttpResponse.json([createSonarrSeries({ id: 1, network: 'HBO' })])
+        HttpResponse.json([sonarrSeries({ id: 1, network: 'HBO' })])
       )
     );
     await refreshCatalog(ctx.cradle);
@@ -264,12 +263,12 @@ describe('GET /api/rules — options', () => {
     server.use(
       http.get(`${RADARR_A}/api/v3/movie`, () =>
         HttpResponse.json([
-          createRadarrMovie({ id: 1, tmdbId: 1, year: 1999 }),
-          createRadarrMovie({ id: 2, tmdbId: 2, year: 2004 }),
+          radarrMovie({ id: 1, tmdbId: 1, year: 1999 }),
+          radarrMovie({ id: 2, tmdbId: 2, year: 2004 }),
         ])
       ),
       http.get(`${SONARR}/api/v3/series`, () =>
-        HttpResponse.json([createSonarrSeries({ id: 1, year: 2021 })])
+        HttpResponse.json([sonarrSeries({ id: 1, year: 2021 })])
       )
     );
     await refreshCatalog(ctx.cradle);
@@ -282,8 +281,8 @@ describe('GET /api/rules — options', () => {
     server.use(
       http.get(`${RADARR_A}/api/v3/movie`, () =>
         HttpResponse.json([
-          createRadarrMovie({ id: 1, tmdbId: 1, year: 0 }),
-          createRadarrMovie({ id: 2, tmdbId: 2, year: 2004 }),
+          radarrMovie({ id: 1, tmdbId: 1, year: 0 }),
+          radarrMovie({ id: 2, tmdbId: 2, year: 2004 }),
         ])
       )
     );

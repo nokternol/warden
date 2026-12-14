@@ -30,7 +30,7 @@ import { libraryCacheOver } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createRadarrMovie } from '../../../../tests/factories';
+import { radarrMovie } from '../../../../tests/factories/anyProgram';
 import { server } from '../../../../tests/mocks/server';
 
 const testConfig: AppConfig = {
@@ -77,7 +77,7 @@ describe('AutomationExecutor — invalid automations', () => {
     unmonitorCalls = 0;
     server.use(
       http.get(`${RADARR_URL}/api/v3/movie`, () =>
-        HttpResponse.json([createRadarrMovie({ id: 1, title: 'The Matrix', tags: [1] })])
+        HttpResponse.json([radarrMovie({ id: 1, title: 'The Matrix', tags: [1] })])
       ),
       http.put(`${RADARR_URL}/api/v3/movie/editor`, () => {
         unmonitorCalls += 1;
@@ -171,7 +171,7 @@ describe('AutomationExecutor — invalid automations', () => {
     // Both instances answer from one URL; a fixed TMDB id makes their copies one title.
     server.use(
       http.get(`${RADARR_URL}/api/v3/movie`, () =>
-        HttpResponse.json([createRadarrMovie({ id: 1, tmdbId: 501, tags: [1] })])
+        HttpResponse.json([radarrMovie({ id: 1, tmdbId: 501, tags: [1] })])
       )
     );
     const own = await seedRadarr('Own Radarr');
@@ -264,7 +264,7 @@ describe('AutomationExecutor — invalid automations', () => {
   describe('hardening', () => {
     const movies = (count: number) =>
       Array.from({ length: count }, (_, i) =>
-        createRadarrMovie({ id: i + 1, title: `T${i}`, tags: [1] })
+        radarrMovie({ id: i + 1, title: `T${i}`, tags: [1] })
       );
 
     it('runs a non-destructive automation on play history before any enrichment has run', async () => {

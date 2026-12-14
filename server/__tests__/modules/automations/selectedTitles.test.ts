@@ -12,7 +12,7 @@ import {
   type RadarrMovie,
   RadarrProvider,
 } from '@server/modules/providers';
-import { createRadarrMovie } from '@tests/factories';
+import { radarrMovie } from '@tests/factories/anyProgram';
 /**
  * A run acts on the titles its automation's conditions select (north-star belief 3): a title is
  * every edition of it everywhere, so it is selected when any instance's copy meets a condition,
@@ -122,10 +122,10 @@ describe('runs act on the titles their conditions select', () => {
       ids,
       {
         a: [
-          createRadarrMovie({ id: 1, tmdbId: 100, title: 'Heat', hasFile: true }),
-          createRadarrMovie({ id: 2, tmdbId: 200, title: 'Ronin', hasFile: true }),
+          radarrMovie({ id: 1, tmdbId: 100, title: 'Heat', hasFile: true }),
+          radarrMovie({ id: 2, tmdbId: 200, title: 'Ronin', hasFile: true }),
         ],
-        b: [createRadarrMovie({ id: 9, tmdbId: 100, title: 'Heat', hasFile: false })],
+        b: [radarrMovie({ id: 9, tmdbId: 100, title: 'Heat', hasFile: false })],
       },
       [{ ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: false }]
     );

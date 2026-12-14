@@ -37,7 +37,7 @@ import { libraryCacheHolding, libraryCacheOver, seedFacts } from '@tests/helpers
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createRadarrMovie, createSonarrSeries } from '../../../../tests/factories';
+import { radarrMovie, sonarrSeries } from '../../../../tests/factories/anyProgram';
 import { server } from '../../../../tests/mocks/server';
 
 const testConfig: AppConfig = {
@@ -343,8 +343,8 @@ describe('AutomationExecutor', () => {
   describe('RADARR — unmonitorMovie', () => {
     it('unmonitors each matched movie through the editor endpoint', async () => {
       const monitoredMovies = [
-        createRadarrMovie({ id: 1, title: 'The Matrix', year: 1999, hasFile: true }),
-        createRadarrMovie({ id: 2, title: 'Interstellar', year: 2014, hasFile: true }),
+        radarrMovie({ id: 1, title: 'The Matrix', year: 1999, hasFile: true }),
+        radarrMovie({ id: 2, title: 'Interstellar', year: 2014, hasFile: true }),
       ];
 
       const unmonitored: number[] = [];
@@ -373,8 +373,8 @@ describe('AutomationExecutor', () => {
 
     it('applies query filters before executing the task', async () => {
       const movies = [
-        createRadarrMovie({ id: 1, title: 'The Matrix', year: 1999, hasFile: true }),
-        createRadarrMovie({ id: 2, title: 'Inception', year: 2010, hasFile: false }),
+        radarrMovie({ id: 1, title: 'The Matrix', year: 1999, hasFile: true }),
+        radarrMovie({ id: 2, title: 'Inception', year: 2010, hasFile: false }),
       ];
 
       const unmonitored: number[] = [];
@@ -404,8 +404,8 @@ describe('AutomationExecutor', () => {
 
     it('applies boolean hasFile:true filter (native boolean, not string)', async () => {
       const movies = [
-        createRadarrMovie({ id: 1, title: 'The Matrix', year: 1999, hasFile: true }),
-        createRadarrMovie({ id: 2, title: 'Inception', year: 2010, hasFile: false }),
+        radarrMovie({ id: 1, title: 'The Matrix', year: 1999, hasFile: true }),
+        radarrMovie({ id: 2, title: 'Inception', year: 2010, hasFile: false }),
       ];
 
       const unmonitored: number[] = [];
@@ -434,7 +434,7 @@ describe('AutomationExecutor', () => {
     });
 
     it('records a successful run with the item count', async () => {
-      const movies = [createRadarrMovie({ id: 1, title: 'The Matrix', year: 1999 })];
+      const movies = [radarrMovie({ id: 1, title: 'The Matrix', year: 1999 })];
 
       server.use(
         http.get(`${RADARR_URL}/api/v3/movie`, () => HttpResponse.json(movies)),
@@ -488,7 +488,7 @@ describe('AutomationExecutor', () => {
       server.use(
         http.get(`${RADARR_URL}/api/v3/movie`, () => {
           movieEndpointHit = true;
-          return HttpResponse.json([createRadarrMovie({ id: 1, title: 'A', hasFile: true })]);
+          return HttpResponse.json([radarrMovie({ id: 1, title: 'A', hasFile: true })]);
         }),
         http.put(`${RADARR_URL}/api/v3/movie/editor`, () => HttpResponse.json([]))
       );
@@ -560,8 +560,8 @@ describe('AutomationExecutor', () => {
   describe('RADARR — triggerSearch', () => {
     it('posts MoviesSearch command with all matched movie IDs', async () => {
       const movies = [
-        createRadarrMovie({ id: 1, title: 'The Matrix', year: 1999, hasFile: false }),
-        createRadarrMovie({ id: 2, title: 'Interstellar', year: 2014, hasFile: false }),
+        radarrMovie({ id: 1, title: 'The Matrix', year: 1999, hasFile: false }),
+        radarrMovie({ id: 2, title: 'Interstellar', year: 2014, hasFile: false }),
       ];
 
       let commandBody: unknown = null;
@@ -587,7 +587,7 @@ describe('AutomationExecutor', () => {
     });
 
     it('records success with the matched item count', async () => {
-      const movies = [createRadarrMovie({ id: 3, title: 'Dune', year: 2021, hasFile: false })];
+      const movies = [radarrMovie({ id: 3, title: 'Dune', year: 2021, hasFile: false })];
 
       server.use(
         http.get(`${RADARR_URL}/api/v3/movie`, () => HttpResponse.json(movies)),
@@ -615,8 +615,8 @@ describe('AutomationExecutor', () => {
   describe('SONARR — unmonitorSeries', () => {
     it('unmonitors each matched series through the editor endpoint', async () => {
       const seriesList = [
-        createSonarrSeries({ id: 1, title: 'Breaking Bad', year: 2008, status: 'ended' }),
-        createSonarrSeries({ id: 2, title: 'The Wire', year: 2002, status: 'ended' }),
+        sonarrSeries({ id: 1, title: 'Breaking Bad', year: 2008, status: 'ended' }),
+        sonarrSeries({ id: 2, title: 'The Wire', year: 2002, status: 'ended' }),
       ];
 
       const unmonitored: number[] = [];
@@ -645,8 +645,8 @@ describe('AutomationExecutor', () => {
 
     it('applies query filters before unmonitoring', async () => {
       const seriesList = [
-        createSonarrSeries({ id: 1, title: 'Breaking Bad', year: 2008, status: 'ended' }),
-        createSonarrSeries({ id: 2, title: 'Ongoing Show', year: 2020, status: 'continuing' }),
+        sonarrSeries({ id: 1, title: 'Breaking Bad', year: 2008, status: 'ended' }),
+        sonarrSeries({ id: 2, title: 'Ongoing Show', year: 2020, status: 'continuing' }),
       ];
 
       const unmonitored: number[] = [];
@@ -678,8 +678,8 @@ describe('AutomationExecutor', () => {
 
     it('applies boolean monitored:false filter (native boolean, not string)', async () => {
       const seriesList = [
-        createSonarrSeries({ id: 1, title: 'Breaking Bad', year: 2008, monitored: false }),
-        createSonarrSeries({ id: 2, title: 'Ongoing Show', year: 2020, monitored: true }),
+        sonarrSeries({ id: 1, title: 'Breaking Bad', year: 2008, monitored: false }),
+        sonarrSeries({ id: 2, title: 'Ongoing Show', year: 2020, monitored: true }),
       ];
 
       const unmonitored: number[] = [];
@@ -711,7 +711,7 @@ describe('AutomationExecutor', () => {
 
     it('records a successful run with the item count', async () => {
       const seriesList = [
-        createSonarrSeries({ id: 1, title: 'Breaking Bad', year: 2008, status: 'ended' }),
+        sonarrSeries({ id: 1, title: 'Breaking Bad', year: 2008, status: 'ended' }),
       ];
 
       server.use(
@@ -740,8 +740,8 @@ describe('AutomationExecutor', () => {
   describe('SONARR — triggerSearch', () => {
     it('posts SeriesSearch command for each matched series ID', async () => {
       const seriesList = [
-        createSonarrSeries({ id: 1, title: 'Breaking Bad', year: 2008, status: 'ended' }),
-        createSonarrSeries({ id: 2, title: 'The Wire', year: 2002, status: 'ended' }),
+        sonarrSeries({ id: 1, title: 'Breaking Bad', year: 2008, status: 'ended' }),
+        sonarrSeries({ id: 2, title: 'The Wire', year: 2002, status: 'ended' }),
       ];
 
       const commandBodies: unknown[] = [];
@@ -774,7 +774,7 @@ describe('AutomationExecutor', () => {
 
     it('records success with the matched item count', async () => {
       const seriesList = [
-        createSonarrSeries({ id: 5, title: 'Severance', year: 2022, status: 'continuing' }),
+        sonarrSeries({ id: 5, title: 'Severance', year: 2022, status: 'continuing' }),
       ];
 
       server.use(
@@ -802,7 +802,7 @@ describe('AutomationExecutor', () => {
 
   describe('injected ProviderFactory', () => {
     it('calls factory.create() and executes the task — no HTTP stub needed', async () => {
-      const movies = [createRadarrMovie({ id: 10, tmdbId: 1010, title: 'Dune', year: 2021 })];
+      const movies = [radarrMovie({ id: 10, tmdbId: 1010, title: 'Dune', year: 2021 })];
       const unmonitored: number[] = [];
 
       const mockRadarr = radarrSource(movies, {
@@ -843,7 +843,7 @@ describe('AutomationExecutor', () => {
     });
 
     it('routes factory.create() to the correct provider type for Sonarr', async () => {
-      const seriesList = [createSonarrSeries({ id: 5, title: 'The Wire', year: 2002 })];
+      const seriesList = [sonarrSeries({ id: 5, title: 'The Wire', year: 2002 })];
       const unmonitored: number[] = [];
 
       const mockSonarr = sonarrSource(seriesList, {
@@ -888,7 +888,7 @@ describe('AutomationExecutor', () => {
 
   describe('legacy path removal', () => {
     it('records error when queries is empty even if a legacy query field is defined', async () => {
-      const movies = [createRadarrMovie({ id: 7, title: 'Dune', year: 2021 })];
+      const movies = [radarrMovie({ id: 7, title: 'Dune', year: 2021 })];
       const mockRadarr = radarrSource(movies, {
         unmonitorMovies: async (_: number[]) => {},
       });
@@ -971,7 +971,7 @@ describe('AutomationExecutor', () => {
     it('routes to the movie path when query.contentType is "movie"', async () => {
       // The first provider row: id 1, the instance the mocks below name.
       await seedRadarrProvider(providerSettingsService);
-      const movies = [createRadarrMovie({ id: 7, title: 'Dune', year: 2021 })];
+      const movies = [radarrMovie({ id: 7, title: 'Dune', year: 2021 })];
       const unmonitored: number[] = [];
 
       const mockRadarr = radarrSource(movies, {
@@ -1063,8 +1063,8 @@ describe('AutomationExecutor', () => {
       const db = getDb();
 
       const movies = [
-        createRadarrMovie({ id: 1, title: 'Watched Movie', hasFile: true }),
-        createRadarrMovie({ id: 2, title: 'Unwatched Movie', hasFile: true }),
+        radarrMovie({ id: 1, title: 'Watched Movie', hasFile: true }),
+        radarrMovie({ id: 2, title: 'Unwatched Movie', hasFile: true }),
       ];
 
       const provider = await seedRadarrProvider(providerSettingsService);
@@ -1172,9 +1172,9 @@ describe('AutomationExecutor', () => {
       const tenDaysAgoUnix = Math.floor((Date.now() - 10 * 86_400_000) / 1000);
 
       const movies = [
-        createRadarrMovie({ id: 10, tmdbId: 1010, title: 'Old Play', hasFile: true }),
-        createRadarrMovie({ id: 11, tmdbId: 1011, title: 'Recent Play', hasFile: true }),
-        createRadarrMovie({ id: 12, tmdbId: 1012, title: 'Never Played', hasFile: true }),
+        radarrMovie({ id: 10, tmdbId: 1010, title: 'Old Play', hasFile: true }),
+        radarrMovie({ id: 11, tmdbId: 1011, title: 'Recent Play', hasFile: true }),
+        radarrMovie({ id: 12, tmdbId: 1012, title: 'Never Played', hasFile: true }),
       ];
 
       const provider = await seedRadarrProvider(providerSettingsService);
@@ -1246,8 +1246,8 @@ describe('AutomationExecutor', () => {
       const db = getDb();
 
       const seriesList = [
-        createSonarrSeries({ id: 1, title: 'Watched Show', status: 'ended' }),
-        createSonarrSeries({ id: 2, title: 'Unwatched Show', status: 'ended' }),
+        sonarrSeries({ id: 1, title: 'Watched Show', status: 'ended' }),
+        sonarrSeries({ id: 2, title: 'Unwatched Show', status: 'ended' }),
       ];
 
       const provider = await seedSonarrProvider(providerSettingsService);
@@ -1307,9 +1307,9 @@ describe('AutomationExecutor', () => {
       // Movie 3: hasFile:true,  qualityProfileId:20 → in include AND exclude → excluded
       // Expected: task fires only on movie 1
       const movies = [
-        createRadarrMovie({ id: 1, title: 'Keep', hasFile: true, qualityProfileId: 10 }),
-        createRadarrMovie({ id: 2, title: 'Skip', hasFile: false, qualityProfileId: 10 }),
-        createRadarrMovie({ id: 3, title: 'Remove', hasFile: true, qualityProfileId: 20 }),
+        radarrMovie({ id: 1, title: 'Keep', hasFile: true, qualityProfileId: 10 }),
+        radarrMovie({ id: 2, title: 'Skip', hasFile: false, qualityProfileId: 10 }),
+        radarrMovie({ id: 3, title: 'Remove', hasFile: true, qualityProfileId: 20 }),
       ];
 
       const unmonitored: number[] = [];
@@ -1368,9 +1368,9 @@ describe('AutomationExecutor', () => {
 
     it('executes task on the union of two non-overlapping included query results', async () => {
       const movies = [
-        createRadarrMovie({ id: 1, title: 'A', hasFile: true }),
-        createRadarrMovie({ id: 2, title: 'B', hasFile: false }),
-        createRadarrMovie({ id: 3, title: 'C', hasFile: true }),
+        radarrMovie({ id: 1, title: 'A', hasFile: true }),
+        radarrMovie({ id: 2, title: 'B', hasFile: false }),
+        radarrMovie({ id: 3, title: 'C', hasFile: true }),
       ];
 
       const unmonitored: number[] = [];
@@ -1448,9 +1448,9 @@ describe('AutomationExecutor', () => {
 
     it('subtracts an excluded query from the count, as a run does', async () => {
       const movies = [
-        createRadarrMovie({ id: 1, title: 'Keep', hasFile: true, qualityProfileId: 10 }),
-        createRadarrMovie({ id: 2, title: 'Skip', hasFile: false, qualityProfileId: 10 }),
-        createRadarrMovie({ id: 3, title: 'Remove', hasFile: true, qualityProfileId: 20 }),
+        radarrMovie({ id: 1, title: 'Keep', hasFile: true, qualityProfileId: 10 }),
+        radarrMovie({ id: 2, title: 'Skip', hasFile: false, qualityProfileId: 10 }),
+        radarrMovie({ id: 3, title: 'Remove', hasFile: true, qualityProfileId: 20 }),
       ];
       const provider = await seedRadarrProvider(providerSettingsService);
       const onDisk = await seedMediaQuery(mediaQueryService, [
@@ -1481,9 +1481,9 @@ describe('AutomationExecutor', () => {
 
     it('counts the union of two included queries, as a run does', async () => {
       const movies = [
-        createRadarrMovie({ id: 1, title: 'A', hasFile: true }),
-        createRadarrMovie({ id: 2, title: 'B', hasFile: false }),
-        createRadarrMovie({ id: 3, title: 'C', hasFile: true }),
+        radarrMovie({ id: 1, title: 'A', hasFile: true }),
+        radarrMovie({ id: 2, title: 'B', hasFile: false }),
+        radarrMovie({ id: 3, title: 'C', hasFile: true }),
       ];
       const provider = await seedRadarrProvider(providerSettingsService);
       const onDisk = await seedMediaQuery(mediaQueryService, [
@@ -1510,7 +1510,7 @@ describe('AutomationExecutor', () => {
 
     it('never runs the task and records no run', async () => {
       const db = getDb();
-      const radarr = radarrSource([createRadarrMovie({ id: 1, title: 'Alien', hasFile: true })]);
+      const radarr = radarrSource([radarrMovie({ id: 1, title: 'Alien', hasFile: true })]);
       const deleteMovies = vi.spyOn(radarr, 'deleteMovies').mockResolvedValue(undefined);
       const provider = await seedRadarrProvider(providerSettingsService);
       const query = await seedMediaQuery(mediaQueryService);
@@ -1569,8 +1569,8 @@ describe('AutomationExecutor', () => {
         .insert(mediaIdentity)
         .values({ contentType: 'movie', tmdbId: 348, title: 'Alien', year: 1979 });
       const { executor, automationRunService, automation } = await matchingAutomation([
-        createRadarrMovie({ id: 1, tmdbId: 348, title: "Alien (Director's Cut)", year: 1979 }),
-        createRadarrMovie({ id: 2, tmdbId: 562, title: 'Die Hard', year: 1988 }),
+        radarrMovie({ id: 1, tmdbId: 348, title: "Alien (Director's Cut)", year: 1979 }),
+        radarrMovie({ id: 2, tmdbId: 562, title: 'Die Hard', year: 1988 }),
       ]);
 
       const matches = await executor.matches(automation.id, {});
@@ -1591,9 +1591,9 @@ describe('AutomationExecutor', () => {
 
     it('come a page at a time, in title order', async () => {
       const { executor, automation } = await matchingAutomation([
-        createRadarrMovie({ id: 1, tmdbId: 101, title: 'Ronin' }),
-        createRadarrMovie({ id: 2, tmdbId: 102, title: 'Alien' }),
-        createRadarrMovie({ id: 3, tmdbId: 103, title: 'Heat' }),
+        radarrMovie({ id: 1, tmdbId: 101, title: 'Ronin' }),
+        radarrMovie({ id: 2, tmdbId: 102, title: 'Alien' }),
+        radarrMovie({ id: 3, tmdbId: 103, title: 'Heat' }),
       ]);
 
       const first = await executor.matches(automation.id, { limit: 2, offset: 0 });
@@ -1610,7 +1610,7 @@ describe('AutomationExecutor', () => {
 
     it('say how current the copy they come from is', async () => {
       const { executor, automation } = await matchingAutomation([
-        createRadarrMovie({ id: 1, tmdbId: 101, title: 'Heat' }),
+        radarrMovie({ id: 1, tmdbId: 101, title: 'Heat' }),
       ]);
 
       const matches = await executor.matches(automation.id, {});
@@ -1626,8 +1626,8 @@ describe('AutomationExecutor', () => {
   describe('provider creation hoist', () => {
     it('calls factory.create() exactly once even with two included queries', async () => {
       const movies = [
-        createRadarrMovie({ id: 1, title: 'A', hasFile: true }),
-        createRadarrMovie({ id: 2, title: 'B', hasFile: false }),
+        radarrMovie({ id: 1, title: 'A', hasFile: true }),
+        radarrMovie({ id: 2, title: 'B', hasFile: false }),
       ];
       const unmonitored: number[] = [];
       const mockRadarr = radarrSource(movies, {
@@ -1820,7 +1820,7 @@ describe('AutomationExecutor', () => {
       const bus = new DomainEventBus();
       const changes: DomainEvents['media:changed'][] = [];
       bus.on('media:changed', (p) => changes.push(p));
-      const movies = [createRadarrMovie({ id: 1, title: 'A', hasFile: true })];
+      const movies = [radarrMovie({ id: 1, title: 'A', hasFile: true })];
       const unmonitorMovies = vi.fn(async () => {});
       const mockRadarr = radarrSource(movies, {
         unmonitorMovies,
@@ -1926,7 +1926,7 @@ describe('non-source actuators — id translation through the identity graph', (
       {
         providerId: radarrProviderId,
         rows: Array.from({ length: count }, (_, i) => i + 1).map((n) =>
-          createRadarrMovie({ id: n, tmdbId: n * 100, title: `Movie ${n}` })
+          radarrMovie({ id: n, tmdbId: n * 100, title: `Movie ${n}` })
         ),
       },
     ]);
@@ -2081,7 +2081,7 @@ describe('non-source actuators — id translation through the identity graph', (
       libraryCache: libraryCacheHolding(
         [radarrProv.id, radarr4kProv.id].map((providerId) => ({
           providerId,
-          rows: [createRadarrMovie({ id: 5, tmdbId: 500, title: 'Heat' })],
+          rows: [radarrMovie({ id: 5, tmdbId: 500, title: 'Heat' })],
         }))
       ),
     });
@@ -2237,7 +2237,7 @@ describe('non-source actuators — id translation through the identity graph', (
       libraryCache: libraryCacheHolding(
         [radarrProv.id, radarr4kProv.id].map((providerId) => ({
           providerId,
-          rows: [createRadarrMovie({ id: 5, tmdbId: 500, title: 'Heat' })],
+          rows: [radarrMovie({ id: 5, tmdbId: 500, title: 'Heat' })],
         }))
       ),
     });
@@ -2287,8 +2287,8 @@ describe('non-source actuators — id translation through the identity graph', (
         {
           providerId: radarrProv.id,
           rows: [
-            createRadarrMovie({ id: 5, tmdbId: 500, title: 'Heat' }),
-            createRadarrMovie({ id: 6, tmdbId: 600, title: 'Heat (1995)' }),
+            radarrMovie({ id: 5, tmdbId: 500, title: 'Heat' }),
+            radarrMovie({ id: 6, tmdbId: 600, title: 'Heat (1995)' }),
           ],
         },
       ]),
@@ -2382,7 +2382,7 @@ describe('task parameters — stored on the automation, threaded into run', () =
   it('passes the stored parameter value into the task run', async () => {
     const db = getDb();
     const prov = await seedRadarrWithParamTask();
-    const radarr = radarrSource([createRadarrMovie({ id: 1, tmdbId: 100 })]);
+    const radarr = radarrSource([radarrMovie({ id: 1, tmdbId: 100 })]);
     const changeQualityProfile = vi
       .spyOn(radarr, 'changeQualityProfile')
       .mockResolvedValue(undefined);
@@ -2417,7 +2417,7 @@ describe('task parameters — stored on the automation, threaded into run', () =
   it('records an error run when a parameterized task has no stored value, without running it', async () => {
     const db = getDb();
     const prov = await seedRadarrWithParamTask();
-    const radarr = radarrSource([createRadarrMovie({ id: 1, tmdbId: 100 })]);
+    const radarr = radarrSource([radarrMovie({ id: 1, tmdbId: 100 })]);
     const changeQualityProfile = vi
       .spyOn(radarr, 'changeQualityProfile')
       .mockResolvedValue(undefined);

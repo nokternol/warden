@@ -19,7 +19,8 @@ import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createMediaProcedures } from '@server/modules/media';
 import { recordRefreshed, recordRefreshFailed } from '@server/modules/providers';
-import { createMockConfig, createRadarrMovie } from '@tests/factories';
+import { radarrMovie } from '@tests/factories/anyProgram';
+import { appEnv } from '@tests/factories/serverOnly';
 import { browsePath, createApiClient, expectSuccessResponse } from '@tests/helpers/api';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
@@ -45,11 +46,7 @@ describe('Media browse — filter readiness', () => {
   let cradle: ReturnType<typeof buildContainer>['cradle'];
 
   beforeAll(async () => {
-    const mockConfig = createMockConfig({
-      NODE_ENV: 'test',
-      DB_PATH: ':memory:',
-      DB_LOGGING: false,
-    });
+    const mockConfig = appEnv();
     for (const [key, value] of Object.entries(mockConfig)) {
       process.env[key] = String(value);
     }
@@ -86,7 +83,7 @@ describe('Media browse — filter readiness', () => {
   beforeEach(async () => {
     server.use(
       http.get('http://localhost:7878/api/v3/movie', () =>
-        HttpResponse.json([createRadarrMovie({ id: 1, title: 'One', tmdbId: 1 })])
+        HttpResponse.json([radarrMovie({ id: 1, title: 'One', tmdbId: 1 })])
       )
     );
     const db = getDb();

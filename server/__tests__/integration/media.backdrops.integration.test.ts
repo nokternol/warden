@@ -4,7 +4,7 @@ import { loadConfig } from '@server/kernel/config';
 import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createBackdropsProcedures } from '@server/modules/media';
-import { createMockConfig } from '@tests/factories';
+import { appEnv } from '@tests/factories/serverOnly';
 import { server } from '@tests/mocks/server';
 import express, { type Express } from 'express';
 import { HttpResponse, http } from 'msw';
@@ -15,7 +15,7 @@ describe('GET /api/backdrops', () => {
   let app: Express;
 
   beforeAll(async () => {
-    const mockConfig = createMockConfig({ DB_PATH: ':memory:', DB_LOGGING: false });
+    const mockConfig = appEnv();
     for (const [key, value] of Object.entries(mockConfig)) {
       process.env[key] = String(value);
     }

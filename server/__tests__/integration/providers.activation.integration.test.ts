@@ -14,7 +14,7 @@ import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createProvidersProcedures } from '@server/modules/providers';
-import { createMockConfig } from '@tests/factories';
+import { appEnv } from '@tests/factories/serverOnly';
 import { createApiClient, expectSuccessResponse, expectValidationError } from '@tests/helpers/api';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import type { NextFunction, Request, Response } from 'express';
@@ -26,11 +26,7 @@ describe('POST /api/providers — single-active-provider-per-type (D8)', () => {
   let client: ReturnType<typeof createApiClient>;
 
   beforeAll(async () => {
-    const mockConfig = createMockConfig({
-      NODE_ENV: 'test',
-      DB_PATH: ':memory:',
-      DB_LOGGING: false,
-    });
+    const mockConfig = appEnv();
 
     for (const [key, value] of Object.entries(mockConfig)) {
       process.env[key] = String(value);

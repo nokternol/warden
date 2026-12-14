@@ -6,7 +6,7 @@ import { closeDatabase, type DrizzleDb, initializeDatabase } from '@server/kerne
 import { checkUser } from '@server/kernel/middleware/auth';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createAuthProcedures } from '@server/modules/auth';
-import { createMockConfig } from '@tests/factories';
+import { appEnv } from '@tests/factories/serverOnly';
 import { server } from '@tests/mocks/server';
 import express, { type Express } from 'express';
 import session from 'express-session';
@@ -19,7 +19,7 @@ describe('auth procedures', () => {
   let db: DrizzleDb;
 
   beforeAll(async () => {
-    const mockConfig = createMockConfig({ DB_PATH: ':memory:', DB_LOGGING: false });
+    const mockConfig = appEnv();
     for (const [key, value] of Object.entries(mockConfig)) {
       process.env[key] = String(value);
     }

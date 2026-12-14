@@ -8,7 +8,7 @@ import { AutomationRunService } from '@server/modules/automations/automationRunS
 import { AutomationService } from '@server/modules/automations/automationService';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
 import { PlexProvider, ProviderSettingsService, RadarrProvider } from '@server/modules/providers';
-import { createRadarrMovie } from '@tests/factories';
+import { radarrMovie } from '@tests/factories/anyProgram';
 /**
  * Exclude protection works by title for every actuator: an exclude matching any copy of a title,
  * on any active instance, protects that title.
@@ -130,7 +130,7 @@ describe('exclude protection', () => {
           rows: copies
             .filter((c) => c.providerId === providerId)
             .map((c) =>
-              createRadarrMovie({
+              radarrMovie({
                 id: c.radarrId,
                 tmdbId: c.tmdb,
                 title: c.title,
@@ -255,13 +255,13 @@ describe('exclude protection', () => {
         {
           providerId: a.id,
           rows: [
-            createRadarrMovie({ id: 1, tmdbId: 100, title: 'Heat' }),
-            createRadarrMovie({ id: 2, tmdbId: 200, title: 'Ronin' }),
+            radarrMovie({ id: 1, tmdbId: 100, title: 'Heat' }),
+            radarrMovie({ id: 2, tmdbId: 200, title: 'Ronin' }),
           ],
         },
         {
           providerId: b.id,
-          rows: [createRadarrMovie({ id: 9, tmdbId: 100, title: 'Heat', tags: [KEEP_TAG] })],
+          rows: [radarrMovie({ id: 9, tmdbId: 100, title: 'Heat', tags: [KEEP_TAG] })],
         },
       ]),
     });
@@ -324,14 +324,14 @@ describe('exclude protection', () => {
         {
           providerId: a.id,
           rows: [
-            createRadarrMovie({ id: 1, tmdbId: 100, title: 'Heat', hasFile: false }),
-            createRadarrMovie({ id: 2, tmdbId: 200, title: 'Ronin', hasFile: false }),
+            radarrMovie({ id: 1, tmdbId: 100, title: 'Heat', hasFile: false }),
+            radarrMovie({ id: 2, tmdbId: 200, title: 'Ronin', hasFile: false }),
           ],
         },
         {
           providerId: b.id,
           rows: [
-            createRadarrMovie({
+            radarrMovie({
               id: 9,
               tmdbId: 100,
               title: 'Heat',

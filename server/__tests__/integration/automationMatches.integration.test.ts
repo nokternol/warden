@@ -12,7 +12,8 @@ import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createAutomationProcedures } from '@server/modules/automations';
-import { createMockConfig, createRadarrMovie } from '@tests/factories';
+import { radarrMovie } from '@tests/factories/anyProgram';
+import { appEnv } from '@tests/factories/serverOnly';
 import { createApiClient } from '@tests/helpers/api';
 import { refreshCatalog } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
@@ -28,7 +29,7 @@ describe('GET /api/automations/{id}/matches', () => {
   let client: ReturnType<typeof createApiClient>;
 
   beforeAll(async () => {
-    const mockConfig = createMockConfig({ DB_PATH: ':memory:', DB_LOGGING: false });
+    const mockConfig = appEnv();
     for (const [key, value] of Object.entries(mockConfig)) {
       process.env[key] = String(value);
     }
@@ -56,7 +57,7 @@ describe('GET /api/automations/{id}/matches', () => {
 
   it('holds at most 100 titles in a page', async () => {
     const library = Array.from({ length: 150 }, (_, i) =>
-      createRadarrMovie({ id: i + 1, tmdbId: 5000 + i, title: `Title ${i}` })
+      radarrMovie({ id: i + 1, tmdbId: 5000 + i, title: `Title ${i}` })
     );
     server.use(http.get(`${RADARR_HOST}/api/v3/movie`, () => HttpResponse.json(library)));
     const provider = await cradle.providerSettingsService.create({

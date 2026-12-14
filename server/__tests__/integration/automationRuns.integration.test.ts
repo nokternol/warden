@@ -18,7 +18,7 @@ import type { AutomationRunService } from '@server/modules/automations/automatio
 import { AutomationService } from '@server/modules/automations/automationService';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
 import { ProviderSettingsService } from '@server/modules/providers';
-import { createMockConfig } from '@tests/factories';
+import { appEnv } from '@tests/factories/serverOnly';
 import { createApiClient } from '@tests/helpers/api';
 import {
   automationServiceCollaborators,
@@ -37,12 +37,7 @@ describe('GET /api/automations/runs', () => {
   let providerId: number;
 
   beforeAll(async () => {
-    const mockConfig = createMockConfig({
-      NODE_ENV: 'test',
-      PORT: 5057,
-      DB_PATH: ':memory:',
-      DB_LOGGING: false,
-    });
+    const mockConfig = appEnv();
 
     for (const [key, value] of Object.entries(mockConfig)) {
       process.env[key] = String(value);

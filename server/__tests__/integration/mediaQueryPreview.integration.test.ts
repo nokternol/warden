@@ -8,7 +8,8 @@ import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createMediaQueryProcedures } from '@server/modules/mediaQueries';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
-import { createMockConfig, createRadarrMovie } from '@tests/factories';
+import { radarrMovie } from '@tests/factories/anyProgram';
+import { appEnv } from '@tests/factories/serverOnly';
 import { createApiClient, expectErrorResponse, expectSuccessResponse } from '@tests/helpers/api';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
 import { refreshCatalog } from '@tests/helpers/library';
@@ -28,12 +29,7 @@ describe('GET /api/media-queries/:id/preview', () => {
   let cradle: ReturnType<typeof buildContainer>['cradle'];
 
   beforeAll(async () => {
-    const mockConfig = createMockConfig({
-      NODE_ENV: 'test',
-      PORT: 5093,
-      DB_PATH: ':memory:',
-      DB_LOGGING: false,
-    });
+    const mockConfig = appEnv();
     for (const [key, value] of Object.entries(mockConfig)) {
       process.env[key] = String(value);
     }
@@ -97,8 +93,8 @@ describe('GET /api/media-queries/:id/preview', () => {
     server.use(
       http.get(`${RADARR_URL}/api/v3/movie`, () =>
         HttpResponse.json([
-          createRadarrMovie({ id: 1, title: 'Downloaded', hasFile: true }),
-          createRadarrMovie({ id: 2, title: 'Missing', hasFile: false }),
+          radarrMovie({ id: 1, title: 'Downloaded', hasFile: true }),
+          radarrMovie({ id: 2, title: 'Missing', hasFile: false }),
         ])
       )
     );
@@ -177,10 +173,10 @@ describe('GET /api/media-queries/:id/preview — a title held by two instances',
   it('counts a title whose copies meet different filters of the query, once', async () => {
     server.use(
       http.get(`${RADARR_URL}/api/v3/movie`, () =>
-        HttpResponse.json([createRadarrMovie({ id: 1, tmdbId: 700, hasFile: false, tags: [] })])
+        HttpResponse.json([radarrMovie({ id: 1, tmdbId: 700, hasFile: false, tags: [] })])
       ),
       http.get(`${RADARR_B_URL}/api/v3/movie`, () =>
-        HttpResponse.json([createRadarrMovie({ id: 2, tmdbId: 700, hasFile: true, tags: [7] })])
+        HttpResponse.json([radarrMovie({ id: 2, tmdbId: 700, hasFile: true, tags: [7] })])
       )
     );
     await refreshCatalog(cradle);

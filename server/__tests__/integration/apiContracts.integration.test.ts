@@ -17,7 +17,7 @@ import { AutomationService } from '@server/modules/automations/automationService
 import { createMediaQueryProcedures } from '@server/modules/mediaQueries';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
 import { createProvidersProcedures, ProviderSettingsService } from '@server/modules/providers';
-import { createMockConfig } from '@tests/factories';
+import { appEnv } from '@tests/factories/serverOnly';
 import { createApiClient, expectErrorResponse } from '@tests/helpers/api';
 import {
   automationServiceCollaborators,
@@ -35,12 +35,7 @@ describe('API shape contracts — real server responses', () => {
   let seededAutomationId: number;
 
   beforeAll(async () => {
-    const mockConfig = createMockConfig({
-      NODE_ENV: 'test',
-      PORT: 5071,
-      DB_PATH: ':memory:',
-      DB_LOGGING: false,
-    });
+    const mockConfig = appEnv();
     for (const [key, value] of Object.entries(mockConfig)) {
       process.env[key] = String(value);
     }
