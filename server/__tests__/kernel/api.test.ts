@@ -9,7 +9,7 @@ import { createAutomationProcedures } from '@server/modules/automations';
 import { AutomationService } from '@server/modules/automations/automationService';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
 import { ProviderSettingsService } from '@server/modules/providers';
-import { appEnv } from '@tests/factories/serverOnly';
+import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import {
   automationServiceCollaborators,
   providerSettingsCollaborators,
@@ -83,7 +83,7 @@ describe('serveApi — the contract served over HTTP', () => {
       built.use(requestIdMiddleware);
       if (signedIn) {
         built.use((req, _res, next) => {
-          req.user = { id: 1 } as unknown as NonNullable<typeof req.user>;
+          req.user = usersRow();
           next();
         });
       }
@@ -108,7 +108,7 @@ describe('serveApi — the contract served over HTTP', () => {
   const withListHandler = (handler: () => unknown) => {
     const built = express();
     built.use((req, _res, next) => {
-      req.user = { id: 1 } as unknown as NonNullable<typeof req.user>;
+      req.user = usersRow();
       next();
     });
     built.use(
@@ -159,7 +159,7 @@ describe('serveApi — the contract served over HTTP', () => {
   it('answers an unexpected error with 500 INTERNAL_ERROR, naming the cause outside production', async () => {
     const failing = express();
     failing.use((req, _res, next) => {
-      req.user = { id: 1 } as unknown as NonNullable<typeof req.user>;
+      req.user = usersRow();
       next();
     });
     failing.use(

@@ -18,7 +18,7 @@ import type { AutomationRunService } from '@server/modules/automations/automatio
 import { AutomationService } from '@server/modules/automations/automationService';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
 import { ProviderSettingsService } from '@server/modules/providers';
-import { appEnv } from '@tests/factories/serverOnly';
+import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { createApiClient } from '@tests/helpers/api';
 import {
   automationServiceCollaborators,
@@ -83,7 +83,7 @@ describe('GET /api/automations/runs', () => {
     app.use(requestIdMiddleware);
     // Inject a fake user so the contract's default-deny check passes
     app.use((req, _res, next) => {
-      req.user = { id: 1, email: 'test@example.com' } as unknown as NonNullable<typeof req.user>;
+      req.user = usersRow();
       next();
     });
     app.use(serveApi({ automations: createAutomationProcedures(container.cradle) }));

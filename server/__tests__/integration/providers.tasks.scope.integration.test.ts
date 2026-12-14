@@ -7,7 +7,7 @@ import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createProvidersProcedures } from '@server/modules/providers';
-import { appEnv } from '@tests/factories/serverOnly';
+import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { createApiClient, expectSuccessResponse } from '@tests/helpers/api';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import express from 'express';
@@ -67,7 +67,7 @@ describe('provider tasks under the scope declaration', () => {
     app.use(express.json());
     app.use(requestIdMiddleware);
     app.use((req, _res, next) => {
-      req.user = { id: 1 } as unknown as NonNullable<typeof req.user>;
+      req.user = usersRow();
       next();
     });
     app.use(serveApi({ providers: createProvidersProcedures(procedureCradle) }));

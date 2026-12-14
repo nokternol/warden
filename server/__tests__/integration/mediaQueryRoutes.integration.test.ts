@@ -2,7 +2,7 @@ import { buildContainer } from '@server/container';
 import { MetadataProviderType, metadataProviders } from '@server/database/schema';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { createApiRouter } from '@server/modules';
-import { appConfig } from '@tests/factories/serverOnly';
+import { appConfig, usersRow } from '@tests/factories/serverOnly';
 import express from 'express';
 import supertest from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -18,7 +18,7 @@ describe('media query routes', () => {
     app = express();
     app.use(express.json());
     app.use((req, _res, next) => {
-      req.user = { id: 1, email: 'test@example.com' } as unknown as NonNullable<typeof req.user>;
+      req.user = usersRow();
       next();
     });
     app.use('/api', createApiRouter(container.cradle));

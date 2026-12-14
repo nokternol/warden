@@ -8,7 +8,7 @@ import { loadConfig } from '@server/kernel/config';
 import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { createApiRouter } from '@server/modules';
 import { radarrMovie, sonarrSeries } from '@tests/factories/anyProgram';
-import { appEnv } from '@tests/factories/serverOnly';
+import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { refreshCatalog, seedFacts } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
@@ -31,7 +31,7 @@ async function setUp() {
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => {
-    req.user = { id: 1 } as unknown as NonNullable<typeof req.user>;
+    req.user = usersRow();
     next();
   });
   app.use('/api', createApiRouter(container.cradle));

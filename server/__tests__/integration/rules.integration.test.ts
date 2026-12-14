@@ -5,7 +5,7 @@ import { MetadataProviderType } from '@server/database/schema';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { createApiRouter } from '@server/modules';
 import type { ProviderSettingsService } from '@server/modules/providers';
-import { appConfig } from '@tests/factories/serverOnly';
+import { appConfig, usersRow } from '@tests/factories/serverOnly';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import express from 'express';
 import supertest from 'supertest';
@@ -25,7 +25,7 @@ describe('GET /api/rules', () => {
     app = express();
     app.use(express.json());
     app.use((req, _res, next) => {
-      req.user = { id: 1, email: 'test@example.com' } as unknown as NonNullable<typeof req.user>;
+      req.user = usersRow();
       next();
     });
     app.use('/api', createApiRouter(container.cradle));

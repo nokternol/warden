@@ -4,7 +4,7 @@ import { loadConfig } from '@server/kernel/config';
 import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createSearchProcedures } from '@server/modules/media';
-import { appEnv } from '@tests/factories/serverOnly';
+import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { proceduresOffered } from '@tests/helpers/scope';
 import express, { type Express } from 'express';
 import request from 'supertest';
@@ -26,7 +26,7 @@ describe('GET /api/search/metadata', () => {
     app.use(express.json());
     app.use(requestIdMiddleware);
     app.use((req, _res, next) => {
-      req.user = { id: 1 } as unknown as NonNullable<typeof req.user>;
+      req.user = usersRow();
       next();
     });
     app.use(

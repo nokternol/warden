@@ -17,7 +17,7 @@ import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createMediaQueryProcedures } from '@server/modules/mediaQueries';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
 import { radarrMovie, sonarrSeries } from '@tests/factories/anyProgram';
-import { appEnv } from '@tests/factories/serverOnly';
+import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { createApiClient, expectSuccessResponse } from '@tests/helpers/api';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
 import { refreshCatalog } from '@tests/helpers/library';
@@ -72,7 +72,7 @@ describe('Multi-instance Radarr — identity resolution + preview fan-out', () =
     app.use(express.json());
     app.use(requestIdMiddleware);
     app.use((req, _res, next) => {
-      req.user = { id: 1 } as unknown as NonNullable<typeof req.user>;
+      req.user = usersRow();
       next();
     });
     app.use(serveApi({ mediaQueries: createMediaQueryProcedures(container.cradle) }));

@@ -12,7 +12,7 @@ import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createMediaProcedures } from '@server/modules/media';
 import { readRefreshRecords } from '@server/modules/providers';
 import { radarrMovie } from '@tests/factories/anyProgram';
-import { appEnv } from '@tests/factories/serverOnly';
+import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { browsePath, createApiClient, expectSuccessResponse } from '@tests/helpers/api';
 import { refreshCatalog } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
@@ -41,7 +41,7 @@ async function setUp() {
   app.use(express.json());
   app.use(requestIdMiddleware);
   app.use((req, _res, next) => {
-    req.user = { id: 1 } as unknown as NonNullable<typeof req.user>;
+    req.user = usersRow();
     next();
   });
   app.use(serveApi({ media: createMediaProcedures(container.cradle).procedures }));

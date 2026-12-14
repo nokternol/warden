@@ -3,7 +3,7 @@ import { buildContainer } from '@server/container';
 import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createApiRouter } from '@server/modules';
-import { appConfig } from '@tests/factories/serverOnly';
+import { appConfig, usersRow } from '@tests/factories/serverOnly';
 import { asValue } from 'awilix';
 import express, { type Express } from 'express';
 import request from 'supertest';
@@ -48,7 +48,7 @@ function serve(cradle: Cradle, caller: 'signed-in' | 'signed-out' = 'signed-out'
   app.use(requestIdMiddleware);
   if (caller === 'signed-in') {
     app.use((req, _res, next) => {
-      req.user = { id: 1 } as unknown as NonNullable<typeof req.user>;
+      req.user = usersRow();
       next();
     });
   }

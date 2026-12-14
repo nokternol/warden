@@ -13,7 +13,7 @@ import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createAutomationProcedures } from '@server/modules/automations';
 import { radarrMovie } from '@tests/factories/anyProgram';
-import { appEnv } from '@tests/factories/serverOnly';
+import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { createApiClient } from '@tests/helpers/api';
 import { refreshCatalog } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
@@ -42,7 +42,7 @@ describe('GET /api/automations/{id}/matches', () => {
     app.use(requestIdMiddleware);
     // Inject a fake user so the contract's default-deny check passes
     app.use((req, _res, next) => {
-      req.user = { id: 1, email: 'test@example.com' } as unknown as NonNullable<typeof req.user>;
+      req.user = usersRow();
       next();
     });
     app.use(serveApi({ automations: createAutomationProcedures(cradle) }));
