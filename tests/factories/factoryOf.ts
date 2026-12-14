@@ -1,9 +1,10 @@
 import type { z } from 'zod';
 import { fake } from 'zod-schema-faker/v4';
 
-/** Every field optional at every depth; arrays and other values are given whole. */
-export type DeepPartial<T> = T extends readonly unknown[]
-  ? T
+/** Every field optional at every depth; arrays and other values are given whole. An array may be
+ *  given read-only, since it replaces the built one rather than being changed. */
+export type DeepPartial<T> = T extends readonly (infer U)[]
+  ? readonly U[]
   : T extends Date
     ? T
     : T extends object
@@ -37,17 +38,19 @@ function mergeInto<T>(base: T, given: unknown): T {
  * Turns a Zod schema into a test-data factory: a function that builds fake values of the schema
  * from only the fields given. It fakes the schema's input, writes the realistic defaults over it,
  * then decodes and writes the given fields. Nothing re-parses the result, so a test may build a
- * value that breaks a refinement on purpose. With `{ as: 'input' }` it gives the input form, not
+ * value that breaks a refinement on purpose. The defaults' own type parameter keeps their
+ * literal values, such as an enum member written as text, from widening to `string`.
+ * With `{ as: 'input' }` it gives the input form, not
  * decoded, for data the code under test parses itself.
  */
-export function factoryOf<S extends z.ZodType>(
+export function factoryOf<S extends z.ZodType, const D extends DeepPartial<z.input<S>>>(
   schema: S,
-  defaults: (() => DeepPartial<z.input<S>>) | undefined,
+  defaults: (() => D) | undefined,
   options: { as: 'input' }
 ): (given?: DeepPartial<z.input<S>>) => z.input<S>;
-export function factoryOf<S extends z.ZodType>(
+export function factoryOf<S extends z.ZodType, const D extends DeepPartial<z.input<S>>>(
   schema: S,
-  defaults?: () => DeepPartial<z.input<S>>
+  defaults?: () => D
 ): (given?: DeepPartial<z.output<S>>) => z.output<S>;
 export function factoryOf<S extends z.ZodType>(
   schema: S,
