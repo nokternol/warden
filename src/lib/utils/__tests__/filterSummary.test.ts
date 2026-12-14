@@ -117,9 +117,25 @@ describe('summarizeFilters', () => {
       rules,
       'movie'
     );
+    expect(summary).toBe('Tags: Kids, 99 (unlisted)');
     expect(summary).toContain('Kids');
     expect(summary).toMatch(/99\s*\(unlisted\)/i);
     expect(summary).not.toContain('selected');
+  });
+
+  it('names a chosen tag by its id, marked unlisted, when its rule is no longer described', () => {
+    const [summary] = summarizeFilters(
+      [
+        {
+          ruleKey: RuleKeys.tagIds,
+          dataType: DataTypes['instance-ids'],
+          value: [{ providerId: 3, id: 5 }],
+        },
+      ],
+      [],
+      'movie'
+    );
+    expect(summary.endsWith('5 (unlisted)')).toBe(true);
   });
 
   it('tells apart same-named profiles of two instances', () => {

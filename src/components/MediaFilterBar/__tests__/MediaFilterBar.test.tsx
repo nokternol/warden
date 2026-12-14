@@ -1503,6 +1503,17 @@ describe('MediaFilterBar — OptionFilter interactions', () => {
     expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('seriesType'), undefined);
   });
 
+  it('lists only its options when nothing is chosen', async () => {
+    const user = setupUser();
+    render(<MediaFilterBar {...makeProps({ options: WITHOUT_DAILY })} />);
+    await addFilter(user, 'Type');
+    expect(screen.getByRole('button', { name: 'Standard' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Anime' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /daily|unlisted|undefined/i })
+    ).not.toBeInTheDocument();
+  });
+
   it('calls onFilterChange when a series status option is clicked', async () => {
     const onFilterChange = vi.fn();
     const user = setupUser();
@@ -1907,6 +1918,27 @@ describe('MediaFilterBar — renders a rule it has never seen', () => {
     );
     const chips = within(screen.getByRole('list', { name: /active filters/i }));
     expect(chips.getByRole('button', { name: /remove filter:.*daily/i })).toBeInTheDocument();
+  });
+
+  it('names a chosen option its rule lists by its label on its chip, unquoted', () => {
+    render(
+      <MediaFilterBar
+        {...makeProps({
+          options: {
+            series: {
+              seriesType: [
+                { value: 'standard', label: 'Standard' },
+                { value: 'anime', label: 'Anime' },
+              ],
+            },
+          },
+          isActive: true,
+          filters: filtersWith({ series: { [RuleKeys.seriesType]: 'anime' } }),
+        })}
+      />
+    );
+    const chips = within(screen.getByRole('list', { name: /active filters/i }));
+    expect(chips.getByRole('button', { name: 'Remove filter: Anime' })).toBeInTheDocument();
   });
 
   it('a range filter on mobile shows From and To inputs, each editing one bound', async () => {

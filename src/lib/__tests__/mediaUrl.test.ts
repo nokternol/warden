@@ -295,6 +295,17 @@ describe('withFilterParams and the Media URL round trip', () => {
     expect('yearMax' in written).toBe(false);
   });
 
+  it("drops a range's old lower bound when the filter is replaced by one with only an upper bound", () => {
+    const written = withFilterParams(
+      { yearMin: '1990', yearMax: '2000' },
+      yearRule,
+      { max: 2010 },
+      RULES
+    );
+    expect('yearMin' in written).toBe(false);
+    expect(written.yearMax).toBe('2010');
+  });
+
   it('clearing a text filter to empty text leaves no parameter', () => {
     const written = withFilterParams({ title: 'abc' }, titleRule, '', RULES);
     expect('title' in written).toBe(false);
