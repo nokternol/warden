@@ -4,7 +4,12 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { automationRun, automation as buildAutomation } from '@tests/factories/anyProgram';
 import { mockProcedure } from '@tests/mocks/contract';
-import { goBack, routerAddress, setRouterAddress } from '@tests/mocks/next/router';
+import {
+  goBack,
+  holdRouterWrites,
+  routerAddress,
+  setRouterAddress,
+} from '@tests/mocks/next/router';
 import { server } from '@tests/mocks/server';
 import { SWRConfig } from 'swr';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -168,6 +173,22 @@ describe('Runs by automation', () => {
     );
     await choose('All automations');
     await waitFor(() => expect(routerAddress().query).toStrictEqual({ source: 'dashboard' }));
+  });
+
+  it('the box shows a choice at once while it is on its way, and the runs follow when it lands', async () => {
+    setRouterAddress({}, '/runs');
+    const asked = recordRunsAsked();
+    openRuns({});
+    await screen.findByRole('option', { name: 'Weekly' });
+    const release = holdRouterWrites();
+    await choose('Weekly');
+    expect(automationBox()).toHaveDisplayValue('Weekly');
+    expect(asked).not.toContain('4');
+    expect(routerAddress().query).toStrictEqual({});
+    act(() => release());
+    await waitFor(() => expect(asked.at(-1)).toBe('4'));
+    expect(automationBox()).toHaveDisplayValue('Weekly');
+    expect(routerAddress().query).toStrictEqual({ automationId: '4' });
   });
 
   it('the header and statuses read consistently', async () => {

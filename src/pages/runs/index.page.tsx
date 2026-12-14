@@ -6,13 +6,13 @@ import RowTable from '@app/components/RowTable';
 import RunRow, { RUN_COLUMNS } from '@app/components/RunRow';
 import SidebarNav from '@app/components/SidebarNav';
 import TopBar from '@app/components/TopBar';
+import { useAddressBar } from '@app/hooks/useAddressBar';
 import { RUNS_PAGE_SIZE, useAutomationRuns } from '@app/hooks/useAutomationRuns';
 import { useAutomations } from '@app/hooks/useAutomations';
-import { runsUrlOver } from '@app/lib/runsUrl';
+import { readRunsUrl, runsUrlOver } from '@app/lib/runsUrl';
 import { guardPage } from '@app/lib/utils/guardPage';
 import { History } from 'lucide-react';
 import type { GetServerSideProps } from 'next';
-import { useRouter } from 'next/router';
 
 export const getServerSideProps: GetServerSideProps = async (ctx) => {
   const refusal = await guardPage(ctx);
@@ -23,9 +23,9 @@ export const getServerSideProps: GetServerSideProps = async (ctx) => {
 const RunsIcon = () => <History size={28} strokeWidth={1.25} aria-hidden="true" />;
 
 export default function RunsPage() {
-  const router = useRouter();
-  const param = router.query.automationId;
-  const automationId = typeof param === 'string' && /^\d+$/.test(param) ? Number(param) : undefined;
+  const address = useAddressBar();
+  const automationId = readRunsUrl(address.shown);
+  const chosenInBox = readRunsUrl(address.asked);
   const { automations, error: automationsError, refresh: refreshAutomations } = useAutomations();
   const { runs, total, error, refresh, page, nextPage, prevPage } = useAutomationRuns({
     automationId,
@@ -46,17 +46,12 @@ export default function RunsPage() {
           <select
             id="runs-automation"
             className="field"
-            value={automationId ?? ''}
+            value={chosenInBox ?? ''}
             onChange={(e) => {
-              const chosen = e.target.value ? Number(e.target.value) : undefined;
-              void router.replace(
-                {
-                  pathname: router.pathname,
-                  query: runsUrlOver(router.query, chosen),
-                },
-                undefined,
-                { shallow: true }
-              );
+              // The first option is every automation; each later option is the next automation offered.
+              const index = e.target.selectedIndex;
+              const chosen = index === 0 ? undefined : automations?.[index - 1]?.id;
+              address.change((params) => runsUrlOver(params, chosen));
             }}
           >
             <option value="">All automations</option>
