@@ -1,4 +1,10 @@
-import { choiceText, mintedIdChoices, optionChoices, stringChoices } from '@app/lib/choiceList';
+import {
+  UNLISTED,
+  choiceText,
+  mintedIdChoices,
+  optionChoices,
+  stringChoices,
+} from '@app/lib/choiceList';
 import { ruleFor } from '@app/lib/mediaUrl';
 import { parseStrings } from '@app/lib/multiValueFilter';
 import type { MediaRuleDescriptor } from '@contract/media';
@@ -16,18 +22,24 @@ function formatRange({ min, max }: RangeValue): string {
 }
 
 /** Each chosen minted id's label, with its instance's name when the rule's options name more than
- *  one instance; an id the options no longer list is named by its id and marked unlisted. Without
- *  its rule, what is listed is not known, so each id is named by itself, unmarked. */
+ *  one instance; an id the options no longer list is named by its id and marked unlisted, beside its
+ *  instance's name when its instance still lists others. Without its rule, what is listed is not
+ *  known, so each id is named by itself, unmarked. */
 function namesOf(rule: MediaRuleDescriptor | undefined, chosen: readonly MintedId[]): string {
   if (rule?.dataType !== 'instance-ids') return chosen.map(({ id }) => String(id)).join(', ');
-  const spansInstances = new Set(rule.options.map((option) => option.providerId)).size > 1;
+  const instanceNames = new Map(
+    rule.options.map((option) => [option.providerId, option.providerName])
+  );
+  const spansInstances = instanceNames.size > 1;
   return mintedIdChoices(rule.options, chosen)
     .filter((item) => item.chosen)
-    .map((item) =>
-      item.kind === 'listed' && spansInstances
-        ? `${item.label} (${item.providerName})`
-        : choiceText(item)
-    )
+    .map((item) => {
+      const instance = instanceNames.get(item.value.providerId);
+      if (!spansInstances || instance === undefined) return choiceText(item);
+      return item.kind === 'listed'
+        ? `${item.label} (${instance})`
+        : `${item.label} (${UNLISTED}, ${instance})`;
+    })
     .join(', ');
 }
 

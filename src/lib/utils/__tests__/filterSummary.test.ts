@@ -172,6 +172,36 @@ describe('summarizeFilters', () => {
     ).toBe('Status: continuing (unlisted)');
   });
 
+  it('names the instance of a chosen tag its instance no longer lists', () => {
+    const rules: MediaRuleDescriptor[] = [
+      {
+        ...base,
+        key: 'tagIds',
+        label: 'Tags',
+        dataType: 'instance-ids',
+        options: [
+          { value: 3, label: 'Kids', providerId: 1, providerName: 'Radarr A' },
+          { value: 4, label: 'Keep', providerId: 2, providerName: 'Radarr B' },
+        ],
+      },
+    ];
+    const [summary] = summarizeFilters(
+      [
+        {
+          ruleKey: RuleKeys.tagIds,
+          dataType: DataTypes['instance-ids'],
+          value: [
+            { providerId: 1, id: 5 },
+            { providerId: 2, id: 5 },
+          ],
+        },
+      ],
+      rules,
+      'movie'
+    );
+    expect(summary).toBe('Tags: 5 (unlisted, Radarr A), 5 (unlisted, Radarr B)');
+  });
+
   it('tells apart same-named profiles of two instances', () => {
     const rules: MediaRuleDescriptor[] = [
       {
