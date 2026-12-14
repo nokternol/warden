@@ -90,20 +90,65 @@ describe('summarizeFilters', () => {
         dataType: DataTypes['instance-ids'],
         value: [{ providerId: 3, id: 1 }],
       })
-    ).toBe('Tags: list-import');
+    ).toBe('Tags: list-import (Radarr)');
   });
 
-  it('does not expose an id it cannot name', () => {
-    expect(
-      one({
-        ruleKey: RuleKeys.tagIds,
-        dataType: DataTypes['instance-ids'],
-        value: [
-          { providerId: 3, id: 99 },
-          { providerId: 3, id: 98 },
+  it('names every chosen tag, marking one its rule no longer lists', () => {
+    const rules: MediaRuleDescriptor[] = [
+      {
+        ...base,
+        key: 'tagIds',
+        label: 'Tags',
+        dataType: 'instance-ids',
+        options: [{ value: 10, label: 'Kids', providerId: 3, providerName: 'Radarr' }],
+      },
+    ];
+    const [summary] = summarizeFilters(
+      [
+        {
+          ruleKey: RuleKeys.tagIds,
+          dataType: DataTypes['instance-ids'],
+          value: [
+            { providerId: 3, id: 10 },
+            { providerId: 3, id: 99 },
+          ],
+        },
+      ],
+      rules,
+      'movie'
+    );
+    expect(summary).toContain('Kids');
+    expect(summary).toMatch(/99\s*\(unlisted\)/i);
+    expect(summary).not.toContain('selected');
+  });
+
+  it('tells apart same-named profiles of two instances', () => {
+    const rules: MediaRuleDescriptor[] = [
+      {
+        ...base,
+        key: 'qualityProfileIds',
+        label: 'Quality profile',
+        dataType: 'instance-ids',
+        options: [
+          { value: 4, label: '4K', providerId: 1, providerName: 'Radarr A' },
+          { value: 4, label: '4K', providerId: 2, providerName: 'Radarr B' },
         ],
-      })
-    ).toBe('Tags: 2 selected');
+      },
+    ];
+    const [summary] = summarizeFilters(
+      [
+        {
+          ruleKey: RuleKeys.qualityProfileIds,
+          dataType: DataTypes['instance-ids'],
+          value: [{ providerId: 1, id: 4 }],
+        },
+      ],
+      rules,
+      'movie'
+    );
+    expect(summary).toContain('4K');
+    expect(summary).toContain('Radarr A');
+    expect(summary).not.toContain('Radarr B');
   });
 
   it('uses value labels and option labels', () => {

@@ -407,7 +407,7 @@ function RuleControl({
 
     case 'instance-ids': {
       const chosen = filter?.dataType === DataTypes['instance-ids'] ? filter.value : [];
-      const items = mintedIdChoices(rule, chosen);
+      const items = mintedIdChoices(rule.options, chosen);
       const names = instanceNamesOf(items);
       // Grouped exactly when the items fall into more than one group.
       const grouped = new Set(items.map((item) => instanceGroupOf(item, names).key)).size > 1;

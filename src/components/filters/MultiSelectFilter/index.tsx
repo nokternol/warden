@@ -1,3 +1,4 @@
+import { UNLISTED } from '@app/lib/choiceList';
 import { cn } from '@app/lib/utils/cn';
 import { useEffect, useId, useRef, useState } from 'react';
 
@@ -272,7 +273,7 @@ export function MultiSelectFilter<T extends string | number>({
                       </span>
                       {option.label}
                       {option.unlisted && (
-                        <span className="text-text-muted ml-1 text-xs">(unlisted)</span>
+                        <span className="text-text-muted ml-1 text-xs">({UNLISTED})</span>
                       )}
                     </div>
                   );

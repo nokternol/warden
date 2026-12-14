@@ -8,6 +8,9 @@ import type { MintedId } from '@contract/schemas';
 
 type InstanceIdsRule = Extract<MediaRuleDescriptor, { dataType: 'instance-ids' }>;
 
+/** The word that marks a chosen value its rule's options do not list, wherever it shows. */
+export const UNLISTED = 'unlisted';
+
 /** One item a control lists for the owner's choice of a value. */
 export interface ChoiceItem<V> {
   /** The item's key in its control. */
@@ -67,10 +70,10 @@ export function optionKey({ providerId, id }: MintedId): string {
 /** The items a tags or profiles control lists: the rule's options, then each chosen minted id they
  *  do not list, labelled by its id. */
 export function mintedIdChoices(
-  rule: InstanceIdsRule,
+  listed: InstanceIdsRule['options'],
   chosen: readonly MintedId[]
 ): ChoiceItem<MintedId>[] {
-  const options = rule.options.map((option) => ({
+  const options = listed.map((option) => ({
     value: { providerId: option.providerId, id: option.value },
     label: option.label,
     providerName: option.providerName,

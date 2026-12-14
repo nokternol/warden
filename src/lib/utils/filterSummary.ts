@@ -1,24 +1,33 @@
+import { UNLISTED, mintedIdChoices } from '@app/lib/choiceList';
 import { ruleFor } from '@app/lib/mediaUrl';
 import type { MediaRuleDescriptor } from '@contract/media';
-import { type ContentType, DataTypes, type Filter, type RangeValue } from '@contract/schemas';
+import {
+  type ContentType,
+  DataTypes,
+  type Filter,
+  type MintedId,
+  type RangeValue,
+} from '@contract/schemas';
 
 function formatRange({ min, max }: RangeValue): string {
   if (min !== undefined && max !== undefined) return `${min}–${max}`;
   return min !== undefined ? `${min} or more` : `up to ${max}`;
 }
 
-/** The ids' labels from the rule's options, each from the instance the value names; a count when
- *  any id has no option. */
-function namesOf(
-  rule: MediaRuleDescriptor | undefined,
-  minted: { providerId: number; id: number }[]
-): string {
-  const options = rule?.dataType === 'instance-ids' ? (rule.options ?? []) : [];
-  const names = minted.map(
-    ({ providerId, id }) =>
-      options.find((o) => o.value === id && o.providerId === providerId)?.label
+/** Each chosen minted id's label, with its instance's name when the rule's options name more than
+ *  one instance; an id the options no longer list is named by its id and marked unlisted. */
+function namesOf(rule: MediaRuleDescriptor | undefined, chosen: readonly MintedId[]): string {
+  const items = mintedIdChoices(rule?.dataType === 'instance-ids' ? rule.options : [], chosen);
+  const instances = new Set(
+    items.flatMap((item) => (item.providerName === undefined ? [] : [item.value.providerId]))
   );
-  return names.every(Boolean) ? names.join(', ') : `${minted.length} selected`;
+  return items
+    .filter((item) => item.chosen)
+    .map((item) => {
+      if (item.unlisted) return `${item.label} (${UNLISTED})`;
+      return instances.size > 1 ? `${item.label} (${item.providerName})` : item.label;
+    })
+    .join(', ');
 }
 
 function formatValue(rule: MediaRuleDescriptor | undefined, filter: Filter): string {

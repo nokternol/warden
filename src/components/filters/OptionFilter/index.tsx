@@ -1,3 +1,4 @@
+import { UNLISTED } from '@app/lib/choiceList';
 import { cn } from '@app/lib/utils/cn';
 
 // ─── XIcon ────────────────────────────────────────────────────────────────────
@@ -71,7 +72,7 @@ export function OptionFilter<T extends string | number>({
               )}
             >
               {opt.label}
-              {opt.unlisted && <span className="opacity-75">(unlisted)</span>}
+              {opt.unlisted && <span className="opacity-75">({UNLISTED})</span>}
               {isSelected && <XIcon size="md" />}
             </button>
           );
@@ -102,7 +103,7 @@ export function OptionFilter<T extends string | number>({
               )}
             >
               {opt.label}
-              {opt.unlisted && <span className="opacity-75">(unlisted)</span>}
+              {opt.unlisted && <span className="opacity-75">({UNLISTED})</span>}
               {isSelected && <XIcon size="sm" />}
             </button>
           );
