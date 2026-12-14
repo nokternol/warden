@@ -5,7 +5,6 @@ import {
   MetadataProviderType,
   mediaQueryFilterValues,
 } from '@server/database/schema';
-import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { DomainEventBus, type DomainEvents } from '@server/kernel/eventBus';
 import logger from '@server/kernel/logger';
@@ -14,6 +13,7 @@ import { AutomationRunService } from '@server/modules/automations/automationRunS
 import { AutomationService } from '@server/modules/automations/automationService';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
 import { ProviderSettingsService } from '@server/modules/providers';
+import { appConfig } from '@tests/factories/serverOnly';
 /**
  * An automation that can no longer run is skipped, not run: the run is recorded as
  * `skipped` with the reason, and nothing reaches the actuator.
@@ -33,19 +33,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { radarrMovie } from '../../../../tests/factories/anyProgram';
 import { server } from '../../../../tests/mocks/server';
 
-const testConfig: AppConfig = {
-  NODE_ENV: 'test',
-  PORT: 5057,
-  COMMIT_TAG: 'test',
-  LOG_LEVEL: 'error',
-  LOG_DIR: './config/logs',
-  DB_PATH: ':memory:',
-  DB_LOGGING: false,
-  TRUST_PROXY: false,
-  BYPASS_AUTH: false,
-  TMDB_API_KEY: '',
-  SESSION_SECRET: 'test-secret',
-};
+const testConfig = appConfig();
 
 const RADARR_URL = 'http://localhost:7878';
 

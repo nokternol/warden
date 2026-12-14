@@ -7,7 +7,6 @@ import { MetadataProviderType, mediaIdentity, mediaItems } from '@server/databas
  *
  * Run: vitest run --project server
  */
-import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import {
   AutomationRunService,
@@ -18,6 +17,7 @@ import type { NormalizedMovie } from '@server/modules/media';
 import { resetMediaData } from '@server/modules/media/mediaReset';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
 import { ProviderSettingsService } from '@server/modules/providers';
+import { appConfig } from '@tests/factories/serverOnly';
 import {
   automationServiceCollaborators,
   providerSettingsCollaborators,
@@ -27,19 +27,7 @@ import { serviceAt } from '@tests/helpers/providerAddress';
 import { and, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-const testConfig: AppConfig = {
-  NODE_ENV: 'test',
-  PORT: 5057,
-  COMMIT_TAG: 'test',
-  LOG_LEVEL: 'error',
-  LOG_DIR: './config/logs',
-  DB_PATH: ':memory:',
-  DB_LOGGING: false,
-  TRUST_PROXY: false,
-  BYPASS_AUTH: false,
-  TMDB_API_KEY: '',
-  SESSION_SECRET: 'test-secret',
-};
+const testConfig = appConfig();
 
 // ---------------------------------------------------------------------------
 // Fixture helpers

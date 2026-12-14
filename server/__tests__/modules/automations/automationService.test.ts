@@ -1,7 +1,6 @@
 import { DataTypes, RuleKeys } from '@contract/schemas';
 import { type Scope, scope } from '@contract/scope';
 import { automations, MetadataProviderType } from '@server/database/schema';
-import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { ForbiddenError, NotFoundError, ValidationError } from '@server/kernel/errors';
 import { DomainEventBus } from '@server/kernel/eventBus';
@@ -9,6 +8,7 @@ import { AutomationRunService } from '@server/modules/automations/automationRunS
 import { AutomationService } from '@server/modules/automations/automationService';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
 import { ProviderSettingsService } from '@server/modules/providers';
+import { appConfig } from '@tests/factories/serverOnly';
 import {
   automationServiceCollaborators,
   providerSettingsCollaborators,
@@ -20,19 +20,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 const ISO_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
-const testConfig: AppConfig = {
-  NODE_ENV: 'test',
-  PORT: 5057,
-  COMMIT_TAG: 'test',
-  LOG_LEVEL: 'error',
-  LOG_DIR: './config/logs',
-  DB_PATH: ':memory:',
-  DB_LOGGING: false,
-  TRUST_PROXY: false,
-  BYPASS_AUTH: false,
-  TMDB_API_KEY: '',
-  SESSION_SECRET: 'test-secret',
-};
+const testConfig = appConfig();
 
 const RADARR_TASKS = ['unmonitorMovie', 'triggerSearch', 'deleteMovieWithFiles'];
 const SONARR_TASKS = ['unmonitorSeries', 'triggerSearch', 'deleteSeriesWithFiles'];

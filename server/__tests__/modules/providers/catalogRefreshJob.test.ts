@@ -6,7 +6,6 @@ import {
   mediaItems,
   metadataProviders,
 } from '@server/database/schema';
-import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { getChildLogger } from '@server/kernel/logger';
 import { CatalogRefreshJob } from '@server/modules/providers/catalogRefreshJob';
@@ -15,6 +14,7 @@ import type { SonarrSeries } from '@server/modules/providers/connections/answers
 import { PlexProvider } from '@server/modules/providers/connections/plexProvider';
 import { readProviderLists } from '@server/modules/providers/providerLists';
 import { readRefreshRecords } from '@server/modules/providers/providerRefresh';
+import { appConfig } from '@tests/factories/serverOnly';
 import { emptyCatalogRun } from '@tests/helpers/collaborators';
 import { slicePage } from '@tests/mocks/handlers/slicePage';
 import { server } from '@tests/mocks/server';
@@ -22,19 +22,7 @@ import { eq } from 'drizzle-orm';
 import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const testConfig: AppConfig = {
-  NODE_ENV: 'test',
-  PORT: 5057,
-  COMMIT_TAG: 'test',
-  LOG_LEVEL: 'error',
-  LOG_DIR: './config/logs',
-  DB_PATH: ':memory:',
-  DB_LOGGING: false,
-  TRUST_PROXY: false,
-  BYPASS_AUTH: false,
-  TMDB_API_KEY: '',
-  SESSION_SECRET: 'test-secret',
-};
+const testConfig = appConfig();
 
 const makeMovie = (overrides: Partial<RadarrMovie> = {}): RadarrMovie => ({
   id: 1,

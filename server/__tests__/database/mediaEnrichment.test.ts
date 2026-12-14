@@ -5,9 +5,9 @@ import {
   mediaIdentity,
   metadataProviders,
 } from '@server/database/schema';
-import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import type { ReportedFactKey } from '@server/modules/providers';
+import { appConfig } from '@tests/factories/serverOnly';
 
 /** Every reported fact key; the type makes the list complete and exact. */
 const EVERY_REPORTED_FACT: Record<ReportedFactKey, true> = {
@@ -32,19 +32,7 @@ const EVERY_REPORTED_FACT: Record<ReportedFactKey, true> = {
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-const testConfig: AppConfig = {
-  NODE_ENV: 'test',
-  PORT: 5057,
-  COMMIT_TAG: 'test',
-  LOG_LEVEL: 'error',
-  LOG_DIR: './config/logs',
-  DB_PATH: ':memory:',
-  DB_LOGGING: false,
-  TRUST_PROXY: false,
-  BYPASS_AUTH: false,
-  TMDB_API_KEY: '',
-  SESSION_SECRET: 'test-secret',
-};
+const testConfig = appConfig();
 
 describe('media_enrichment table', () => {
   let providerId: number;

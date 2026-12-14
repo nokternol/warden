@@ -1,29 +1,17 @@
 import { MetadataProviderType, mediaIdentity } from '@server/database/schema';
-import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { EnrichmentQueries } from '@server/modules/media/enrichment/enrichment.queries';
 import { EnrichmentJobFactory } from '@server/modules/media/enrichmentJobFactory';
 import { ProviderSettingsService } from '@server/modules/providers';
 import { ProviderFactory } from '@server/modules/providers/providerFactory';
+import { appConfig } from '@tests/factories/serverOnly';
 import { providerSettingsCollaborators } from '@tests/helpers/collaborators';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { server } from '../../../../tests/mocks/server';
 
-const testConfig: AppConfig = {
-  NODE_ENV: 'test',
-  PORT: 5057,
-  COMMIT_TAG: 'test',
-  LOG_LEVEL: 'error',
-  LOG_DIR: './config/logs',
-  DB_PATH: ':memory:',
-  DB_LOGGING: false,
-  TRUST_PROXY: false,
-  BYPASS_AUTH: false,
-  TMDB_API_KEY: '',
-  SESSION_SECRET: 'test-secret',
-};
+const testConfig = appConfig();
 
 const TAUTULLI_URL = 'http://localhost:8181';
 

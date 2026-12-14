@@ -1,5 +1,4 @@
 import { MetadataProviderType, mediaItems, metadataProviders } from '@server/database/schema';
-import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { DomainEventBus } from '@server/kernel/eventBus';
 import { LibraryCache, reporterReliability } from '@server/modules/media/libraryCache';
@@ -7,16 +6,12 @@ import { getRule } from '@server/modules/media/ruleRegistry';
 import type { RefreshKind, StoredRefreshRecord } from '@server/modules/providers';
 import { CatalogRefreshJob } from '@server/modules/providers/catalogRefreshJob';
 import { radarrMovie } from '@tests/factories/anyProgram';
+import { appConfig } from '@tests/factories/serverOnly';
 import { emptyCatalogRun } from '@tests/helpers/collaborators';
 import { seedFacts } from '@tests/helpers/library';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-const testConfig = {
-  NODE_ENV: 'test',
-  DB_PATH: ':memory:',
-  DB_LOGGING: false,
-  LOG_LEVEL: 'error',
-} as AppConfig;
+const testConfig = appConfig();
 
 describe('LibraryCache', () => {
   let radarrId: number;

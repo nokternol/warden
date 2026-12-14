@@ -1,22 +1,10 @@
-import type { AppConfig } from '@server/kernel/config';
 import { TmdbService } from '@server/modules/providers/tmdbService';
+import { appConfig } from '@tests/factories/serverOnly';
 import { server } from '@tests/mocks/server';
 import { delay, HttpResponse, http } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-const config: AppConfig = {
-  NODE_ENV: 'test',
-  PORT: 5057,
-  COMMIT_TAG: 'test',
-  LOG_LEVEL: 'error',
-  LOG_DIR: './config/logs',
-  DB_PATH: ':memory:',
-  DB_LOGGING: false,
-  TRUST_PROXY: false,
-  BYPASS_AUTH: false,
-  TMDB_API_KEY: 'test-key',
-  SESSION_SECRET: 'test-secret',
-};
+const config = appConfig({ TMDB_API_KEY: 'test-key' });
 
 const TMDB_TRENDING_URL = 'https://api.themoviedb.org/3/trending/all/week';
 

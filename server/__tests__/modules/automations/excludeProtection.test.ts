@@ -1,6 +1,5 @@
 import { DataTypes, RuleKeys } from '@contract/schemas';
 import { MetadataProviderType, mediaIdentity, mediaItems } from '@server/database/schema';
-import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { getChildLogger } from '@server/kernel/logger';
 import { AutomationExecutor } from '@server/modules/automations/automationExecutor';
@@ -9,6 +8,7 @@ import { AutomationService } from '@server/modules/automations/automationService
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
 import { PlexProvider, ProviderSettingsService, RadarrProvider } from '@server/modules/providers';
 import { radarrMovie } from '@tests/factories/anyProgram';
+import { appConfig } from '@tests/factories/serverOnly';
 /**
  * Exclude protection works by title for every actuator: an exclude matching any copy of a title,
  * on any active instance, protects that title.
@@ -23,19 +23,7 @@ import { libraryCacheHolding } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const testConfig: AppConfig = {
-  NODE_ENV: 'test',
-  PORT: 5057,
-  COMMIT_TAG: 'test',
-  LOG_LEVEL: 'error',
-  LOG_DIR: './config/logs',
-  DB_PATH: ':memory:',
-  DB_LOGGING: false,
-  TRUST_PROXY: false,
-  BYPASS_AUTH: false,
-  TMDB_API_KEY: '',
-  SESSION_SECRET: 'test-secret',
-};
+const testConfig = appConfig();
 
 const KEEP_TAG = 7;
 

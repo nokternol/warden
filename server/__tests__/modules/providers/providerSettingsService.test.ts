@@ -7,30 +7,18 @@ import { MetadataProviderType, metadataProviders } from '@server/database/schema
  *
  * Run: vitest run --project server
  */
-import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { ValidationError } from '@server/kernel/errors';
 import { DomainEventBus } from '@server/kernel/eventBus';
 import { getChildLogger, keepOutOfLogs } from '@server/kernel/logger';
 import { ProviderSettingsService } from '@server/modules/providers/providerSettingsService';
+import { appConfig } from '@tests/factories/serverOnly';
 import { providerSettingsCollaborators } from '@tests/helpers/collaborators';
 import { linesWritten } from '@tests/helpers/logLines';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const testConfig: AppConfig = {
-  NODE_ENV: 'test',
-  PORT: 5057,
-  COMMIT_TAG: 'test',
-  LOG_LEVEL: 'error',
-  LOG_DIR: './config/logs',
-  DB_PATH: ':memory:',
-  DB_LOGGING: false,
-  TRUST_PROXY: false,
-  BYPASS_AUTH: false,
-  TMDB_API_KEY: '',
-  SESSION_SECRET: 'test-secret',
-};
+const testConfig = appConfig();
 
 describe('ProviderSettingsService', () => {
   let service: ProviderSettingsService;

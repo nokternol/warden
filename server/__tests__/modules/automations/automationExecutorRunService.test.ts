@@ -7,7 +7,6 @@ import { MetadataProviderType, mediaIdentity, mediaItems } from '@server/databas
  *
  * Run: vitest run --project server
  */
-import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { AutomationExecutor } from '@server/modules/automations/automationExecutor';
 import { AutomationRunService } from '@server/modules/automations/automationRunService';
@@ -15,6 +14,7 @@ import { AutomationService } from '@server/modules/automations/automationService
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
 import { ProviderSettingsService } from '@server/modules/providers';
 import { CatalogRefreshJob } from '@server/modules/providers/catalogRefreshJob';
+import { appConfig } from '@tests/factories/serverOnly';
 import {
   automationServiceCollaborators,
   emptyCatalogRun,
@@ -29,19 +29,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { radarrMovie } from '../../../../tests/factories/anyProgram';
 import { server } from '../../../../tests/mocks/server';
 
-const testConfig: AppConfig = {
-  NODE_ENV: 'test',
-  PORT: 5057,
-  COMMIT_TAG: 'test',
-  LOG_LEVEL: 'error',
-  LOG_DIR: './config/logs',
-  DB_PATH: ':memory:',
-  DB_LOGGING: false,
-  TRUST_PROXY: false,
-  BYPASS_AUTH: false,
-  TMDB_API_KEY: '',
-  SESSION_SECRET: 'test-secret',
-};
+const testConfig = appConfig();
 
 const RADARR_URL = 'http://localhost:7878';
 

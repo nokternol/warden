@@ -19,7 +19,6 @@ import {
   mediaItems,
   mediaQueryFilterValues,
 } from '@server/database/schema';
-import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { ConflictError, ValidationError } from '@server/kernel/errors';
 import { getChildLogger } from '@server/kernel/logger';
@@ -31,6 +30,7 @@ import { MediaQueryEngine } from '@server/modules/media/mediaQueryEngine';
 import type { NormalizedMovie } from '@server/modules/media/ruleRegistry';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
 import { PlexProvider, ProviderSettingsService } from '@server/modules/providers';
+import { appConfig } from '@tests/factories/serverOnly';
 import {
   automationServiceCollaborators,
   executorCollaborators,
@@ -45,19 +45,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { radarrMovie } from '../../../../tests/factories/anyProgram';
 import { server } from '../../../../tests/mocks/server';
 
-const testConfig: AppConfig = {
-  NODE_ENV: 'test',
-  PORT: 5057,
-  COMMIT_TAG: 'test',
-  LOG_LEVEL: 'error',
-  LOG_DIR: './config/logs',
-  DB_PATH: ':memory:',
-  DB_LOGGING: false,
-  TRUST_PROXY: false,
-  BYPASS_AUTH: false,
-  TMDB_API_KEY: '',
-  SESSION_SECRET: 'test-secret',
-};
+const testConfig = appConfig();
 
 const RADARR_URL = 'http://localhost:7878';
 

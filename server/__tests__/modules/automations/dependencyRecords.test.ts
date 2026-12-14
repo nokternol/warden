@@ -1,6 +1,5 @@
 import { DataTypes, type Filter, RuleKeys } from '@contract/schemas';
 import { automationRuns, MetadataProviderType } from '@server/database/schema';
-import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { DomainEventBus } from '@server/kernel/eventBus';
 import { getChildLogger } from '@server/kernel/logger';
@@ -18,6 +17,7 @@ import {
   recordRefreshFailed,
 } from '@server/modules/providers';
 import { radarrMovie } from '@tests/factories/anyProgram';
+import { appConfig } from '@tests/factories/serverOnly';
 /**
  * A destructive run does not act when a provider it depends on failed its last refresh or has
  * never refreshed (north-star belief 7); a non-destructive run proceeds. Nothing here judges a
@@ -34,12 +34,7 @@ import { serviceAt } from '@tests/helpers/providerAddress';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const testConfig = {
-  NODE_ENV: 'test',
-  DB_PATH: ':memory:',
-  DB_LOGGING: false,
-  LOG_LEVEL: 'error',
-} as AppConfig;
+const testConfig = appConfig();
 
 const log = getChildLogger('dependencyRecords');
 

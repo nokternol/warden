@@ -1,10 +1,10 @@
 import { contract } from '@contract/index';
 import { type AnyContractProcedure, isContractProcedure } from '@orpc/contract';
 import { buildContainer } from '@server/container';
-import type { AppConfig } from '@server/kernel/config';
 import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createApiRouter } from '@server/modules';
+import { appConfig } from '@tests/factories/serverOnly';
 import { proceduresOffered } from '@tests/helpers/scope';
 import { asValue } from 'awilix';
 import express, { type Express } from 'express';
@@ -14,19 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 /** The procedures that answer without a signed-in user. Every other one is refused. */
 const PUBLIC_ALLOWLIST = ['auth.logout', 'auth.plexLogin', 'media.backdrops', 'system.health'];
 
-const testConfig: AppConfig = {
-  NODE_ENV: 'test',
-  PORT: 5094,
-  COMMIT_TAG: 'test',
-  LOG_LEVEL: 'error',
-  LOG_DIR: './config/logs',
-  DB_PATH: ':memory:',
-  DB_LOGGING: false,
-  TRUST_PROXY: false,
-  BYPASS_AUTH: false,
-  TMDB_API_KEY: '',
-  SESSION_SECRET: 'test-secret',
-};
+const testConfig = appConfig();
 
 interface ContractEntry {
   name: string;

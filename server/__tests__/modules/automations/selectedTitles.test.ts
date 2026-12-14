@@ -1,6 +1,5 @@
 import { DataTypes, type Filter, RuleKeys } from '@contract/schemas';
 import { MetadataProviderType } from '@server/database/schema';
-import type { AppConfig } from '@server/kernel/config';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { getChildLogger } from '@server/kernel/logger';
 import { AutomationExecutor } from '@server/modules/automations/automationExecutor';
@@ -13,6 +12,7 @@ import {
   RadarrProvider,
 } from '@server/modules/providers';
 import { radarrMovie } from '@tests/factories/anyProgram';
+import { appConfig } from '@tests/factories/serverOnly';
 /**
  * A run acts on the titles its automation's conditions select (north-star belief 3): a title is
  * every edition of it everywhere, so it is selected when any instance's copy meets a condition,
@@ -28,12 +28,7 @@ import { libraryCacheHolding } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const testConfig = {
-  NODE_ENV: 'test',
-  DB_PATH: ':memory:',
-  DB_LOGGING: false,
-  LOG_LEVEL: 'error',
-} as AppConfig;
+const testConfig = appConfig();
 
 const log = getChildLogger('selectedTitles');
 
