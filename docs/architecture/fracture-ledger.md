@@ -981,6 +981,21 @@ Earlier entries in this ledger use the names that were current when they healed 
 
 ## Open
 
+### Wording an active filter — chips in the filter bar and in a saved query's summary (recorded 2026-12-14, MVP slice C22)
+
+- **Departure:** north-star belief 8, "Two ways of answering one question is a defect, however well each
+  works". Both sides answer "how is this chosen value worded for the owner", and word the same filter
+  differently: a range reads "min–max" with an open end shown as an ellipsis in one and "N or more" or
+  "up to N" in the other; a boolean reads from the rule's options in one and from its value labels in the
+  other; a multi-value list shows a count in one and each chosen name in the other.
+- **Sides:** [conditionLabel](ref:label:conditionLabel()) in
+  [`MediaFilterBar/index.tsx`](ref:path:src/components/MediaFilterBar/index.tsx), and
+  [formatValue](ref:label:formatValue()) in
+  [`filterSummary.ts`](ref:path:src/lib/utils/filterSummary.ts). Both read the same choice helpers
+  (`choiceText`, `optionChoices`, `parseStrings`).
+- **Heals by:** one function that words a filter's value from its rule, which the filter bar's chips and
+  the saved-query summary both call.
+
 ### A range rule's number — declared once for its span, repeated in its predicate (recorded 2026-12-13, MVP slice C22)
 
 - **Departure:** north-star belief 8, "Each idea has one name and one way of working". Year declares
