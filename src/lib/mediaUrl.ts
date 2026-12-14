@@ -8,6 +8,7 @@ import {
   FilterSchema,
   MintedIdListSchema,
   type RangeValue,
+  mintedIdText,
 } from '@contract/schemas';
 import { z } from 'zod';
 
@@ -38,7 +39,7 @@ const URL_TEXT = {
   'csv-strings': z.string(),
   'instance-ids': z.codec(z.string(), MintedIdListSchema, {
     decode: parseMintedIds,
-    encode: (minted) => minted.map(({ providerId, id }) => `${providerId}:${id}`).join(','),
+    encode: (minted) => minted.map(mintedIdText).join(','),
   }),
 } as const satisfies { [D in DataTypeName]: z.ZodType };
 const CONTENT_TYPES: readonly ContentType[] = ['movie', 'series'];

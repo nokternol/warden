@@ -1496,7 +1496,8 @@ describe('MediaFilterBar — OptionFilter interactions', () => {
         })}
       />
     );
-    const unlisted = screen.getByRole('button', { name: /unlisted/i });
+    // The control's option, not the condition chip that also names it.
+    const unlisted = screen.getByRole('button', { name: /^daily.*unlisted/i });
     expect(unlisted).toHaveAttribute('aria-pressed', 'true');
     expect(unlisted).toHaveTextContent(/daily/i);
     await user.click(unlisted);
@@ -1918,6 +1919,27 @@ describe('MediaFilterBar — renders a rule it has never seen', () => {
     );
     const chips = within(screen.getByRole('list', { name: /active filters/i }));
     expect(chips.getByRole('button', { name: /remove filter:.*daily/i })).toBeInTheDocument();
+  });
+
+  it('marks a chosen option its rule no longer lists on its condition chip', () => {
+    render(
+      <MediaFilterBar
+        {...makeProps({
+          options: {
+            series: {
+              seriesType: [
+                { value: 'standard', label: 'Standard' },
+                { value: 'anime', label: 'Anime' },
+              ],
+            },
+          },
+          isActive: true,
+          filters: filtersWith({ series: { [RuleKeys.seriesType]: 'daily' } }),
+        })}
+      />
+    );
+    const chips = within(screen.getByRole('list', { name: /active filters/i }));
+    expect(chips.getByRole('button', { name: /daily \(unlisted\)/i })).toBeInTheDocument();
   });
 
   it('names a chosen option its rule lists by its label on its chip, unquoted', () => {

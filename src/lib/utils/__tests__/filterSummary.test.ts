@@ -32,7 +32,16 @@ const RULES: MediaRuleDescriptor[] = [
       { value: 1, label: 'other-instance', providerId: 4, providerName: 'Radarr 2' },
     ],
   },
-  { ...base, key: 'genres', label: 'Genres', dataType: 'csv-strings', options: [] },
+  {
+    ...base,
+    key: 'genres',
+    label: 'Genres',
+    dataType: 'csv-strings',
+    options: [
+      { value: 'Drama', label: 'Drama' },
+      { value: 'Comedy', label: 'Comedy' },
+    ],
+  },
 ];
 
 const one = (filter: Filter) => summarizeFilters([filter], RULES, 'movie')[0];
@@ -123,7 +132,7 @@ describe('summarizeFilters', () => {
     expect(summary).not.toContain('selected');
   });
 
-  it('names a chosen tag by its id, marked unlisted, when its rule is no longer described', () => {
+  it('names a chosen tag by its id, unmarked, while its rule is not known', () => {
     const [summary] = summarizeFilters(
       [
         {
@@ -135,7 +144,32 @@ describe('summarizeFilters', () => {
       [],
       'movie'
     );
-    expect(summary.endsWith('5 (unlisted)')).toBe(true);
+    expect(summary.endsWith(': 5')).toBe(true);
+    expect(summary).not.toMatch(/unlisted/i);
+  });
+
+  it('marks a chosen genre its rule no longer lists', () => {
+    const rules: MediaRuleDescriptor[] = [
+      {
+        ...base,
+        key: 'genres',
+        label: 'Genres',
+        dataType: 'csv-strings',
+        options: [{ value: 'Horror', label: 'Horror' }],
+      },
+    ];
+    const [summary] = summarizeFilters(
+      [{ ruleKey: RuleKeys.genres, dataType: DataTypes['csv-strings'], value: 'Horror,Noir' }],
+      rules,
+      'movie'
+    );
+    expect(summary).toBe('Genres: Horror, Noir (unlisted)');
+  });
+
+  it('marks a chosen option its rule no longer lists', () => {
+    expect(
+      one({ ruleKey: RuleKeys.seriesStatus, dataType: DataTypes.string, value: 'continuing' })
+    ).toBe('Status: continuing (unlisted)');
   });
 
   it('tells apart same-named profiles of two instances', () => {

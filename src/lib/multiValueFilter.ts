@@ -1,4 +1,4 @@
-import { type MintedId, MintedIdSchema } from '@contract/schemas';
+import { type MintedId, parseMintedIdText } from '@contract/schemas';
 
 // ─── Multi-value filter codec ─────────────────────────────────────────────────
 //
@@ -9,11 +9,7 @@ import { type MintedId, MintedIdSchema } from '@contract/schemas';
 /** The minted ids in a comma-separated value of `<providerId>:<id>` pairs; a part that is not two
  *  positive integers joined by one colon is dropped. */
 export function parseMintedIds(csv: string | undefined): MintedId[] {
-  return parseStrings(csv).flatMap((part) => {
-    const [providerId, id, ...rest] = part.split(':');
-    const minted = MintedIdSchema.safeParse({ providerId: Number(providerId), id: Number(id) });
-    return minted.success && rest.length === 0 ? [minted.data] : [];
-  });
+  return parseStrings(csv).flatMap((part) => parseMintedIdText(part) ?? []);
 }
 
 /** The trimmed, non-empty entries of a comma-separated value. */

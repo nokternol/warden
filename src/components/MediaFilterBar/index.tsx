@@ -1,6 +1,7 @@
 import type { FilterChange } from '@app/hooks/useMediaView';
 import {
   type ChoiceItem,
+  choiceText,
   chosenValue,
   mintedIdChoices,
   optionChoices,
@@ -144,7 +145,9 @@ const UNNAMED_INSTANCES = 'Other instances';
 function instanceNamesOf(items: readonly ChoiceItem<MintedId>[]): Map<number, string> {
   return new Map(
     items.flatMap((item) =>
-      item.providerName === undefined ? [] : [[item.value.providerId, item.providerName]]
+      item.kind === 'unlisted' || item.providerName === undefined
+        ? []
+        : [[item.value.providerId, item.providerName]]
     )
   );
 }
@@ -208,7 +211,8 @@ function conditionLabel(rule: MediaRuleDescriptor, filter: Filter): string | nul
         rule.options;
       if (!options) return `“${String(value)}”`;
       if (typeof value !== 'string' && typeof value !== 'number') return null;
-      return optionChoices(options, value).find((item) => item.chosen)?.label ?? null;
+      const chosen = optionChoices(options, value).find((item) => item.chosen);
+      return chosen ? choiceText(chosen) : null;
     }
     case 'instance-ids':
     case 'csv-strings': {
@@ -386,7 +390,7 @@ function RuleControl({
           options={optionChoices<string | number>(options, chosen).map((item) => ({
             value: item.value,
             label: item.label,
-            unlisted: item.unlisted,
+            unlisted: item.kind === 'unlisted',
           }))}
           value={chosen}
           onChange={onChange}
@@ -414,14 +418,14 @@ function RuleControl({
         <MultiSelectFilter
           label={rule.label}
           options={items.map((item) => {
-            const group = grouped ? instanceGroupOf(item, names) : undefined;
-            return {
+            const option = {
               value: item.key,
               label: item.label,
-              groupKey: group?.key,
-              group: group?.heading,
-              unlisted: item.unlisted,
+              unlisted: item.kind === 'unlisted',
             };
+            if (!grouped) return option;
+            const { key, heading } = instanceGroupOf(item, names);
+            return { ...option, group: heading, groupKey: key };
           })}
           selected={items.filter((item) => item.chosen).map((item) => item.key)}
           onChange={(next) => onChange(chosenValue(items, next))}
@@ -439,7 +443,7 @@ function RuleControl({
           options={items.map((item) => ({
             value: item.key,
             label: item.label,
-            unlisted: item.unlisted,
+            unlisted: item.kind === 'unlisted',
           }))}
           selected={items.filter((item) => item.chosen).map((item) => item.key)}
           onChange={(next) => onChange(toCsv(chosenValue(items, next) ?? []))}

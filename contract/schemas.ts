@@ -44,18 +44,28 @@ export const MintedIdSchema = z
   .strict();
 export type MintedId = z.infer<typeof MintedIdSchema>;
 
+/** A minted id written as text, `<providerId>:<id>`: its key among chosen values and its form in
+ *  the Media URL. */
+export function mintedIdText({ providerId, id }: MintedId): string {
+  return `${providerId}:${id}`;
+}
+
+/** The minted id a `<providerId>:<id>` text names, or `undefined` when it names none. */
+export function parseMintedIdText(text: string): MintedId | undefined {
+  const [providerId, id, ...rest] = text.split(':');
+  if (rest.length > 0) return undefined;
+  const minted = MintedIdSchema.safeParse({ providerId: Number(providerId), id: Number(id) });
+  return minted.success ? minted.data : undefined;
+}
+
 // An instance-scoped rule's value (tags, quality and language profiles): the minted ids the owner
 // chose. At least one, and no two entries equal in both fields — the one place repeats are refused.
 export const MintedIdListSchema = z
   .array(MintedIdSchema)
   .min(1)
-  .refine(
-    (minted) =>
-      new Set(minted.map(({ providerId, id }) => `${providerId}:${id}`)).size === minted.length,
-    {
-      error: 'the same minted id is chosen twice',
-    }
-  );
+  .refine((minted) => new Set(minted.map(mintedIdText)).size === minted.length, {
+    error: 'the same minted id is chosen twice',
+  });
 
 /** The data types a filter's value can take. */
 export const DataTypes = {

@@ -4,24 +4,41 @@
 // the rule's descriptor, the chosen values from the filter.
 
 import type { MediaRuleDescriptor } from '@contract/media';
-import type { MintedId } from '@contract/schemas';
+import { type MintedId, mintedIdText } from '@contract/schemas';
 
 type InstanceIdsRule = Extract<MediaRuleDescriptor, { dataType: 'instance-ids' }>;
 
 /** The word that marks a chosen value its rule's options do not list, wherever it shows. */
 export const UNLISTED = 'unlisted';
 
-/** One item a control lists for the owner's choice of a value. */
-export interface ChoiceItem<V> {
+/** One item a control lists for the owner's choice of a value: one of the rule's options, or a
+ *  chosen value they do not list. */
+export type ChoiceItem<V> = ListedChoice<V> | UnlistedChoice<V>;
+
+interface ChoiceBase<V> {
   /** The item's key in its control. */
   key: string;
   label: string;
   value: V;
+}
+
+/** One of the rule's options, chosen or not. */
+interface ListedChoice<V> extends ChoiceBase<V> {
+  kind: 'listed';
   chosen: boolean;
-  /** A chosen value the rule's options do not list. */
-  unlisted?: true;
-  /** The minting instance's name, from a listed minted-id option; an unlisted item has none. */
+  /** The minting instance's name, for a minted-id option. */
   providerName?: string;
+}
+
+/** A chosen value the rule's options do not list: always chosen, and named by itself. */
+interface UnlistedChoice<V> extends ChoiceBase<V> {
+  kind: 'unlisted';
+  chosen: true;
+}
+
+/** How a chosen value reads wherever it is named: its label, marked when its rule does not list it. */
+export function choiceText(item: ChoiceItem<unknown>): string {
+  return item.kind === 'unlisted' ? `${item.label} (${UNLISTED})` : item.label;
 }
 
 interface ListedOption<V> {
@@ -40,6 +57,7 @@ function choiceList<V>(
   const chosenKeys = new Set(chosen.map(keyOf));
   const listed = options.map(
     ({ value, label, providerName }): ChoiceItem<V> => ({
+      kind: 'listed',
       key: keyOf(value),
       label,
       value,
@@ -52,19 +70,14 @@ function choiceList<V>(
     .filter((value) => !listedKeys.has(keyOf(value)))
     .map(
       (value): ChoiceItem<V> => ({
+        kind: 'unlisted',
         key: keyOf(value),
         label: labelOf(value),
         value,
         chosen: true,
-        unlisted: true,
       })
     );
   return [...listed, ...unlisted];
-}
-
-/** A minted id's key among a control's items: `<providerId>:<id>`, since two instances can mint one id. */
-export function optionKey({ providerId, id }: MintedId): string {
-  return `${providerId}:${id}`;
 }
 
 /** The items a tags or profiles control lists: the rule's options, then each chosen minted id they
@@ -78,7 +91,8 @@ export function mintedIdChoices(
     label: option.label,
     providerName: option.providerName,
   }));
-  return choiceList(options, chosen, optionKey, ({ id }) => String(id));
+  // Keyed by its text, since two instances can mint one id.
+  return choiceList(options, chosen, mintedIdText, ({ id }) => String(id));
 }
 
 /** The items a control of text values lists: the options, then each chosen value they do not list,

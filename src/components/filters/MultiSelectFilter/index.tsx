@@ -25,17 +25,22 @@ import { useEffect, useId, useRef, useState } from 'react';
 // outside the scrolling option list, so they stay in view however long the
 // list is.
 
-export interface MultiSelectOption<T extends string | number> {
+/** One option of the menu, listed under a heading or under none. */
+export type MultiSelectOption<T extends string | number> = {
   value: T;
   label: string;
-  /** The group the option belongs to, when two groups can share a heading; absent means the
-   *  heading is the group. */
-  groupKey?: string;
-  /** Heading the option is listed under. */
-  group?: string;
   /** True when this item is a chosen value the rule's options do not list. */
   unlisted?: boolean;
-}
+} & (
+  | { group?: undefined; groupKey?: undefined }
+  | {
+      /** Heading the option is listed under. */
+      group: string;
+      /** The group the option belongs to, when two groups can share a heading; absent means the
+       *  heading is the group. */
+      groupKey?: string;
+    }
+);
 
 export interface MultiSelectFilterProps<T extends string | number> {
   label: string;

@@ -31,7 +31,7 @@ export interface OptionFilterOption<T extends string | number> {
   value: T;
   label: string;
   /** A chosen value the rule's options do not list. */
-  unlisted?: true;
+  unlisted?: boolean;
 }
 
 /** An option's words, marked when it is a chosen value the rule's options do not list. */

@@ -1,5 +1,6 @@
-import { UNLISTED, mintedIdChoices } from '@app/lib/choiceList';
+import { choiceText, mintedIdChoices, optionChoices, stringChoices } from '@app/lib/choiceList';
 import { ruleFor } from '@app/lib/mediaUrl';
+import { parseStrings } from '@app/lib/multiValueFilter';
 import type { MediaRuleDescriptor } from '@contract/media';
 import {
   type ContentType,
@@ -15,16 +16,18 @@ function formatRange({ min, max }: RangeValue): string {
 }
 
 /** Each chosen minted id's label, with its instance's name when the rule's options name more than
- *  one instance; an id the options no longer list is named by its id and marked unlisted. */
+ *  one instance; an id the options no longer list is named by its id and marked unlisted. Without
+ *  its rule, what is listed is not known, so each id is named by itself, unmarked. */
 function namesOf(rule: MediaRuleDescriptor | undefined, chosen: readonly MintedId[]): string {
-  const options = rule?.dataType === 'instance-ids' ? rule.options : [];
-  const spansInstances = new Set(options.map((option) => option.providerId)).size > 1;
-  return mintedIdChoices(options, chosen)
+  if (rule?.dataType !== 'instance-ids') return chosen.map(({ id }) => String(id)).join(', ');
+  const spansInstances = new Set(rule.options.map((option) => option.providerId)).size > 1;
+  return mintedIdChoices(rule.options, chosen)
     .filter((item) => item.chosen)
-    .map((item) => {
-      if (item.unlisted) return `${item.label} (${UNLISTED})`;
-      return spansInstances ? `${item.label} (${item.providerName})` : item.label;
-    })
+    .map((item) =>
+      item.kind === 'listed' && spansInstances
+        ? `${item.label} (${item.providerName})`
+        : choiceText(item)
+    )
     .join(', ');
 }
 
@@ -37,11 +40,15 @@ function formatValue(rule: MediaRuleDescriptor | undefined, filter: Filter): str
     return labels ? labels[value ? 'true' : 'false'] : value ? 'Yes' : 'No';
   }
   if ((rule?.dataType === 'string' || rule?.dataType === 'number') && rule.options) {
-    const options: readonly { value: string | number; label: string }[] = rule.options;
-    const option = options.find((o) => o.value === value);
-    if (option) return option.label;
+    const chosen = optionChoices<string | number>(rule.options, value).find((item) => item.chosen);
+    if (chosen) return choiceText(chosen);
   }
-  if (rule?.dataType === 'csv-strings') return String(value).split(',').join(', ');
+  if (rule?.dataType === 'csv-strings') {
+    return stringChoices(rule.options, parseStrings(String(value)))
+      .filter((item) => item.chosen)
+      .map(choiceText)
+      .join(', ');
+  }
   return String(value);
 }
 
