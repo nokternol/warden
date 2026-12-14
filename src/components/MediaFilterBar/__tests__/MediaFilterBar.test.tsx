@@ -947,24 +947,6 @@ describe('MediaFilterBar — multi-value controls', () => {
 
 // ─── Multi-value rules — grouping, qualification, keyboard ────────────────────
 
-const TWO_RADARRS: NonNullable<MediaFilterBarProps['sources']> = {
-  movie: {
-    contentType: 'movie',
-    ownerType: 'RADARR',
-    configured: true,
-    instances: [
-      { id: 1, name: 'Radarr 4K' },
-      { id: 3, name: 'Radarr Standard' },
-    ],
-  },
-  series: {
-    contentType: 'series',
-    ownerType: 'SONARR',
-    configured: true,
-    instances: [{ id: 2, name: 'Sonarr' }],
-  },
-};
-
 const TWO_RADARR_OPTIONS: ServedOptions = {
   movie: {
     tagIds: [
@@ -986,11 +968,10 @@ describe('MediaFilterBar — multi-value rules across several instances', () => 
     makeProps({
       rules: instanceScoped(makeProps().rules),
       options: TWO_RADARR_OPTIONS,
-      sources: TWO_RADARRS,
       ...overrides,
     });
 
-  it('lists options under their instance and qualifies a single-instance selection', async () => {
+  it('lists options under their instance and stores a single-instance selection with its instance', async () => {
     const onFilterChange = vi.fn();
     const user = setupUser();
     render(<MediaFilterBar {...twoRadarrProps({ onFilterChange })} />);
@@ -1010,18 +991,6 @@ describe('MediaFilterBar — multi-value rules across several instances', () => 
       <MediaFilterBar
         {...twoRadarrProps({
           onFilterChange,
-          sources: {
-            ...TWO_RADARRS,
-            movie: {
-              contentType: 'movie',
-              ownerType: 'RADARR',
-              configured: true,
-              instances: [
-                { id: 1, name: 'Radarr A' },
-                { id: 2, name: 'Radarr B' },
-              ],
-            },
-          },
           options: {
             movie: {
               tagIds: [
@@ -1051,18 +1020,6 @@ describe('MediaFilterBar — multi-value rules across several instances', () => 
       <MediaFilterBar
         {...twoRadarrProps({
           onFilterChange,
-          sources: {
-            ...TWO_RADARRS,
-            movie: {
-              contentType: 'movie',
-              ownerType: 'RADARR',
-              configured: true,
-              instances: [
-                { id: 1, name: 'Radarr A' },
-                { id: 2, name: 'Radarr B' },
-              ],
-            },
-          },
           options: {
             movie: {
               tagIds: [
@@ -1098,6 +1055,31 @@ describe('MediaFilterBar — multi-value rules across several instances', () => 
 
     await user.click(unlisted);
     expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('tagIds'), [{ providerId: 1, id: 3 }]);
+  });
+
+  it('shows no instance headings when every tag the control lists comes from one instance', async () => {
+    const user = setupUser();
+    render(
+      <MediaFilterBar
+        {...twoRadarrProps({
+          options: {
+            movie: {
+              tagIds: [
+                instanceOption(3, 'Kids', 1, 'Radarr A'),
+                instanceOption(5, '4K', 1, 'Radarr A'),
+              ],
+            },
+          },
+        })}
+      />
+    );
+    await addFilter(user, /movie tags/i);
+    await user.click(screen.getByRole('button', { name: /movie tags/i }));
+    const menu = screen.getByRole('menu', { name: /movie tags/i });
+    expect(within(menu).getByRole('menuitemcheckbox', { name: /kids/i })).toBeInTheDocument();
+    expect(within(menu).getByRole('menuitemcheckbox', { name: /4k/i })).toBeInTheDocument();
+    expect(within(menu).queryByText('Radarr A')).not.toBeInTheDocument();
+    expect(within(menu).queryByText('Radarr B')).not.toBeInTheDocument();
   });
 
   it('leaves a selection spanning instances unqualified and says so', async () => {
@@ -1140,7 +1122,7 @@ describe('MediaFilterBar — multi-value rules across several instances', () => 
     expect(screen.getByRole('note')).toHaveTextContent(/spans multiple instances/i);
   });
 
-  it('does not group or qualify with a single instance', async () => {
+  it('does not group options with a single instance', async () => {
     const onFilterChange = vi.fn();
     const user = setupUser();
     render(
@@ -1771,11 +1753,7 @@ describe('MediaFilterBar — renders a rule it has never seen', () => {
         { value: 2, label: 'Any', providerId: 3, providerName: 'Radarr Standard' },
       ],
     };
-    render(
-      <MediaFilterBar
-        {...makeProps({ rules: [codecFamily, preferredProfile], sources: TWO_RADARRS })}
-      />
-    );
+    render(<MediaFilterBar {...makeProps({ rules: [codecFamily, preferredProfile] })} />);
     await addFilter(user, 'Codec family');
     await user.click(screen.getByRole('button', { name: /codec family/i }));
     expect(screen.getByRole('menuitemcheckbox', { name: /hevc/i })).toBeInTheDocument();

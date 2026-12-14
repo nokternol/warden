@@ -1,6 +1,5 @@
-import type { MediaSourceDescriptor } from '@app/hooks/useMediaSources';
 import type { FilterChange } from '@app/hooks/useMediaView';
-import { choiceList, chosenValue } from '@app/lib/choiceList';
+import { type ChoiceItem, choiceList, chosenValue } from '@app/lib/choiceList';
 import { type ContentScope, scopeOf } from '@app/lib/mediaUrl';
 import { parseStrings, toCsv } from '@app/lib/multiValueFilter';
 import { cn } from '@app/lib/utils/cn';
@@ -31,10 +30,6 @@ export interface MediaFilterBarProps {
   clearAll: () => void;
   onSaveQuery?: () => void;
   isActive: boolean;
-  /** Active-instance counts per content type — drives grouped, instance-qualified rendering
-   *  for `instanceScoped` rules (§10). With zero or one instance every rule renders exactly
-   *  as it did before this existed. */
-  sources?: Record<ContentType, MediaSourceDescriptor>;
   /** Scopes visible filter groups to the active tab. Omit to show all. */
   activeTab?: ContentType;
   /** Mobile bottom sheet open state */
@@ -132,14 +127,14 @@ function booleanOptions(rule: DescriptorOf<'boolean'>) {
 
 const SPANS_INSTANCES_NOTE = "Spans multiple instances — matches within each item's own instance.";
 
-/** Whether the rule's owning content type currently has more than one active
- *  instance — the trigger for grouped, instance-qualified rendering (§10). */
-function hasMultipleInstances(
-  scope: ContentScope,
-  sources: Record<ContentType, MediaSourceDescriptor> | undefined
-): boolean {
-  if (scope === 'shared') return false;
-  return (sources?.[scope]?.instances.length ?? 0) > 1;
+/** Each instance a control's listed items name, with its name: whether to group the items, and
+ *  each group's heading. */
+function instanceNamesOf(items: readonly ChoiceItem[]): Map<number, string> {
+  return new Map(
+    items.flatMap((item) =>
+      item.providerName === undefined ? [] : [[item.minted.providerId, item.providerName]]
+    )
+  );
 }
 
 // ─── Value access + range collapse ────────────────────────────────────────────
@@ -270,23 +265,19 @@ function SearchBox({
 
 function RuleControl({
   rule,
-  scope,
   filter,
   typedFilter,
   onChange,
   onType,
-  sources,
   variant = 'segment',
 }: {
   rule: MediaRuleDescriptor;
-  scope: ContentScope;
   filter: Filter | undefined;
   /** The filter as the newest address asked for holds it, what a typed input shows. */
   typedFilter: Filter | undefined;
   onChange: (value: Filter['value'] | undefined) => void;
   /** Changes the value once the owner pauses typing it. */
   onType: (change: FilterChange) => void;
-  sources: MediaFilterBarProps['sources'];
   variant?: 'segment' | 'chips';
 }) {
   const value = filter?.value;
@@ -388,13 +379,9 @@ function RuleControl({
     case 'instance-ids': {
       const chosen = filter?.dataType === DataTypes['instance-ids'] ? filter.value : [];
       const items = choiceList(rule, chosen);
-      const grouped = rule.instanceScoped === true && hasMultipleInstances(scope, sources);
-      // An unlisted item's heading is its instance's name, taken from that instance's listed items.
-      const instanceNames = new Map(
-        items.flatMap((item) =>
-          item.providerName === undefined ? [] : [[item.minted.providerId, item.providerName]]
-        )
-      );
+      const instanceNames = instanceNamesOf(items);
+      // Group only when the items themselves name more than one instance.
+      const grouped = instanceNames.size > 1;
       return (
         <MultiSelectFilter
           label={rule.label}
@@ -437,7 +424,6 @@ export function MediaFilterBar({
   clearAll,
   onSaveQuery,
   isActive,
-  sources,
   activeTab,
   mobileOpen = false,
   onMobileClose,
@@ -579,12 +565,10 @@ export function MediaFilterBar({
     <RuleControl
       key={rule.key}
       rule={rule}
-      scope={scopeOf(rule)}
       filter={filterOf(filters, rule)}
       typedFilter={filterOf(askedFilters, rule)}
       onChange={(value) => handleRuleChange(rule, value)}
       onType={(change) => handleRuleType(rule, change)}
-      sources={sources}
       variant={variant}
     />
   );
@@ -595,12 +579,10 @@ export function MediaFilterBar({
         <RuleControl
           key={`${scope}:${rule.key}`}
           rule={rule}
-          scope={scope}
           filter={filterOf(filters, rule)}
           typedFilter={filterOf(askedFilters, rule)}
           onChange={(value) => handleRuleChange(rule, value)}
           onType={(change) => handleRuleType(rule, change)}
-          sources={sources}
         />
       ))}
     </FilterGroup>
@@ -762,12 +744,10 @@ export function MediaFilterBar({
                     <RuleControl
                       key={`${scope}:${rule.key}`}
                       rule={rule}
-                      scope={scope}
                       filter={filterOf(filters, rule)}
                       typedFilter={filterOf(askedFilters, rule)}
                       onChange={(value) => handleRuleChange(rule, value)}
                       onType={(change) => handleRuleType(rule, change)}
-                      sources={sources}
                       variant={
                         rule.dataType === 'boolean' ||
                         rule.dataType === 'string' ||
