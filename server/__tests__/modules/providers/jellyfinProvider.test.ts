@@ -1,9 +1,11 @@
 import { getChildLogger } from '@server/kernel/logger';
 import type { ProviderConfig } from '@server/modules/providers/connections/baseProviderConnection';
 import {
+  JELLYFIN_PAGE_SIZE,
   type JellyfinItem,
   JellyfinProvider,
 } from '@server/modules/providers/connections/jellyfinProvider';
+import { slicePage } from '@tests/mocks/handlers/slicePage';
 import { server } from '@tests/mocks/server';
 import { HttpResponse, http } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -21,6 +23,29 @@ const mockConfig: ProviderConfig = {
 
 afterEach(() => server.resetHandlers());
 
+const JELLYFIN_ITEMS_ROUTE = `${JELLYFIN_URL}/Users/:userId/Items`;
+
+/** A Jellyfin server whose item list is `JELLYFIN_PAGE_SIZE + 1` long and is answered by StartIndex and Limit. */
+function useLongItemList() {
+  const items = Array.from({ length: JELLYFIN_PAGE_SIZE + 1 }, (_, i) => ({
+    Id: String(i),
+    Name: `Item ${i}`,
+    Type: 'Movie',
+  }));
+  server.use(
+    http.get(JELLYFIN_ITEMS_ROUTE, ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      const start = Number(params.get('StartIndex') ?? 0);
+      const limit = Number(params.get('Limit') ?? 1);
+      return HttpResponse.json({
+        Items: slicePage(items, start, limit),
+        TotalRecordCount: items.length,
+      });
+    })
+  );
+  return items;
+}
+
 describe('JellyfinProvider', () => {
   const provider = new JellyfinProvider(mockConfig, logger);
 
@@ -36,6 +61,24 @@ describe('JellyfinProvider', () => {
     expect(items).toHaveLength(1);
     expect(items[0].Name).toBe('The Matrix');
     expect(items[0].Type).toBe('Movie');
+  });
+
+  it('reads a library larger than one page', async () => {
+    const items = useLongItemList();
+
+    const result = await provider.getLibraryContents('aaaaaa');
+
+    expect(result).toHaveLength(JELLYFIN_PAGE_SIZE + 1);
+    expect(result.map((item) => item.Id)).toEqual(items.map((item) => item.Id));
+  });
+
+  it('reads every item larger than one page', async () => {
+    const items = useLongItemList();
+
+    const result = await provider.getAllItems();
+
+    expect(result).toHaveLength(JELLYFIN_PAGE_SIZE + 1);
+    expect(result.map((item) => item.Id)).toEqual(items.map((item) => item.Id));
   });
 });
 

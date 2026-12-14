@@ -9,6 +9,10 @@ import {
 } from '../roles';
 import { BaseProviderConnection } from './baseProviderConnection';
 import { defined, playHistoryFacts } from './factMapping';
+import { readPaged } from './pagedRead';
+
+/** How many items Jellyfin returns per page. */
+export const JELLYFIN_PAGE_SIZE = 500;
 
 export interface JellyfinLibrary {
   Name: string;
@@ -230,13 +234,7 @@ export class JellyfinProvider
   }
 
   public async getLibraryContents(libraryId: string): Promise<JellyfinItem[]> {
-    const resp = await this.client
-      .get(`Users/${this.userId}/Items`, {
-        headers: this.authHeader,
-        searchParams: { ParentId: libraryId, Recursive: 'true' },
-      })
-      .json<JellyfinItemsResponse>();
-    return resp.Items;
+    return this.readItems({ ParentId: libraryId, Recursive: 'true' });
   }
 
   /** Every movie and series in the server's libraries, with their external-id maps
@@ -250,18 +248,35 @@ export class JellyfinProvider
   }
 
   public async getAllItems(): Promise<JellyfinItem[]> {
-    const resp = await this.client
-      .get(`Users/${this.userId}/Items`, {
-        headers: this.authHeader,
-        searchParams: {
-          recursive: 'true',
-          fields:
-            'ProviderIds,Genres,OfficialRating,Studios,RunTimeTicks,MediaSources,PremiereDate,DateCreated,Tags',
-          includeItemTypes: 'Movie,Series',
-        },
-      })
-      .json<JellyfinItemsResponse>();
-    return resp.Items;
+    return this.readItems({
+      recursive: 'true',
+      fields:
+        'ProviderIds,Genres,OfficialRating,Studios,RunTimeTicks,MediaSources,PremiereDate,DateCreated,Tags',
+      includeItemTypes: 'Movie,Series',
+    });
+  }
+
+  /** Every item the query matches, oldest first, page by page. */
+  private readItems(query: Record<string, string>): Promise<JellyfinItem[]> {
+    return readPaged(
+      JELLYFIN_PAGE_SIZE,
+      async (start, size) => {
+        const resp = await this.client
+          .get(`Users/${this.userId}/Items`, {
+            headers: this.authHeader,
+            searchParams: {
+              ...query,
+              StartIndex: String(start),
+              Limit: String(size),
+              SortBy: 'DateCreated,SortName',
+              SortOrder: 'Ascending',
+            },
+          })
+          .json<JellyfinItemsResponse>();
+        return { items: resp.Items, total: resp.TotalRecordCount };
+      },
+      (item) => item.Id
+    );
   }
 
   public async deleteItems(itemIds: string[]): Promise<void> {
