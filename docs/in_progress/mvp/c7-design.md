@@ -66,3 +66,10 @@ None.
    Search was deleted; the plan records decision 13 as decided (Search deleted) with C7 met, and
    Post-MVP lists the per-title view as a later possibility, read from the copy. (D3)
 6. Every doc that names a deleted file or method is fixed (`grep` over `docs/` finds none). (D3)
+
+## Amendment (spec round 1)
+
+D2 also covers Jellyfin's library list and library contents, which only Search called, and the
+providers module's connection-class exports that only Search imported (Jellyfin, Seerr; TMDB's had
+no importer). Exports tests outside the module still import stay, and their comment stops naming
+Search (plan C7 defect list). The rule is unchanged: delete what only Search used.
