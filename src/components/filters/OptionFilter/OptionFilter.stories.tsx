@@ -11,7 +11,7 @@ function Controlled<T extends string>({
   variant,
 }: {
   label?: string;
-  options: Array<{ value: T; label: string }>;
+  options: Array<{ value: T; label: string; unlisted?: true }>;
   initial?: T;
   variant?: 'segment' | 'chips';
 }) {
@@ -150,5 +150,26 @@ export const AllVariants: Story = () => (
       <p className="text-xs text-text-muted mb-3 font-mono">chips / active</p>
       <OptionFilter options={WATCHED} value="false" onChange={() => {}} variant="chips" />
     </div>
+  </div>
+);
+
+/** A chosen value the rule no longer offers: shown selected and marked, so it can be cleared. */
+export const SegmentUnlisted: Story = () => (
+  <div className="bg-surface-bg p-8 space-y-6">
+    <Controlled
+      label="Type"
+      options={[...SERIES_TYPE.slice(0, 2), { value: 'weekly', label: 'weekly', unlisted: true }]}
+      initial="weekly"
+    />
+  </div>
+);
+
+export const ChipsUnlisted: Story = () => (
+  <div className="bg-surface-bg p-8 space-y-6">
+    <Controlled
+      variant="chips"
+      options={[...SERIES_TYPE.slice(0, 2), { value: 'weekly', label: 'weekly', unlisted: true }]}
+      initial="weekly"
+    />
   </div>
 );

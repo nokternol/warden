@@ -121,3 +121,27 @@ export const NoOptions: Story = () => (
     <Controlled label="Release Group" options={[]} />
   </div>
 );
+
+/** Chosen tags the instances no longer list: one under its instance, one from an instance that lists
+ *  nothing, under a heading that names no instance. Two instances share a name and stay apart. */
+export const UnlistedChoices: Story = () => (
+  <div className="bg-surface-bg p-8 min-h-96">
+    <Controlled
+      label="Movie Tags"
+      options={[
+        { value: 10, label: '4K', group: 'Radarr', groupKey: '1' },
+        { value: 11, label: 'Remux', group: 'Radarr', groupKey: '1' },
+        { value: 12, label: '17', group: 'Radarr', groupKey: '1', unlisted: true },
+        { value: 20, label: 'Kids', group: 'Radarr', groupKey: '2' },
+        {
+          value: 30,
+          label: '9',
+          group: 'Other instances',
+          groupKey: 'Other instances',
+          unlisted: true,
+        },
+      ]}
+      initial={[10, 12, 30]}
+    />
+  </div>
+);

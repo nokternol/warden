@@ -781,7 +781,7 @@ names, so nothing is renamed twice.
   contract where it arrives; the Media URL reads and writes each data type through one two-way codec.
 
 **C23 · A chosen tag or profile remembers its instance** (after C22; split out of C22)
-- **Model:** Opus 5.5 (the stored filter value, its migration, the query engine and the Media URL).
+- **Model:** Opus 5.5 (the stored filter value, the query engine and the Media URL).
 - **Why:** north-star belief 5 ("It must never lose these") and belief 7 (an action acts only on titles
   the owner chose). A stored instance-minted choice names at most one instance, so a choice spanning
   instances is narrowed: with two Radarr instances that share tag numbers (the norm), ticking different
@@ -792,8 +792,8 @@ names, so nothing is renamed twice.
     own instance.
   - No edit drops a choice the owner did not untick, or removes a filter that still has a choice.
   - Stored queries, the Media URL and the summary read the new shape (no data migration: unreleased).
-  - A chosen value its rule no longer lists still shows, marked unlisted, and can be cleared (starting
-    spec `docs/in_progress/mvp/c23-spec-stale-choices.md`, whose storage rules this shape replaces).
+  - A chosen value its rule no longer lists still shows, marked unlisted, and can be cleared.
+  - Built; its design and spec were deleted when built.
 - **Done when:** a stored choice names each id's instance and nothing narrows it, and
   `docs/architecture/provider-roles-and-identity.md` says so.
 
