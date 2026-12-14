@@ -34,8 +34,10 @@ One `SelectedTitle` per selected title, in the order its first copy appears in t
 The rule is north-star belief 3: a title is every edition of it everywhere, and each condition is
 judged on the title as a whole. It is the same for included and excluded queries.
 
-- A title meets a filter when any of its copies satisfies it. A value naming an instance
-  (`providerId` set) is satisfied only by that instance's copy.
+- A title meets a filter when any of its copies satisfies it. A tags or profiles value is a list
+  of minted ids, each an id and the instance that minted it; a copy is tested only against the ids
+  chosen in its own instance, so a copy never meets another instance's id that shares the number. The
+  rule's predicate reads plain ids.
 - A title meets a query when it meets every filter of it; different filters may be met by different
   copies. "Tagged X in instance B AND has no file" is met by a title whose B copy carries the tag
   and whose A copy has no file.
