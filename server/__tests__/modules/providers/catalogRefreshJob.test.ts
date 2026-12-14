@@ -16,6 +16,7 @@ import type { SonarrSeries } from '@server/modules/providers/connections/sonarrP
 import { readProviderLists } from '@server/modules/providers/providerLists';
 import { readRefreshRecords } from '@server/modules/providers/providerRefresh';
 import { emptyCatalogRun } from '@tests/helpers/collaborators';
+import { slicePage } from '@tests/mocks/handlers/slicePage';
 import { server } from '@tests/mocks/server';
 import { eq } from 'drizzle-orm';
 import { HttpResponse, http } from 'msw';
@@ -949,7 +950,11 @@ describe('CatalogRefreshJob', () => {
         readFileSync(path.join(__dirname, '../../../../tests/fixtures/plex', name), 'utf-8')
       );
 
-    /** Serves the captured responses exactly as the server sent them, Guid only when asked for. */
+    /**
+     * Serves the captured responses as the server sent them, Guid only when asked for. Each
+     * capture holds the first items of a larger section, so a section is served as a list of
+     * just those items, paged as Plex pages it.
+     */
     function serveCapturedPlex(): void {
       const sections = fixture('library-sections.json');
       server.use(
@@ -959,9 +964,19 @@ describe('CatalogRefreshJob', () => {
             (d: { key: string }) => d.key === params.key
           );
           const withGuids = new URL(request.url).searchParams.get('includeGuids') === '1';
-          return HttpResponse.json(
-            fixture(`section-${section.type}-all${withGuids ? '-includeGuids' : ''}.json`)
+          const captured = fixture(
+            `section-${section.type}-all${withGuids ? '-includeGuids' : ''}.json`
           );
+          const items = captured.MediaContainer.Metadata;
+          const start = Number(request.headers.get('X-Plex-Container-Start') ?? 0);
+          const size = Number(request.headers.get('X-Plex-Container-Size') ?? items.length);
+          return HttpResponse.json({
+            MediaContainer: {
+              ...captured.MediaContainer,
+              totalSize: items.length,
+              Metadata: slicePage(items, start, size),
+            },
+          });
         })
       );
     }

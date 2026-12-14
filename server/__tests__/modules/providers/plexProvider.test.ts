@@ -1,9 +1,11 @@
 import { getChildLogger } from '@server/kernel/logger';
 import type { ProviderConfig } from '@server/modules/providers/connections/baseProviderConnection';
 import {
+  PLEX_PAGE_SIZE,
   type PlexMediaItem,
   PlexProvider,
 } from '@server/modules/providers/connections/plexProvider';
+import { slicePage } from '@tests/mocks/handlers/slicePage';
 import { server } from '@tests/mocks/server';
 import { HttpResponse, http } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -56,10 +58,33 @@ describe('PlexProvider', () => {
   it('reads a section whose answer has no Metadata as an empty section', async () => {
     server.use(
       http.get(`${PLEX_URL}/library/sections/3/all`, () =>
-        HttpResponse.json({ MediaContainer: { size: 0 } })
+        HttpResponse.json({ MediaContainer: { size: 0, totalSize: 0 } })
       )
     );
     expect(await provider.getLibraryContents('3')).toEqual([]);
+  });
+
+  it('reads a library section larger than one page', async () => {
+    const items = Array.from({ length: PLEX_PAGE_SIZE + 1 }, (_, i) => ({
+      ratingKey: String(i),
+      title: `Movie ${i}`,
+      type: 'movie',
+      year: 2000,
+    }));
+    server.use(
+      http.get(`${PLEX_URL}/library/sections/:key/all`, ({ request }) => {
+        const start = Number(request.headers.get('X-Plex-Container-Start') ?? 0);
+        const size = Number(request.headers.get('X-Plex-Container-Size') ?? 1);
+        return HttpResponse.json({
+          MediaContainer: { totalSize: items.length, Metadata: slicePage(items, start, size) },
+        });
+      })
+    );
+
+    const result = await provider.getLibraryContents('1');
+
+    expect(result).toHaveLength(PLEX_PAGE_SIZE + 1);
+    expect(result.map((item) => item.ratingKey)).toEqual(items.map((item) => item.ratingKey));
   });
 });
 

@@ -187,6 +187,7 @@ describe('the library copy', () => {
       http.get(`${PLEX_URL}/library/sections/1/all`, () =>
         HttpResponse.json({
           MediaContainer: {
+            totalSize: 1,
             Metadata: [{ ratingKey: 'rk-heat', type: 'movie', Guid: [{ id: 'tmdb://949' }] }],
           },
         })
