@@ -29,6 +29,8 @@ function XIcon({ size }: { size: 'sm' | 'md' }) {
 export interface OptionFilterOption<T extends string | number> {
   value: T;
   label: string;
+  /** A chosen value the rule's options do not list. */
+  unlisted?: true;
 }
 
 export interface OptionFilterProps<T extends string | number> {
@@ -69,6 +71,7 @@ export function OptionFilter<T extends string | number>({
               )}
             >
               {opt.label}
+              {opt.unlisted && <span className="opacity-75">(unlisted)</span>}
               {isSelected && <XIcon size="md" />}
             </button>
           );
@@ -99,6 +102,7 @@ export function OptionFilter<T extends string | number>({
               )}
             >
               {opt.label}
+              {opt.unlisted && <span className="opacity-75">(unlisted)</span>}
               {isSelected && <XIcon size="sm" />}
             </button>
           );

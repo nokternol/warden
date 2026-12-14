@@ -1474,6 +1474,35 @@ describe('MediaFilterBar — OptionFilter interactions', () => {
     expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('hasFile'), undefined);
   });
 
+  const WITHOUT_DAILY: ServedOptions = {
+    series: {
+      seriesType: [
+        { value: 'standard', label: 'Standard' },
+        { value: 'anime', label: 'Anime' },
+      ],
+    },
+  };
+
+  it('shows a chosen option its rule no longer lists, marked unlisted, and clears it', async () => {
+    const onFilterChange = vi.fn();
+    const user = setupUser();
+    render(
+      <MediaFilterBar
+        {...makeProps({
+          options: WITHOUT_DAILY,
+          onFilterChange,
+          isActive: true,
+          filters: filtersWith({ series: { [RuleKeys.seriesType]: 'daily' } }),
+        })}
+      />
+    );
+    const unlisted = screen.getByRole('button', { name: /unlisted/i });
+    expect(unlisted).toHaveAttribute('aria-pressed', 'true');
+    expect(unlisted).toHaveTextContent(/daily/i);
+    await user.click(unlisted);
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('seriesType'), undefined);
+  });
+
   it('calls onFilterChange when a series status option is clicked', async () => {
     const onFilterChange = vi.fn();
     const user = setupUser();
@@ -1857,6 +1886,27 @@ describe('MediaFilterBar — renders a rule it has never seen', () => {
     expect(
       chips.getByRole('button', { name: "Remove filter: “Director's Cut”" })
     ).toBeInTheDocument();
+  });
+
+  it('names a chosen option its rule no longer lists on its condition chip', () => {
+    render(
+      <MediaFilterBar
+        {...makeProps({
+          options: {
+            series: {
+              seriesType: [
+                { value: 'standard', label: 'Standard' },
+                { value: 'anime', label: 'Anime' },
+              ],
+            },
+          },
+          isActive: true,
+          filters: filtersWith({ series: { [RuleKeys.seriesType]: 'daily' } }),
+        })}
+      />
+    );
+    const chips = within(screen.getByRole('list', { name: /active filters/i }));
+    expect(chips.getByRole('button', { name: /remove filter:.*daily/i })).toBeInTheDocument();
   });
 
   it('a range filter on mobile shows From and To inputs, each editing one bound', async () => {

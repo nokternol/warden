@@ -1,5 +1,11 @@
 import type { FilterChange } from '@app/hooks/useMediaView';
-import { type ChoiceItem, chosenValue, mintedIdChoices, stringChoices } from '@app/lib/choiceList';
+import {
+  type ChoiceItem,
+  chosenValue,
+  mintedIdChoices,
+  optionChoices,
+  stringChoices,
+} from '@app/lib/choiceList';
 import { type ContentScope, scopeOf } from '@app/lib/mediaUrl';
 import { parseStrings, toCsv } from '@app/lib/multiValueFilter';
 import { cn } from '@app/lib/utils/cn';
@@ -200,9 +206,9 @@ function conditionLabel(rule: MediaRuleDescriptor, filter: Filter): string | nul
     case 'number': {
       const options: readonly { value: string | number; label: string }[] | undefined =
         rule.options;
-      return options
-        ? (options.find((o) => o.value === value)?.label ?? null)
-        : `“${String(value)}”`;
+      if (!options) return `“${String(value)}”`;
+      if (typeof value !== 'string' && typeof value !== 'number') return null;
+      return optionChoices(options, value).find((item) => item.chosen)?.label ?? null;
     }
     case 'instance-ids':
     case 'csv-strings': {
@@ -372,13 +378,18 @@ function RuleControl({
         );
       }
       if (!options) return null;
+      const chosen = typeof value === 'string' || typeof value === 'number' ? value : undefined;
       const label = rule.shortLabel ?? rule.label;
       const control = (
         <OptionFilter
           variant={variant}
           label={variant === 'segment' ? label : undefined}
-          options={options}
-          value={value as string | number | undefined}
+          options={optionChoices<string | number>(options, chosen).map((item) => ({
+            value: item.value,
+            label: item.label,
+            unlisted: item.unlisted,
+          }))}
+          value={chosen}
           onChange={onChange}
         />
       );

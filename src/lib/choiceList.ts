@@ -87,6 +87,15 @@ export function stringChoices(
   return choiceList(options, chosen, String, String);
 }
 
+/** The items a one-value control lists: the options, then the chosen value when they do not list
+ *  it, labelled by itself. */
+export function optionChoices<V extends string | number>(
+  options: readonly ListedOption<V>[],
+  chosen: V | undefined
+): ChoiceItem<V>[] {
+  return choiceList(options, chosen === undefined ? [] : [chosen], String, String);
+}
+
 /** The values a control's ticks choose, in the order the control lists them; `undefined` when none
  *  is ticked. */
 export function chosenValue<V>(
