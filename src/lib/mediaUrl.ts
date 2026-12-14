@@ -1,4 +1,4 @@
-import { parseIds } from '@app/lib/multiValueFilter';
+import { parseMintedIds } from '@app/lib/multiValueFilter';
 import { type MediaRuleDescriptor, SORT_DEFAULT, type Sort, SortSchema } from '@contract/media';
 import {
   type ContentType,
@@ -6,7 +6,9 @@ import {
   DataTypes,
   type Filter,
   FilterSchema,
+  MintedIdListSchema,
   type RangeValue,
+  mintedIdText,
 } from '@contract/schemas';
 import { z } from 'zod';
 
@@ -18,11 +20,8 @@ import { z } from 'zod';
  *
  * A filter's parameter is its rule's key, prefixed with the content type (`movieTagIds`) only when
  * the key is used by rules of different content types among the offered rules; a range rule writes
- * `Min`/`Max`, an instance-scoped rule names its instance in a `ProviderId` sibling. The pinned names
- * live in `tests/fixtures/mediaUrlParameters.ts`.
+ * `Min`/`Max`. The pinned names live in `tests/fixtures/mediaUrlParameters.ts`.
  */
-
-const QUALIFIER_SUFFIX = 'ProviderId';
 
 // A parameter's text and the value it holds, both ways: the app writes the Media URL and reads it
 // back, so each data type has one two-way codec. Text a codec cannot decode is not a filter.
@@ -30,10 +29,7 @@ const UrlNumber = z.codec(z.string().trim().min(1), z.number(), {
   decode: Number,
   encode: String,
 });
-const UrlInstance = z.codec(z.string().trim().min(1), z.number().int().positive(), {
-  decode: Number,
-  encode: String,
-});
+
 const URL_TEXT = {
   string: z.string(),
   number: UrlNumber,
@@ -41,9 +37,9 @@ const URL_TEXT = {
   /** Each bound of a range is its own parameter. */
   range: UrlNumber,
   'csv-strings': z.string(),
-  'instance-ids': z.codec(z.string(), z.array(z.number().int().positive()).min(1), {
-    decode: parseIds,
-    encode: (ids) => ids.join(','),
+  'instance-ids': z.codec(z.string(), MintedIdListSchema, {
+    decode: parseMintedIds,
+    encode: (minted) => minted.map(mintedIdText).join(','),
   }),
 } as const satisfies { [D in DataTypeName]: z.ZodType };
 const CONTENT_TYPES: readonly ContentType[] = ['movie', 'series'];
@@ -122,7 +118,6 @@ export function readMediaUrl(query: Query, rules: MediaRuleDescriptor[]): MediaC
   const index = computeFieldIndex(rules);
   const values = new Map<MediaRuleDescriptor, unknown>();
   const ranges = new Map<MediaRuleDescriptor, RangeValue>();
-  const qualifiers = new Map<MediaRuleDescriptor, number>();
   const sort: Record<ContentType, Sort> = { movie: SORT_DEFAULT, series: SORT_DEFAULT };
 
   for (const [param, raw] of Object.entries(query)) {
@@ -131,12 +126,6 @@ export function readMediaUrl(query: Query, rules: MediaRuleDescriptor[]): MediaC
       // An unknown sort shows titles in the default order.
       const known = SortSchema.safeParse(raw);
       if (known.success) sort[param === 'movieSort' ? 'movie' : 'series'] = known.data;
-    } else if (param.endsWith(QUALIFIER_SUFFIX)) {
-      const meta = index.reverse.get(param.slice(0, -QUALIFIER_SUFFIX.length));
-      const instance = z.safeDecode(UrlInstance, raw);
-      if (meta && scopeOf(meta.rule) !== 'shared' && instance.success) {
-        qualifiers.set(meta.rule, instance.data);
-      }
     } else {
       const meta = index.reverse.get(param);
       if (!meta) continue;
@@ -158,7 +147,7 @@ export function readMediaUrl(query: Query, rules: MediaRuleDescriptor[]): MediaC
   for (const [rule, value] of Array.from(values)) {
     // An empty text value (a cleared title search) selects nothing, so it is not a filter.
     if (value === '') continue;
-    const raw = { ruleKey: rule.key, value: asContractValue(rule, value, qualifiers.get(rule)) };
+    const raw = { ruleKey: rule.key, value };
     const parsed = FilterSchema.safeParse(raw);
     if (!parsed.success) continue;
     for (const contentType of rule.contentTypes) filters[contentType].push(parsed.data);
@@ -171,16 +160,6 @@ export function readMediaUrl(query: Query, rules: MediaRuleDescriptor[]): MediaC
 function readValue(rule: MediaRuleDescriptor, raw: string): unknown {
   const read = z.safeDecode(URL_TEXT[rule.dataType], raw);
   return read.success ? read.data : undefined;
-}
-
-/** An instance-scoped rule's ids, qualified by the instance the URL names. */
-function asContractValue(
-  rule: MediaRuleDescriptor,
-  value: unknown,
-  providerId: number | undefined
-) {
-  if (rule.dataType !== DataTypes['instance-ids']) return value;
-  return providerId === undefined ? { ids: value } : { providerId, ids: value };
 }
 
 /**
@@ -218,14 +197,7 @@ export function mediaUrlFor(
 function filterParams(paramBase: string, filter: Filter): Record<string, string> {
   switch (filter.dataType) {
     case DataTypes['instance-ids']: {
-      const ids = z.safeEncode(URL_TEXT['instance-ids'], filter.value.ids);
-      if (!ids.success) return {};
-      const { providerId } = filter.value;
-      if (providerId === undefined) return { [paramBase]: ids.data };
-      return {
-        [paramBase]: ids.data,
-        [`${paramBase}${QUALIFIER_SUFFIX}`]: z.encode(UrlInstance, providerId),
-      };
+      return { [paramBase]: z.encode(URL_TEXT['instance-ids'], filter.value) };
     }
     case DataTypes.range: {
       const params: Record<string, string> = {};
@@ -256,9 +228,7 @@ export function withFilterParams(
   rules: MediaRuleDescriptor[]
 ): Query {
   const paramBase = computeFieldIndex(rules).paramNameFor(scopeOf(rule), rule.key);
-  const own = new Set(
-    ['', 'Min', 'Max', QUALIFIER_SUFFIX].map((suffix) => `${paramBase}${suffix}`)
-  );
+  const own = new Set(['', 'Min', 'Max'].map((suffix) => `${paramBase}${suffix}`));
   const rest = Object.fromEntries(Object.entries(params).filter(([param]) => !own.has(param)));
   if (value === undefined) return rest;
   // A control hands on a value of any rule, so it is checked as this rule's filter before it is

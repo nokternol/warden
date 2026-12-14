@@ -38,15 +38,34 @@ export const RangeValueSchema = z
   .strict();
 export type RangeValue = z.infer<typeof RangeValueSchema>;
 
-// An instance-scoped rule's value (tags, quality and language profiles): ids minted by
-// one configured instance, which `providerId` names. Absent means unqualified.
-export const InstanceScopedValueSchema = z
-  .object({
-    providerId: z.number().int().positive().optional(),
-    ids: z.array(z.number().int().positive()),
-  })
+// An id and the configured instance that minted it: neither part means anything alone.
+export const MintedIdSchema = z
+  .object({ providerId: z.number().int().positive(), id: z.number().int().positive() })
   .strict();
-export type InstanceScopedValue = z.infer<typeof InstanceScopedValueSchema>;
+export type MintedId = z.infer<typeof MintedIdSchema>;
+
+/** A minted id written as text, `<providerId>:<id>`: its key among chosen values and its form in
+ *  the Media URL. */
+export function mintedIdText({ providerId, id }: MintedId): string {
+  return `${providerId}:${id}`;
+}
+
+/** The minted id a `<providerId>:<id>` text names, or `undefined` when it names none. */
+export function parseMintedIdText(text: string): MintedId | undefined {
+  const [providerId, id, ...rest] = text.split(':');
+  if (rest.length > 0) return undefined;
+  const minted = MintedIdSchema.safeParse({ providerId: Number(providerId), id: Number(id) });
+  return minted.success ? minted.data : undefined;
+}
+
+// An instance-scoped rule's value (tags, quality and language profiles): the minted ids the owner
+// chose. At least one, and no two entries equal in both fields — the one place repeats are refused.
+export const MintedIdListSchema = z
+  .array(MintedIdSchema)
+  .min(1)
+  .refine((minted) => new Set(minted.map(mintedIdText)).size === minted.length, {
+    error: 'the same minted id is chosen twice',
+  });
 
 /** The data types a filter's value can take. */
 export const DataTypes = {
@@ -115,7 +134,7 @@ const RANGE = { dataType: DataTypes.range, value: RangeValueSchema } as const;
 const CSV_STRINGS = { dataType: DataTypes['csv-strings'], value: z.string() } as const;
 const INSTANCE_IDS = {
   dataType: DataTypes['instance-ids'],
-  value: InstanceScopedValueSchema,
+  value: MintedIdListSchema,
 } as const;
 
 /** A data type's name, as `DataTypes` declares it. */

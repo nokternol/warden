@@ -1,10 +1,23 @@
-import type { MediaSourceDescriptor } from '@app/hooks/useMediaSources';
 import type { FilterChange } from '@app/hooks/useMediaView';
+import {
+  type ChoiceItem,
+  choiceText,
+  chosenValue,
+  mintedIdChoices,
+  optionChoices,
+  stringChoices,
+} from '@app/lib/choiceList';
 import { type ContentScope, scopeOf } from '@app/lib/mediaUrl';
 import { parseStrings, toCsv } from '@app/lib/multiValueFilter';
 import { cn } from '@app/lib/utils/cn';
 import type { MediaRuleDescriptor } from '@contract/media';
-import { type ContentType, DataTypes, type Filter, type RangeValue } from '@contract/schemas';
+import {
+  type ContentType,
+  DataTypes,
+  type Filter,
+  type MintedId,
+  type RangeValue,
+} from '@contract/schemas';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { MobileRangeInputs } from '../filters/MobileRangeInputs';
 import { MultiSelectFilter } from '../filters/MultiSelectFilter';
@@ -13,7 +26,6 @@ import { OptionFilter } from '../filters/OptionFilter';
 import { TextFilter } from '../filters/TextFilter';
 import type { PickerEntry } from './FilterPicker';
 import { FilterPicker } from './FilterPicker';
-import { type InstanceOption, optionKey, selectedKeys, storedSelection } from './instanceSelection';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -31,10 +43,6 @@ export interface MediaFilterBarProps {
   clearAll: () => void;
   onSaveQuery?: () => void;
   isActive: boolean;
-  /** Active-instance counts per content type — drives grouped, instance-qualified rendering
-   *  for `instanceScoped` rules (§10). With zero or one instance every rule renders exactly
-   *  as it did before this existed. */
-  sources?: Record<ContentType, MediaSourceDescriptor>;
   /** Scopes visible filter groups to the active tab. Omit to show all. */
   activeTab?: ContentType;
   /** Mobile bottom sheet open state */
@@ -130,28 +138,30 @@ function booleanOptions(rule: DescriptorOf<'boolean'>) {
   ];
 }
 
-/** An id rule's options as instance options: each id with its label and the instance it names. */
-function idOptions(
-  rule: Extract<MediaRuleDescriptor, { dataType: 'instance-ids' }>
-): InstanceOption[] {
-  return (rule.options ?? []).map((o) => ({
-    id: o.value,
-    displayName: o.label,
-    providerId: o.providerId,
-    providerName: o.providerName,
-  }));
+/** The heading over chosen tags or profiles whose instance lists nothing else, so has no name here. */
+const UNNAMED_INSTANCES = 'Other instances';
+
+/** Each instance a control's listed items name, with its name. */
+function instanceNamesOf(items: readonly ChoiceItem<MintedId>[]): Map<number, string> {
+  return new Map(
+    items.flatMap((item) =>
+      item.kind === 'unlisted' || item.providerName === undefined
+        ? []
+        : [[item.value.providerId, item.providerName]]
+    )
+  );
 }
 
-const SPANS_INSTANCES_NOTE = "Spans multiple instances — matches within each item's own instance.";
-
-/** Whether the rule's owning content type currently has more than one active
- *  instance — the trigger for grouped, instance-qualified rendering (§10). */
-function hasMultipleInstances(
-  scope: ContentScope,
-  sources: Record<ContentType, MediaSourceDescriptor> | undefined
-): boolean {
-  if (scope === 'shared') return false;
-  return (sources?.[scope]?.instances.length ?? 0) > 1;
+/** The group an item is listed under: its instance, named from that instance's listed items, or the
+ *  one group of instances that list nothing. Keyed by instance, since two instances can share a name. */
+function instanceGroupOf(
+  item: ChoiceItem<MintedId>,
+  names: Map<number, string>
+): { key: string; heading: string } {
+  const name = names.get(item.value.providerId);
+  return name === undefined
+    ? { key: UNNAMED_INSTANCES, heading: UNNAMED_INSTANCES }
+    : { key: String(item.value.providerId), heading: name };
 }
 
 // ─── Value access + range collapse ────────────────────────────────────────────
@@ -199,15 +209,16 @@ function conditionLabel(rule: MediaRuleDescriptor, filter: Filter): string | nul
     case 'number': {
       const options: readonly { value: string | number; label: string }[] | undefined =
         rule.options;
-      return options
-        ? (options.find((o) => o.value === value)?.label ?? null)
-        : `“${String(value)}”`;
+      if (!options) return `“${String(value)}”`;
+      if (typeof value !== 'string' && typeof value !== 'number') return null;
+      const chosen = optionChoices(options, value).find((item) => item.chosen);
+      return chosen ? choiceText(chosen) : null;
     }
     case 'instance-ids':
     case 'csv-strings': {
       const count =
         filter.dataType === DataTypes['instance-ids']
-          ? filter.value.ids.length
+          ? filter.value.length
           : parseStrings(String(value)).length;
       return count > 0 ? `${rule.label} · ${count}` : null;
     }
@@ -218,7 +229,6 @@ function conditionLabel(rule: MediaRuleDescriptor, filter: Filter): string | nul
 
 function isFilterActive(filter: Filter | undefined): boolean {
   if (filter === undefined) return false;
-  if (filter.dataType === DataTypes['instance-ids']) return filter.value.ids.length > 0;
   if (filter.dataType === DataTypes.range) {
     return filter.value.min !== undefined || filter.value.max !== undefined;
   }
@@ -282,23 +292,19 @@ function SearchBox({
 
 function RuleControl({
   rule,
-  scope,
   filter,
   typedFilter,
   onChange,
   onType,
-  sources,
   variant = 'segment',
 }: {
   rule: MediaRuleDescriptor;
-  scope: ContentScope;
   filter: Filter | undefined;
   /** The filter as the newest address asked for holds it, what a typed input shows. */
   typedFilter: Filter | undefined;
   onChange: (value: Filter['value'] | undefined) => void;
   /** Changes the value once the owner pauses typing it. */
   onType: (change: FilterChange) => void;
-  sources: MediaFilterBarProps['sources'];
   variant?: 'segment' | 'chips';
 }) {
   const value = filter?.value;
@@ -375,13 +381,18 @@ function RuleControl({
         );
       }
       if (!options) return null;
+      const chosen = typeof value === 'string' || typeof value === 'number' ? value : undefined;
       const label = rule.shortLabel ?? rule.label;
       const control = (
         <OptionFilter
           variant={variant}
           label={variant === 'segment' ? label : undefined}
-          options={options}
-          value={value as string | number | undefined}
+          options={optionChoices<string | number>(options, chosen).map((item) => ({
+            value: item.value,
+            label: item.label,
+            unlisted: item.kind === 'unlisted',
+          }))}
+          value={chosen}
           onChange={onChange}
         />
       );
@@ -398,38 +409,47 @@ function RuleControl({
     }
 
     case 'instance-ids': {
-      const options = idOptions(rule);
-      const grouped = rule.instanceScoped === true && hasMultipleInstances(scope, sources);
-      const stored = filter?.dataType === DataTypes['instance-ids'] ? filter.value : undefined;
-      const selected = selectedKeys(options, stored?.ids ?? [], stored?.providerId);
+      const chosen = filter?.dataType === DataTypes['instance-ids'] ? filter.value : [];
+      const items = mintedIdChoices(rule.options, chosen);
+      const names = instanceNamesOf(items);
+      // Grouped exactly when the items fall into more than one group.
+      const grouped = new Set(items.map((item) => instanceGroupOf(item, names).key)).size > 1;
       return (
         <MultiSelectFilter
           label={rule.label}
-          options={options.map((o) => ({
-            value: optionKey(o),
-            label: o.displayName,
-            group: grouped ? o.providerName : undefined,
-          }))}
-          selected={selected}
-          spanNote={grouped ? SPANS_INSTANCES_NOTE : undefined}
-          onChange={(next) => {
-            const { ids, providerId } = storedSelection(options, selected, next);
-            if (ids.length === 0) onChange(undefined);
-            else onChange(grouped && providerId !== undefined ? { providerId, ids } : { ids });
-          }}
+          options={items.map((item) => {
+            const option = {
+              value: item.key,
+              label: item.label,
+              unlisted: item.kind === 'unlisted',
+            };
+            if (!grouped) return option;
+            const { key, heading } = instanceGroupOf(item, names);
+            return { ...option, group: heading, groupKey: key };
+          })}
+          selected={items.filter((item) => item.chosen).map((item) => item.key)}
+          onChange={(next) => onChange(chosenValue(items, next))}
         />
       );
     }
 
-    case 'csv-strings':
+    case 'csv-strings': {
+      const chosen =
+        filter?.dataType === DataTypes['csv-strings'] ? parseStrings(filter.value) : [];
+      const items = stringChoices(rule.options, chosen);
       return (
         <MultiSelectFilter
           label={rule.label}
-          options={rule.options ?? []}
-          selected={parseStrings(value as string | undefined)}
-          onChange={(v) => onChange(toCsv(v))}
+          options={items.map((item) => ({
+            value: item.key,
+            label: item.label,
+            unlisted: item.kind === 'unlisted',
+          }))}
+          selected={items.filter((item) => item.chosen).map((item) => item.key)}
+          onChange={(next) => onChange(toCsv(chosenValue(items, next) ?? []))}
         />
       );
+    }
 
     default:
       return null;
@@ -447,7 +467,6 @@ export function MediaFilterBar({
   clearAll,
   onSaveQuery,
   isActive,
-  sources,
   activeTab,
   mobileOpen = false,
   onMobileClose,
@@ -589,12 +608,10 @@ export function MediaFilterBar({
     <RuleControl
       key={rule.key}
       rule={rule}
-      scope={scopeOf(rule)}
       filter={filterOf(filters, rule)}
       typedFilter={filterOf(askedFilters, rule)}
       onChange={(value) => handleRuleChange(rule, value)}
       onType={(change) => handleRuleType(rule, change)}
-      sources={sources}
       variant={variant}
     />
   );
@@ -605,12 +622,10 @@ export function MediaFilterBar({
         <RuleControl
           key={`${scope}:${rule.key}`}
           rule={rule}
-          scope={scope}
           filter={filterOf(filters, rule)}
           typedFilter={filterOf(askedFilters, rule)}
           onChange={(value) => handleRuleChange(rule, value)}
           onType={(change) => handleRuleType(rule, change)}
-          sources={sources}
         />
       ))}
     </FilterGroup>
@@ -772,12 +787,10 @@ export function MediaFilterBar({
                     <RuleControl
                       key={`${scope}:${rule.key}`}
                       rule={rule}
-                      scope={scope}
                       filter={filterOf(filters, rule)}
                       typedFilter={filterOf(askedFilters, rule)}
                       onChange={(value) => handleRuleChange(rule, value)}
                       onType={(change) => handleRuleType(rule, change)}
-                      sources={sources}
                       variant={
                         rule.dataType === 'boolean' ||
                         rule.dataType === 'string' ||

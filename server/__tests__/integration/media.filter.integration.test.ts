@@ -156,6 +156,8 @@ const mockUser = {
 // ─── Suite ────────────────────────────────────────────────────────────────────
 
 let libraryCradle: import('@server/container').Cradle;
+let radarrInstanceId: number;
+let sonarrInstanceId: number;
 describe('Media Filter API', () => {
   let client: ReturnType<typeof createApiClient>;
 
@@ -175,18 +177,21 @@ describe('Media Filter API', () => {
     libraryCradle = container.cradle;
     const { providerSettingsService } = container.cradle;
 
-    await providerSettingsService.create({
+    const radarr = await providerSettingsService.create({
       type: MetadataProviderType.RADARR,
       name: 'Radarr',
       ...serviceAt('http://localhost:7878'),
       apiKey: 'fake-key',
     });
-    await providerSettingsService.create({
+    const sonarr = await providerSettingsService.create({
       type: MetadataProviderType.SONARR,
       name: 'Sonarr',
       ...serviceAt('http://localhost:8989'),
       apiKey: 'fake-key',
     });
+
+    radarrInstanceId = radarr.id;
+    sonarrInstanceId = sonarr.id;
 
     const mediaRoutes = serveApi({ media: createMediaProcedures(container.cradle).procedures });
 
@@ -403,7 +408,11 @@ describe('Media Filter API', () => {
     it('returns movies that have the specified tag', async () => {
       const res = await client.get(
         browsePath('movie', [
-          { ruleKey: RuleKeys.tagIds, dataType: DataTypes['instance-ids'], value: { ids: [1] } },
+          {
+            ruleKey: RuleKeys.tagIds,
+            dataType: DataTypes['instance-ids'],
+            value: [{ providerId: radarrInstanceId, id: 1 }],
+          },
         ])
       );
       const data = expectSuccessResponse(res);
@@ -415,7 +424,14 @@ describe('Media Filter API', () => {
     it('applies OR semantics — returns movies having ANY of the specified tags', async () => {
       const res = await client.get(
         browsePath('movie', [
-          { ruleKey: RuleKeys.tagIds, dataType: DataTypes['instance-ids'], value: { ids: [1, 2] } },
+          {
+            ruleKey: RuleKeys.tagIds,
+            dataType: DataTypes['instance-ids'],
+            value: [
+              { providerId: radarrInstanceId, id: 1 },
+              { providerId: radarrInstanceId, id: 2 },
+            ],
+          },
         ])
       );
       const data = expectSuccessResponse(res);
@@ -433,7 +449,10 @@ describe('Media Filter API', () => {
           {
             ruleKey: RuleKeys.tagIds,
             dataType: DataTypes['instance-ids'],
-            value: { ids: [99, 100] },
+            value: [
+              { providerId: radarrInstanceId, id: 99 },
+              { providerId: radarrInstanceId, id: 100 },
+            ],
           },
         ])
       );
@@ -459,7 +478,7 @@ describe('Media Filter API', () => {
           {
             ruleKey: RuleKeys.tagIds,
             dataType: DataTypes['instance-ids'],
-            value: { providerId: radarrId as number, ids: [1] },
+            value: [{ providerId: radarrId as number, id: 1 }],
           },
         ])
       );
@@ -473,22 +492,12 @@ describe('Media Filter API', () => {
           {
             ruleKey: RuleKeys.tagIds,
             dataType: DataTypes['instance-ids'],
-            value: { providerId: 999999, ids: [1] },
+            value: [{ providerId: 999999, id: 1 }],
           },
         ])
       );
       const data = expectSuccessResponse(res);
       expect(data.totalCount).toBe(0);
-    });
-
-    it("is unqualified (today's behavior) when the ProviderId param is omitted", async () => {
-      const res = await client.get(
-        browsePath('movie', [
-          { ruleKey: RuleKeys.tagIds, dataType: DataTypes['instance-ids'], value: { ids: [1] } },
-        ])
-      );
-      const data = expectSuccessResponse(res);
-      expect(data.totalCount).toBe(2);
     });
   });
 
@@ -496,7 +505,11 @@ describe('Media Filter API', () => {
     it('returns only series with the specified tag', async () => {
       const res = await client.get(
         browsePath('series', [
-          { ruleKey: RuleKeys.tagIds, dataType: DataTypes['instance-ids'], value: { ids: [1] } },
+          {
+            ruleKey: RuleKeys.tagIds,
+            dataType: DataTypes['instance-ids'],
+            value: [{ providerId: sonarrInstanceId, id: 1 }],
+          },
         ])
       );
       const data = expectSuccessResponse(res);
@@ -518,7 +531,7 @@ describe('Media Filter API', () => {
           {
             ruleKey: RuleKeys.qualityProfileIds,
             dataType: DataTypes['instance-ids'],
-            value: { ids: [1] },
+            value: [{ providerId: radarrInstanceId, id: 1 }],
           },
         ])
       );
@@ -534,7 +547,10 @@ describe('Media Filter API', () => {
           {
             ruleKey: RuleKeys.qualityProfileIds,
             dataType: DataTypes['instance-ids'],
-            value: { ids: [1, 2] },
+            value: [
+              { providerId: radarrInstanceId, id: 1 },
+              { providerId: radarrInstanceId, id: 2 },
+            ],
           },
         ])
       );
@@ -551,7 +567,7 @@ describe('Media Filter API', () => {
           {
             ruleKey: RuleKeys.qualityProfileIds,
             dataType: DataTypes['instance-ids'],
-            value: { ids: [2] },
+            value: [{ providerId: sonarrInstanceId, id: 2 }],
           },
         ])
       );

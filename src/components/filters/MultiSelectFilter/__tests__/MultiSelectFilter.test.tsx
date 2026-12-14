@@ -165,43 +165,10 @@ describe('MultiSelectFilter — clearing', () => {
   });
 });
 
-describe('MultiSelectFilter — selections that span groups', () => {
-  const GROUPED = [
-    { value: 10, label: 'Remux', group: 'Radarr 4K' },
-    { value: 11, label: 'HDR', group: 'Radarr 4K' },
-    { value: 20, label: 'Kids', group: 'Radarr Standard' },
-  ];
-  const NOTE = 'Spans multiple instances.';
-
-  const open = async (selected: number[]) => {
-    const user = setupUser();
-    render(
-      <MultiSelectFilter
-        label="Tags"
-        options={GROUPED}
-        selected={selected}
-        onChange={vi.fn()}
-        spanNote={NOTE}
-      />
-    );
-    await user.click(screen.getByRole('button', { name: /tags/i }));
-  };
-
-  it('shows the caller note when the selection crosses groups', async () => {
-    await open([10, 20]);
-    expect(screen.getByRole('note')).toHaveTextContent(NOTE);
-  });
-
-  it('shows no note when the selection stays within one group', async () => {
-    await open([10, 11]);
-    expect(screen.queryByRole('note')).not.toBeInTheDocument();
-  });
-});
-
 describe('MultiSelectFilter — footer stays in view', () => {
   const scrollingAncestor = (el: HTMLElement) => el.closest('.overflow-y-auto');
 
-  it('keeps the note and the clear action outside the scrolling option list', async () => {
+  it('keeps the clear action outside the scrolling option list', async () => {
     const user = setupUser();
     render(
       <MultiSelectFilter
@@ -212,14 +179,12 @@ describe('MultiSelectFilter — footer stays in view', () => {
         ]}
         selected={[10, 20]}
         onChange={vi.fn()}
-        spanNote="Spans multiple instances."
       />
     );
     await user.click(screen.getByRole('button', { name: /tags/i }));
     expect(
       scrollingAncestor(screen.getByRole('menuitemcheckbox', { name: 'Remux' }))
     ).not.toBeNull();
-    expect(scrollingAncestor(screen.getByRole('note'))).toBeNull();
     expect(scrollingAncestor(screen.getByRole('menuitem', { name: /clear/i }))).toBeNull();
   });
 });

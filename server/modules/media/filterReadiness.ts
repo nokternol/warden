@@ -180,24 +180,30 @@ function supplyFindings(judging: Judging, rule: MediaRule): ReadinessFinding[] {
   ];
 }
 
-/** Whether the instance a filter value names is an active source of the list's content type. */
+/** Whether the instances a filter value names are active sources of the list's content type,
+ *  one finding per named instance that is not. */
 function instanceFindings(judging: Judging, rule: MediaRule, filter: Filter): ReadinessFinding[] {
-  if (filter.dataType !== DataTypes['instance-ids'] || filter.value.providerId === undefined) {
+  if (filter.dataType !== DataTypes['instance-ids']) {
     return [];
   }
-  const { providerId } = filter.value;
-  const named = judging.inputs.providers.find((p) => p.id === providerId);
-  const isActive = judging.inputs.library.providers.some((p) => p.id === providerId);
-  const instance = { id: providerId, typeLabel: named && providerTypeLabel(named.type) };
-  if (isActive && named?.type === judging.sourceType) return [];
-  const expectedLabel = isActive ? providerTypeLabel(judging.sourceType) : undefined;
-  return [
-    finding(
-      judging.list,
-      { kind: 'inactive-instance', ruleLabel: rule.label, instance, expectedLabel },
-      { ruleKey: rule.key, providerIds: [providerId] }
-    ),
-  ];
+  const mintedIds = filter.value;
+  const providerIds = mintedIds.map(({ providerId }) => providerId);
+  const findings: ReadinessFinding[] = [];
+  for (const providerId of providerIds) {
+    const named = judging.inputs.providers.find((p) => p.id === providerId);
+    const isActive = judging.inputs.library.providers.some((p) => p.id === providerId);
+    const instance = { id: providerId, typeLabel: named && providerTypeLabel(named.type) };
+    if (isActive && named?.type === judging.sourceType) continue;
+    const expectedLabel = isActive ? providerTypeLabel(judging.sourceType) : undefined;
+    findings.push(
+      finding(
+        judging.list,
+        { kind: 'inactive-instance', ruleLabel: rule.label, instance, expectedLabel },
+        { ruleKey: rule.key, providerIds: [providerId] }
+      )
+    );
+  }
+  return findings;
 }
 
 /** What the screens that show a filter list on its own do with its findings. */

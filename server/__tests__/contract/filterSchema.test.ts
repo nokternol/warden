@@ -2,6 +2,30 @@ import { DataTypes, FilterSchema, RuleKeys } from '@contract/schemas';
 import { assert, describe, expect, it } from 'vitest';
 
 describe('a filter', () => {
+  it('refuses a tags filter that chooses one minted id twice', () => {
+    const parsed = FilterSchema.safeParse({
+      ruleKey: RuleKeys.tagIds,
+      dataType: DataTypes['instance-ids'],
+      value: [
+        { providerId: 1, id: 5 },
+        { providerId: 1, id: 5 },
+      ],
+    });
+    expect(parsed.success).toBe(false);
+  });
+
+  it('accepts one id chosen in two instances', () => {
+    const parsed = FilterSchema.safeParse({
+      ruleKey: RuleKeys.tagIds,
+      dataType: DataTypes['instance-ids'],
+      value: [
+        { providerId: 1, id: 5 },
+        { providerId: 2, id: 5 },
+      ],
+    });
+    expect(parsed.success).toBe(true);
+  });
+
   it('is refused when a request-status value is text', () => {
     const result = FilterSchema.safeParse({ ruleKey: RuleKeys.requestStatus, value: '2' });
     expect(result.success).toBe(false);

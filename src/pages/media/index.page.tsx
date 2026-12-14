@@ -119,7 +119,6 @@ export function MediaContent({
         clearAll={clearAll}
         onSaveQuery={onSaveQuery}
         isActive={isActive}
-        sources={sources}
         activeTab={activeTab}
         mobileOpen={filtersOpen}
         onMobileClose={onFiltersClose}

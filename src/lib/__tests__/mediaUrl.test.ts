@@ -30,7 +30,6 @@ const RULES: MediaRuleDescriptor[] = [
     label: 'Tags',
     dataType: 'instance-ids',
     options: [],
-    instanceScoped: true,
     contentTypes: ['movie'],
     suppliedFor: ['movie'],
   },
@@ -39,7 +38,6 @@ const RULES: MediaRuleDescriptor[] = [
     label: 'Tags',
     dataType: 'instance-ids',
     options: [],
-    instanceScoped: true,
     contentTypes: ['series'],
     suppliedFor: ['series'],
   },
@@ -47,12 +45,15 @@ const RULES: MediaRuleDescriptor[] = [
 
 describe('readMediaUrl', () => {
   it('puts the qualifying instance inside an instance-scoped value', () => {
-    const { filters } = readMediaUrl({ movieTagIds: '1,2', movieTagIdsProviderId: '3' }, RULES);
+    const { filters } = readMediaUrl({ movieTagIds: '3:1,3:2' }, RULES);
     expect(filters.movie).toEqual([
       {
         ruleKey: RuleKeys.tagIds,
         dataType: DataTypes['instance-ids'],
-        value: { providerId: 3, ids: [1, 2] },
+        value: [
+          { providerId: 3, id: 1 },
+          { providerId: 3, id: 2 },
+        ],
       },
     ]);
   });
@@ -62,20 +63,33 @@ describe('readMediaUrl', () => {
     expect(filters.movie).toMatchObject([{ ruleKey: RuleKeys.watched, value: true }]);
   });
 
-  it('leaves an unqualified instance-scoped value as just its ids', () => {
-    const { filters } = readMediaUrl({ movieTagIds: '5' }, RULES);
-    expect(filters.movie).toEqual([
-      { ruleKey: RuleKeys.tagIds, dataType: DataTypes['instance-ids'], value: { ids: [5] } },
-    ]);
-  });
-
   it('keeps the two content types of a key both rules use apart', () => {
-    const { filters } = readMediaUrl({ movieTagIds: '1,2', seriesTagIds: '3,4' }, RULES);
+    const { filters } = readMediaUrl(
+      {
+        movieTagIds: '1:1,1:2',
+        seriesTagIds: '1:3,1:4',
+      },
+      RULES
+    );
     expect(filters.movie).toEqual([
-      { ruleKey: RuleKeys.tagIds, dataType: DataTypes['instance-ids'], value: { ids: [1, 2] } },
+      {
+        ruleKey: RuleKeys.tagIds,
+        dataType: DataTypes['instance-ids'],
+        value: [
+          { providerId: 1, id: 1 },
+          { providerId: 1, id: 2 },
+        ],
+      },
     ]);
     expect(filters.series).toEqual([
-      { ruleKey: RuleKeys.tagIds, dataType: DataTypes['instance-ids'], value: { ids: [3, 4] } },
+      {
+        ruleKey: RuleKeys.tagIds,
+        dataType: DataTypes['instance-ids'],
+        value: [
+          { providerId: 1, id: 3 },
+          { providerId: 1, id: 4 },
+        ],
+      },
     ]);
   });
 
@@ -100,11 +114,6 @@ describe('readMediaUrl', () => {
   });
 
   it.each([
-    [
-      'an empty instance',
-      { movieTagIds: '3', movieTagIdsProviderId: '' },
-      [{ ruleKey: RuleKeys.tagIds, dataType: DataTypes['instance-ids'], value: { ids: [3] } }],
-    ],
     ['ids that are not numbers', { movieTagIds: 'abc' }, []],
     [
       'an empty year bound',
@@ -125,6 +134,20 @@ describe('readMediaUrl', () => {
 });
 
 describe('mediaUrlFor', () => {
+  it('writes a tags choice spanning two instances as one parameter of instance and id pairs, and reads it back', () => {
+    const filter: Filter = {
+      ruleKey: RuleKeys.tagIds,
+      dataType: DataTypes['instance-ids'],
+      value: [
+        { providerId: 2, id: 5 },
+        { providerId: 1, id: 3 },
+      ],
+    };
+    const { query } = mediaUrlFor({ tab: 'movie', filters: { movie: [filter] } }, RULES);
+    expect(query).toEqual({ movieTagIds: '2:5,1:3' });
+    expect(readMediaUrl(query, RULES).filters.movie).toEqual([filter]);
+  });
+
   it('turns a query into the URL Media reads its filters from', () => {
     const url = mediaUrlFor(
       {
@@ -136,7 +159,10 @@ describe('mediaUrlFor', () => {
             {
               ruleKey: RuleKeys.tagIds,
               dataType: DataTypes['instance-ids'],
-              value: { providerId: 3, ids: [1, 2] },
+              value: [
+                { providerId: 3, id: 1 },
+                { providerId: 3, id: 2 },
+              ],
             },
           ],
         },
@@ -145,7 +171,7 @@ describe('mediaUrlFor', () => {
     );
     expect(url).toEqual({
       pathname: '/media',
-      query: { yearMin: '1990', watched: 'false', movieTagIds: '1,2', movieTagIdsProviderId: '3' },
+      query: { yearMin: '1990', watched: 'false', movieTagIds: '3:1,3:2' },
     });
   });
 
@@ -163,7 +189,11 @@ describe('mediaUrlFor', () => {
 
   it('reads back as the choice it was written from', () => {
     const choice = readMediaUrl(
-      { title: 'Heat', movieTagIds: '1', movieTagIdsProviderId: '2', seriesTagIds: '4' },
+      {
+        title: 'Heat',
+        movieTagIds: '2:1',
+        seriesTagIds: '2:4',
+      },
       RULES
     );
     expect(readMediaUrl(mediaUrlFor(choice, RULES).query, RULES)).toEqual(choice);
@@ -226,7 +256,10 @@ describe('every data type in the Media URL', () => {
       {
         ruleKey: RuleKeys.tagIds,
         dataType: DataTypes['instance-ids'],
-        value: { providerId: 4, ids: [1, 2] },
+        value: [
+          { providerId: 4, id: 1 },
+          { providerId: 4, id: 2 },
+        ],
       },
       { ruleKey: RuleKeys.genres, dataType: DataTypes['csv-strings'], value: 'Drama,Horror' },
     ];
@@ -262,24 +295,20 @@ describe('withFilterParams and the Media URL round trip', () => {
     expect('yearMax' in written).toBe(false);
   });
 
+  it("drops a range's old lower bound when the filter is replaced by one with only an upper bound", () => {
+    const written = withFilterParams(
+      { yearMin: '1990', yearMax: '2000' },
+      yearRule,
+      { max: 2010 },
+      RULES
+    );
+    expect('yearMin' in written).toBe(false);
+    expect(written.yearMax).toBe('2010');
+  });
+
   it('clearing a text filter to empty text leaves no parameter', () => {
     const written = withFilterParams({ title: 'abc' }, titleRule, '', RULES);
     expect('title' in written).toBe(false);
-  });
-
-  it('an id filter holding no ids writes no parameter', () => {
-    const { query } = mediaUrlFor(
-      {
-        tab: 'movie',
-        filters: {
-          movie: [
-            { ruleKey: RuleKeys.tagIds, dataType: DataTypes['instance-ids'], value: { ids: [] } },
-          ],
-        },
-      },
-      RULES
-    );
-    expect('movieTagIds' in query).toBe(false);
   });
 
   it('a range with one bound and a provider id above 9 round-trip through the Media URL', () => {
@@ -288,7 +317,7 @@ describe('withFilterParams and the Media URL round trip', () => {
       {
         ruleKey: RuleKeys.tagIds,
         dataType: DataTypes['instance-ids'],
-        value: { providerId: 12, ids: [1] },
+        value: [{ providerId: 12, id: 1 }],
       },
     ];
     const { query } = mediaUrlFor({ tab: 'movie', filters: { movie } }, RULES);

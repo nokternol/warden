@@ -152,7 +152,7 @@ describe('exclude protection', () => {
         {
           ruleKey: RuleKeys.tagIds,
           dataType: DataTypes['instance-ids'],
-          value: { providerId: keepInstance, ids: [KEEP_TAG] },
+          value: [{ providerId: keepInstance, id: KEEP_TAG }],
         },
       ],
     });
@@ -277,7 +277,7 @@ describe('exclude protection', () => {
         {
           ruleKey: RuleKeys.tagIds,
           dataType: DataTypes['instance-ids'],
-          value: { providerId: b.id, ids: [KEEP_TAG] },
+          value: [{ providerId: b.id, id: KEEP_TAG }],
         },
       ],
     });
@@ -354,7 +354,7 @@ describe('exclude protection', () => {
         {
           ruleKey: RuleKeys.tagIds,
           dataType: DataTypes['instance-ids'],
-          value: { providerId: b.id, ids: [KEEP_TAG] },
+          value: [{ providerId: b.id, id: KEEP_TAG }],
         },
         { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: false },
       ],

@@ -232,7 +232,7 @@ describe('filter readiness, as automations see it', () => {
           {
             ruleKey: RuleKeys.tagIds,
             dataType: DataTypes['instance-ids'],
-            value: { providerId: radarr.id, ids: [1] },
+            value: [{ providerId: radarr.id, id: 1 }],
           },
         ],
       });
@@ -398,7 +398,7 @@ describe('a non-source actuator whose query names a source instance', () => {
     const filter: Filter = {
       ruleKey: RuleKeys.tagIds,
       dataType: DataTypes['instance-ids'],
-      value: { providerId: radarr.id, ids: [7] },
+      value: [{ providerId: radarr.id, id: 7 }],
     };
     const query = await mediaQueryService.create({
       name: 'Tagged',
@@ -465,7 +465,7 @@ describe('a non-source actuator whose query names a source instance', () => {
         {
           ruleKey: RuleKeys.tagIds,
           dataType: DataTypes['instance-ids'],
-          value: { providerId: sonarr.id, ids: [7] },
+          value: [{ providerId: sonarr.id, id: 7 }],
         },
       ],
     });

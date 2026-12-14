@@ -200,7 +200,7 @@ describe('GET /api/media-queries/:id/preview — a title held by two instances',
         {
           ruleKey: RuleKeys.tagIds,
           dataType: DataTypes['instance-ids'],
-          value: { providerId: radarrB, ids: [7] },
+          value: [{ providerId: radarrB, id: 7 }],
         },
         { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: false },
       ],

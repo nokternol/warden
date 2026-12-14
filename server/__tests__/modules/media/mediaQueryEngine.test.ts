@@ -57,7 +57,7 @@ describe('MediaQueryEngine.select — which titles conditions select', () => {
           {
             ruleKey: RuleKeys.tagIds,
             dataType: DataTypes['instance-ids'],
-            value: { providerId: 2, ids: [7] },
+            value: [{ providerId: 2, id: 7 }],
           },
         ],
       ],
@@ -79,7 +79,7 @@ describe('MediaQueryEngine.select — which titles conditions select', () => {
           {
             ruleKey: RuleKeys.tagIds,
             dataType: DataTypes['instance-ids'],
-            value: { providerId: 2, ids: [7] },
+            value: [{ providerId: 2, id: 7 }],
           },
           { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: false },
         ],
@@ -116,13 +116,38 @@ describe('MediaQueryEngine.select — which titles conditions select', () => {
           {
             ruleKey: RuleKeys.tagIds,
             dataType: DataTypes['instance-ids'],
-            value: { providerId: 2, ids: [7] },
+            value: [{ providerId: 2, id: 7 }],
           },
         ],
       ],
     });
 
     expect(selected.map((t) => t.mediaIdentityId)).toEqual([2]);
+  });
+
+  it('meets a chosen tag only through the instance that minted it, when two instances mint the same number', () => {
+    const tag3OnOne = copyOf(1, 1, { tags: [3] });
+    const tag3OnTwo = copyOf(2, 2, { tags: [3] });
+    const tag5OnTwo = copyOf(3, 2, { tags: [5] });
+
+    const selected = engine.select([tag3OnOne, tag3OnTwo, tag5OnTwo], {
+      contentType: 'movie',
+      include: [
+        [
+          {
+            ruleKey: RuleKeys.tagIds,
+            dataType: DataTypes['instance-ids'],
+            value: [
+              { providerId: 1, id: 3 },
+              { providerId: 2, id: 5 },
+            ],
+          },
+        ],
+      ],
+      exclude: [],
+    });
+
+    expect(selected.map((t) => t.mediaIdentityId)).toEqual([1, 3]);
   });
 
   it('protects a title whose copies meet different filters of an excluded query', () => {
@@ -137,7 +162,7 @@ describe('MediaQueryEngine.select — which titles conditions select', () => {
           {
             ruleKey: RuleKeys.tagIds,
             dataType: DataTypes['instance-ids'],
-            value: { providerId: 2, ids: [7] },
+            value: [{ providerId: 2, id: 7 }],
           },
           { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: false },
         ],

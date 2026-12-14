@@ -481,7 +481,6 @@ const ALL_RULES: GatedRule[] = [
     dataType: 'instance-ids',
     options: [],
     providers: ['SONARR'],
-    instanceScoped: true,
   },
 ];
 
@@ -924,7 +923,7 @@ describe('MediaFilterBar — multi-value controls', () => {
     await addFilter(user, /movie tags/i);
     await user.click(screen.getByRole('button', { name: /movie tags/i }));
     await user.click(screen.getByRole('menuitemcheckbox', { name: /4k/i }));
-    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('tagIds'), { ids: [1] });
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('tagIds'), [{ providerId: 1, id: 1 }]);
   });
 
   it('deselects a tag by clicking it again', async () => {
@@ -935,7 +934,7 @@ describe('MediaFilterBar — multi-value controls', () => {
         {...makeProps({
           options: RICH_OPTIONS,
           onFilterChange,
-          filters: filtersWith({ movie: { [RuleKeys.tagIds]: { ids: [1] } } }),
+          filters: filtersWith({ movie: { [RuleKeys.tagIds]: [{ providerId: 1, id: 1 }] } }),
         })}
       />
     );
@@ -946,24 +945,6 @@ describe('MediaFilterBar — multi-value controls', () => {
 });
 
 // ─── Multi-value rules — grouping, qualification, keyboard ────────────────────
-
-const TWO_RADARRS: NonNullable<MediaFilterBarProps['sources']> = {
-  movie: {
-    contentType: 'movie',
-    ownerType: 'RADARR',
-    configured: true,
-    instances: [
-      { id: 1, name: 'Radarr 4K' },
-      { id: 3, name: 'Radarr Standard' },
-    ],
-  },
-  series: {
-    contentType: 'series',
-    ownerType: 'SONARR',
-    configured: true,
-    instances: [{ id: 2, name: 'Sonarr' }],
-  },
-};
 
 const TWO_RADARR_OPTIONS: ServedOptions = {
   movie: {
@@ -976,21 +957,15 @@ const TWO_RADARR_OPTIONS: ServedOptions = {
   },
 };
 
-/** The registry marks id lookups owned by an instance as `instanceScoped`; the
- *  shared fixture predates that, so these tests opt the rules in. */
-const instanceScoped = (rules: MediaRuleDescriptor[]): MediaRuleDescriptor[] =>
-  rules.map((r) => (r.dataType === 'instance-ids' ? { ...r, instanceScoped: true } : r));
-
 describe('MediaFilterBar — multi-value rules across several instances', () => {
   const twoRadarrProps = (overrides: BarProps = {}) =>
     makeProps({
-      rules: instanceScoped(makeProps().rules),
+      rules: makeProps().rules,
       options: TWO_RADARR_OPTIONS,
-      sources: TWO_RADARRS,
       ...overrides,
     });
 
-  it('lists options under their instance and qualifies a single-instance selection', async () => {
+  it('lists options under their instance and stores a single-instance selection with its instance', async () => {
     const onFilterChange = vi.fn();
     const user = setupUser();
     render(<MediaFilterBar {...twoRadarrProps({ onFilterChange })} />);
@@ -1000,46 +975,179 @@ describe('MediaFilterBar — multi-value rules across several instances', () => 
     expect(within(menu).getByText('Radarr 4K')).toBeInTheDocument();
     expect(within(menu).getByText('Radarr Standard')).toBeInTheDocument();
     await user.click(within(menu).getByRole('menuitemcheckbox', { name: /kids/i }));
-    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('tagIds'), { providerId: 3, ids: [20] });
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('tagIds'), [{ providerId: 3, id: 20 }]);
   });
 
-  it('leaves a selection spanning instances unqualified and says so', async () => {
+  it('keeps a tag ticked in each of two instances that both mint the same number', async () => {
     const onFilterChange = vi.fn();
     const user = setupUser();
     render(
       <MediaFilterBar
         {...twoRadarrProps({
           onFilterChange,
-          filters: filtersWith({ movie: { [RuleKeys.tagIds]: { ids: [10] } } }),
+          options: {
+            movie: {
+              tagIds: [
+                instanceOption(3, 'Kids', 1, 'Radarr A'),
+                instanceOption(5, '4K', 1, 'Radarr A'),
+                instanceOption(3, 'Anime', 2, 'Radarr B'),
+                instanceOption(5, 'Keep', 2, 'Radarr B'),
+              ],
+            },
+          },
+          filters: filtersWith({ movie: { [RuleKeys.tagIds]: [{ providerId: 1, id: 3 }] } }),
         })}
       />
     );
     await user.click(screen.getByRole('button', { name: /movie tags, 1 selected/i }));
-    expect(screen.queryByRole('note')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('menuitemcheckbox', { name: /kids/i }));
-    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('tagIds'), { ids: [10, 20] });
+    await user.click(screen.getByRole('menuitemcheckbox', { name: /keep/i }));
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('tagIds'), [
+      { providerId: 1, id: 3 },
+      { providerId: 2, id: 5 },
+    ]);
   });
 
-  it('shows the spans-instances note when the current selection crosses instances', async () => {
+  it('shows a chosen tag its rule no longer lists, marked unlisted under its instance, and unticks it', async () => {
+    const onFilterChange = vi.fn();
     const user = setupUser();
     render(
       <MediaFilterBar
         {...twoRadarrProps({
-          filters: filtersWith({ movie: { [RuleKeys.tagIds]: { ids: [10, 20] } } }),
+          onFilterChange,
+          options: {
+            movie: {
+              tagIds: [
+                instanceOption(3, 'Kids', 1, 'Radarr A'),
+                instanceOption(5, 'Keep', 2, 'Radarr B'),
+              ],
+            },
+          },
+          filters: filtersWith({
+            movie: {
+              [RuleKeys.tagIds]: [
+                { providerId: 1, id: 3 },
+                { providerId: 1, id: 9 },
+              ],
+            },
+          }),
         })}
       />
     );
     await user.click(screen.getByRole('button', { name: /movie tags, 2 selected/i }));
-    expect(screen.getByRole('note')).toHaveTextContent(/spans multiple instances/i);
+    const menu = screen.getByRole('menu', { name: /movie tags/i });
+    const unlisted = within(menu).getByRole('menuitemcheckbox', { name: /unlisted/i });
+    expect(unlisted).toBeChecked();
+    expect(unlisted).toHaveTextContent('9');
+    const headingA = within(menu).getByText('Radarr A');
+    const headingB = within(menu).getByText('Radarr B');
+    expect(
+      headingA.compareDocumentPosition(unlisted) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      unlisted.compareDocumentPosition(headingB) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+
+    await user.click(unlisted);
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('tagIds'), [{ providerId: 1, id: 3 }]);
   });
 
-  it('does not group or qualify with a single instance', async () => {
+  it('shows no instance headings when every tag the control lists comes from one instance', async () => {
+    const user = setupUser();
+    render(
+      <MediaFilterBar
+        {...twoRadarrProps({
+          options: {
+            movie: {
+              tagIds: [
+                instanceOption(3, 'Kids', 1, 'Radarr A'),
+                instanceOption(5, '4K', 1, 'Radarr A'),
+              ],
+            },
+          },
+        })}
+      />
+    );
+    await addFilter(user, /movie tags/i);
+    await user.click(screen.getByRole('button', { name: /movie tags/i }));
+    const menu = screen.getByRole('menu', { name: /movie tags/i });
+    expect(within(menu).getByRole('menuitemcheckbox', { name: /kids/i })).toBeInTheDocument();
+    expect(within(menu).getByRole('menuitemcheckbox', { name: /4k/i })).toBeInTheDocument();
+    expect(within(menu).queryByText('Radarr A')).not.toBeInTheDocument();
+    expect(within(menu).queryByText('Radarr B')).not.toBeInTheDocument();
+  });
+
+  it('lists two instances with the same name in separate groups', async () => {
+    const user = setupUser();
+    render(
+      <MediaFilterBar
+        {...twoRadarrProps({
+          options: {
+            movie: {
+              tagIds: [
+                instanceOption(3, 'Kids', 1, 'Radarr'),
+                instanceOption(5, 'Keep', 2, 'Radarr'),
+              ],
+            },
+          },
+        })}
+      />
+    );
+    await addFilter(user, /movie tags/i);
+    await user.click(screen.getByRole('button', { name: /movie tags/i }));
+    const menu = screen.getByRole('menu', { name: /movie tags/i });
+    const [first, second] = within(menu).getAllByText('Radarr');
+    expect(within(menu).getAllByText('Radarr')).toHaveLength(2);
+    const kids = within(menu).getByRole('menuitemcheckbox', { name: /kids/i });
+    const keep = within(menu).getByRole('menuitemcheckbox', { name: /keep/i });
+    const follows = (a: Element, b: Element) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(first, kids)).toBe(true);
+    expect(follows(kids, second)).toBe(true);
+    expect(follows(second, keep)).toBe(true);
+  });
+
+  it('lists a chosen tag whose instance lists no other tag under a heading that names no instance', async () => {
+    const user = setupUser();
+    render(
+      <MediaFilterBar
+        {...twoRadarrProps({
+          options: {
+            movie: {
+              tagIds: [
+                instanceOption(3, 'Kids', 1, 'Radarr A'),
+                instanceOption(5, 'Keep', 2, 'Radarr B'),
+              ],
+            },
+          },
+          filters: filtersWith({
+            movie: {
+              [RuleKeys.tagIds]: [
+                { providerId: 1, id: 3 },
+                { providerId: 7, id: 9 },
+              ],
+            },
+          }),
+        })}
+      />
+    );
+    await user.click(screen.getByRole('button', { name: /movie tags, 2 selected/i }));
+    const menu = screen.getByRole('menu', { name: /movie tags/i });
+    const unlisted = within(menu).getByRole('menuitemcheckbox', { name: /unlisted/i });
+    const group = unlisted.closest('[role="group"]');
+    expect(group).not.toBeNull();
+    const heading = group?.getAttribute('aria-label');
+    expect(heading).toBeTruthy();
+    expect(heading).not.toBe('Radarr A');
+    expect(heading).not.toBe('Radarr B');
+  });
+
+  it('does not group options with a single instance', async () => {
     const onFilterChange = vi.fn();
     const user = setupUser();
     render(
       <MediaFilterBar
         {...makeProps({
-          rules: instanceScoped(makeProps().rules),
+          rules: makeProps().rules,
           options: RICH_OPTIONS,
           onFilterChange,
         })}
@@ -1049,7 +1157,28 @@ describe('MediaFilterBar — multi-value rules across several instances', () => 
     await user.click(screen.getByRole('button', { name: /movie tags/i }));
     expect(screen.queryByText('Radarr')).not.toBeInTheDocument();
     await user.click(screen.getByRole('menuitemcheckbox', { name: /4k/i }));
-    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('tagIds'), { ids: [1] });
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('tagIds'), [{ providerId: 1, id: 1 }]);
+  });
+
+  it('shows a chosen genre no title holds any more, marked unlisted, and unticks it', async () => {
+    const onFilterChange = vi.fn();
+    const user = setupUser();
+    render(
+      <MediaFilterBar
+        {...makeProps({
+          options: { movie: { genres: textOptions(['Drama', 'Comedy']) } },
+          onFilterChange,
+          filters: filtersWith({ movie: { [RuleKeys.genres]: 'Drama,Western' } }),
+        })}
+      />
+    );
+    await user.click(screen.getByRole('button', { name: /movie genres, 2 selected/i }));
+    const western = screen.getByRole('menuitemcheckbox', {
+      name: /western.*unlisted|unlisted.*western/i,
+    });
+    expect(western).toBeChecked();
+    await user.click(western);
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('genres'), 'Drama');
   });
 
   it('emits comma-separated strings for a string multi-value rule and undefined when emptied', async () => {
@@ -1084,10 +1213,9 @@ describe('MediaFilterBar — multi-value rules across several instances', () => 
     await user.keyboard('{ArrowDown}{ArrowDown}');
     expect(screen.getByRole('menuitemcheckbox', { name: /kids/i })).toHaveFocus();
     await user.keyboard('{Enter}');
-    expect(onFilterChange).toHaveBeenLastCalledWith(ruleKeyed('tagIds'), {
-      providerId: 3,
-      ids: [20],
-    });
+    expect(onFilterChange).toHaveBeenLastCalledWith(ruleKeyed('tagIds'), [
+      { providerId: 3, id: 20 },
+    ]);
     await user.keyboard('{ArrowUp}{ArrowUp}{ArrowUp}');
     expect(trigger).toHaveFocus();
     await user.keyboard('{ArrowDown}{Escape}');
@@ -1344,6 +1472,47 @@ describe('MediaFilterBar — OptionFilter interactions', () => {
     );
     await user.click(screen.getByRole('button', { name: /downloaded/i }));
     expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('hasFile'), undefined);
+  });
+
+  const WITHOUT_DAILY: ServedOptions = {
+    series: {
+      seriesType: [
+        { value: 'standard', label: 'Standard' },
+        { value: 'anime', label: 'Anime' },
+      ],
+    },
+  };
+
+  it('shows a chosen option its rule no longer lists, marked unlisted, and clears it', async () => {
+    const onFilterChange = vi.fn();
+    const user = setupUser();
+    render(
+      <MediaFilterBar
+        {...makeProps({
+          options: WITHOUT_DAILY,
+          onFilterChange,
+          isActive: true,
+          filters: filtersWith({ series: { [RuleKeys.seriesType]: 'daily' } }),
+        })}
+      />
+    );
+    // The control's option, not the condition chip that also names it.
+    const unlisted = screen.getByRole('button', { name: /^daily.*unlisted/i });
+    expect(unlisted).toHaveAttribute('aria-pressed', 'true');
+    expect(unlisted).toHaveTextContent(/daily/i);
+    await user.click(unlisted);
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('seriesType'), undefined);
+  });
+
+  it('lists only its options when nothing is chosen', async () => {
+    const user = setupUser();
+    render(<MediaFilterBar {...makeProps({ options: WITHOUT_DAILY })} />);
+    await addFilter(user, 'Type');
+    expect(screen.getByRole('button', { name: 'Standard' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Anime' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /daily|unlisted|undefined/i })
+    ).not.toBeInTheDocument();
   });
 
   it('calls onFilterChange when a series status option is clicked', async () => {
@@ -1659,17 +1828,12 @@ describe('MediaFilterBar — renders a rule it has never seen', () => {
       contentTypes: ['movie'],
       suppliedFor: ['movie'],
       dataType: 'instance-ids',
-      instanceScoped: true,
       options: [
         { value: 1, label: 'HD-1080p', providerId: 1, providerName: 'Radarr 4K' },
         { value: 2, label: 'Any', providerId: 3, providerName: 'Radarr Standard' },
       ],
     };
-    render(
-      <MediaFilterBar
-        {...makeProps({ rules: [codecFamily, preferredProfile], sources: TWO_RADARRS })}
-      />
-    );
+    render(<MediaFilterBar {...makeProps({ rules: [codecFamily, preferredProfile] })} />);
     await addFilter(user, 'Codec family');
     await user.click(screen.getByRole('button', { name: /codec family/i }));
     expect(screen.getByRole('menuitemcheckbox', { name: /hevc/i })).toBeInTheDocument();
@@ -1734,6 +1898,69 @@ describe('MediaFilterBar — renders a rule it has never seen', () => {
     expect(
       chips.getByRole('button', { name: "Remove filter: “Director's Cut”" })
     ).toBeInTheDocument();
+  });
+
+  it('names a chosen option its rule no longer lists on its condition chip', () => {
+    render(
+      <MediaFilterBar
+        {...makeProps({
+          options: {
+            series: {
+              seriesType: [
+                { value: 'standard', label: 'Standard' },
+                { value: 'anime', label: 'Anime' },
+              ],
+            },
+          },
+          isActive: true,
+          filters: filtersWith({ series: { [RuleKeys.seriesType]: 'daily' } }),
+        })}
+      />
+    );
+    const chips = within(screen.getByRole('list', { name: /active filters/i }));
+    expect(chips.getByRole('button', { name: /remove filter:.*daily/i })).toBeInTheDocument();
+  });
+
+  it('marks a chosen option its rule no longer lists on its condition chip', () => {
+    render(
+      <MediaFilterBar
+        {...makeProps({
+          options: {
+            series: {
+              seriesType: [
+                { value: 'standard', label: 'Standard' },
+                { value: 'anime', label: 'Anime' },
+              ],
+            },
+          },
+          isActive: true,
+          filters: filtersWith({ series: { [RuleKeys.seriesType]: 'daily' } }),
+        })}
+      />
+    );
+    const chips = within(screen.getByRole('list', { name: /active filters/i }));
+    expect(chips.getByRole('button', { name: /daily \(unlisted\)/i })).toBeInTheDocument();
+  });
+
+  it('names a chosen option its rule lists by its label on its chip, unquoted', () => {
+    render(
+      <MediaFilterBar
+        {...makeProps({
+          options: {
+            series: {
+              seriesType: [
+                { value: 'standard', label: 'Standard' },
+                { value: 'anime', label: 'Anime' },
+              ],
+            },
+          },
+          isActive: true,
+          filters: filtersWith({ series: { [RuleKeys.seriesType]: 'anime' } }),
+        })}
+      />
+    );
+    const chips = within(screen.getByRole('list', { name: /active filters/i }));
+    expect(chips.getByRole('button', { name: 'Remove filter: Anime' })).toBeInTheDocument();
   });
 
   it('a range filter on mobile shows From and To inputs, each editing one bound', async () => {

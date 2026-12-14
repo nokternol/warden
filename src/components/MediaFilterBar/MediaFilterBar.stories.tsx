@@ -1,6 +1,5 @@
-import type { MediaSourceDescriptor } from '@app/hooks/useMediaSources';
 import type { MediaRuleDescriptor } from '@contract/media';
-import { type ContentType, DataTypes, RuleKeys } from '@contract/schemas';
+import { DataTypes, RuleKeys } from '@contract/schemas';
 import type { Story } from '@ladle/react';
 import { useState } from 'react';
 import { MediaFilterBar } from './index';
@@ -44,34 +43,6 @@ const MULTI_INSTANCE_MOVIE_QUALITY_PROFILES = [
   instanceOption(2, 'HD-1080p', 3, 'Radarr Standard'),
   instanceOption(3, 'SD', 3, 'Radarr Standard'),
 ];
-
-const SINGLE_INSTANCE_SOURCES: Record<ContentType, MediaSourceDescriptor> = {
-  movie: {
-    contentType: 'movie',
-    ownerType: 'RADARR',
-    configured: true,
-    instances: [{ id: 1, name: 'Radarr' }],
-  },
-  series: {
-    contentType: 'series',
-    ownerType: 'SONARR',
-    configured: true,
-    instances: [{ id: 2, name: 'Sonarr' }],
-  },
-};
-
-const MULTI_INSTANCE_SOURCES: Record<ContentType, MediaSourceDescriptor> = {
-  movie: {
-    contentType: 'movie',
-    ownerType: 'RADARR',
-    configured: true,
-    instances: [
-      { id: 1, name: 'Radarr 4K' },
-      { id: 3, name: 'Radarr Standard' },
-    ],
-  },
-  series: SINGLE_INSTANCE_SOURCES.series,
-};
 
 const SHARED_OPTIONS: ServedOptions['shared'] = {
   network: textOptions([
@@ -207,7 +178,6 @@ const ALL_RULES: GatedRule[] = [
     dataType: 'instance-ids',
     options: [],
     providers: ['RADARR'],
-    instanceScoped: true,
   },
   {
     key: 'qualityProfileIds',
@@ -218,7 +188,6 @@ const ALL_RULES: GatedRule[] = [
     dataType: 'instance-ids',
     options: [],
     providers: ['RADARR'],
-    instanceScoped: true,
   },
   {
     key: 'genres',
@@ -364,7 +333,6 @@ const ALL_RULES: GatedRule[] = [
     dataType: 'instance-ids',
     options: [],
     providers: ['SONARR'],
-    instanceScoped: true,
   },
   {
     key: 'qualityProfileIds',
@@ -375,7 +343,6 @@ const ALL_RULES: GatedRule[] = [
     dataType: 'instance-ids',
     options: [],
     providers: ['SONARR'],
-    instanceScoped: true,
   },
   {
     key: 'genres',
@@ -396,7 +363,6 @@ const ALL_RULES: GatedRule[] = [
     dataType: 'instance-ids',
     options: [],
     providers: ['SONARR'],
-    instanceScoped: true,
   },
   {
     key: 'seriesType',
@@ -617,16 +583,17 @@ function FilterBarWrapper({
   const types =
     CONFIGURED_TYPE_OPTIONS[configuredTypes] ?? CONFIGURED_TYPE_OPTIONS['All providers'];
   const options = multiInstance ? MULTI_INSTANCE_OPTIONS : richLists ? RICH_OPTIONS : NO_OPTIONS;
-  const sources = multiInstance ? MULTI_INSTANCE_SOURCES : SINGLE_INSTANCE_SOURCES;
 
   const activeQualifier = filters.movie
     .map(({ value }) =>
-      typeof value === 'object' && 'ids' in value ? value.providerId : undefined
+      Array.isArray(value) && value.length > 0 && 'providerId' in value[0]
+        ? value[0].providerId
+        : undefined
     )
     .find((providerId) => providerId !== undefined);
   const title = filters.movie.find((f) => f.ruleKey === 'title')?.value;
   const activeInstanceName = activeQualifier
-    ? MULTI_INSTANCE_SOURCES.movie.instances.find((i) => i.id === activeQualifier)?.name
+    ? MULTI_INSTANCE_MOVIE_TAGS.find((o) => o.providerId === activeQualifier)?.providerName
     : undefined;
 
   return (
@@ -648,7 +615,6 @@ function FilterBarWrapper({
         rules={servedWith(rulesFor(types), options)}
         filters={filters}
         askedFilters={filters}
-        sources={sources}
         onFilterChange={onFilterChange}
         onFilterType={onFilterChange}
         clearAll={clear}
@@ -752,7 +718,6 @@ export const WithActiveFilters: Story = () => {
         onFilterType={onFilterChange}
         clearAll={clear}
         isActive={true}
-        sources={SINGLE_INSTANCE_SOURCES}
         mobileOpen={false}
         onMobileClose={() => {}}
       />
@@ -838,7 +803,6 @@ export const DescriptorOnlyRules: Story = () => {
         onFilterType={onFilterChange}
         clearAll={clear}
         isActive={true}
-        sources={SINGLE_INSTANCE_SOURCES}
         mobileOpen={false}
         onMobileClose={() => {}}
       />

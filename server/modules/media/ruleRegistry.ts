@@ -1,13 +1,7 @@
 import type { MediaRuleDescriptor } from '@contract/media';
 import { MediaRuleDescriptorSchema, RuleOptionSchemas } from '@contract/media';
-import type {
-  ContentType,
-  InstanceScopedValue,
-  RangeValue,
-  RuleKey,
-  RuleValue,
-} from '@contract/schemas';
-import { type DataTypeOf, RuleKeys, dataTypeOf } from '@contract/schemas';
+import type { ContentType, RangeValue, RuleKey, RuleValue } from '@contract/schemas';
+import { type DataTypeOf, type DataTypes, RuleKeys, dataTypeOf } from '@contract/schemas';
 import { type Scope, isOfferedProviderType } from '@contract/scope';
 import type { MetadataProviderType } from '../../database/schema';
 import { type ReportedFactKey, type ReportedFacts, SOURCE_OWNER, reportersOf } from '../providers';
@@ -19,13 +13,22 @@ import type { NormalizedSeries } from './series';
 export type { NormalizedMovie } from './movie';
 export type { NormalizedSeries } from './series';
 
-export type { InstanceScopedValue, RangeValue };
+export type { RangeValue };
+
+/** What a predicate reads of a rule's value: for an `instance-ids` rule, the ids the copy's own
+ *  instance minted, which the query engine has already narrowed the chosen ids to; every other
+ *  data type's value as it is. */
+type PredicateValue<K extends RuleKey> = K extends RuleKey
+  ? DataTypeOf<K> extends (typeof DataTypes)['instance-ids']
+    ? number[]
+    : RuleValue<K>
+  : never;
 
 /** One rule for rule key K: its test takes exactly the value a filter of K holds. It declares no
  *  data type: that comes from the contract by its key. */
 export type RuleOf<K extends RuleKey> = MediaRule & {
   key: K;
-  predicate: (item: MediaItem, value: RuleValue<K>) => boolean;
+  predicate: (item: MediaItem, value: PredicateValue<K>) => boolean;
 };
 
 /** The registry keyed by rule key: each key holds its rules, one per content type. A missing key,
@@ -50,11 +53,6 @@ export interface MediaRule {
   /** What the predicate reads: the content type's catalog record, or one reported fact. Who
    *  supplies a rule follows from it (`suppliersOf`). */
   reads: 'catalog' | ReportedFactKey;
-  /** True for rules whose values are a provider-*defined* id space (a quality profile id is
-   *  minted by one instance) — the client must qualify these per instance when more than one
-   *  is active. Flows into `MediaRuleDescriptor` automatically; the client learns the class
-   *  from the registry projection instead of keeping its own list. */
-  instanceScoped?: boolean;
   /** What a boolean rule's two values read as in the UI (*Monitored* / *Unmonitored*).
    *  Absent means the generic *Yes* / *No*. */
   valueLabels?: { true: string; false: string };
@@ -453,9 +451,8 @@ export const MEDIA_RULES = {
       contentTypes: ['movie'],
       reads: 'catalog',
       readOptions: instanceListOptions('tags'),
-      instanceScoped: true,
-      predicate: (item, value) => {
-        return value.ids.some((id) => (item.tags ?? []).includes(id));
+      predicate: (item, ids) => {
+        return ids.some((id) => (item.tags ?? []).includes(id));
       },
     },
     {
@@ -465,9 +462,8 @@ export const MEDIA_RULES = {
       contentTypes: ['series'],
       reads: 'catalog',
       readOptions: instanceListOptions('tags'),
-      instanceScoped: true,
-      predicate: (item, value) => {
-        return value.ids.some((id) => (item.tags ?? []).includes(id));
+      predicate: (item, ids) => {
+        return ids.some((id) => (item.tags ?? []).includes(id));
       },
     },
   ],
@@ -479,9 +475,8 @@ export const MEDIA_RULES = {
       contentTypes: ['movie'],
       reads: 'catalog',
       readOptions: instanceListOptions('qualityProfiles'),
-      instanceScoped: true,
-      predicate: (item, value) => {
-        return item.qualityProfileId !== undefined && value.ids.includes(item.qualityProfileId);
+      predicate: (item, ids) => {
+        return item.qualityProfileId !== undefined && ids.includes(item.qualityProfileId);
       },
     },
     {
@@ -491,9 +486,8 @@ export const MEDIA_RULES = {
       contentTypes: ['series'],
       reads: 'catalog',
       readOptions: instanceListOptions('qualityProfiles'),
-      instanceScoped: true,
-      predicate: (item, value) => {
-        return item.qualityProfileId !== undefined && value.ids.includes(item.qualityProfileId);
+      predicate: (item, ids) => {
+        return item.qualityProfileId !== undefined && ids.includes(item.qualityProfileId);
       },
     },
   ],
@@ -858,12 +852,9 @@ export const MEDIA_RULES = {
       contentTypes: ['series'],
       reads: 'catalog',
       readOptions: instanceListOptions('languageProfiles'),
-      instanceScoped: true,
-      predicate: (item, value) => {
+      predicate: (item, ids) => {
         const series = item as NormalizedSeries;
-        return (
-          series.languageProfileId !== undefined && value.ids.includes(series.languageProfileId)
-        );
+        return series.languageProfileId !== undefined && ids.includes(series.languageProfileId);
       },
     },
   ],

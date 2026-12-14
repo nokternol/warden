@@ -8,12 +8,10 @@ function Controlled<T extends string | number>({
   label,
   options,
   initial = [],
-  spanNote,
 }: {
   label: string;
   options: MultiSelectOption<T>[];
   initial?: T[];
-  spanNote?: string;
 }) {
   const [selected, setSelected] = useState<T[]>(initial);
   return (
@@ -23,7 +21,6 @@ function Controlled<T extends string | number>({
         options={options}
         selected={selected}
         onChange={setSelected}
-        spanNote={spanNote}
       />
       <p className="text-xs text-text-muted font-mono">
         selected: <span className="text-text-secondary">{JSON.stringify(selected)}</span>
@@ -67,8 +64,6 @@ const TAGS_FOUR_INSTANCES = ['Radarr 4K', 'Radarr Standard', 'Radarr Kids', 'Rad
     }))
 );
 
-const SPANS_NOTE = "Spans multiple instances — matches within each item's own instance.";
-
 // ─── Stories ──────────────────────────────────────────────────────────────────
 
 export const Default: Story = () => (
@@ -90,27 +85,17 @@ export const NumericIds: Story = () => (
 );
 
 /** Several instances: options sit under their instance heading, and a selection
- *  reaching into more than one instance shows the caller's note. */
+ *  may reach into several instances. */
 export const GroupedByInstance: Story = () => (
   <div className="bg-surface-bg p-8 min-h-96">
-    <Controlled
-      label="Movie Tags"
-      options={TAGS_TWO_INSTANCES}
-      initial={[10, 20]}
-      spanNote={SPANS_NOTE}
-    />
+    <Controlled label="Movie Tags" options={TAGS_TWO_INSTANCES} initial={[10, 20]} />
   </div>
 );
 
-/** A grouped list long enough to scroll: the note and "Clear selection" stay pinned below it. */
+/** A grouped list long enough to scroll: "Clear selection" stay pinned below it. */
 export const GroupedScrollingFooter: Story = () => (
   <div className="bg-surface-bg p-8 min-h-96">
-    <Controlled
-      label="Movie Tags"
-      options={TAGS_FOUR_INSTANCES}
-      initial={[0, 10]}
-      spanNote={SPANS_NOTE}
-    />
+    <Controlled label="Movie Tags" options={TAGS_FOUR_INSTANCES} initial={[0, 10]} />
   </div>
 );
 
@@ -124,7 +109,7 @@ export const OnFilterBarPanel: Story = () => (
   <div className="bg-surface-panel border-b border-border px-6 py-2 min-h-80">
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
       <Controlled label="Genres" options={GENRES} initial={['Crime']} />
-      <Controlled label="Movie Tags" options={TAGS_TWO_INSTANCES} spanNote={SPANS_NOTE} />
+      <Controlled label="Movie Tags" options={TAGS_TWO_INSTANCES} />
     </div>
   </div>
 );
@@ -134,5 +119,29 @@ export const OnFilterBarPanel: Story = () => (
 export const NoOptions: Story = () => (
   <div className="bg-surface-bg p-8 min-h-96">
     <Controlled label="Release Group" options={[]} />
+  </div>
+);
+
+/** Chosen tags the instances no longer list: one under its instance, one from an instance that lists
+ *  nothing, under a heading that names no instance. Two instances share a name and stay apart. */
+export const UnlistedChoices: Story = () => (
+  <div className="bg-surface-bg p-8 min-h-96">
+    <Controlled
+      label="Movie Tags"
+      options={[
+        { value: 10, label: '4K', group: 'Radarr', groupKey: '1' },
+        { value: 11, label: 'Remux', group: 'Radarr', groupKey: '1' },
+        { value: 12, label: '17', group: 'Radarr', groupKey: '1', unlisted: true },
+        { value: 20, label: 'Kids', group: 'Radarr', groupKey: '2' },
+        {
+          value: 30,
+          label: '9',
+          group: 'Other instances',
+          groupKey: 'Other instances',
+          unlisted: true,
+        },
+      ]}
+      initial={[10, 12, 30]}
+    />
   </div>
 );

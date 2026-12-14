@@ -15,8 +15,7 @@ const PAGE_QUERY = {
   title: 'Movie',
   hasFile: 'true',
   yearMin: '2001',
-  movieTagIds: '1,2',
-  movieTagIdsProviderId: '1',
+  movieTagIds: '1:1,1:2',
 };
 
 beforeEach(() => setRouterAddress(PAGE_QUERY, '/media'));
@@ -103,12 +102,18 @@ describe('MediaPage browse encoding', () => {
       expect(browsed.at(-1)).toContainEqual({
         ruleKey: RuleKeys.tagIds,
         dataType: DataTypes['instance-ids'],
-        value: { providerId: 1, ids: [1, 2] },
+        value: [
+          { providerId: 1, id: 1 },
+          { providerId: 1, id: 2 },
+        ],
       })
     );
     const tagEntries = browsed.flat().filter((f) => f.ruleKey === RuleKeys.tagIds);
     for (const entry of tagEntries) {
-      expect(entry.value).toEqual({ providerId: 1, ids: [1, 2] });
+      expect(entry.value).toEqual([
+        { providerId: 1, id: 1 },
+        { providerId: 1, id: 2 },
+      ]);
     }
   });
 });

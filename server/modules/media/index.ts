@@ -46,7 +46,6 @@ export { EnrichmentQueries } from './enrichment/enrichment.queries';
 
 // The rule vocabulary and its client-facing projection.
 export type {
-  InstanceScopedValue,
   MediaRule,
   MediaRuleDescriptor,
   RangeValue,

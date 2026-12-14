@@ -1,3 +1,4 @@
+import { UNLISTED } from '@app/lib/choiceList';
 import { cn } from '@app/lib/utils/cn';
 import { useEffect, useId, useRef, useState } from 'react';
 
@@ -16,10 +17,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 // toggle the focused option; ArrowUp from the first option or Escape returns
 // focus to the trigger (Escape also closes the menu). Focus leaving the control,
 // by Tab or otherwise, closes it too; the menu itself is focusable so a press on
-// its non-option areas (headings, the note) keeps focus inside.
-//
-// When the selection reaches into more than one group, `spanNote` is shown in
-// the menu footer so the caller can explain how such a selection is read.
+// its non-option areas (its headings) keeps focus inside.
 //
 // While anything is selected the menu ends with a "Clear selection" item, the
 // last stop in the same keyboard order; choosing it emits an empty selection
@@ -27,33 +25,50 @@ import { useEffect, useId, useRef, useState } from 'react';
 // outside the scrolling option list, so they stay in view however long the
 // list is.
 
-export interface MultiSelectOption<T extends string | number> {
+/** One option of the menu, listed under a heading or under none. */
+export type MultiSelectOption<T extends string | number> = {
   value: T;
   label: string;
-  /** Heading the option is listed under. Options sharing a group render together. */
-  group?: string;
-}
+  /** True when this item is a chosen value the rule's options do not list. */
+  unlisted?: boolean;
+} & (
+  | { group?: undefined; groupKey?: undefined }
+  | {
+      /** Heading the option is listed under. */
+      group: string;
+      /** The group the option belongs to, when two groups can share a heading; absent means the
+       *  heading is the group. */
+      groupKey?: string;
+    }
+);
 
 export interface MultiSelectFilterProps<T extends string | number> {
   label: string;
   options: readonly MultiSelectOption<T>[];
   selected: readonly T[];
   onChange: (selected: T[]) => void;
-  /** Explains a selection that spans several groups; shown only while it does. */
-  spanNote?: string;
 }
 
-/** Splits options into groups in first-seen order; ungrouped options form one headingless group. */
+/** Options listed under one heading. */
+interface OptionGroup<T extends string | number> {
+  key: string | undefined;
+  heading: string | undefined;
+  members: MultiSelectOption<T>[];
+}
+
+/** Splits options into groups in first-seen order, by `groupKey` when an option has one and by its
+ *  heading otherwise; ungrouped options form one headingless group. */
 function groupsOf<T extends string | number>(
   options: readonly MultiSelectOption<T>[]
-): Array<[string | undefined, MultiSelectOption<T>[]]> {
-  const groups = new Map<string | undefined, MultiSelectOption<T>[]>();
+): OptionGroup<T>[] {
+  const groups = new Map<string | undefined, OptionGroup<T>>();
   for (const option of options) {
-    const members = groups.get(option.group) ?? [];
-    members.push(option);
-    groups.set(option.group, members);
+    const key = option.groupKey ?? option.group;
+    const group = groups.get(key) ?? { key, heading: option.group, members: [] };
+    group.members.push(option);
+    groups.set(key, group);
   }
-  return Array.from(groups.entries());
+  return Array.from(groups.values());
 }
 
 /** What an empty menu says: the library held no values when it was last refreshed. */
@@ -64,7 +79,6 @@ export function MultiSelectFilter<T extends string | number>({
   options,
   selected,
   onChange,
-  spanNote,
 }: MultiSelectFilterProps<T>) {
   const id = useId();
   const menuId = `${id}-menu`;
@@ -93,7 +107,7 @@ export function MultiSelectFilter<T extends string | number>({
 
   const groups = groupsOf(options);
   // Keyboard indices follow the order the menu renders, which groups can reorder.
-  const renderOrder = groups.flatMap(([, members]) => members);
+  const renderOrder = groups.flatMap(({ members }) => members);
   const indexOf = new Map(renderOrder.map((option, index) => [option.value, index]));
   const activeCount = selected.length;
 
@@ -116,10 +130,6 @@ export function MultiSelectFilter<T extends string | number>({
     }
   };
 
-  const selectedGroups = new Set(
-    options.filter((option) => selected.includes(option.value)).map((option) => option.group)
-  );
-  const spansGroups = selectedGroups.size > 1;
   const hasClearItem = activeCount > 0;
   const itemCount = renderOrder.length + (hasClearItem ? 1 : 0);
 
@@ -212,18 +222,18 @@ export function MultiSelectFilter<T extends string | number>({
             {options.length === 0 && (
               <p className="px-3 py-2 text-xs text-text-muted">{NO_OPTIONS_NOTE}</p>
             )}
-            {groups.map(([group, members]) => (
+            {groups.map(({ key, heading, members }) => (
               <div
-                key={group ?? ''}
-                role={group === undefined ? undefined : 'group'}
-                aria-label={group}
+                key={key ?? ''}
+                role={heading === undefined ? undefined : 'group'}
+                aria-label={heading}
               >
-                {group !== undefined && (
+                {heading !== undefined && (
                   <div
                     className="px-3 pt-2 pb-1 text-xs font-semibold uppercase tracking-wider text-text-muted select-none first:pt-1.5"
                     aria-hidden="true"
                   >
-                    {group}
+                    {heading}
                   </div>
                 )}
                 {members.map((option) => {
@@ -267,20 +277,15 @@ export function MultiSelectFilter<T extends string | number>({
                         )}
                       </span>
                       {option.label}
+                      {option.unlisted && (
+                        <span className="text-text-muted ml-1 text-xs">({UNLISTED})</span>
+                      )}
                     </div>
                   );
                 })}
               </div>
             ))}
           </div>
-          {spansGroups && spanNote && (
-            <div
-              role="note"
-              className="border-t border-border mt-1 px-3 pt-2 pb-1.5 text-xs leading-snug text-text-muted"
-            >
-              {spanNote}
-            </div>
-          )}
           {hasClearItem && (
             <div
               ref={(el) => {

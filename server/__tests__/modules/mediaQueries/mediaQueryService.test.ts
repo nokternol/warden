@@ -208,7 +208,7 @@ describe('MediaQueryService', () => {
         {
           ruleKey: RuleKeys.qualityProfileIds,
           dataType: DataTypes['instance-ids'],
-          value: { providerId: inactive.id, ids: [5] },
+          value: [{ providerId: inactive.id, id: 5 }],
         },
       ],
     });
@@ -229,7 +229,7 @@ describe('MediaQueryService', () => {
         {
           ruleKey: RuleKeys.qualityProfileIds,
           dataType: DataTypes['instance-ids'],
-          value: { providerId: provider.id, ids: [5] },
+          value: [{ providerId: provider.id, id: 5 }],
         },
       ],
     });
@@ -282,7 +282,10 @@ describe('MediaQueryService', () => {
     const filter: Filter = {
       ruleKey: RuleKeys.qualityProfileIds,
       dataType: DataTypes['instance-ids'],
-      value: { providerId: provider.id, ids: [5, 6] },
+      value: [
+        { providerId: provider.id, id: 5 },
+        { providerId: provider.id, id: 6 },
+      ],
     };
 
     const created = await service.create({
@@ -297,23 +300,6 @@ describe('MediaQueryService', () => {
 
     const fetched = await service.getById(created.id);
     expect(fetched.filters).toEqual([filter]);
-  });
-
-  it('an unqualified instance-scoped value reads back as just its ids', async () => {
-    const filter: Filter = {
-      ruleKey: RuleKeys.tagIds,
-      dataType: DataTypes['instance-ids'],
-      value: { ids: [5] },
-    };
-    const created = await service.create({
-      name: 'Unqualified',
-      contentType: 'movie',
-      filters: [filter],
-    });
-    expect(created.filters).toEqual([filter]);
-
-    const [listed] = await service.list();
-    expect(listed.filters).toEqual([filter]);
   });
 
   it('inserts and returns a DTO with correct fields', async () => {

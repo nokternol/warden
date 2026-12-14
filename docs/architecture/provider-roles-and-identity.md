@@ -325,37 +325,39 @@ Non-destructive runs proceed, and nothing here judges a run by how much it would
 
 **Instance-scoped filter values.** `qualityProfileIds`, `languageProfileIds` and `tagIds` are
 provider-*minted* numeric id spaces — each instance numbers its own profiles/tags independently, so
-instance A's id `1` and instance B's id `1` are two unrelated things. `MediaRule.instanceScoped`
-(`ruleRegistry.ts`) marks exactly these rule variants (movie/series × tags/profiles, plus series language
-profiles); every other rule (strings, universal facts, computed measures) is unaffected. The value of an
-instance-scoped rule is an `InstanceScopedValue`, `{ providerId?, ids }`: `providerId` is the configured
-instance whose namespace the `ids` belong to, so a `Filter { ruleKey, value }` stays exactly a rule key
-and a value. Omitting `providerId` means unqualified (today's pre-multi-instance semantics: each id is
-interpreted in each copy's own instance's namespace). That is exact in a single-instance deployment; with
-several instances of the content type, an unqualified id can be met by another instance's unrelated tag
-or profile that happens to share the number, since every evaluation judges every active instance's
-copies. The stored value is that
-object as JSON in `media_query_filter_values.value` (migration `0029` folded the former `providerId`
-column into it). The gate lives once, where `select` turns a filter into a test of one copy
+instance A's id `1` and instance B's id `1` are two unrelated things. Their rules are exactly those
+whose data type is `instance-ids` (movie/series × tags/profiles, plus series language profiles); every
+other rule (strings, universal facts, computed measures) is unaffected. The value of an
+instance-scoped rule is a non-empty list of [minted ids](ref:label:MintedIdSchema), `{ providerId, id }`:
+each is an id and the configured instance whose namespace it belongs to, with no id repeated
+([`MintedIdListSchema`](ref:path:contract/schemas.ts)). There is no unqualified form, so a
+`Filter { ruleKey, value }` stays exactly a rule key and a value and every chosen id names its
+instance. The stored value is that list as JSON in `media_query_filter_values.value`. The gate lives
+once, where `select` turns a filter into a test of one copy
 ([`server/modules/media/mediaQueryEngine.ts`](ref:path:server/modules/media/mediaQueryEngine.ts)): a
-value that names a `providerId` is satisfied only by the copy whose `_sourceIds.providerId` equals it,
-never by a different instance's coincidentally-matching id. The title that copy belongs to is then
-selected as a whole, so a Radarr automation whose query names another instance's tag acts on its own
-copies of the titles that tag selects. Filter readiness
+copy is tested only against the ids chosen in the instance its `_sourceIds.providerId` names, and the
+rule's predicate reads plain ids, so a different instance's coincidentally-matching id never meets it.
+The title that copy belongs to is then selected as a whole, so a Radarr automation whose query names
+another instance's tag acts on its own copies of the titles that tag selects. A run depends on the
+catalog of every instance the chosen ids name
+([`automationExecutor.ts`](ref:path:server/modules/automations/automationExecutor.ts),
+`catalogDependencies`). Filter readiness
 ([`server/modules/media/filterReadiness.ts`](ref:path:server/modules/media/filterReadiness.ts)) surfaces
-the misconfiguration rather than leaving a silent mismatch: `inactive-instance` for a value naming an
+the misconfiguration rather than leaving a silent mismatch: one `inactive-instance` finding per named
 instance that is not an active source of the content type (inactive, deleted, or of the wrong type),
-for every actuator. Deleting a provider leaves the `providerId` in any
-filter value that names it, so the filter matches nothing and its query reports `inactive-instance`; it
-never widens to another instance's ids, which name different tags and profiles.
+for every actuator. Deleting a provider leaves its minted ids in any filter value that names them, so
+those ids match nothing and the query reports `inactive-instance`; the filter never widens to another
+instance's ids, which name different tags and profiles.
 
-The client mirrors this: when a rule's owning content type has more than one active instance
-(`useMediaSources()`), `MediaFilterBar` gives `MultiSelectFilter` each option's instance as its group,
-so options render in labeled per-instance sections. If every currently-selected option resolves to
-exactly one instance, the bar reports that instance for the value to be saved with; a selection spanning
-instances (or none) falls back to the unqualified interpretation, and the control shows a note saying so. With exactly one
-active instance the control renders flat and saves unqualified values — the stored shape of a
-single-instance deployment carries no `providerId`.
+The client mirrors this. A tags or profiles control
+([`MediaFilterBar`](ref:path:src/components/MediaFilterBar/index.tsx)) lists the rule's options, then
+every chosen minted id they no longer list, marked unlisted, so a tag its service deleted stays visible
+and can be unticked; matching chosen values to options lives once, in
+[`choiceList.ts`](ref:path:src/lib/choiceList.ts). Ticking keeps each item's minted id, so a value can
+span instances. The control groups its items only when they fall into more than one group: each listed
+item under its instance, keyed by the instance so two instances with one name stay apart, and every
+item whose instance lists nothing else under one heading that names no instance. A query's summary
+names each chosen value, adding the instance's name when the rule's options span instances.
 
 ## Remaining limitations
 

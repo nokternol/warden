@@ -116,7 +116,7 @@ describe('AutomationExecutor — invalid automations', () => {
   const tagsOf = (providerId: number): Filter => ({
     ruleKey: RuleKeys.tagIds,
     dataType: DataTypes['instance-ids'],
-    value: { providerId, ids: [1] },
+    value: [{ providerId, id: 1 }],
   });
 
   it('skips an automation whose filter names a deleted instance, recording why and never calling the actuator', async () => {

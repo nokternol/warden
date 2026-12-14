@@ -12,6 +12,10 @@ The current goal is the MVP: its definition of done, scope and slice protocol ar
 5. Follow every UI change with `impeccable`.
 6. Review every PR (`/code-review`): did the build walk the path it planned, and did each step have enough rigour. Every finding the PR introduced, or that blocks the problem it fixes, is resolved before merge.
 
+## Stored data
+
+Warden is unreleased: no stored data has to be kept. A change to a stored shape changes the schema and needs no data migration; the database is rebuilt. Designs, specs and reviews raise no migration work or findings.
+
 ## Process hygiene
 
 Always stop any server or dev process you start before ending your response. This includes:

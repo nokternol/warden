@@ -30,20 +30,24 @@ type CopyTest = (copy: LibraryCopy) => boolean;
 
 /**
  * A filter as a test of one copy, its rule looked up once. A key naming no rule throws: treating
- * it as met widens an include, and treating it as unmet widens through an exclude. A value naming
- * a `providerId` is a claim about that instance's id space, so only that instance's copy can
- * meet it.
+ * it as met widens an include, and treating it as unmet widens through an exclude. A chosen tag or
+ * profile is a minted id, a claim about its instance's id space, so a copy is tested only against
+ * the ids chosen in its own instance.
  */
 function testOf(filter: Filter, contentType: ContentType): CopyTest {
-  const { ruleKey, value } = filter;
+  const { ruleKey } = filter;
   const rule = getRule(ruleKey, contentType);
   if (!rule)
     throw new ValidationError(`This query uses a filter that no longer exists: ${ruleKey}`);
-  const instance =
-    filter.dataType === DataTypes['instance-ids'] ? filter.value.providerId : undefined;
   return (copy) =>
-    (instance === undefined || copy.item._sourceIds.providerId === instance) &&
-    rule.predicate(copy.item, value);
+    filter.dataType === DataTypes['instance-ids']
+      ? rule.predicate(
+          copy.item,
+          filter.value
+            .filter(({ providerId }) => providerId === copy.item._sourceIds.providerId)
+            .map(({ id }) => id)
+        )
+      : rule.predicate(copy.item, filter.value);
 }
 
 /** The given copies grouped by title, each title keyed where its first copy appears. */
