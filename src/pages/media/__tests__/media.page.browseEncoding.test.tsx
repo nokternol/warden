@@ -15,8 +15,7 @@ const PAGE_QUERY = {
   title: 'Movie',
   hasFile: 'true',
   yearMin: '2001',
-  movieTagIds: '1,2',
-  movieTagIdsProviderId: '1',
+  movieTagIds: '1:1,1:2',
 };
 
 beforeEach(() => setRouterAddress(PAGE_QUERY, '/media'));

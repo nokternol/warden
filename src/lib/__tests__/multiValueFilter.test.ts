@@ -1,20 +1,26 @@
-import { parseIds, parseStrings, toCsv } from '@app/lib/multiValueFilter';
+import { parseMintedIds, parseStrings, toCsv } from '@app/lib/multiValueFilter';
 import { describe, expect, it } from 'vitest';
 
 describe('multi-value filter codec', () => {
-  it('reads a comma-separated id list back as ids', () => {
-    expect(parseIds('1,2,30')).toEqual([1, 2, 30]);
+  it('reads a comma-separated list of instance and id pairs back as minted ids', () => {
+    expect(parseMintedIds('1:2,3:30')).toEqual([
+      { providerId: 1, id: 2 },
+      { providerId: 3, id: 30 },
+    ]);
   });
 
   it('reads nothing from an absent or empty value', () => {
-    expect(parseIds(undefined)).toEqual([]);
-    expect(parseIds('')).toEqual([]);
+    expect(parseMintedIds(undefined)).toEqual([]);
+    expect(parseMintedIds('')).toEqual([]);
     expect(parseStrings(undefined)).toEqual([]);
     expect(parseStrings('')).toEqual([]);
   });
 
-  it('drops ids that are not positive integers', () => {
-    expect(parseIds('1, x ,0,-4,2.5,7')).toEqual([1, 7]);
+  it('drops the parts that are not a minted id and keeps the readable ones', () => {
+    expect(parseMintedIds('1:2, x ,3,0:1,1:0,2:2.5,1:2:3,-1:4, 4:7 ')).toEqual([
+      { providerId: 1, id: 2 },
+      { providerId: 4, id: 7 },
+    ]);
   });
 
   it('reads trimmed, non-empty strings', () => {

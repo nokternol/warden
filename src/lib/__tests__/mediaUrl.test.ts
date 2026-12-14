@@ -47,7 +47,7 @@ const RULES: MediaRuleDescriptor[] = [
 
 describe('readMediaUrl', () => {
   it('puts the qualifying instance inside an instance-scoped value', () => {
-    const { filters } = readMediaUrl({ movieTagIds: '1,2', movieTagIdsProviderId: '3' }, RULES);
+    const { filters } = readMediaUrl({ movieTagIds: '3:1,3:2' }, RULES);
     expect(filters.movie).toEqual([
       {
         ruleKey: RuleKeys.tagIds,
@@ -68,10 +68,8 @@ describe('readMediaUrl', () => {
   it('keeps the two content types of a key both rules use apart', () => {
     const { filters } = readMediaUrl(
       {
-        movieTagIds: '1,2',
-        movieTagIdsProviderId: '1',
-        seriesTagIds: '3,4',
-        seriesTagIdsProviderId: '1',
+        movieTagIds: '1:1,1:2',
+        seriesTagIds: '1:3,1:4',
       },
       RULES
     );
@@ -118,7 +116,6 @@ describe('readMediaUrl', () => {
   });
 
   it.each([
-    ['an empty instance', { movieTagIds: '3', movieTagIdsProviderId: '' }, []],
     ['ids that are not numbers', { movieTagIds: 'abc' }, []],
     [
       'an empty year bound',
@@ -139,6 +136,20 @@ describe('readMediaUrl', () => {
 });
 
 describe('mediaUrlFor', () => {
+  it('writes a tags choice spanning two instances as one parameter of instance and id pairs, and reads it back', () => {
+    const filter: Filter = {
+      ruleKey: RuleKeys.tagIds,
+      dataType: DataTypes['instance-ids'],
+      value: [
+        { providerId: 2, id: 5 },
+        { providerId: 1, id: 3 },
+      ],
+    };
+    const { query } = mediaUrlFor({ tab: 'movie', filters: { movie: [filter] } }, RULES);
+    expect(query).toEqual({ movieTagIds: '2:5,1:3' });
+    expect(readMediaUrl(query, RULES).filters.movie).toEqual([filter]);
+  });
+
   it('turns a query into the URL Media reads its filters from', () => {
     const url = mediaUrlFor(
       {
@@ -162,7 +173,7 @@ describe('mediaUrlFor', () => {
     );
     expect(url).toEqual({
       pathname: '/media',
-      query: { yearMin: '1990', watched: 'false', movieTagIds: '1,2', movieTagIdsProviderId: '3' },
+      query: { yearMin: '1990', watched: 'false', movieTagIds: '3:1,3:2' },
     });
   });
 
@@ -182,10 +193,8 @@ describe('mediaUrlFor', () => {
     const choice = readMediaUrl(
       {
         title: 'Heat',
-        movieTagIds: '1',
-        movieTagIdsProviderId: '2',
-        seriesTagIds: '4',
-        seriesTagIdsProviderId: '2',
+        movieTagIds: '2:1',
+        seriesTagIds: '2:4',
       },
       RULES
     );

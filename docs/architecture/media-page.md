@@ -133,8 +133,8 @@ departure until the poster change lands, recorded in the fracture ledger.
 ## Parameter names
 
 A filter's parameter is its rule's key. It is prefixed with the content type (`movieTagIds`) only when
-rules of both content types use the key. A range rule writes `Min` and `Max`; an instance-scoped rule
-names its instance in a `ProviderId` sibling. Because the offered rules do not depend on what is
+rules of both content types use the key. A range rule writes `Min` and `Max`; a tags or profiles rule
+writes its minted ids as `<providerId>:<id>` pairs in its one parameter (`movieTagIds=2:5,1:3`). Because the offered rules do not depend on what is
 connected, the names are stable. A test pins every offered rule's parameter name
 ([`mediaUrlParameters.ts`](ref:path:tests/fixtures/mediaUrlParameters.ts)), so a rule added later
 cannot rename an existing parameter without failing the build.

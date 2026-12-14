@@ -71,10 +71,8 @@ describe('useMediaView — reading the URL', () => {
   it('shows the filters the URL names once the rules have loaded', async () => {
     setRouterAddress({
       title: 'batman',
-      movieTagIds: '1,2',
-      movieTagIdsProviderId: '1',
-      seriesTagIds: '3',
-      seriesTagIdsProviderId: '1',
+      movieTagIds: '1:1,1:2',
+      seriesTagIds: '1:3',
     });
     const { result } = await renderReady();
     expect(result.current.filtersOf('movie')).toEqual([
@@ -138,7 +136,7 @@ describe('useMediaView — changing filters', () => {
   });
 
   it('removes a filter changed to no value, its instance with it', async () => {
-    setRouterAddress({ movieTagIds: '1', movieTagIdsProviderId: '5' });
+    setRouterAddress({ movieTagIds: '5:1' });
     const { result } = await renderReady();
     act(() => result.current.changeFilter(MOVIE_TAGS, undefined));
     expect(result.current.filtersOf('movie')).toEqual([]);
