@@ -1,9 +1,11 @@
 import { getChildLogger } from '@server/kernel/logger';
 import type { ProviderConfig } from '@server/modules/providers/connections/baseProviderConnection';
 import {
+  HISTORY_PAGE_SIZE,
   type TautulliHistoryItem,
   TautulliProvider,
 } from '@server/modules/providers/connections/tautulliProvider';
+import { slicePage } from '@tests/mocks/handlers/slicePage';
 import { server } from '@tests/mocks/server';
 import { HttpResponse, http } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -11,6 +13,21 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const logger = getChildLogger('TestTautulliProvider');
 
 const TAUTULLI_URL = 'http://localhost:8181';
+
+/** The `start` and `length` a `get_history` request asks for; Tautulli answers 25 rows from 0 when they are missing. */
+function pageRequested(url: URL) {
+  return {
+    start: Number(url.searchParams.get('start') ?? 0),
+    length: Number(url.searchParams.get('length') ?? 25),
+  };
+}
+
+/** Tautulli answers a stream still playing as a row with no history id, unless asked for stored history only. */
+function answeredRows<T extends { row_id: number | null }>(url: URL, rows: T[]): T[] {
+  return url.searchParams.get('include_activity') === '0'
+    ? rows.filter((row) => row.row_id !== null)
+    : rows;
+}
 
 const mockConfig: ProviderConfig = {
   name: 'Test Tautulli',
@@ -38,6 +55,34 @@ describe('TautulliProvider', () => {
       ['456', '789'],
     ]);
   });
+
+  it('reads play history larger than one page', async () => {
+    const rows = Array.from({ length: HISTORY_PAGE_SIZE + 1 }, (_, i) => ({
+      row_id: i,
+      rating_key: i,
+      title: `Title ${i}`,
+      user: 'testuser',
+      watched_status: 1,
+      duration: 100,
+      play_duration: 100,
+    }));
+    server.use(
+      http.get(`${TAUTULLI_URL}/api/v2`, ({ request }) => {
+        const { start, length } = pageRequested(new URL(request.url));
+        return HttpResponse.json({
+          response: {
+            result: 'success',
+            data: { data: slicePage(rows, start, length), recordsFiltered: rows.length },
+          },
+        });
+      })
+    );
+
+    const history = await provider.getHistory();
+
+    expect(history).toHaveLength(HISTORY_PAGE_SIZE + 1);
+    expect(history.map((item) => item.row_id)).toEqual(rows.map((row) => row.row_id));
+  });
 });
 
 describe('TautulliProvider — actuator tasks', () => {
@@ -53,7 +98,7 @@ describe('TautulliProvider — actuator tasks', () => {
   });
 
   /** Wires a stateful /api/v2 handler: history rows per lookup key, capturing delete calls. */
-  function stubHistoryApi(rowsByKey: Record<string, Array<{ row_id: number }>>) {
+  function stubHistoryApi(rowsByKey: Record<string, Array<{ row_id: number | null }>>) {
     const deleteCalls: Array<string | null> = [];
     server.use(
       http.get(`${TAUTULLI_URL}/api/v2`, ({ request }) => {
@@ -63,9 +108,13 @@ describe('TautulliProvider — actuator tasks', () => {
           const key =
             url.searchParams.get('rating_key') ?? url.searchParams.get('grandparent_rating_key');
           const qualifier = url.searchParams.has('rating_key') ? 'rating' : 'grandparent';
-          const rows = rowsByKey[`${qualifier}:${key}`] ?? [];
+          const rows = answeredRows(url, rowsByKey[`${qualifier}:${key}`] ?? []);
+          const { start, length } = pageRequested(url);
           return HttpResponse.json({
-            response: { result: 'success', data: { data: rows, total_count: rows.length } },
+            response: {
+              result: 'success',
+              data: { data: slicePage(rows, start, length), recordsFiltered: rows.length },
+            },
           });
         }
         if (cmd === 'delete_history') {
@@ -121,7 +170,13 @@ describe('TautulliProvider — actuator tasks', () => {
               ? [{ row_id: 1 }, { row_id: 2 }]
               : [{ row_id: 2, group_count: 2, group_ids: '1,2' }]
             : [];
-        return HttpResponse.json({ response: { result: 'success', data: { data: rows } } });
+        const { start, length } = pageRequested(url);
+        return HttpResponse.json({
+          response: {
+            result: 'success',
+            data: { data: slicePage(rows, start, length), recordsFiltered: rows.length },
+          },
+        });
       })
     );
 
@@ -130,9 +185,9 @@ describe('TautulliProvider — actuator tasks', () => {
     expect(deleteCalls).toEqual(['1,2']);
   });
 
-  it('deleteWatchHistory skips a row with no history id, such as a stream still playing', async () => {
+  it('deleteWatchHistory leaves a stream still playing alone', async () => {
     const deleteCalls = stubHistoryApi({
-      'rating:101': [{ row_id: 1 }, { row_id: null as never }],
+      'rating:101': [{ row_id: 1 }, { row_id: null }],
     });
 
     await task('deleteWatchHistory').run(['101']);
@@ -148,30 +203,57 @@ describe('TautulliProvider — actuator tasks', () => {
     expect(deleteCalls).toEqual([]);
   });
 
-  it('reads every page of play history, not just the first', async () => {
-    const starts: string[] = [];
+  it('deletes every watch-history row of a title beyond one page', async () => {
+    const rows = Array.from({ length: HISTORY_PAGE_SIZE + 1 }, (_, i) => ({ row_id: i }));
+    const deletedRowIds: number[] = [];
     server.use(
-      http.get('*/api/v2', ({ request }) => {
+      http.get(`${TAUTULLI_URL}/api/v2`, ({ request }) => {
         const url = new URL(request.url);
-        const start = Number(url.searchParams.get('start'));
-        starts.push(String(start));
-        const count = start === 0 ? 1000 : 3;
+        if (url.searchParams.get('cmd') === 'delete_history') {
+          deletedRowIds.push(...(url.searchParams.get('row_ids') ?? '').split(',').map(Number));
+          return HttpResponse.json({ response: { result: 'success', data: null } });
+        }
+        const held = url.searchParams.get('rating_key') === '42' ? rows : [];
+        const { start, length } = pageRequested(url);
+        // A server caps its page, whatever length was asked for.
+        const cappedLength = Math.min(length, HISTORY_PAGE_SIZE);
         return HttpResponse.json({
           response: {
             result: 'success',
-            data: {
-              data: Array.from({ length: count }, (_, i) => ({ rating_key: `${start + i}` })),
-            },
+            data: { data: slicePage(held, start, cappedLength), recordsFiltered: held.length },
           },
         });
       })
     );
-    const history = await new TautulliProvider(
-      { url: 'http://tautulli.local:8181', apiKey: 'k' } as never,
-      { debug() {}, info() {}, warn() {}, error() {} } as never
-    ).getHistory();
+
+    await task('deleteWatchHistory').run(['42']);
+
+    expect(deletedRowIds).toHaveLength(HISTORY_PAGE_SIZE + 1);
+    expect([...deletedRowIds].sort((a, b) => a - b)).toEqual(rows.map((row) => row.row_id));
+  });
+
+  it('reads every page of play history, not just the first', async () => {
+    const rows = Array.from({ length: 1003 }, (_, i) => ({ row_id: i, rating_key: String(i) }));
+    server.use(
+      http.get('http://tautulli.local:8181/api/v2', ({ request }) => {
+        const { start, length } = pageRequested(new URL(request.url));
+        return HttpResponse.json({
+          response: {
+            result: 'success',
+            data: { data: slicePage(rows, start, length), recordsFiltered: rows.length },
+          },
+        });
+      })
+    );
+    const pagedProvider = new TautulliProvider(
+      { name: 'Paged Tautulli', url: 'http://tautulli.local:8181', apiKey: 'k', settings: {} },
+      logger
+    );
+
+    const history = await pagedProvider.getHistory();
+
     expect(history).toHaveLength(1003);
-    expect(starts).toEqual(['0', '1000']);
+    expect(history.map((item) => item.row_id)).toEqual(rows.map((row) => row.row_id));
   });
 });
 
@@ -213,12 +295,42 @@ describe('TautulliProvider — reported facts', () => {
   });
 
   it('counts only stored views Tautulli marks fully watched, as Plex would', async () => {
-    const facts = await reportedFor([
-      view('abc123', 1000),
-      { ...view('abc123', 2000), watched_status: 0.75 },
-      { ...view('abc123', 3000), row_id: null },
-      { ...view('partial', 4000), watched_status: 0.5 },
-    ]);
+    const row = (
+      row_id: number | null,
+      rating_key: string,
+      watched_status: number,
+      stopped: number
+    ) => ({
+      row_id,
+      rating_key,
+      title: 'T',
+      user: 'u',
+      watched_status,
+      duration: 3600,
+      play_duration: 3600,
+      stopped,
+    });
+    const rows = [
+      row(1, 'abc123', 1, 1000),
+      row(2, 'abc123', 0.75, 2000),
+      row(null, 'abc123', 1, 3000),
+      row(3, 'partial', 0.5, 4000),
+    ];
+    server.use(
+      http.get(`${TAUTULLI_URL}/api/v2`, ({ request }) => {
+        const url = new URL(request.url);
+        const answered = answeredRows(url, rows);
+        const { start, length } = pageRequested(url);
+        return HttpResponse.json({
+          response: {
+            result: 'success',
+            data: { data: slicePage(answered, start, length), recordsFiltered: answered.length },
+          },
+        });
+      })
+    );
+
+    const facts = await new TautulliProvider(mockConfig, logger).readReportedFacts();
 
     expect(facts).toEqual(
       new Map([['abc123', { playCount: 1, lastWatchedAt: new Date(1000 * 1000).toISOString() }]])

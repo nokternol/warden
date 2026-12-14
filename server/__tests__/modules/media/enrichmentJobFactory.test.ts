@@ -71,7 +71,10 @@ describe('EnrichmentJobFactory', () => {
         HttpResponse.json({
           response: {
             result: 'success',
-            data: { data: [{ row_id: 1, rating_key: 1, watched_status: 1, stopped: 1000 }] },
+            data: {
+              recordsFiltered: 1,
+              data: [{ row_id: 1, rating_key: 1, watched_status: 1, stopped: 1000 }],
+            },
           },
         })
       )
