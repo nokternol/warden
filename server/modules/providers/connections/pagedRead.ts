@@ -27,6 +27,9 @@ export async function readPaged<T>(
 ): Promise<T[]> {
   const checkedPage = async (start: number, size: number) => {
     const page = await fetchServicePage(start, size);
+    if (!Number.isInteger(page.total) || page.total < 0) {
+      throw new Error('A service page holds no valid total');
+    }
     for (const item of page.items) {
       if (keyOf(item) === '') throw new Error('A service page holds an item with no key');
     }

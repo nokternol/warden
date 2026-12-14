@@ -72,4 +72,24 @@ describe('Paged read', () => {
 
     expect(result).toEqual([{ id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }, { id: 6 }]);
   });
+
+  it('fails when a page has no valid total', async () => {
+    const items: Item[] = [{ id: 1 }, { id: 2 }, { id: 3 }];
+    const fetchServicePage = async (start: number, size: number): Promise<ServicePage<Item>> => ({
+      items: items.slice(start, start + size),
+      total: -1,
+    });
+
+    await expect(readPaged(10, fetchServicePage, keyOfItem)).rejects.toThrow();
+  });
+
+  it('fails when a page total is not a whole number', async () => {
+    const items: Item[] = [{ id: 1 }, { id: 2 }, { id: 3 }];
+    const fetchServicePage = async (start: number, size: number): Promise<ServicePage<Item>> => ({
+      items: items.slice(start, start + size),
+      total: 2.5,
+    });
+
+    await expect(readPaged(1, fetchServicePage, keyOfItem)).rejects.toThrow();
+  });
 });
