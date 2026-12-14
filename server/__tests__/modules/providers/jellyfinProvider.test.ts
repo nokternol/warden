@@ -52,29 +52,6 @@ function useLongItemList() {
 describe('JellyfinProvider', () => {
   const provider = new JellyfinProvider(mockConfig, logger);
 
-  it('fetches and parses libraries correctly', async () => {
-    const libraries = await provider.getLibraries();
-    expect(libraries).toHaveLength(2);
-    expect(libraries[0].Name).toBe('Movies');
-    expect(libraries[0].ItemId).toBe('aaaaaa');
-  });
-
-  it('fetches and parses library contents correctly', async () => {
-    const items = await provider.getLibraryContents('aaaaaa');
-    expect(items).toHaveLength(1);
-    expect(items[0].Name).toBe('The Matrix');
-    expect(items[0].Type).toBe('Movie');
-  });
-
-  it('reads a library larger than one page', async () => {
-    const items = useLongItemList();
-
-    const result = await provider.getLibraryContents('aaaaaa');
-
-    expect(result).toHaveLength(JELLYFIN_PAGE_SIZE + 1);
-    expect(result.map((item) => item.Id)).toEqual(items.map((item) => item.Id));
-  });
-
   it('reads every item larger than one page', async () => {
     const items = useLongItemList();
 

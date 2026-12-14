@@ -5,12 +5,7 @@ import { checkUser } from '../kernel/middleware/auth';
 import { createAppSettingsProcedures } from './appSettings';
 import { createAuthProcedures } from './auth';
 import { createAutomationProcedures } from './automations';
-import {
-  createBackdropsProcedures,
-  createMediaProcedures,
-  createRulesProcedures,
-  createSearchProcedures,
-} from './media';
+import { createBackdropsProcedures, createMediaProcedures, createRulesProcedures } from './media';
 import { createMediaQueryProcedures } from './mediaQueries';
 import { createProvidersProcedures } from './providers';
 import { createSystemProcedures } from './system';
@@ -38,7 +33,6 @@ export function createApiRouter(cradle: Cradle) {
         media: {
           ...media.procedures,
           ...createRulesProcedures(cradle),
-          ...createSearchProcedures(cradle),
           ...createBackdropsProcedures(cradle),
         },
         mediaQueries: createMediaQueryProcedures(cradle),

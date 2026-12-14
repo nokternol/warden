@@ -140,12 +140,6 @@ export class SonarrProvider extends BaseProviderConnection implements MediaActua
     return this.client.get('tag', { searchParams: this.apiParams }).json<SonarrTag[]>();
   }
 
-  public async lookupSeries(term: string): Promise<SonarrSeries[]> {
-    return this.client
-      .get('series/lookup', { searchParams: { ...this.apiParams, term } })
-      .json<SonarrSeries[]>();
-  }
-
   /** Unmonitors the series in one editor request; nothing is read from Sonarr first. */
   public async unmonitorSeries(seriesIds: number[]): Promise<void> {
     if (seriesIds.length === 0) return;

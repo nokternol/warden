@@ -1,12 +1,6 @@
 import type { ReportedFacts } from '../facts';
 import type { FactReporter, ProviderTypeEntry } from '../roles';
-import type {
-  SeerrIssue,
-  SeerrPage,
-  SeerrRequest,
-  SeerrSearchAnswer,
-  SeerrSearchResult,
-} from './answers/seerr';
+import type { SeerrIssue, SeerrPage, SeerrRequest } from './answers/seerr';
 import { BaseProviderConnection } from './baseProviderConnection';
 import { readPaged } from './pagedRead';
 
@@ -72,16 +66,5 @@ export class SeerrProvider extends BaseProviderConnection implements FactReporte
       },
       (item) => item.id
     );
-  }
-
-  public async search(query: string): Promise<SeerrSearchResult[]> {
-    // Seerr rejects + and expects %20
-    const encodedQuery = encodeURIComponent(query);
-    const resp = await this.client
-      .get(`api/v1/search?query=${encodedQuery}`, {
-        headers: this.authHeader,
-      })
-      .json<SeerrSearchAnswer>();
-    return resp.results;
   }
 }

@@ -8,8 +8,8 @@ const MODULES = path.join(__dirname, '../../modules');
 /**
  * Where a provider type may be named. Each provider type is declared once, on its connection class,
  * and the providers module reads those declarations; every other file asks for a capability. The
- * stored primary media server (#264) and Search (#238) key on provider type, departures the
- * fracture ledger records; they are listed here so this test holds everywhere else.
+ * stored primary media server (#264) keys on provider type, a departure the fracture ledger
+ * records; it is listed here so this test holds everywhere else.
  */
 const MAY_NAME_PROVIDER_TYPES = [
   'providers/connections/',
@@ -17,7 +17,6 @@ const MAY_NAME_PROVIDER_TYPES = [
   'providers/providerFactory.ts',
   'providers/providerCatalogue.ts',
   'appSettings/appSettingsService.ts',
-  'media/media.search.procedures.ts',
 ];
 
 const TYPES = Object.values(MetadataProviderType).join('|');

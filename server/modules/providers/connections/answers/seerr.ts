@@ -27,25 +27,6 @@ export const SeerrIssueSchema = z.object({
 });
 export type SeerrIssue = z.infer<typeof SeerrIssueSchema>;
 
-export const SeerrSearchResultSchema = z.object({
-  id: z.number(),
-  mediaType: z.string(),
-  title: z.string().optional(),
-  name: z.string().optional(),
-  overview: z.string().optional(),
-  mediaInfo: z.unknown().optional(),
-});
-export type SeerrSearchResult = z.infer<typeof SeerrSearchResultSchema>;
-
-/** Seerr's answer to a search call. */
-export const SeerrSearchAnswerSchema = z.object({
-  results: z.array(SeerrSearchResultSchema),
-  page: z.number(),
-  totalPages: z.number(),
-  totalResults: z.number(),
-});
-export type SeerrSearchAnswer = z.infer<typeof SeerrSearchAnswerSchema>;
-
 /** Seerr's answer to a call for one page of a list (requests or issues). */
 export function seerrPageSchema<Item extends z.ZodType>(item: Item) {
   return z.object({ results: z.array(item), pageInfo: z.object({ results: z.number() }) });

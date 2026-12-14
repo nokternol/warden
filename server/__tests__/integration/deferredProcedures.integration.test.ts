@@ -15,7 +15,6 @@ type Method = 'get' | 'patch';
 
 /** Every deferred procedure, called as a caller with valid input would call it. */
 const DEFERRED_CALLS: [Method, string][] = [
-  ['get', '/api/search/metadata?title=Inception'],
   ['get', '/api/app-settings'],
   ['patch', '/api/app-settings'],
 ];

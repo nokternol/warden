@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const DEFERRED_PAGES: [string, () => Promise<{ getServerSideProps: GetServerSideProps }>][] = [
   ['/dashboard', () => import('@app/pages/dashboard/index.page')],
-  ['/search', () => import('@app/pages/search/index.page')],
 ];
 
 function requestFor(resolvedUrl: string) {
@@ -49,11 +48,11 @@ describe('an un-deferred page', () => {
     const declared = {
       deferred: {
         ...scope.deferred,
-        pages: scope.deferred.pages.filter((page) => page !== '/dashboard'),
+        pages: [...scope.deferred.pages.filter((page) => page !== '/dashboard'), '/reports'],
       },
     };
 
     expect(await guardPage(requestFor('/dashboard'), declared)).toBeNull();
-    expect(await guardPage(requestFor('/search'), declared)).toEqual({ notFound: true });
+    expect(await guardPage(requestFor('/reports'), declared)).toEqual({ notFound: true });
   });
 });

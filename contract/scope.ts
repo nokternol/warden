@@ -57,16 +57,12 @@ export const scope: Scope = {
     ],
     tasks: [],
     procedures: [
-      // A second way to find a title beside the title filter.
-      '/api/search/metadata',
       // No UI and no consumer yet: the input to the post-MVP precedence work.
       '/api/app-settings',
     ],
     pages: [
       // Automations plus first-run guidance is the landing page.
       '/dashboard',
-      // A second way to find a title beside the title filter.
-      '/search',
     ],
     sections: [
       // No MVP job reads per-title ratings; the browse-library view and a
