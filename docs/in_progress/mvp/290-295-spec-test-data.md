@@ -571,3 +571,335 @@ As Draft 3, plus: pinned copies (`ruleDescriptors.ts`) and recordings (`tests/fi
 When this work turns `NormalizedMovie`, `NormalizedSeries` and `SonarrSeries` into schemas, it keeps:
 - the `contentType` literal on `NormalizedMovie` (`'movie'`) and `NormalizedSeries` (`'series'`), on the normalised titles only, not on the catalog records;
 - `sortTitle?: string` on `SonarrSeries`.
+
+## Round 4 · Hazard review
+
+Reviewed Draft 4 (F2, F3's table, F4, F5, Key files, Expected end state) against Drafts 1–3, belief 8, CR16 and the design's done-checks 10–12. Probe: `/tmp/claude-1000/s/716066475408/scratchpad/zf/r4_options.ts`, run with `npx tsx --tsconfig server/tsconfig.json`. The commit-gate typecheck is blocked for agents by a hook, so the type claims in H39 rest on TypeScript's assignability rules and the cited lines, not on a compile run.
+
+Checked and sound, no finding:
+- **`describeRule` over an empty library drops no offered rule.** The probe gives: 50 registry entries, 48 offered, and 0 dropped. With no library, a rule whose options come from the library gets `options: []`, which the schema accepts, so only rules that never have a control are dropped, and those are the deferred ones. `server/__tests__/modules/media/ruleScope.test.ts:10-21` already pins this.
+- **Readers of the closed-set columns.** Every `eq`/`inArray` on these columns passes a typed value (`automationRunService.ts:202,223`, `providerSettingsService.ts:226` takes `MetadataProviderType[]`, and `automationService.ts:223` uses the `'user' | 'system'` option). When a read's type narrows from `string` to a union, no reader that accepts `string` breaks. The casts at `automationService.ts:105,204,266`, `automationRunService.ts:102` and `providerRefresh.ts:23` stop being needed. Writes to `automation_runs.status` already take `AutomationRunStatus` (`automationRunService.ts:26,48,184`). The members of `MetadataProviderType` (`schema.ts:22-32`) are the nine values of `ProviderTypeSchema` (`contract/schemas.ts:389-399`), so enum writes still assign.
+- **`nextId()` from 1,000,001.** `IdSchema` and `MintedIdSchema` need only positive integers (`contract/schemas.ts:15,42`). No test uses snapshots (`git ls-files | grep -c __snapshots__` → 0, and no `toMatch*Snapshot` anywhere). Vitest's default isolation runs each file in a fresh module graph, so the counter starts again in each file.
+
+| ID | Severity | Root | In scope | Load-bearing | Finding | Evidence | What the plan should do |
+|---|---|---|---|---|---|---|---|
+| H37 | major | R4, belief 8: "Two ways of answering one question is a defect." Design done-check 11 | yes | yes | Two more hand-pinned copies of the rule descriptors exist, and F5 doesn't name them, so "one pinned copy" is not what gets built. `MediaFilterBar.test.tsx` has its own `ALL_RULES` (45 entries), which is the `GatedRule` + `providers` + `rulesFor(configuredTypes)` pattern that F5's `describedFor` replaces. `Media.stories.tsx` has `FIXTURE_RULES` (22 entries) for a Radarr + Sonarr + Tautulli library. If this is ignored, three copies remain. The builder either leaves them, which fails done-check 11, or guesses a migration for them. | `src/components/MediaFilterBar/__tests__/MediaFilterBar.test.tsx:17-23` ("Mirrors MEDIA_RULES", `GatedRule`), `:487-492` (`rulesFor`). Count of `^    key:` in `:23-486` → 45. `src/pages/media/Media.stories.tsx:22-25` ("Mirrors GET /api/rules' … projection for a RADARR + SONARR + TAUTULLI library"). | F5 "Who uses it": `MediaFilterBar.test.tsx` uses `describedFor` in place of `ALL_RULES`/`rulesFor`/`GatedRule`. `Media.stories.tsx` uses `describedFor(['RADARR','SONARR','TAUTULLI'])`. Add both to Key files. |
+| H38 | major | R4, CR16 "the caller gives only the fields its outcome depends on, and gets the full shape back" | yes | yes | F5 doesn't say what `describedFor` gives for the parts of a descriptor that depend on the library. The fixture holds only "fixed options", but `MediaRuleDescriptorSchema` requires `options` for `csv-strings`, `instance-ids` and `number`. 17 offered registry entries read their options from the library (tags, profiles, genres, networks, codecs and others). `year` carries `heldRange`. Without a stated rule, `describedFor` can't return a valid `MediaRuleDescriptor[]`. The default handler also loses the tag, genre and network options it serves today, and nothing says where those come from. The builder has to invent both. | Probe: `csv-strings without options parses: false`. 17 entries come back with `options: []` over an empty library: `fileContainer videoCodec audioCodec fileResolution labels tagIds×2 qualityProfileIds×2 genres×2 studio×2 releaseGroups collectionName network languageProfileIds`. `year` → `heldRange: null`. `contract/media.ts:216-232` (options required). `tests/mocks/handlers/media.ts:117-141` (served tag and genre options). `src/components/MediaFilterBar/servedRules.ts:13-23` (`servedWith` already adds options to descriptors). | F5: `describedFor` gives what `describeRule` gives over an empty library, which is `options: []` for library-read rules and `heldRange: null` for `year`. The handler and stories that need options add them with `servedWith`. The server check can then compare whole descriptors: `describedFor([])` against `describeRule(rule, emptyLibrary, scope)` for each offered entry, plus the suppliers check. That replaces the list of compared fields. |
+| H39 | minor | R4, F3 (`users.userType`) | yes | yes | `$type<UserType>` makes `PublicUser.userType` the TypeScript string enum. The string `'plex'` (including `'plex' as const`) is not assignable to a string enum. 15 test files give `userType: 'plex'` to a `PublicUser` (`req.user`) or to a mock user, so the commit hook's typecheck fails at whichever commit adds this `$type` before those files move to the user factory. If this is ignored, the builder meets 15 failures in one commit and must choose between reordering and casting. | `server/database/schema.ts:47,99` (`PublicUser = Omit<User,'plexToken'>`). `server/types/express.d.ts:11`. `grep -rlE "userType: ['\"]plex['\"]" server src tests \| wc -l` → 15, for example `providers.crud.integration.test.ts:60` and `media.sources.integration.test.ts:32`. | F3: the `users.userType` `$type` lands in the same step that moves those mock users to the user factory, or in a later one. State this order. |
+| H40 | minor | R4, belief 8; F3 "from the one place its set is defined" | yes | yes | The refresh-kind set has a third home that F3's row doesn't name. The server's exported type `RefreshKind` in `providerRefresh.ts:5` (re-exported at `providers/index.ts:66`) states the same four values. F3 adds `RefreshKindSchema` in the contract, so the builder must guess which of the two the column's `$type` takes. Either way, two named homes remain. | `server/modules/providers/providerRefresh.ts:5` (`export type RefreshKind = 'catalog' \| 'links' \| 'lists' \| 'facts'`), `:23` (`row.kind as RefreshKind`). `contract/schemas.ts:459`. `server/database/schema.ts:415-416`. | F3 row for `provider_refresh.kind`: `RefreshKind` becomes `z.infer<typeof RefreshKindSchema>`, re-exported from the contract, and the cast at `providerRefresh.ts:23` goes. Add `providerRefresh.ts` to Key files. |
+| H41 | minor | R4, TD1 "the same on every run" (Ladle) | yes | no | F2's claim that "every render of a story builds the same data" doesn't hold. (1) `nextId()` is never reset in Ladle, so identifying fields such as ids, emails and keys change on every render, including the re-render after a theme switch. List keys then change and their items remount. (2) A story that holds its own state re-renders without the Provider rendering again, so it rebuilds its data from wherever the stream has reached. For example, `SendsTheEditedAddressAsParts` would get a new `provider` (new name and URL) after each `setSent`, while the user is editing. If this is ignored, interactive stories show data that changes as they are used. | `.ladle/components.tsx:11-38` (Provider). `src/components/ProviderCard/index.stories.tsx:186-205` (`useState` in the story function, `provider` passed in). 8 exported story functions hold state, including `Media.stories.tsx:368` `LargeLibrary` (awk over `*.stories.tsx`). | F2: a story builds its data once per mount, for example `useState(() => build())`, or the Provider's reseed also restarts `nextId`, and stories that hold state build their data outside the stateful component. Reword the claim to match. |
+| H42 | nit | R4 | yes | no | The handler's `describedFor([RADARR, SONARR])` serves the Tautulli-, Plex- and Seerr-supplied rules (watched, last watched, requests, issues) as unsupplied, where today `MOCK_RULES` serves every rule as supplied. `MediaFilterBar` hides an unsupplied rule's control. No client test found depends on those controls being present, but the default Media page in tests loses its Play History and Requests sections. | `tests/mocks/handlers/media.ts:77-83` (`watched` supplied for both). `src/components/MediaFilterBar/index.tsx:102-108`. Grep for `/watched\|/request\|/issue` in client tests gives no hits that need the controls. | Say that this default is deliberate, or serve every offered type. |
+| H43 | nit | R4 | yes | no | Key files leave out the files F3 and F5 edit: `contract/automations.ts`, `contract/appSettings.ts`, and the four client test files that read `MOCK_RULES`. F3's table names tables `metadata_providers` and `media_queries` by their Drizzle export names, while the SQL table is `metadata_provider`. | `schema.ts:71-72`. F3 rows that cite `automations.ts:19,113` and `appSettings.ts:6,21`. | List them. Name columns by their Drizzle export (`metadataProviders.type`). |
+
+### Out of scope
+
+- The sets are also restated inline in production service signatures: `'user' | 'system'` about 10 times (`eventBus.ts:7,13`, `automationExecutor.ts:251,708`, `automationRunService.ts:51,171`, `automationService.ts:58,222`, `src/hooks/useAutomations.ts:18`), `'include' | 'exclude'` 4 times (`automationService.ts:35,51,204,266`), and `primaryMediaServer` once (`appSettingsService.ts:7`). Moving them onto the new contract schemas is production work outside R4.
+
+### Fractures noticed
+
+- `MetadataProviderType` (server enum, `schema.ts:22`) and `ProviderTypeSchema` (`contract/schemas.ts:389`) state the same nine provider types. F3 types the column from the contract one, and the server enum remains.
+- `src/components/MediaFilterBar/servedRules.ts:4` ("Fixture data for stories and tests") holds test-fixture helpers in the production tree, beside `tests/fixtures/`.
+- `EMPTY_LIBRARY` in `server/__tests__/modules/media/ruleScope.test.ts:10` is a hand literal of `Library`. F5's new server check needs the same value, so it is about to be written a second time.
+- Not in `docs/architecture/fracture-ledger.md` (grep for `MetadataProviderType|RefreshKind|servedRules` → none).
+
+### Target questions
+
+None. Belief 8, CR16 and the design's done-checks settle every point.
+
+## Round 4 · Proof
+
+- **H37** holds: `grep -n "ALL_RULES\|FIXTURE_RULES" src/` finds hand copies in `MediaFilterBar.test.tsx` and `Media.stories.tsx` that Draft 4 does not name.
+- **H38** holds, per the reviewer's probe `/tmp/claude-1000/s/716066475408/scratchpad/zf/r4_options.ts`: 17 rules read their options from the library, so a library-free fixture cannot give them.
+- **H39**, **H40** and **H41** hold, by reading the cited lines.
+
+## Scope change
+
+- **What moved out:** the single rule-descriptor fixture (F5, and Draft 2's pinned copy).
+- **Why:**
+  - The copies of the rule list (`MOCK_RULES`, two `ALL_RULES` and `FIXTURE_RULES`) are the app's fixed data, not test data built from a schema.
+  - Joining them needs decisions this spec can't make: the shape of options read from the library, held ranges, and which client tests need the full list.
+  - The same part drew a major in rounds 3 and 4.
+- **Where it is tracked:** issue #296.
+- **What stays:** `MediaRuleDescriptor` data built for a single test still comes from `ruleDescriptor()`, the factory over `MediaRuleDescriptorSchema`.
+
+## Draft 5
+
+### Responses to round 4
+
+| Finding | Response |
+|---|---|
+| H37 | Out of scope: moved to #296 (Scope change). |
+| H38 | Out of scope: moved to #296. |
+| H39 | Handled. `users.userType` takes `$type<\`${UserType}\`>`, so the string `'plex'` and the enum both fit. |
+| H40 | Handled. `RefreshKind` in `providerRefresh.ts:5` becomes `z.infer<typeof RefreshKindSchema>`, so there is one set. |
+| H41 | Handled. The Ladle provider calls `seedFakes()`, which also resets `nextId()`, on each render. A story that holds its own state builds its data once, through `useState(() => …)` or at module scope. |
+| H42 | Moot: F5 left this spec. |
+| H43 | Handled. Key files gain `contract/automations.ts` and `contract/appSettings.ts`. Columns are named by their Drizzle export. |
+
+### Decisions
+
+- **F2:** `seedFakes()` reseeds the faker and resets `nextId()` to 1,000,001. Everything else is as Draft 4.
+- **F3:** as Draft 4, with these changes:
+  - Columns are named by their Drizzle export.
+  - `users.userType` takes `` $type<`${UserType}`> ``.
+  - `RefreshKind` is inferred from `RefreshKindSchema`.
+- **F5:** withdrawn (Scope change).
+
+## Closure check
+
+Merged Drafts 1–5 and checked them against the problem statement less the rule-descriptor copies (Scope change), `docs/north-star/purpose.md`, CR1/CR6/CR16, and the design's D4, D5 and acceptance criteria 9–13.
+
+1. **Draft 5's `seedFakes()` resets `nextId()`, and the setup files call it in every `beforeEach`. That brings back the id collisions that rounds 1 and 2 settled (Q2, Q4).** Draft 2 F2 (H4b) decided that `nextId()` "is never reset during a file, so ids built at module scope, in `beforeAll` and in a test never collide". Draft 3 F1 (H22) made every identifying field (`tmdbId`, `tvdbId`, `externalId`, emails, keys) default from `nextId()`. Draft 5 F2 changes this to "`seedFakes()` reseeds the faker and resets `nextId()` to 1,000,001. Everything else is as Draft 4", and Draft 2 F2's "setup files call `seedFakes()` again in `beforeEach`" still stands. The result:
+   - Rows inserted in `beforeAll` (37 integration files keep one database) get the same primary ids, `tmdbId`s and emails as each test's own rows. Those are the unique-index clashes and silent title-group merges that H4 and H22 proved.
+   - Handler data built at load shares ids with the first test's data.
+   - TD1's "ids never collide within a file" and its kept test ("identifying fields built in two tests of one file differ") can't both hold.
+   - The problem statement relies on this: a test can leave ids out only if the defaults never collide.
+   - H41 needs the reset only in Ladle. A fix: the Ladle provider restarts the id counter itself (for example `seedFakes({ restartIds: true })`, or a separate `restartIds()`), and Vitest's per-test reseed leaves the counter alone.
+2. **`` $type<`${UserType}`> `` breaks the per-table type test, and it moves `users.userType` away from CR6 (Q3, Q4).** Draft 4 F3 refines the column with `z.enum(UserType)`, and Zod infers the enum type `UserType` from that. Draft 5's `$type` makes `$inferSelect['userType']` the string `'plex'`. `UserType` (`server/database/schema.ts:18-20`) and `'plex'` are not equal, so the CR15 type test that every table must pass (Draft 2 F3, H5, TD2: "Each table schema's type equals its Drizzle row type") fails for `users`. This is H23's conflict again. The change also makes production code accept bare text for a closed set. CR6 says: "Every fixed name the code compares, passes or switches on … is a member of a named constant object, and code uses the member, never the bare text. Why: A typo in bare text compiles; a missing member does not." H39's problem was test files that write `'plex'`, and those files move to the user factory anyway. Fix: keep `$type<UserType>`, and land it in the step that moves those mock users to the factory (H39's own remedy). Or say which refinement makes the type test pass, and why the looser type doesn't go against CR6.
+3. **"F5: withdrawn" removes the whole of F5, but the Scope change moved out only the rule-descriptor fixture (Q4).** F5 also held the definition of hand-built data, from Draft 1 F5 and Draft 2 F5 (H13). It said these are not hand-built: given fields, an assertion's expected value, recorded answers, and copies of fixed app data (read from the source, or pinned and checked). Several things still rest on that definition:
+   - TD3's done-check: "A review of the diff finds no full literal of a modelled shape (F5)".
+   - TD4's count, which leaves out pinned copies and recordings.
+   - The classification of `PINNED_MEDIA_URL_PARAMETERS` (`tests/fixtures/mediaUrlParameters.ts:7`).
+   - The Scope change itself, which keeps the rule lists only by calling them "the app's fixed data, not test data".
+
+   Without F5, the builder has no rule for any of these. Fix: keep F5's definition and the fixed-app-data rule, and withdraw only the `ruleDescriptors.ts` bullet (Draft 3/4 F5).
+4. **The merged Key files, Expected end state and Docs still describe the withdrawn fixture.** Key files still list:
+   - `tests/fixtures/ruleDescriptors.ts` as new and pinned (Draft 2);
+   - `tests/mocks/handlers/media.ts` (Draft 3);
+   - `server/__tests__/fixtures/ruleDescriptors.test.ts` as new (Draft 4).
+
+   Draft 4's Expected end state still says "pinned copies (`ruleDescriptors.ts`) … TD4's count leaves them out". Draft 3 F4 still lets stories import `@tests/fixtures/*`, a rule that Draft 3 added for the fixture. Draft 5 changes none of these. A builder working from the merged spec would build the file that #296 owns. Fix: Draft 5 drops these rows and lines, or names them as going to #296.
+5. **The Scope change leaves acceptance criterion 11, and the matching part of U6, unmet (Q1, Q5).**
+   - AC11 says: "No test, fixture, story or mock handler writes a full object literal of a modelled shape (CR16)". U6 says "Every test, fixture, story and mock handler builds its data through these factories".
+   - `MediaRuleDescriptor` is a modelled shape (`MediaRuleDescriptorSchema`, `contract/media.ts`). After this spec is built, four hand-written full copies remain:
+     - `MOCK_RULES` (`tests/mocks/handlers/media.ts:57-60`, 25 rules);
+     - `ALL_RULES` in `src/components/MediaFilterBar/MediaFilterBar.stories.tsx:116` (43);
+     - `ALL_RULES` in `src/components/MediaFilterBar/__tests__/MediaFilterBar.test.tsx:17-23` (45);
+     - `FIXTURE_RULES` in `src/pages/media/Media.stories.tsx:22-25` (22).
+   - Under CR16 as written, these copies are still full literals. CR16 makes no exception for fixed app data, and the design doesn't either. Belief 8 also stays broken for them: "Two ways of answering one question is a defect, however well each works". This change adds no departure, but it doesn't close this one.
+   - So building this spec doesn't fully close #295. D4 says lint-rule severities go to the owner "after D2 and D5 land". D5 lands except for these copies.
+   - **The PR must say:**
+     - AC11 and U6 are met except for those four rule-descriptor copies, which stay hand-written and are tracked in #296.
+     - #295 is therefore referenced, not closed ("Part of #295", not "Closes #295"). Or the PR states that #296 now owns that remainder of #295's criterion.
+     - The TD4 proof's count leaves out those four files.
+     - The U5/D4 counts are taken with #296 still open.
+
+## Draft 6
+
+### Responses to the closure check
+
+| Gap | Response |
+|---|---|
+| 1 | Handled. `seedFakes()` reseeds only the faker. `restartIds()` is separate: only the Ladle provider calls it. Within a Vitest file, `nextId()` never restarts (Draft 2 F2 stands). |
+| 2 | Handled. Draft 5's `` `${UserType}` `` is withdrawn, so `users.userType` takes `$type<UserType>`, refined with `z.enum(UserType)` (Draft 4). The 15 test files that write `'plex'` use `UserType.PLEX` (CR6), in the same commit as the `$type`. |
+| 3 | Handled. F5's definition of hand-built data, and its rule for fixed app data, stand. Only the `ruleDescriptors.ts` fixture is withdrawn. |
+| 4 | Handled. Key files drop `tests/fixtures/ruleDescriptors.ts`, `server/__tests__/fixtures/ruleDescriptors.test.ts` and the `media.ts` handler's rule list. Expected end state drops the pinned rule copy. Stories import `@tests/factories/*` only. |
+| 5 | Accepted. AC11 and U6 are met except for the four hand copies of the rule list (`MOCK_RULES`, two `ALL_RULES` and `FIXTURE_RULES`), which #296 owns. The PR says "Part of #295", leaves those four files out of the TD4 count, and states that lint counts were taken with #296 open. |
+
+## Final spec
+
+### Target
+
+- `docs/north-star/purpose.md`, belief 8: "Each idea has one name and one way of working … Two ways of answering one question is a defect."
+- Code rule CR16, as the owner sharpened it on 2026-12-14: "Every modelled shape is a Zod schema, and test data comes from it. … One factory over each schema builds fake data: the caller gives only the fields its outcome depends on, and gets the full shape back, with realistic defaults where the faking library's defaults are not. Every test, fixture, story and mock handler builds data through these factories … The app need not parse with the schema for this to hold."
+- CR2 (derived types).
+- CR6 (fixed names are members of a named constant, never bare text).
+- CR1 (one home for a fact).
+- CR15 (type tests).
+
+### Problem statement
+
+Test data has no single source:
+- Contract shapes have schemas, but nothing generates data from them.
+- Table rows are typed only by Drizzle.
+- Service answers are hand-written interfaces with no schema.
+
+So tests, fixtures, MSW handlers and stories write full object literals, and each shape change edits every copy. In #293, test-side files took 772 added lines against 406 in production code, mostly rewriting literals whose shape didn't matter to the test.
+
+It is fixed when:
+- every shape a test, fixture, story or mock handler builds is a Zod schema with its type inferred from it;
+- one generator turns any schema into a factory;
+- every one of those files builds its data through factories, giving only what its outcome depends on;
+- adding a field to a schema needs no test edits outside the tests that give that field.
+
+One exception: the four hand-written copies of the rule list (`MOCK_RULES` in `tests/mocks/handlers/media.ts`, `ALL_RULES` in `MediaFilterBar.stories.tsx`, `ALL_RULES` in `MediaFilterBar.test.tsx`, `FIXTURE_RULES` in `Media.stories.tsx`). They are the app's fixed data, not test data built from a schema. Issue #296 owns them.
+
+### Design
+
+`docs/in_progress/mvp/290-295-design.md`, item D5 and acceptance criteria 9–13.
+
+### Decisions
+
+- **F1 The generator.** `factoryOf` in `tests/factories/factoryOf.ts`.
+  - **Definition:** "Turns a Zod schema into a test-data factory: a function that builds fake values of the schema from only the fields given." It owns no data.
+  - **Output factory:** `factoryOf(schema, defaults?)` returns `(given?: DeepPartial<z.output<S>>) => z.output<S>`. It works in this order:
+    1. Fake the schema's input with zod-schema-faker.
+    2. Merge the realistic `defaults()`, given in input form.
+    3. Decode with the schema.
+    4. Merge the given fields.
+  - **Input factory:** `factoryOf(schema, defaults?, { as: 'input' })` returns `z.input<S>`. Its given fields are `DeepPartial<z.input<S>>`. It fakes, merges the defaults, merges the given fields, and returns with no decode. It is for data the code under test parses itself: environment variables, request bodies.
+  - **Merging:** objects merge field by field. Arrays, dates and every other value are replaced whole.
+  - **No validity parse after the merge:** the type checker checks the given fields. A test may build a value that breaks a refinement on purpose.
+  - **Codecs and `z.custom`:** these register a faker once with zod-schema-faker's `custom()`, in `factoryOf.ts`, so they decode.
+  - **Unions:** no special handling. A test that needs one option of a union uses a factory over that option's schema.
+  - **Refined schemas:** a factory over one gives defaults that meet the refinement. Defaults go in before the decode, so the decode never throws. Its test builds it under at least five seeds.
+  - **Identifying fields:** every field that identifies a record defaults from `nextId()` in the shape's realistic defaults, never from faker. That covers primary ids, external ids (`tmdbId`, `tvdbId`, `externalId`, `ratingKey`, `Id`), emails (`user-<n>@test.invalid`) and setting keys. A string identifying field takes `String(nextId())`.
+- **F2 Seeding and ids.** In `tests/factories/seed.ts`:
+  - **`seedFakes()`:** "Restarts the seeded fake-data stream". It calls `setFaker(faker)` and zod-schema-faker's `seed(FAKE_SEED)`, which seeds faker and randexp together. It does not touch the id counter.
+  - **`nextId()`:** "The next id in this test file's one sequence". The module owns that counter. It starts at 1,000,001, above any literal id a test gives by hand, so a given id and a default id never meet.
+  - **`restartIds()`:** restarts the counter at 1,000,001. Only the Ladle provider calls it. Within a Vitest file, `nextId()` is never restarted, so ids built at module scope, in `beforeAll` and in a test never collide.
+  - **Seeding before data is built:** the module calls `seedFakes()` when it is first loaded. The client and server vitest setup files and `.ladle/components.tsx` import it first, so it runs before any handler or story module builds data.
+  - **Per test:** the setup files call `seedFakes()` again in `beforeEach`, so a test's own data doesn't depend on which tests ran before it.
+  - **Handlers:** each builds its default data once at module scope, never per request. A test that needs other data replaces the handler with `server.use`.
+  - **Ladle:** the provider in `.ladle/components.tsx` calls `seedFakes()` and `restartIds()` synchronously at the top of its render body, on every render, so a story's builds repeat. A story builds its data inside the story function. A story that holds its own state builds its data once, through `useState(() => …)` or at module scope.
+- **F3 Where each schema lives.**
+  - **Table rows:** `server/database/tableSchemas.ts` derives a select schema per table with drizzle-zod.
+    - It refines custom datetime columns to `z.date()` and bit columns to `z.boolean()`.
+    - Every closed-set column takes its set from the one place that defines it (table below), so a set is not stated twice (CR1).
+    - An insert schema is added only when a test seeds that table.
+    - One type test per table proves the select schema's output equals `$inferSelect` (CR15).
+    - The table and temporary type tests are `server/__tests__/**/*.test-d.ts`. `tests/factories/__tests__/*.test.ts` holds runtime checks only.
+  - **Closed-set columns.** Each gains `$type<>` from its set, and the table schema refines from the same place. Columns are named by their Drizzle export. The comments that restate these sets go. No migration is needed.
+
+    | Column | Set from |
+    |---|---|
+    | `metadataProviders.type` | `ProviderTypeSchema` (contract) |
+    | `mediaQueries.contentType` | `ContentTypeSchema` (contract) |
+    | `automationQueries.role`, and `role` in `contract/automations.ts:19` and `contract/schemas.ts:352` | new `QueryRoleSchema` (contract) |
+    | `automations.kind`, `automationRuns.kind`, and `kind` in `contract/automations.ts:113` and `contract/schemas.ts:363` | new `AutomationKindSchema` (contract) |
+    | `automationRuns.status` | `AutomationRunStatusSchema` (contract), including `'running'`. The wrong comment goes. |
+    | `providerRefresh.kind`, and `contract/schemas.ts:459` | new `RefreshKindSchema` (contract). `RefreshKind` in `providerRefresh.ts:5` becomes `z.infer<typeof RefreshKindSchema>`, re-exported from the contract, and the cast at `providerRefresh.ts:23` goes. |
+    | `appSettings.primaryMediaServer`, and `contract/appSettings.ts:6,21` | new `PrimaryMediaServerSchema` (contract) |
+    | `users.userType` | `UserType` (server enum, `schema.ts:18`), refined with `z.enum(UserType)`, typed `$type<UserType>` |
+
+    - The `users.userType` `$type` lands in the same commit that moves the 15 test files writing `userType: 'plex'` to the user factory and `UserType.PLEX` (CR6).
+    - The new schemas are `z.enum`s, so `contract/` still imports nothing local.
+  - **Service answers:** `server/modules/providers/connections/answers/<service>.ts` holds what that service answers to Warden's calls, as plain `z.object`, importing only Zod.
+    - A module exists only for a service whose answers a test, handler or story builds.
+    - An answer interface becomes `z.infer` of its schema.
+    - A generic envelope (`TautulliResponse<T>`) becomes a function from an item schema to an envelope schema.
+    - Shapes Warden computes itself (`TmdbMovieEnriched`, `TmdbStreamingServices`, `ProviderConfig`, `FailureDetails`) are not answers and stay where they are, unless a test builds them.
+    - Before an interface is deleted, a temporary type test proves the inferred type equals it.
+    - The provider files import the types from here, and the app does not parse with them.
+  - **Contract data:** the existing `contract/` schemas.
+  - **App config:** `configSchema` in `server/kernel/config.ts` is exported.
+  - **Domain records** a test builds (`MovieCatalogRecord`, `ReportedFacts`, `NormalizedMovie`, `NormalizedSeries`): each interface becomes a schema with `z.infer`, in its own file. A file the client also compiles must not import server modules for this. If a shape's file would, the builder stops and reports it.
+  - **Typed-rules constraint.** When `NormalizedMovie`, `NormalizedSeries` and `SonarrSeries` become schemas, they keep:
+    - the `contentType` literal on `NormalizedMovie` (`'movie'`) and `NormalizedSeries` (`'series'`), on the normalised titles only, not on the catalog records;
+    - `sortTitle?: string` on `SonarrSeries`.
+- **F4 Factories, split by who may load them.**
+  - **`tests/factories/anyProgram.ts`:** "factories any program may load". These are factories over Zod-only schemas: the answer modules and `contract/`. It includes `ruleDescriptor()`, the factory over `MediaRuleDescriptorSchema`. Handlers, `tests/mocks/stories.ts`, stories and client tests import only this.
+    - A test in `tests/factories/__tests__/` fails if the file, followed through its imports (including `import type`), reaches anything under `server/` other than `server/modules/providers/connections/answers/`.
+  - **`tests/factories/serverOnly.ts`:** "factories only server tests may load". Tables, config and domain records.
+  - **Naming:** a factory is named for its shape: `radarrMovie`, `plexMediaItem`, `managedMovie`, `normalizedMovie`. A table's is `<table>Row`, from the table variable (`metadataProvidersRow`). An insert factory, when needed, is `new<Table>Row`.
+  - **`appEnv`:** an input factory over `configSchema`. It returns only defined entries, each a string, with fixed safe defaults: `DB_PATH: ':memory:'`, `NODE_ENV: 'test'`, `LOG_LEVEL: 'error'`, `DB_LOGGING: 'false'` and `BYPASS_AUTH: 'false'`. `createMockConfig` and its callers move to it.
+  - **`appConfig`:** an output factory equal to `configSchema.parse(appEnv(...))` merged with the given fields. The 32 hand-written `AppConfig` literals move to it.
+  - A test proves both give `DB_PATH: ':memory:'` and no `"undefined"` value, under every seed.
+  - `createRadarrMovie` and `createSonarrSeries` move to `radarrMovie` and `sonarrSeries`.
+  - Helpers the generator replaces (`generateId`, `resetIdCounter`, `randomString`, `randomEmail`, `timestamp`, `createMockError`) are deleted, and their callers move over.
+  - `wait` moves to `tests/helpers/`.
+  - `tests/factories/index.ts` is deleted.
+  - **Stories:** may import `@tests/factories/*` only. The rule in `tests/mocks/stories.ts:58-61` is reworded to say so.
+  - **Next build:** `tsconfig.next.json` extends the root tsconfig, repeats the root's `exclude` list and adds `**/*.stories.tsx`. `next.config.js` points `typescript.tsconfigPath` at it. The root tsconfig's client type check still checks stories. The `Dockerfile` copies `tsconfig.next.json` with `tsconfig.json` (line 33).
+- **F5 What counts as hand-built data.** A full object literal of a modelled shape, written out to make a value of it. These are not hand-built:
+  - given fields passed to a factory;
+  - an assertion's expected value;
+  - a recorded answer from a real service;
+  - a copy of fixed app data.
+    - Such a copy is read from its source where the file may import it.
+    - Otherwise it is a pinned fixture, checked against its source by a server test (for example `PINNED_MEDIA_URL_PARAMETERS` in `tests/fixtures/mediaUrlParameters.ts`).
+    - The four copies of the rule list are the exception: they stay hand-written and #296 owns them.
+- **F6 Recorded Plex answers.** `tests/fixtures/plex/*.json` stay. `server/__tests__/modules/providers/plexAnswers.test.ts` parses each recording with its answer schema.
+- **F7 Order of work.** Each step is a commit, and all tests pass after each:
+  1. The generator, seeding and the config factory (test-first).
+  2. Schemas, each with its temporary type test. The `users.userType` `$type` waits for the commit in F3 that moves its mock users.
+  3. Factories.
+  4. Handlers, typed.
+  5. Fixtures and stories.
+  6. Tests, area by area.
+  - Test cases are never removed: the commit-msg hook refuses it.
+
+### Key files
+
+| File | Role |
+|---|---|
+| `tests/factories/{factoryOf,seed,anyProgram,serverOnly}.ts` | **new**. F1, F2, F4. |
+| `tests/factories/__tests__/*.test.ts` | **new**. Runtime checks, included in the server vitest project. |
+| `tests/factories/index.ts` | **deleted**. |
+| `server/database/tableSchemas.ts` | **new**. |
+| `server/__tests__/**/*.test-d.ts` | **new**. Table type tests and temporary interface type tests. |
+| `server/modules/providers/connections/answers/*.ts` | **new**, only for services that need them. |
+| `server/modules/providers/connections/*Provider.ts` | modified. Types come from the answer schemas. |
+| `server/modules/providers/providerRefresh.ts` | modified. `RefreshKind` inferred from `RefreshKindSchema`. |
+| `server/kernel/config.ts` | modified. Exports `configSchema`. |
+| `server/database/schema.ts` | modified. `$type<>` on closed-set columns. |
+| `contract/schemas.ts`, `contract/automations.ts`, `contract/appSettings.ts` | modified. Exported closed-set schemas. |
+| `tests/setup/vitest.ts`, `tests/setup/vitest.server.ts`, `.ladle/components.tsx` | modified. Import `seed.ts` first, reseed in `beforeEach`, Ladle provider reseeds and restarts ids. |
+| `vitest.config.ts` | modified. `forceRerunTriggers` gains `**/tests/factories/**`. |
+| `tests/mocks/handlers/*.ts` | modified. Typed bodies, built once at module scope. |
+| `tests/mocks/stories.ts` | modified. Factory-built, with the reworded rule. |
+| `tests/fixtures/*.ts`, `**/*.stories.tsx`, `**/__tests__/**` | modified. Build through factories. |
+| `tsconfig.next.json` | **new**. |
+| `next.config.js`, `Dockerfile` | modified. F4. |
+| `server/__tests__/modules/providers/plexAnswers.test.ts` | **new**. F6. |
+| `tests/README.md`, `GLOSSARY.md` | modified. |
+| `package.json` | modified. Dev dependencies zod-schema-faker, @faker-js/faker and randexp. Dependency drizzle-zod. |
+
+### Deliverables
+
+- **TD1** (D5 → U6) One generator turns any schema into a test-data factory:
+  - given fields win at any depth;
+  - the full shape comes back;
+  - ids never collide within a file;
+  - data is the same on every run, including data built at import;
+  - the config factory never points at a real database.
+- **TD2** (D5 → U6) Every shape tests, fixtures, stories or mock handlers build is a Zod schema with its type inferred. Each table schema's type equals its Drizzle row type.
+- **TD3** (D5 → U6) Every test, fixture, story and mock handler builds its data through factories, except the four rule-list copies owned by #296. Handlers' answer bodies are typed.
+- **TD4** (D5 → U6) Adding a field to a schema needs no test edits outside the tests that give that field.
+- **TD5** (D5) The Plex answer schemas accept every recorded Plex answer.
+
+### Expected end state
+
+- `tests/factories/` holds the generator, the seed, and the `anyProgram` and `serverOnly` entries. `index.ts` and the hand-built helpers are gone.
+- No `interface` remains for an answer shape in `server/modules/providers/connections/`. Shapes Warden computes itself are not answer shapes (F3).
+- **Done-check for TD3:** every `HttpResponse.json(` in `tests/mocks/` has a type argument or a factory-built body. A review of the diff finds no full literal of a modelled shape (F5), apart from the four rule-list copies.
+- **Done-check for the build:** `docker build --target builder .` passes.
+- **TD4 proof, recorded in the PR:**
+  - On a scratch branch, add a required field to one schema of each kind: the most-used table, answer, contract and domain schema, and the config. Add the field with its migration and the production edits that produce it.
+  - Run the type check and every suite.
+  - Count the failures in tests, fixtures, stories and handlers outside tests that give that field. The count must be zero.
+  - Pinned copies and recordings (`tests/fixtures/plex/`) change with their source by design, and the four rule-list copies are #296's. The count leaves them out.
+- **PR wording:** the PR says "Part of #295", not "Closes #295". It says AC11 and U6 are met except for the four rule-list copies tracked in #296, and that the lint counts (U5, D4) were taken with #296 open.
+
+### Tests to keep
+
+- `appEnv` and `appConfig` keep `DB_PATH` at `:memory:` and hold no `"undefined"` value under every seed.
+- A regex-constrained field built twice under one seed is the same.
+- Identifying fields built in two tests of one file differ, and a default id never meets a small id a test gives.
+- A factory over a refined schema builds under at least five seeds.
+- The `anyProgram` entry reaches no server module beyond the answer schemas.
+- The table schema type tests.
+- `plexAnswers.test.ts` over every recording.
+
+### Docs and conventions
+
+- `tests/README.md`: building test data. Cover the two entries, seeding, ids, input and output factories, and F5.
+- `GLOSSARY.md`:
+  - "Test-data factory": builds a fake value of one schema from only the fields given; test code only. It is distinct from `ProviderFactory` and the job factories.
+  - "Answer schema": the Zod schema of what a service answers to a Warden call; the app does not parse with it.
+- CR16 is already in the owner's code rules.
+
+### Out of scope
+
+- The app parsing answers with their schemas.
+- A lint rule that detects hand-built literals: a lint rule sees syntax, not which shape a literal makes. U5 decides the lint rules.
+- Issue #296: the single rule-descriptor fixture, and the four hand-written rule-list copies (`MOCK_RULES`, the two `ALL_RULES` and `FIXTURE_RULES`).
+- Moving the sets that production service signatures restate inline (`'user' | 'system'`, `'include' | 'exclude'`, `primaryMediaServer`) onto the new contract schemas.
+
+### Open questions
+
+None.
+
+## Outcome
+
+Converged after 4 hazard rounds and a closure check; the rule-descriptor fixture moved to #296 by a scope change; closure gaps fixed in Draft 6. Nits left standing: none.
