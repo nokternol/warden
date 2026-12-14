@@ -123,6 +123,24 @@ describe('Runs by automation', () => {
     expect(routerAddress().pathname).toBe('/automations');
   });
 
+  it("after moving to a later page of runs, choosing another automation shows that automation's first page", async () => {
+    const requests: { automationId: string | null; offset: string | null }[] = [];
+    server.use(
+      mockProcedure(contract.automations.runs, ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        requests.push({ automationId: params.get('automationId'), offset: params.get('offset') });
+        return { data: [automationRun({ id: 1 })], total: 60 };
+      })
+    );
+    openRuns({ automationId: '3' });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Next' }));
+    await waitFor(() => expect(requests.at(-1)?.offset).toBe('25'));
+    await choose('Weekly');
+    await waitFor(() => expect(requests.at(-1)).toStrictEqual({ automationId: '4', offset: '0' }));
+    expect(screen.getByText(/^Page 1 ·/)).toBeInTheDocument();
+  });
+
   it('the header and statuses read consistently', async () => {
     openRuns({});
     expect(await screen.findByRole('columnheader', { name: 'Details' })).toBeInTheDocument();
