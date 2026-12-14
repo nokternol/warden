@@ -38,10 +38,11 @@ export const RangeValueSchema = z
   .strict();
 export type RangeValue = z.infer<typeof RangeValueSchema>;
 
-// An id and the configured instance that minted it. Owns no data: neither part means anything alone.
+// An id and the configured instance that minted it: neither part means anything alone.
 export const MintedIdSchema = z
   .object({ providerId: z.number().int().positive(), id: z.number().int().positive() })
   .strict();
+export type MintedId = z.infer<typeof MintedIdSchema>;
 
 // An instance-scoped rule's value (tags, quality and language profiles): the minted ids the owner
 // chose. At least one, and no two entries equal in both fields — the one place repeats are refused.

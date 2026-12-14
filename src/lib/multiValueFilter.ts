@@ -1,7 +1,4 @@
-import { MintedIdSchema } from '@contract/schemas';
-import type { z } from 'zod';
-
-type MintedId = z.infer<typeof MintedIdSchema>;
+import { type MintedId, MintedIdSchema } from '@contract/schemas';
 
 // ─── Multi-value filter codec ─────────────────────────────────────────────────
 //

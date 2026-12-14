@@ -1,5 +1,6 @@
 import type { MediaSourceDescriptor } from '@app/hooks/useMediaSources';
 import type { FilterChange } from '@app/hooks/useMediaView';
+import { chosenValue, optionKey, selectedKeys } from '@app/lib/choiceList';
 import { type ContentScope, scopeOf } from '@app/lib/mediaUrl';
 import { parseStrings, toCsv } from '@app/lib/multiValueFilter';
 import { cn } from '@app/lib/utils/cn';
@@ -13,7 +14,6 @@ import { OptionFilter } from '../filters/OptionFilter';
 import { TextFilter } from '../filters/TextFilter';
 import type { PickerEntry } from './FilterPicker';
 import { FilterPicker } from './FilterPicker';
-import { type InstanceOption, optionKey, selectedKeys, storedSelection } from './instanceSelection';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -128,6 +128,14 @@ function booleanOptions(rule: DescriptorOf<'boolean'>) {
     { value: 'true' as const, label: labels.true },
     { value: 'false' as const, label: labels.false },
   ];
+}
+
+/** One pickable minted id: its label and the instance that minted it. */
+interface InstanceOption {
+  id: number;
+  displayName: string;
+  providerId: number;
+  providerName: string;
 }
 
 /** An id rule's options as instance options: each id with its label and the instance it names. */
@@ -401,13 +409,7 @@ function RuleControl({
       const options = idOptions(rule);
       const grouped = rule.instanceScoped === true && hasMultipleInstances(scope, sources);
       const stored = filter?.dataType === DataTypes['instance-ids'] ? filter.value : [];
-      const providerId =
-        new Set(stored.map((m) => m.providerId)).size === 1 ? stored[0].providerId : undefined;
-      const selected = selectedKeys(
-        options,
-        stored.map((m) => m.id),
-        providerId
-      );
+      const selected = selectedKeys(stored);
       return (
         <MultiSelectFilter
           label={rule.label}
@@ -418,22 +420,7 @@ function RuleControl({
           }))}
           selected={selected}
           spanNote={grouped ? SPANS_INSTANCES_NOTE : undefined}
-          onChange={(next) => {
-            const { ids, providerId } = storedSelection(options, selected, next);
-            if (ids.length === 0) {
-              onChange(undefined);
-            } else if (providerId !== undefined) {
-              onChange(ids.map((id) => ({ providerId, id })));
-            } else {
-              onChange(
-                ids.flatMap((id) =>
-                  options
-                    .filter((o) => o.id === id && next.includes(optionKey(o)))
-                    .map((o) => ({ providerId: o.providerId, id: o.id }))
-                )
-              );
-            }
-          }}
+          onChange={(next) => onChange(chosenValue(options, next))}
         />
       );
     }

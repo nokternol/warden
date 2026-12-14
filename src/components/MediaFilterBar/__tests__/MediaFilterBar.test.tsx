@@ -1003,6 +1003,47 @@ describe('MediaFilterBar — multi-value rules across several instances', () => 
     expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('tagIds'), [{ providerId: 3, id: 20 }]);
   });
 
+  it('keeps a tag ticked in each of two instances that both mint the same number', async () => {
+    const onFilterChange = vi.fn();
+    const user = setupUser();
+    render(
+      <MediaFilterBar
+        {...twoRadarrProps({
+          onFilterChange,
+          sources: {
+            ...TWO_RADARRS,
+            movie: {
+              contentType: 'movie',
+              ownerType: 'RADARR',
+              configured: true,
+              instances: [
+                { id: 1, name: 'Radarr A' },
+                { id: 2, name: 'Radarr B' },
+              ],
+            },
+          },
+          options: {
+            movie: {
+              tagIds: [
+                instanceOption(3, 'Kids', 1, 'Radarr A'),
+                instanceOption(5, '4K', 1, 'Radarr A'),
+                instanceOption(3, 'Anime', 2, 'Radarr B'),
+                instanceOption(5, 'Keep', 2, 'Radarr B'),
+              ],
+            },
+          },
+          filters: filtersWith({ movie: { [RuleKeys.tagIds]: [{ providerId: 1, id: 3 }] } }),
+        })}
+      />
+    );
+    await user.click(screen.getByRole('button', { name: /movie tags, 1 selected/i }));
+    await user.click(screen.getByRole('menuitemcheckbox', { name: /keep/i }));
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('tagIds'), [
+      { providerId: 1, id: 3 },
+      { providerId: 2, id: 5 },
+    ]);
+  });
+
   it('leaves a selection spanning instances unqualified and says so', async () => {
     const onFilterChange = vi.fn();
     const user = setupUser();
