@@ -4,6 +4,7 @@ import { EnrichmentQueries } from '@server/modules/media/enrichment/enrichment.q
 import { EnrichmentJobFactory } from '@server/modules/media/enrichmentJobFactory';
 import { ProviderSettingsService } from '@server/modules/providers';
 import { ProviderFactory } from '@server/modules/providers/providerFactory';
+import { jellyfinItem, tautulliHistoryRow } from '@tests/factories/anyProgram';
 import { appConfig } from '@tests/factories/serverOnly';
 import { providerSettingsCollaborators } from '@tests/helpers/collaborators';
 import { serviceAt } from '@tests/helpers/providerAddress';
@@ -61,7 +62,14 @@ describe('EnrichmentJobFactory', () => {
             result: 'success',
             data: {
               recordsFiltered: 1,
-              data: [{ row_id: 1, rating_key: 1, watched_status: 1, stopped: 1000 }],
+              data: [
+                tautulliHistoryRow({
+                  row_id: 1,
+                  rating_key: 1,
+                  watched_status: 1,
+                  stopped: 1000,
+                }),
+              ],
             },
           },
         })
@@ -98,7 +106,14 @@ describe('EnrichmentJobFactory', () => {
     server.use(
       http.get(`${JELLYFIN_URL}/Users/:userId/Items`, () =>
         HttpResponse.json({
-          Items: [{ Id: 'jf-1', Name: 'M', Type: 'Movie', UserData: { IsFavorite: true } }],
+          Items: [
+            jellyfinItem({
+              Id: 'jf-1',
+              Name: 'M',
+              Type: 'Movie',
+              UserData: { IsFavorite: true },
+            }),
+          ],
           TotalRecordCount: 1,
         })
       )

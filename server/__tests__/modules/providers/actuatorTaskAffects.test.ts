@@ -7,6 +7,7 @@ import { type MetadataProvider, MetadataProviderType } from '@server/database/sc
 import { getChildLogger } from '@server/kernel/logger';
 import { ProviderFactory } from '@server/modules/providers/providerFactory';
 import { isMediaActuator } from '@server/modules/providers/roles';
+import { metadataProvider } from '@tests/factories/serverOnly';
 import { describe, expect, it } from 'vitest';
 
 const log = getChildLogger('actuator-task-affects-test');
@@ -36,17 +37,7 @@ const UNDECLARED_BY_RULE = new Set([
 ]);
 
 function settingsFor(type: MetadataProviderType): MetadataProvider {
-  return {
-    id: 1,
-    type,
-    name: `Test ${type}`,
-    url: 'http://localhost:9090',
-    apiKey: 'test-key',
-    settings: null,
-    isActive: true,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  };
+  return metadataProvider({ type, url: 'http://localhost:9090', apiKey: 'test-key' });
 }
 
 /** Every provider the factory can build; types it doesn't build (e.g. keyless TVmaze) are skipped. */

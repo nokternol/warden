@@ -6,6 +6,7 @@ import {
   ProviderClient,
 } from '@server/modules/providers/connections/providerClient';
 import { RadarrProvider } from '@server/modules/providers/connections/radarrProvider';
+import { metadataProvider } from '@tests/factories/serverOnly';
 import { server } from '@tests/mocks/server';
 import { delay, HttpResponse, http } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -53,17 +54,13 @@ async function pastTheTimeout<T>(call: () => Promise<T>, forMs = CALL_TIMEOUT_MS
  */
 const PORT_NOTHING_LISTENS_ON = 2;
 
-const savedBehindProxy: MetadataProvider = {
-  id: 1,
+const savedBehindProxy: MetadataProvider = metadataProvider({
   type: MetadataProviderType.RADARR,
   name: 'Test Radarr',
   url: 'http://h:7878/radarr/api/v3',
   apiKey: 'my-secret-key',
   settings: { urlBase: '/radarr' },
-  isActive: true,
-  createdAt: new Date(),
-  updatedAt: new Date(),
-};
+});
 
 const nothingListens: MetadataProvider = {
   ...savedBehindProxy,

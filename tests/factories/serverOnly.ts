@@ -1,5 +1,5 @@
 import { ContentTypeSchema } from '@contract/schemas';
-import { UserType } from '@server/database/schema';
+import { type MetadataProvider, MetadataProviderType, UserType } from '@server/database/schema';
 import * as tables from '@server/database/tableSchemas';
 import { type AppConfig, configObjectSchema, configSchema } from '@server/kernel/config';
 import { MovieCatalogRecordSchema, NormalizedMovieSchema } from '@server/modules/media/movie';
@@ -49,6 +49,7 @@ export const usersRow = factoryOf(tables.usersRowSchema, () => {
     plexUsername: `user-${id}`,
     plexId: nextId(),
     userType: UserType.PLEX,
+    isActive: true,
   };
 });
 
@@ -61,7 +62,28 @@ export const metadataProvidersRow = factoryOf(tables.metadataProvidersRowSchema,
   id: nextId(),
   url: 'http://localhost:7878',
   settings: null,
+  isActive: true,
 }));
+
+/**
+ * A provider as the settings service answers it: the stored row with its settings read from JSON
+ * text into an object.
+ */
+export function metadataProvider(given?: Partial<MetadataProvider>): MetadataProvider {
+  const { id, name, url, apiKey, isActive, createdAt, updatedAt } = metadataProvidersRow();
+  return {
+    id,
+    type: MetadataProviderType.RADARR,
+    name,
+    url,
+    apiKey,
+    settings: null,
+    isActive,
+    createdAt,
+    updatedAt,
+    ...given,
+  };
+}
 
 export const appSettingsRow = factoryOf(tables.appSettingsRowSchema, () => ({
   id: nextId(),

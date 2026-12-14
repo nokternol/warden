@@ -15,6 +15,7 @@ import type { DrizzleDb } from '@server/kernel/db';
 import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { EnrichmentQueries } from '@server/modules/media/enrichment/enrichment.queries';
 import { ensureSystemJobs } from '@server/modules/system/ensureSystemJobs';
+import { seerrRequest } from '@tests/factories/anyProgram';
 import { appEnv } from '@tests/factories/serverOnly';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
@@ -61,14 +62,14 @@ describe('system task execution via container — system:enrichment', () => {
       http.get('http://overseerr.test/api/v1/request', () =>
         HttpResponse.json({
           results: [
-            {
+            seerrRequest({
               id: 1,
               status: 2,
               type: 'movie',
               requestedBy: { id: 1, displayName: 'u', email: 'u@u.com' },
               media: { tmdbId: 700, title: 'X' },
               createdAt: '',
-            },
+            }),
           ],
           pageInfo: { results: 1 },
         })

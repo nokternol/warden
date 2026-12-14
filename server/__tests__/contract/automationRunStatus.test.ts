@@ -3,19 +3,13 @@ import {
   AutomationRunSchema,
   AutomationRunStatusSchema,
 } from '@contract/schemas';
+import { automationRun } from '@tests/factories/anyProgram';
 import { describe, expect, it } from 'vitest';
 
-const run = {
-  id: 1,
-  automationId: 1,
-  automationName: 'Nightly',
-  task: null,
-  ranAt: '2026-06-04T02:00:00.000Z',
+const run = automationRun({
   itemCount: null,
   error: 'Tags filter names Radarr instance 3, which is not an active provider',
-  freshness: null,
-  createdAt: '2026-06-04T02:00:00.000Z',
-};
+});
 
 describe('automation run status', () => {
   it('carries success, error and skipped on a recorded run', () => {

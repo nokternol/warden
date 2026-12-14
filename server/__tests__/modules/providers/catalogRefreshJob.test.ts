@@ -14,6 +14,7 @@ import type { SonarrSeries } from '@server/modules/providers/connections/answers
 import { PlexProvider } from '@server/modules/providers/connections/plexProvider';
 import { readProviderLists } from '@server/modules/providers/providerLists';
 import { readRefreshRecords } from '@server/modules/providers/providerRefresh';
+import { radarrMovie, sonarrSeries } from '@tests/factories/anyProgram';
 import { appConfig } from '@tests/factories/serverOnly';
 import { emptyCatalogRun } from '@tests/helpers/collaborators';
 import { slicePage } from '@tests/mocks/handlers/slicePage';
@@ -24,38 +25,30 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const testConfig = appConfig();
 
-const makeMovie = (overrides: Partial<RadarrMovie> = {}): RadarrMovie => ({
-  id: 1,
-  title: 'Test Movie',
-  hasFile: true,
-  monitored: true,
-  tmdbId: 100,
-  imdbId: 'tt0000001',
-  profileId: 1,
-  qualityProfileId: 1,
-  tags: [],
-  folderName: '/movies/test',
-  path: '/movies/test',
-  ...overrides,
-});
+const makeMovie = (overrides: Partial<RadarrMovie> = {}): RadarrMovie =>
+  radarrMovie({
+    id: 1,
+    title: 'Test Movie',
+    tmdbId: 100,
+    imdbId: 'tt0000001',
+    qualityProfileId: 1,
+    ...overrides,
+  });
 
-const makeSeries = (overrides: Partial<SonarrSeries> = {}): SonarrSeries => ({
-  id: 10,
-  title: 'Test Series',
-  status: 'continuing',
-  monitored: true,
-  tvdbId: 200,
-  tmdbId: 300,
-  imdbId: 'tt0000002',
-  tvMazeId: 400,
-  profileId: 1,
-  qualityProfileId: 1,
-  languageProfileId: 1,
-  tags: [],
-  path: '/tv/test',
-  seasons: [],
-  ...overrides,
-});
+const makeSeries = (overrides: Partial<SonarrSeries> = {}): SonarrSeries =>
+  sonarrSeries({
+    id: 10,
+    title: 'Test Series',
+    status: 'continuing',
+    tvdbId: 200,
+    tmdbId: 300,
+    imdbId: 'tt0000002',
+    tvMazeId: 400,
+    qualityProfileId: 1,
+    languageProfileId: 1,
+    seasons: [],
+    ...overrides,
+  });
 
 describe('CatalogRefreshJob', () => {
   let radarrProviderId: number;

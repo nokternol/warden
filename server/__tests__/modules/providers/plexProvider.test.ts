@@ -2,6 +2,7 @@ import { getChildLogger } from '@server/kernel/logger';
 import type { PlexMediaItem } from '@server/modules/providers/connections/answers/plex';
 import type { ProviderConfig } from '@server/modules/providers/connections/baseProviderConnection';
 import { PLEX_PAGE_SIZE, PlexProvider } from '@server/modules/providers/connections/plexProvider';
+import { plexMediaItem } from '@tests/factories/anyProgram';
 import { slicePage } from '@tests/mocks/handlers/slicePage';
 import { server } from '@tests/mocks/server';
 import { HttpResponse, http } from 'msw';
@@ -62,12 +63,14 @@ describe('PlexProvider', () => {
   });
 
   it('reads a library section larger than one page', async () => {
-    const items = Array.from({ length: PLEX_PAGE_SIZE + 1 }, (_, i) => ({
-      ratingKey: String(i),
-      title: `Movie ${i}`,
-      type: 'movie',
-      year: 2000,
-    }));
+    const items = Array.from({ length: PLEX_PAGE_SIZE + 1 }, (_, i) =>
+      plexMediaItem({
+        ratingKey: String(i),
+        title: `Movie ${i}`,
+        type: 'movie',
+        year: 2000,
+      })
+    );
     server.use(
       http.get(`${PLEX_URL}/library/sections/:key/all`, ({ request }) => {
         const start = Number(request.headers.get('X-Plex-Container-Start') ?? 0);
@@ -217,7 +220,7 @@ describe('PlexProvider — reported facts', () => {
 
   it("reports each item's facts by its rating key", async () => {
     const facts = await reportedFor([
-      {
+      plexMediaItem({
         ratingKey: 'plex-101',
         title: 'M',
         type: 'movie',
@@ -237,7 +240,7 @@ describe('PlexProvider — reported facts', () => {
             Part: [{ size: 123 }],
           },
         ],
-      },
+      }),
     ]);
 
     expect(facts).toEqual(
@@ -265,7 +268,13 @@ describe('PlexProvider — reported facts', () => {
 
   it('reports no play as a play count of 0, and leaves out every fact the item does not carry', async () => {
     const facts = await reportedFor([
-      { ratingKey: 'plex-101', title: 'M', type: 'movie', Label: [], Media: [{}] },
+      plexMediaItem({
+        ratingKey: 'plex-101',
+        title: 'M',
+        type: 'movie',
+        Label: [],
+        Media: [{}],
+      }),
     ]);
 
     expect(facts.get('plex-101')).toEqual({ playCount: 0 });

@@ -18,6 +18,7 @@ import {
   type RefreshKind,
   type StoredRefreshRecord,
 } from '@server/modules/providers';
+import { readinessFinding } from '@tests/factories/anyProgram';
 import { describe, expect, it } from 'vitest';
 
 const { RADARR, SONARR, PLEX, TAUTULLI } = MetadataProviderType;
@@ -251,7 +252,7 @@ describe('findingsFor', () => {
 
 /** A finding of `kind`, as a consumer of the answers sees one. */
 function findingOf(kind: ReadinessKind, id: string = kind): ReadinessFinding {
-  return { id, kind, providerIds: [], message: kind, clears: '' };
+  return readinessFinding({ id, kind, message: kind, clears: '' });
 }
 
 describe('filterAnswer', () => {

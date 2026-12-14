@@ -9,6 +9,7 @@ import { SonarrProvider } from '@server/modules/providers/connections/sonarrProv
 import { TautulliProvider } from '@server/modules/providers/connections/tautulliProvider';
 import { TvMazeProvider } from '@server/modules/providers/connections/tvmazeProvider';
 import { ProviderFactory } from '@server/modules/providers/providerFactory';
+import { metadataProvider } from '@tests/factories/serverOnly';
 import { server } from '@tests/mocks/server';
 import { HttpResponse, http } from 'msw';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -16,17 +17,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 const log = getChildLogger('TestProviderFactory');
 
 function makeProvider(type: MetadataProviderType): MetadataProvider {
-  return {
-    id: 1,
-    type,
-    name: 'Test Provider',
-    url: 'http://localhost:9090',
-    apiKey: 'test-key',
-    settings: null,
-    isActive: true,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  };
+  return metadataProvider({ type, url: 'http://localhost:9090', apiKey: 'test-key' });
 }
 
 describe('ProviderFactory.create', () => {

@@ -5,6 +5,7 @@ import {
   type TautulliHistoryItem,
   TautulliProvider,
 } from '@server/modules/providers/connections/tautulliProvider';
+import { tautulliHistoryRow } from '@tests/factories/anyProgram';
 import { slicePage } from '@tests/mocks/handlers/slicePage';
 import { server } from '@tests/mocks/server';
 import { HttpResponse, http } from 'msw';
@@ -57,15 +58,17 @@ describe('TautulliProvider', () => {
   });
 
   it('reads play history larger than one page', async () => {
-    const rows = Array.from({ length: HISTORY_PAGE_SIZE + 1 }, (_, i) => ({
-      row_id: i,
-      rating_key: i,
-      title: `Title ${i}`,
-      user: 'testuser',
-      watched_status: 1,
-      duration: 100,
-      play_duration: 100,
-    }));
+    const rows = Array.from({ length: HISTORY_PAGE_SIZE + 1 }, (_, i) =>
+      tautulliHistoryRow({
+        row_id: i,
+        rating_key: i,
+        title: `Title ${i}`,
+        user: 'testuser',
+        watched_status: 1,
+        duration: 100,
+        play_duration: 100,
+      })
+    );
     server.use(
       http.get(`${TAUTULLI_URL}/api/v2`, ({ request }) => {
         const { start, length } = pageRequested(new URL(request.url));
@@ -233,7 +236,12 @@ describe('TautulliProvider — actuator tasks', () => {
   });
 
   it('reads every page of play history, not just the first', async () => {
-    const rows = Array.from({ length: 1003 }, (_, i) => ({ row_id: i, rating_key: String(i) }));
+    const rows = Array.from({ length: 1003 }, (_, i) =>
+      tautulliHistoryRow({
+        row_id: i,
+        rating_key: String(i),
+      })
+    );
     server.use(
       http.get('http://tautulli.local:8181/api/v2', ({ request }) => {
         const { start, length } = pageRequested(new URL(request.url));
@@ -260,7 +268,7 @@ describe('TautulliProvider — actuator tasks', () => {
 describe('TautulliProvider — reported facts', () => {
   /** One completed, stored view of `rating_key`, stopped at `stopped`. */
   function view(rating_key: string, stopped?: number): TautulliHistoryItem {
-    return {
+    return tautulliHistoryRow({
       row_id: 1,
       rating_key,
       title: 'T',
@@ -269,7 +277,7 @@ describe('TautulliProvider — reported facts', () => {
       play_duration: 3600,
       user: 'u',
       ...(stopped !== undefined ? { stopped } : {}),
-    } as TautulliHistoryItem;
+    }) as TautulliHistoryItem;
   }
 
   /** The facts Tautulli reports when its history holds exactly `history`. */

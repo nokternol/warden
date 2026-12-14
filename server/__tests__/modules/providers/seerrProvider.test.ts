@@ -2,6 +2,7 @@ import { getChildLogger } from '@server/kernel/logger';
 import type { SeerrIssue, SeerrRequest } from '@server/modules/providers/connections/answers/seerr';
 import type { ProviderConfig } from '@server/modules/providers/connections/baseProviderConnection';
 import { SeerrProvider } from '@server/modules/providers/connections/seerrProvider';
+import { seerrRequest } from '@tests/factories/anyProgram';
 import { slicePage } from '@tests/mocks/handlers/slicePage';
 import { server } from '@tests/mocks/server';
 import { HttpResponse, http } from 'msw';
@@ -58,14 +59,14 @@ describe.each([
 
 describe('SeerrProvider — reported facts', () => {
   function request(tmdbId: number, status: number): SeerrRequest {
-    return {
+    return seerrRequest({
       id: 1,
       status,
       type: 'movie',
       requestedBy: { id: 1, displayName: 'u', email: 'u@u.com' },
       media: { tmdbId, title: 'T' },
       createdAt: '',
-    };
+    });
   }
 
   function issue(tmdbId: number): SeerrIssue {

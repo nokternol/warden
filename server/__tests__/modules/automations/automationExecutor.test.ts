@@ -26,7 +26,8 @@ import {
   TautulliProvider,
 } from '@server/modules/providers';
 import type { ProviderConfig } from '@server/modules/providers/connections/baseProviderConnection';
-import { appConfig } from '@tests/factories/serverOnly';
+import { automation, mediaQueryRecord } from '@tests/factories/anyProgram';
+import { appConfig, metadataProvider } from '@tests/factories/serverOnly';
 import {
   automationServiceCollaborators,
   executorCollaborators,
@@ -883,44 +884,32 @@ describe('AutomationExecutor', () => {
 
       const createRun = vi.fn(async () => ({ id: 1, ranAt: new Date().toISOString() }));
       const mockAutomationService = {
-        getById: async () => ({
-          id: 99,
-          name: 'Legacy Path Test',
-          kind: 'user' as const,
-          queries: [],
-          query: { id: 1, name: 'Q', contentType: 'movie' as const },
-          provider: { id: 1, name: 'Radarr', type: 'RADARR' },
-          taskId: 'unmonitorMovie',
-          schedule: '0 * * * *',
-          status: 'active' as const,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        }),
+        getById: async () =>
+          automation({
+            id: 99,
+            name: 'Legacy Path Test',
+            queries: [],
+            query: { id: 1, name: 'Q', contentType: 'movie' },
+            provider: { id: 1, name: 'Radarr', type: 'RADARR' },
+            taskId: 'unmonitorMovie',
+            schedule: '0 * * * *',
+          }),
       };
 
       const mockMediaQueryService = {
-        getById: async () => ({
-          id: 1,
-          name: 'Q',
-          contentType: 'movie' as const,
-          filters: [],
-          health: { findings: [], queryList: 'clear' as const },
-          createdAt: new Date().toISOString(),
-        }),
+        getById: async () => mediaQueryRecord({ id: 1, name: 'Q', contentType: 'movie' }),
       };
 
       const mockProviderSettingsService = {
-        findById: async () => ({
-          id: 1,
-          type: 'RADARR',
-          name: 'Radarr',
-          url: 'http://localhost:7878',
-          apiKey: null,
-          settings: { enabledTasks: ['unmonitorMovie'] },
-          isActive: true,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        }),
+        findById: async () =>
+          metadataProvider({
+            id: 1,
+            type: MetadataProviderType.RADARR,
+            name: 'Radarr',
+            url: 'http://localhost:7878',
+            apiKey: null,
+            settings: { enabledTasks: ['unmonitorMovie'] },
+          }),
       };
 
       const legacyExecutor = new AutomationExecutor({
@@ -972,44 +961,32 @@ describe('AutomationExecutor', () => {
       const mockFactory: IProviderFactory = { create: () => mockRadarr };
 
       const mockAutomationService = {
-        getById: async () => ({
-          id: 99,
-          name: 'Discriminator Test',
-          kind: 'user' as const,
-          queries: [{ queryId: 1, role: 'include' as const, sortOrder: 0 }],
-          query: { id: 1, name: 'Q', contentType: 'movie' as const },
-          provider: { id: 1, name: 'Radarr', type: 'RADARR' },
-          taskId: 'unmonitorMovie',
-          schedule: '0 * * * *',
-          status: 'active' as const,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        }),
+        getById: async () =>
+          automation({
+            id: 99,
+            name: 'Discriminator Test',
+            queries: [{ queryId: 1, role: 'include' as const, sortOrder: 0 }],
+            query: { id: 1, name: 'Q', contentType: 'movie' },
+            provider: { id: 1, name: 'Radarr', type: 'RADARR' },
+            taskId: 'unmonitorMovie',
+            schedule: '0 * * * *',
+          }),
       };
 
       const mockMediaQueryService = {
-        getById: async () => ({
-          id: 1,
-          name: 'Q',
-          contentType: 'movie' as const,
-          filters: [],
-          health: { findings: [], queryList: 'clear' as const },
-          createdAt: new Date().toISOString(),
-        }),
+        getById: async () => mediaQueryRecord({ id: 1, name: 'Q', contentType: 'movie' }),
       };
 
       const mockProviderSettingsService = {
-        findById: async () => ({
-          id: 1,
-          type: 'RADARR',
-          name: 'Radarr',
-          url: 'http://localhost:7878',
-          apiKey: null,
-          settings: { enabledTasks: ['unmonitorMovie'] },
-          isActive: true,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        }),
+        findById: async () =>
+          metadataProvider({
+            id: 1,
+            type: MetadataProviderType.RADARR,
+            name: 'Radarr',
+            url: 'http://localhost:7878',
+            apiKey: null,
+            settings: { enabledTasks: ['unmonitorMovie'] },
+          }),
       };
 
       const executorWithMocks = new AutomationExecutor({
