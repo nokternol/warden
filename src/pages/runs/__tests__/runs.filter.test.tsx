@@ -111,6 +111,19 @@ describe('Runs by automation', () => {
     expect(await screen.findByText('Run of automation 3')).toBeInTheDocument();
   });
 
+  it('a choice adds no history entry: Back after two choices returns to the page before Runs', async () => {
+    setRouterAddress({}, '/automations');
+    setRouterAddress({}, '/runs');
+    recordRunsAsked();
+    page();
+    await choose('Weekly');
+    await waitFor(() => expect(routerAddress().query.automationId).toBe('4'));
+    await choose('Nightly');
+    await waitFor(() => expect(routerAddress().query.automationId).toBe('3'));
+    act(() => goBack());
+    expect(routerAddress().pathname).toBe('/automations');
+  });
+
   it('the header and statuses read consistently', async () => {
     setRouterAddress({}, '/runs');
     page();
