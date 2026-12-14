@@ -17,13 +17,14 @@ const LIST_SHIFTED = Symbol('list shifted');
  * Reads every item of one service list, page by page, until it holds the total the service
  * reports. After the first page each request starts one item early, so the first item it
  * answers must be the last item already held: a different one means the list shifted, and
- * the read starts again. A list that keeps shifting, or a page that breaks its contract,
- * fails the read with no partial list.
+ * the read starts again. So does a read that holds one key twice, because a sort key that
+ * ties can order the tied items differently for another offset. A list that keeps shifting,
+ * or a page that breaks its contract, fails the read with no partial list.
  */
 export async function readPaged<T>(
   pageSize: number,
   fetchServicePage: (start: number, size: number) => Promise<ServicePage<T>>,
-  keyOf: (item: T) => string | number | undefined
+  keyOf: (item: T) => string | number | null | undefined
 ): Promise<T[]> {
   const checkedPage = async (start: number, size: number) => {
     const page = await fetchServicePage(start, size);
@@ -32,7 +33,7 @@ export async function readPaged<T>(
     }
     for (const item of page.items) {
       const key = keyOf(item);
-      if (key === undefined || key === '')
+      if (key === undefined || key === null || key === '')
         throw new Error('A service page holds an item with no key');
     }
     return page;
@@ -51,6 +52,7 @@ export async function readPaged<T>(
       if (overlap === undefined || keyOf(overlap) !== keyOf(last)) return LIST_SHIFTED;
       if (fresh.length === 0) return LIST_SHIFTED;
       held.push(...fresh);
+      if (new Set(held.map(keyOf)).size < held.length) return LIST_SHIFTED;
       if (held.length >= page.total) return held;
     }
   };

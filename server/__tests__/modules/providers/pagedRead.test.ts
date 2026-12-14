@@ -185,4 +185,39 @@ describe('Paged read', () => {
 
     await expect(readPaged(10, fetchServicePage, (item) => item.id)).rejects.toThrow();
   });
+
+  it('reads the list again when a page repeats an item it already holds', async () => {
+    const items: Item[] = [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }];
+    const { fetchServicePage: answer } = serviceList(items);
+    let slipped = false;
+    const fetchServicePage = async (start: number, size: number): Promise<ServicePage<Item>> => {
+      if (!slipped && start === 1 && size === 3) {
+        slipped = true;
+        return { items: [{ id: 2 }, { id: 1 }, { id: 4 }], total: items.length };
+      }
+      return answer(start, size);
+    };
+
+    const result = await readPaged(2, fetchServicePage, keyOfItem);
+
+    expect(result).toEqual(items);
+  });
+
+  it('fails when every attempt holds a repeated item', { timeout: 2000 }, async () => {
+    const items: Item[] = [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }];
+    const { fetchServicePage: answer } = serviceList(items);
+    const fetchServicePage = async (start: number, size: number): Promise<ServicePage<Item>> =>
+      start === 1 && size === 3
+        ? { items: [{ id: 2 }, { id: 1 }, { id: 4 }], total: items.length }
+        : answer(start, size);
+
+    await expect(readPaged(2, fetchServicePage, keyOfItem)).rejects.toThrow();
+  });
+
+  it("fails when an item's key is null", async () => {
+    const items: Array<{ id: number | null }> = [{ id: 1 }, { id: null }, { id: 3 }];
+    const { fetchServicePage } = serviceList(items);
+
+    await expect(readPaged(10, fetchServicePage, (item) => item.id)).rejects.toThrow();
+  });
 });
