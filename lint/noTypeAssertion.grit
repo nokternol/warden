@@ -1,0 +1,12 @@
+language js
+
+// CR7: a value's type comes from a schema, a type guard or the code that made it, never from an
+// assertion. `as const` only narrows a literal, so it stays allowed.
+`$value as $type` where {
+  not $type <: r"const",
+  register_diagnostic(
+    span = $type,
+    message = "Type assertion: narrow with a schema or a type guard instead (CR7).",
+    severity = "info"
+  )
+}

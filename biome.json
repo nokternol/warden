@@ -21,7 +21,7 @@
         "noExplicitAny": "warn"
       },
       "style": {
-        "noNonNullAssertion": "off"
+        "noNonNullAssertion": "info"
       },
       "correctness": {
         "noUnusedVariables": "warn"
@@ -142,5 +142,6 @@
         }
       }
     }
-  ]
+  ],
+  "plugins": ["./lint/noTypeAssertion.grit", "./lint/noUncheckedParseRead.grit"]
 }
