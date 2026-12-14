@@ -25,11 +25,11 @@ prove each check fires.
 reported fact is carried on the item with no list to extend. A provider that wanted to report a catalog
 fact would need an owner decision on source-versus-reporter precedence first.
 
-**Every reported fact has a rule that reads it.** A `MediaRule` predicate reads its fact without
+**Every reported fact has a rule that reads it.** A rule's predicate reads its fact without
 TypeScript being able to introspect the function body, so each rule declares it in `reads`
 (`'catalog'` or one reported fact key). `_everyReportedFactHasARule`
 ([`ruleRegistry.ts`](ref:path:server/modules/media/ruleRegistry.ts)) fails to compile when a reported
-fact is read by no rule: a fact that would be stored and merged onto the item but never filterable.
+fact is read by no case of any rule entry: a fact that would be stored and merged onto the item but never filterable.
 
 **Every contested fact has a precedence.** A unit test
 ([`facts.test.ts`](ref:path:server/__tests__/modules/providers/facts.test.ts)) walks every declaration
@@ -47,15 +47,14 @@ declaration names with defined values; a key a mapping returns but does not decl
 The load-time merge ([`enrichmentMerge.ts`](ref:path:server/modules/media/enrichmentMerge.ts)) reads
 back an object shaped like `ReportedFacts` and the cache applies it with one generic `Object.assign`.
 
-## Why `MEDIA_RULES` is `as const satisfies readonly MediaRule[]`
+## Why `MEDIA_RULES` is checked with `satisfies RulesByKey`
 
-`_everyReportedFactHasARule` extracts each rule's `reads` from `typeof MEDIA_RULES`, which needs those
-values to be literal types rather than widened to `'catalog' | ReportedFactKey`; a widened array would
-read every fact and the check would pass vacuously. `MediaRule.contentTypes` is a `readonly` array
-type for the same reason: a `readonly` tuple from `as const` isn't assignable to a mutable array type.
-`getRule` and `media.rules.procedures.ts`'s `servedDescriptors` both widen back to
-`readonly MediaRule[]` before calling `.find`/`.filter`, because iterating the literal-narrowed union
-directly breaks `Array.prototype.includes`' overload resolution.
+`_everyReportedFactHasARule` extracts the `reads` of every case of every entry from
+`typeof MEDIA_RULES`, which needs those values to be literal types rather than widened to
+`'catalog' | ReportedFactKey`; annotating the registry would widen them, read every fact, and make the
+check pass vacuously. `satisfies` checks each entry against `RuleEntry<K>` (one `both` definition, or one
+per content type) and keeps the literals. `getRule` reads the registry through `RulesByKey`, so
+indexing with a generic key gives that key's own entry, with no cast.
 
 ## Only `*.page.tsx` files under `src/pages/` are routes
 
