@@ -45,27 +45,17 @@ await waitForLoadingToFinish();
 const element = getByTestId(container, 'my-element');
 ```
 
-### Test Factories (`tests/factories/index.ts`)
+### Test Factories (`tests/factories/`)
 
-Generate consistent test data:
+Build test data through the factories, giving only the fields the test depends on (see [tests/README.md](tests/README.md)):
 
 ```typescript
-import {
-  generateId,
-  randomString,
-  randomEmail,
-  createMockConfig,
-  timestamp,
-  createMockError,
-} from '@tests/factories';
+import { radarrMovie } from '@tests/factories/anyProgram';
+import { appEnv, usersRow } from '@tests/factories/serverOnly';
 
-const user = {
-  id: generateId(),
-  email: randomEmail(),
-  createdAt: timestamp(),
-};
-
-const config = createMockConfig({ PORT: 3000 });
+const user = usersRow({ plexUsername: 'owner' });
+const movie = radarrMovie({ title: 'Alien' });
+const env = appEnv({ PORT: '3000' });
 ```
 
 ## Writing Tests
@@ -355,12 +345,12 @@ const mockDataSource = {
 
 // Integration test: Use :memory: database
 import { initializeDatabase } from '@server/database';
-import { createMockConfig } from '@tests/factories';
+import { appConfig } from '@tests/factories/serverOnly';
 
 let dataSource: DataSource;
 
 beforeAll(async () => {
-  dataSource = await initializeDatabase(createMockConfig({ DB_PATH: ':memory:' }));
+  dataSource = await initializeDatabase(appConfig());
 });
 
 afterAll(async () => {

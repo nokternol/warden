@@ -216,18 +216,15 @@ Services, jobs and procedures require every collaborator, so a test supplies sta
 - `providerSettingsCollaborators()`: a fresh event bus and a precedence coverage check that accepts every active-type set, for `ProviderSettingsService`.
 - `emptyCatalogRun()`: a catalog refresh run with no sources, no active media server, a TVmaze lookup that finds nothing and no pause between lookups, for `CatalogRefreshJob`.
 
-#### Test Factories (`tests/factories/index.ts`)
+#### Test Factories (`tests/factories/`)
 
 ```typescript
-import { generateId, randomEmail, createMockConfig, timestamp } from '@tests/factories';
+import { radarrMovie } from '@tests/factories/anyProgram';
+import { appEnv, usersRow } from '@tests/factories/serverOnly';
 
-const user = {
-  id: generateId(),
-  email: randomEmail(),
-  createdAt: timestamp(),
-};
-
-const config = createMockConfig({ PORT: 3000 });
+const user = usersRow({ plexUsername: 'owner' });
+const movie = radarrMovie({ title: 'Alien' });
+const env = appEnv({ PORT: '3000' });
 ```
 
 ### Integration Tests
@@ -237,7 +234,7 @@ Integration tests demonstrate full application setup:
 ```typescript
 // server/__tests__/integration/health.integration.test.ts
 import { createApiClient } from '@tests/helpers/api';
-import { createMockConfig } from '@tests/factories';
+import { appEnv } from '@tests/factories/serverOnly';
 
 describe('Health API Integration', () => {
   let app: Express;

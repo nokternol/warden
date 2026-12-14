@@ -109,6 +109,13 @@ connection base. Source and fact-reporter tiering:
 |---|---|---|
 | **API contract / procedure** | The one declaration of the HTTP API: each *procedure* (`automations.list`, `media.rules`, …) states its method, path, input and output. The server implements it, the client calls it, mocks are declared from it. | [`contract/index.ts`](ref:path:contract/index.ts), [`server/kernel/api.ts`](ref:path:server/kernel/api.ts), [`src/lib/api/client.ts`](ref:path:src/lib/api/client.ts) |
 
+## Tests
+
+| Term | Meaning | Binds in code |
+|---|---|---|
+| **Test-data factory** | A function that builds a fake value of one schema from only the fields given, so a test, fixture, story or mock handler states just what its outcome depends on. [`factoryOf`](ref:label:factoryOf) turns any schema into one; the entries are [`anyProgram.ts`](ref:path:tests/factories/anyProgram.ts) (over contract data and answer schemas; any program may load it) and [`serverOnly.ts`](ref:path:tests/factories/serverOnly.ts) (over table rows, config and domain records; server tests only). Test code only, and distinct from [`ProviderFactory`](ref:path:server/modules/providers/providerFactory.ts) and the job factories ([`CatalogRefreshJobFactory`](ref:path:server/modules/providers/catalogRefreshJobFactory.ts), [`EnrichmentJobFactory`](ref:path:server/modules/media/enrichmentJobFactory.ts)), which build app objects. | [`tests/factories/factoryOf.ts`](ref:path:tests/factories/factoryOf.ts) |
+| **Answer schema** | The Zod schema of what one service answers to a Warden call (for example [`RadarrMovieSchema`](ref:label:RadarrMovieSchema)). It types the answer and is what a test-data factory builds from; the app does not parse with it. One module per service, importing only Zod. | [`server/modules/providers/connections/answers/`](ref:path:server/modules/providers/connections/answers/radarr.ts) |
+
 ## Glossary — one name per concept
 
 The names the product settled on, across UI, API, code and docs. A second name for a concept is a

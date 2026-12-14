@@ -12,6 +12,10 @@
 const nextConfig = {
   reactStrictMode: true,
   devIndicators: false,
+
+  // The build's type check skips Ladle stories: they import `@tests/factories/*`, which the build
+  // stage does not carry. The root tsconfig, used by the client type check, still checks them.
+  typescript: { tsconfigPath: 'tsconfig.next.json' },
   pageExtensions: ['page.tsx', 'page.ts', 'page.jsx', 'page.js'],
 
   images: {
