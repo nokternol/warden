@@ -6,5 +6,5 @@ import { HttpResponse, http } from 'msw';
  * list handlers win.
  */
 export const arrListFallbacks = ['tag', 'qualityprofile', 'rootfolder', 'languageprofile'].map(
-  (list) => http.get(`*/api/v3/${list}`, () => HttpResponse.json([]))
+  (list) => http.get(`*/api/v3/${list}`, () => HttpResponse.json<never[]>([]))
 );

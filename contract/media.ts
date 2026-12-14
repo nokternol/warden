@@ -133,7 +133,8 @@ export const ManagedSeriesSchema = z.looseObject({
   ...BrowseCopiesSchema,
 });
 
-const browsePage = <T extends z.ZodType>(item: T) =>
+/** One page of a content type's library, whose rows are of `item`. */
+export const browsePageSchema = <T extends z.ZodType>(item: T) =>
   z.object({
     items: z.array(item),
     totalCount: z.number(),
@@ -254,7 +255,7 @@ const browse = <T extends z.ZodType>(contentType: ContentType, item: T) =>
   base
     .route({ method: 'GET', path: `/api/media/${contentType}` })
     .input(BrowseQuerySchema)
-    .output(browsePage(item));
+    .output(browsePageSchema(item));
 
 export const media = {
   /** Every offered rule, whatever is connected, each naming the content types it is supplied for. */

@@ -61,7 +61,7 @@ export type CreateAutomationInput = z.input<typeof CreateAutomationInputSchema>;
  * either trigger is skipped while `needsFix` or `problems` holds anything. A `largeShare` flag
  * never stops a run: it is for the owner to review.
  */
-const AutomationReadinessSchema = z.object({
+export const AutomationReadinessSchema = z.object({
   /** Filter findings that stop the automation until fixed, each saying what clears it. */
   needsFix: z.array(ReadinessFindingSchema),
   /** Reasons that belong to the automation rather than its filters, such as its provider. */
@@ -80,7 +80,7 @@ const AutomationReadinessSchema = z.object({
 export type AutomationReadiness = z.infer<typeof AutomationReadinessSchema>;
 
 /** One title an automation's run would target now, named as its run item will record it. */
-const AutomationMatchSchema = z.object({
+export const AutomationMatchSchema = z.object({
   mediaItemId: z.number(),
   title: z.string().nullable(),
   year: z.number().nullable(),
@@ -90,7 +90,7 @@ const AutomationMatchSchema = z.object({
  * What an automation would act on now: a page of its matches, how many there are in all, and how
  * current the copy they come from is.
  */
-const AutomationMatchesSchema = z.object({
+export const AutomationMatchesSchema = z.object({
   data: z.array(AutomationMatchSchema),
   total: z.number(),
   /** The refresh records of the copy the matches come from. */

@@ -20,23 +20,30 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 /**
  * Writes the given fields over the base, field by field into nested objects. Arrays, dates and
  * every other value replace the base's whole. The base is fresh for each build, so it is
- * written in place.
+ * written in place. An `undefined` field is skipped, unless `undefinedRemoves`: then it takes the
+ * field out, so a default can make an optional field absent where the faker would invent one.
  */
-function mergeInto<T>(base: T, given: unknown): T {
+function mergeInto<T>(base: T, given: unknown, undefinedRemoves = false): T {
   if (!isPlainObject(base) || !isPlainObject(given)) return base;
   const target: Record<string, unknown> = base;
   for (const [key, value] of Object.entries(given)) {
-    if (value === undefined) continue;
+    if (value === undefined) {
+      if (undefinedRemoves) delete target[key];
+      continue;
+    }
     const current = target[key];
     target[key] =
-      isPlainObject(current) && isPlainObject(value) ? mergeInto(current, value) : value;
+      isPlainObject(current) && isPlainObject(value)
+        ? mergeInto(current, value, undefinedRemoves)
+        : value;
   }
   return base;
 }
 
 /**
  * Turns a Zod schema into a test-data factory: a function that builds fake values of the schema
- * from only the fields given. It fakes the schema's input, writes the realistic defaults over it,
+ * from only the fields given. It fakes the schema's input, writes the realistic defaults over it
+ * (a default of `undefined` makes an optional field absent),
  * then decodes and writes the given fields. Nothing re-parses the result, so a test may build a
  * value that breaks a refinement on purpose. The defaults' own type parameter keeps their
  * literal values, such as an enum member written as text, from widening to `string`.
@@ -58,7 +65,7 @@ export function factoryOf<S extends z.ZodType>(
   options?: { as: 'input' }
 ) {
   return (given?: unknown) => {
-    const input = mergeInto(fake(schema), defaults?.());
+    const input = mergeInto(fake(schema), defaults?.(), true);
     if (options?.as === 'input') return mergeInto(input, given);
     return mergeInto(schema.parse(input), given);
   };

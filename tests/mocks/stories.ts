@@ -4,7 +4,7 @@ import type { ManagedMovie, ManagedSeries } from '@contract/media';
 import { delay, type RequestHandler } from 'msw';
 import { worker } from './browser';
 import { mockProcedure } from './contract';
-import { browsePage } from './handlers/media';
+import { browseMovies, browseSeries } from './handlers/media';
 
 /** `count` titles with no artwork, so only page requests reach the network. */
 function library<T>(count: number, title: (i: number) => T): T[] {
@@ -65,11 +65,11 @@ const storyMocks: Record<string, RequestHandler[]> = {
   largeLibrary: [
     mockProcedure(contract.media.browse.movie, async ({ request }) => {
       await delay(PAGE_WAIT_MS);
-      return browsePage(LARGE_MOVIES, request, { min: 1950, max: 2024 });
+      return browseMovies(LARGE_MOVIES, request);
     }),
     mockProcedure(contract.media.browse.series, async ({ request }) => {
       await delay(PAGE_WAIT_MS);
-      return browsePage(LARGE_SERIES, request, { min: 1950, max: 2024 });
+      return browseSeries(LARGE_SERIES, request);
     }),
   ],
   /** A destructive Radarr task is offered, so Run Now asks for confirmation. */
