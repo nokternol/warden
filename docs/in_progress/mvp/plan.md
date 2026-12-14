@@ -51,7 +51,6 @@ code. Every path to them is blocked by the scope declaration.
 |---|---|
 | Dashboard page | Automations plus first-run guidance is the MVP landing page (decision 3). |
 | Media-page ratings panel | No MVP job reads per-title ratings; the browse-library view and a normalized rating are post-MVP. It reads the one ratings mechanism, `contract/ratings.ts` (C6). |
-| Search page, `/api/search/metadata` | A second way to find a title beside the title filter (F11). C7 decides its role and settles title lookup to one mechanism before the MVP closes; the surface stays blocked unless C7's decision un-defers it. |
 | `/api/providers/metadata` | No MVP consumer. |
 | `/api/app-settings` (the `appSettings` module) | No UI and no consumer yet. It is the input to the post-MVP precedence work. |
 | Provider type TVMAZE | Not buildable through `ProviderFactory` yet (its API key is lost), so offering it is a reachable broken path (L1). |
@@ -143,7 +142,7 @@ principles become these acceptance checks on every UI slice:
 | F8 | **System automations are called "Tasks"** on the System page, while "Task" means a provider action everywhere else. Stories add "New Task" and "Active Tasks" for automations, plus "Collections". | `pages/system`, `*.stories.tsx` |
 | F9 | **The client re-declares the provider catalogue.** `PROVIDER_REGISTRY` lists 8 of the 10 types with hand-written labels and `filterCapabilities` strings, while the server's enum, factory and roles are the real authority. | `src/lib/provider-registry.ts`. **Healed by C5:** the server's provider-type catalogue (`providerCatalogue.ts`) is projected at `/api/providers/types`, the client derives the add-provider list, card labels, API paths, filter data and order from it, and `provider-registry.ts` plus the form's and card's per-type maps are deleted. |
 | F10 | **Ratings have two mechanisms**: rating filters via source fields of the normalized item, and an ad-hoc `/api/providers/ratings` aggregation feeding a separate page and panel. | `ratingsAggregation.ts`, `pages/ratings`. **Healed by C6:** `contract/ratings.ts` reads each title's Radarr/Sonarr ratings for both the rating filters and the deferred ratings panel; the aggregation, its route and the Ratings page are deleted. |
-| F11 | **Title lookup has two mechanisms**: the title filter, and the Search page's cross-provider metadata search. | `pages/search`, `media.search.*` |
+| F11 | **Title lookup has two mechanisms**: the title filter, and the Search page's cross-provider metadata search. | `pages/search`, `media.search.*`. **Healed by C7:** Search was deleted (decision 13); the title filter is the one title lookup. |
 | F13 | **The rule descriptor leaks engine concerns to the client.** It is `Omit<MediaRule, 'predicate'>`, so `sourceField` and `sourceProviders` cross the wire, and the client's `groupsFor` derives section headings from providers. The client also re-declares `MediaRuleDescriptor` itself. The rule/filter split is load-bearing: precedence and production are engine concerns. | `filterRegistry.ts:57`, `MediaFilterBar/index.tsx:830`, `src/hooks/useMediaRules.ts:7`. **Healed by C2:** the descriptor is the contract's presentation allowlist, built by `toDescriptor`; headings come from each rule's `group`, and the client imports the type from `@contract/media`. |
 | F12 | **The client/server bridge is partial, so either side can grow alone.** 48 `defineRoute` routes, but only 21 declare a response schema and 5 server files share the client's schemas. The client hand-writes 43 `/api/...` URL strings, and 1 hook validates a response. MSW mocks are a third hand-kept copy. The dependency runs backwards (`server/` imports `src/lib/api/schemas.ts`), and the client imports server internals (`@server/modules/media/browseRangeKeys`). Nothing fails when a route is added on one side only. | `server/kernel/defineRoute.ts`, `src/lib/api/schemas.ts`, `src/hooks/*`, `tests/mocks/handlers/*`, `src/lib/mediaQueryAdapters.ts:31` |
 
@@ -723,9 +722,12 @@ names, so nothing is renamed twice.
     substring.
   - The Search page (`src/pages/search/index.page.tsx`) hard-codes status colours instead of the
     theme's status components, and renders each result as a raw `JSON.stringify` dump.
-- **Behaviours:** written into this section once decision 13 is taken, in the slice's own PR.
-- **Done when:** the ledger entry moves to Healed, `contract/scope.ts`'s search entries say why they
-  remain (or are removed), and Post-MVP no longer lists search as an unresolved duplicate.
+- **Behaviours:** none added. The slice deletes Search (decision 13): the page, nav entry, route,
+  contract procedure and result schema, hook, server procedures and their tests, the connection
+  methods, answer schemas, factories and mock route only Search used, and the providers module's
+  connection-class exports only Search imported.
+- **Done when (met):** the ledger entry is under Healed, `contract/scope.ts` has no search entry, and
+  Post-MVP no longer lists search as an unresolved duplicate.
 
 **C21 · Owner-settable refresh schedules** (after C13; split out of C13)
 - **Model:** Opus 5.5 (a new verb on automations, and the system-job invariant it touches).
@@ -1064,7 +1066,7 @@ names, so nothing is renamed twice.
 | 10 | Offered tasks | **Decided: all 32 offered**, each run once in G1 against a sacrificial item, so destructive ones are proven on throwaway media. The offered types declare 32 tasks, all wired, with parameterized ones backed by options routes. (D) marks destructive. **Radarr:** unmonitorMovie, triggerSearch, deleteMovieWithFiles (D), deleteMovieKeepFiles (D), refreshMovie, rescanMovie, renameMovies, refreshCollection, changeQualityProfile, addTag, removeTag. **Sonarr:** unmonitorSeries, triggerSearch, deleteSeriesWithFiles (D), deleteSeriesKeepFiles (D), refreshSeries, rescanSeries, renameSeries, changeQualityProfile, addTag, removeTag. **Plex:** deleteFromLibrary (D), refreshMetadata, markPlayed, markUnplayed. **Jellyfin:** deleteItem (D), refreshMetadata, markPlayed, markUnplayed, addToCollection, removeFromCollection. **Tautulli:** deleteWatchHistory (D). **Seerr:** none (enrichment only). |
 | 11 | Client/server contract mechanism | **Decided: oRPC contract-first** (C0). On the wire it stays plain HTTP/JSON at the same `/api/...` URLs via oRPC's OpenAPI handler; client and server ship in one image, so there is no client/server version skew to manage. Checked on npm 2026-10-03: oRPC 1.15.4 (released 2026-10-01, schema-agnostic, Zod 4 compatible); ts-rest 3.52.1 (last release 2025-06, peer `zod ^3`, incompatible with this repo's Zod 4.3); Zodios 10.9.6 (last release 2023-08, peer `zod ^3`, axios-based, unmaintained). The alternative is tightening the current bridge by hand (add method/path to the shared schemas, write our own typed client), which builds a homegrown second version of what oRPC already is. |
 | 12 | One ratings mechanism (C6) | **Decided (owner, 2026-11-08): (a) now, (b) later.** The catalog is the one ratings mechanism: `contract/ratings.ts` reads each title's Radarr/Sonarr ratings for both the rating filters and the deferred Media-page panel, and `ratingsAggregation.ts` with its route is deleted. The Ratings page is retired as a feature, an explicit exception to decision 7, because its typed-title form would be a second title lookup and the panel answers a title's ratings. Later (post-MVP): one normalized product rating to sort by, computed from identity-keyed per-source values, with the raw values and sources still displayed (`docs/intent/media-ratings-provider.md`). Rejected: (c) retiring the panel too, which would lose the per-title display the owner wants for a browse-library view. |
-| 13 | One title lookup (C7) | **Open; the owner decides at the start of C7.** (a) Search is a distinct job, finding titles a provider knows that are not in the library, and is named for that job so it no longer reads as a second title filter; it stays deferred. (b) Search runs over the title filter's mechanism, so one lookup serves both. (c) Search is retired as a feature (an explicit exception to decision 7). |
+| 13 | One title lookup (C7) | **Decided (owner, 2026-11-15): Search is deleted.** It was a development tool for seeing what data each provider held and how it mapped to identity, never removed once that shape was known. It is not a product feature, so deleting it is not an exception to decision 7. The title filter is the one title lookup. |
 
 ## Post-MVP (parked, in order)
 
@@ -1077,8 +1079,9 @@ names, so nothing is renamed twice.
 4. Any provider type not offered in the MVP. After C2 and C5, adding one
    is a server-only change.
 5. Un-deferring each deferred surface. Ratings are one mechanism (C6: the catalog, read by
-   `contract/ratings.ts`), and search is settled inside the MVP by C7, so un-deferring builds on what
-   those slices decided.
+   `contract/ratings.ts`), so un-deferring builds on what that slice decided. A per-title view of what
+   Warden holds, read from the copy and never from the services live, is a possible later feature
+   (owner note, 2026-11-15).
 6. A link from an automation's blocking problem to the query that needs fixing. The Automations page
    already lists each block with its reason and what clears it.
 7. `docs/intent/`: automation archive, realtime run state, ratings provider, inter-provider

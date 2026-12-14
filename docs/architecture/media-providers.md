@@ -92,7 +92,7 @@ Addresses and keys saved before this check are not re-checked; testing one repor
 
 No kind holds anything from the request (no address, settings or response), because Radarr, Sonarr,
 Tautulli, TMDB and OMDB take their key in the address, and the library's own building errors repeat
-the address, any password in it, or the key. Refresh records, run errors, search errors and the
+the address, any password in it, or the key. Refresh records, run errors and the
 connection test all show the failure's message.
 
 As a second guard, the logger writes every saved API key as `***` in every line, whatever the call site
@@ -113,7 +113,7 @@ names Radarr the sole owner of the movie catalog; any number of active instances
 **Auth:** API key (`?apikey=` query param).
 
 **What the app can pull today** ([`connections/radarrProvider.ts`](ref:path:server/modules/providers/connections/radarrProvider.ts)):
-`getMovies()`, `getProfiles()`, `getRootFolders()`, `getTags()`, `lookupMovies(term)`. Every actuator
+`getMovies()`, `getProfiles()`, `getRootFolders()`, `getTags()`. Every actuator
 task is real (calls Radarr's API): `unmonitorMovies()`, `triggerMoviesSearch()`, `deleteMovies()`,
 `deleteMoviesKeepFiles()`, `changeQualityProfile()`, `applyTag()` (add/remove), `refreshMovies()`,
 `rescanMovies()`, `renameMovies()`, `refreshCollections()` (the last is instance-wide — Radarr's
@@ -140,8 +140,7 @@ votes) leaves it undefined. Sonarr's `communityRating` is read the same way.
 **Auth:** API key (`?apikey=` query param).
 
 **What the app can pull today** ([`connections/sonarrProvider.ts`](ref:path:server/modules/providers/connections/sonarrProvider.ts)):
-`getSeries()`, `getProfiles()`, `getLanguageProfiles()`, `getRootFolders()`, `getTags()`,
-`lookupSeries(term)`. Every actuator task is real (calls Sonarr's API): `unmonitorSeries()`,
+`getSeries()`, `getProfiles()`, `getLanguageProfiles()`, `getRootFolders()`, `getTags()`. Every actuator task is real (calls Sonarr's API): `unmonitorSeries()`,
 `triggerSeriesSearch()`, `deleteSeries()`, `deleteSeriesKeepFiles()`, `changeQualityProfile()`,
 `applyTag()` (add/remove), `refreshSeries()`, `rescanSeries()`, `renameSeries()`. None are
 modelled-only. `moveSeries` and `changeLanguageProfile` are deliberately not built as tasks, because each needs a
@@ -180,7 +179,7 @@ without being the media server for it.
 endpoint).
 
 **What the app can pull today** ([`connections/tautulliProvider.ts`](ref:path:server/modules/providers/connections/tautulliProvider.ts)):
-`getHistory()` (every stored row, through the [paged read](ref:label:readPaged()), 1000 at a time, keyed by `row_id`) and `searchHistory(title)` (one request of 100 rows, not paged: it serves the deferred Search page). Tautulli is asked for stored history only (`include_activity=0`), so a stream still playing is never in the answer. History rows leave the provider with `rating_key`/`grandparent_rating_key`
+`getHistory()` (every stored row, through the [paged read](ref:label:readPaged()), 1000 at a time, keyed by `row_id`). Tautulli is asked for stored history only (`include_activity=0`), so a stream still playing is never in the answer. History rows leave the provider with `rating_key`/`grandparent_rating_key`
 as text: Tautulli sends them as numbers, and every other Plex key in Warden is text, so a numeric
 key would never match a Plex item.
 
@@ -243,7 +242,7 @@ matched by `jellyfinItemId` (stamped by the catalog refresh's `runForJellyfin` p
 one Jellyfin user per configured instance, not full multi-user).
 
 **What the app can pull today** ([`connections/jellyfinProvider.ts`](ref:path:server/modules/providers/connections/jellyfinProvider.ts)):
-`getLibraries()` (one answer: it lists libraries, not titles), `getLibraryContents(libraryId)` (through the [paged read](ref:label:readPaged())), `getAllItems()` (user-scoped `Users/{userId}/Items`,
+`getAllItems()` (user-scoped `Users/{userId}/Items`,
 so the response carries per-user `UserData` — `IsFavorite`/`PlayCount`/`LastPlayedDate`/`Played`).
 Actuator tasks (`deleteItem`, `refreshMetadata`, `markPlayed`, `markUnplayed`, `addToCollection`,
 `removeFromCollection`) are all real, bound to Jellyfin's API.
@@ -269,7 +268,7 @@ Seerr server and an Overseerr server alike; there is no separate Overseerr type.
 **Auth:** API key (`X-Api-Key` header).
 
 **What the app can pull today** ([`connections/seerrProvider.ts`](ref:path:server/modules/providers/connections/seerrProvider.ts)):
-`getRequests()` and `getIssues()` (each read through the [paged read](ref:label:readPaged()) in Seerr's own order, keyed by `id`) and `search(query)`.
+`getRequests()` and `getIssues()` (each read through the [paged read](ref:label:readPaged()) in Seerr's own order, keyed by `id`).
 
 **Wired into the media-item pipeline?** Yes. It declares `facts: { reports: ['requestStatus',
 'hasIssue'], matchedBy: 'tmdbId' }`; `readReportedFacts` reads `getRequests()` and `getIssues()` into

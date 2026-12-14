@@ -110,7 +110,7 @@ server/
                    # /api/providers, task enablement, identity-resolution job
     media/         # normalize + NormalizedMovie/NormalizedSeries shapes, ruleRegistry,
                    # catalog records, library cache,
-                   # mediaQueryEngine (select), enrichment job + merge, backdrops, search
+                   # mediaQueryEngine (select), enrichment job + merge, backdrops
     mediaQueries/  # MediaQueryRecord CRUD + query health
     automations/   # automation service, executor, run service, scheduler
     auth/          # authService, session store (drizzleStore)
@@ -121,7 +121,7 @@ server/
 
 Boundary decisions this inventory encodes:
 
-- **`rules`, `backdrops`, `search` are media concerns**, not modules — they were separate only
+- **`rules` and `backdrops` are media concerns**, not modules — they were separate only
   because module boundaries used to be drawn by HTTP route, not by domain aggregate.
 - **`mediaQueries` stays its own module** (not folded into media, and never grouped with automations):
   it owns the *construction* of filters over enriched source data — `MediaQueryRecord` CRUD,
