@@ -1044,6 +1044,62 @@ describe('MediaFilterBar — multi-value rules across several instances', () => 
     ]);
   });
 
+  it('shows a chosen tag its rule no longer lists, marked unlisted under its instance, and unticks it', async () => {
+    const onFilterChange = vi.fn();
+    const user = setupUser();
+    render(
+      <MediaFilterBar
+        {...twoRadarrProps({
+          onFilterChange,
+          sources: {
+            ...TWO_RADARRS,
+            movie: {
+              contentType: 'movie',
+              ownerType: 'RADARR',
+              configured: true,
+              instances: [
+                { id: 1, name: 'Radarr A' },
+                { id: 2, name: 'Radarr B' },
+              ],
+            },
+          },
+          options: {
+            movie: {
+              tagIds: [
+                instanceOption(3, 'Kids', 1, 'Radarr A'),
+                instanceOption(5, 'Keep', 2, 'Radarr B'),
+              ],
+            },
+          },
+          filters: filtersWith({
+            movie: {
+              [RuleKeys.tagIds]: [
+                { providerId: 1, id: 3 },
+                { providerId: 1, id: 9 },
+              ],
+            },
+          }),
+        })}
+      />
+    );
+    await user.click(screen.getByRole('button', { name: /movie tags, 2 selected/i }));
+    const menu = screen.getByRole('menu', { name: /movie tags/i });
+    const unlisted = within(menu).getByRole('menuitemcheckbox', { name: /unlisted/i });
+    expect(unlisted).toBeChecked();
+    expect(unlisted).toHaveTextContent('9');
+    const headingA = within(menu).getByText('Radarr A');
+    const headingB = within(menu).getByText('Radarr B');
+    expect(
+      headingA.compareDocumentPosition(unlisted) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      unlisted.compareDocumentPosition(headingB) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+
+    await user.click(unlisted);
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('tagIds'), [{ providerId: 1, id: 3 }]);
+  });
+
   it('leaves a selection spanning instances unqualified and says so', async () => {
     const onFilterChange = vi.fn();
     const user = setupUser();

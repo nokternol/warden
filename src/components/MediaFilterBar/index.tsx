@@ -1,6 +1,6 @@
 import type { MediaSourceDescriptor } from '@app/hooks/useMediaSources';
 import type { FilterChange } from '@app/hooks/useMediaView';
-import { chosenValue, optionKey, selectedKeys } from '@app/lib/choiceList';
+import { choiceList, chosenValue } from '@app/lib/choiceList';
 import { type ContentScope, scopeOf } from '@app/lib/mediaUrl';
 import { parseStrings, toCsv } from '@app/lib/multiValueFilter';
 import { cn } from '@app/lib/utils/cn';
@@ -128,26 +128,6 @@ function booleanOptions(rule: DescriptorOf<'boolean'>) {
     { value: 'true' as const, label: labels.true },
     { value: 'false' as const, label: labels.false },
   ];
-}
-
-/** One pickable minted id: its label and the instance that minted it. */
-interface InstanceOption {
-  id: number;
-  displayName: string;
-  providerId: number;
-  providerName: string;
-}
-
-/** An id rule's options as instance options: each id with its label and the instance it names. */
-function idOptions(
-  rule: Extract<MediaRuleDescriptor, { dataType: 'instance-ids' }>
-): InstanceOption[] {
-  return (rule.options ?? []).map((o) => ({
-    id: o.value,
-    displayName: o.label,
-    providerId: o.providerId,
-    providerName: o.providerName,
-  }));
 }
 
 const SPANS_INSTANCES_NOTE = "Spans multiple instances — matches within each item's own instance.";
@@ -406,21 +386,27 @@ function RuleControl({
     }
 
     case 'instance-ids': {
-      const options = idOptions(rule);
+      const chosen = filter?.dataType === DataTypes['instance-ids'] ? filter.value : [];
+      const items = choiceList(rule, chosen);
       const grouped = rule.instanceScoped === true && hasMultipleInstances(scope, sources);
-      const stored = filter?.dataType === DataTypes['instance-ids'] ? filter.value : [];
-      const selected = selectedKeys(stored);
+      // An unlisted item's heading is its instance's name, taken from that instance's listed items.
+      const instanceNames = new Map(
+        items.flatMap((item) =>
+          item.providerName === undefined ? [] : [[item.minted.providerId, item.providerName]]
+        )
+      );
       return (
         <MultiSelectFilter
           label={rule.label}
-          options={options.map((o) => ({
-            value: optionKey(o),
-            label: o.displayName,
-            group: grouped ? o.providerName : undefined,
+          options={items.map((item) => ({
+            value: item.key,
+            label: item.label,
+            group: grouped ? instanceNames.get(item.minted.providerId) : undefined,
+            unlisted: item.unlisted,
           }))}
-          selected={selected}
+          selected={items.filter((item) => item.chosen).map((item) => item.key)}
           spanNote={grouped ? SPANS_INSTANCES_NOTE : undefined}
-          onChange={(next) => onChange(chosenValue(options, next))}
+          onChange={(next) => onChange(chosenValue(items, next))}
         />
       );
     }

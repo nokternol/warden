@@ -32,6 +32,8 @@ export interface MultiSelectOption<T extends string | number> {
   label: string;
   /** Heading the option is listed under. Options sharing a group render together. */
   group?: string;
+  /** True when this item is a chosen value the rule's options do not list. */
+  unlisted?: boolean;
 }
 
 export interface MultiSelectFilterProps<T extends string | number> {
@@ -267,6 +269,9 @@ export function MultiSelectFilter<T extends string | number>({
                         )}
                       </span>
                       {option.label}
+                      {option.unlisted && (
+                        <span className="text-text-muted ml-1 text-xs">(unlisted)</span>
+                      )}
                     </div>
                   );
                 })}
