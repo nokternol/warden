@@ -7,7 +7,7 @@ import {
   type ProviderTypeEntry,
   requireParameter,
 } from '../roles';
-import type { JellyfinItem, JellyfinItemsAnswer, JellyfinLibrary } from './answers/jellyfin';
+import type { JellyfinItem, JellyfinItemsAnswer } from './answers/jellyfin';
 import { BaseProviderConnection } from './baseProviderConnection';
 import { defined, playHistoryFacts } from './factMapping';
 import { readPaged } from './pagedRead';
@@ -170,16 +170,6 @@ export class JellyfinProvider
   private get userId(): string {
     const userId = this.provider.settings?.userId;
     return typeof userId === 'string' ? userId : '';
-  }
-
-  public async getLibraries(): Promise<JellyfinLibrary[]> {
-    return this.client
-      .get('Library/VirtualFolders', { headers: this.authHeader })
-      .json<JellyfinLibrary[]>();
-  }
-
-  public async getLibraryContents(libraryId: string): Promise<JellyfinItem[]> {
-    return this.readItems({ ParentId: libraryId, Recursive: 'true' });
   }
 
   /** Every movie and series in the server's libraries, with their external-id maps

@@ -1,12 +1,5 @@
 import { z } from 'zod';
 
-export const JellyfinLibrarySchema = z.object({
-  Name: z.string(),
-  ItemId: z.string(),
-  CollectionType: z.string(),
-});
-export type JellyfinLibrary = z.infer<typeof JellyfinLibrarySchema>;
-
 export const JellyfinMediaStreamSchema = z.object({
   Type: z.string().optional(),
   Codec: z.string().optional(),

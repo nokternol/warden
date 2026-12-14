@@ -240,16 +240,6 @@ export const MediaRuleDescriptorSchema = z.discriminatedUnion('dataType', [
   }),
 ]);
 
-/** One provider's answer to a cross-provider title search. */
-export const SearchResultSchema = z.object({
-  providerId: z.number(),
-  name: z.string(),
-  type: z.string(),
-  status: z.enum(['ok', 'error', 'unavailable']),
-  data: z.unknown().optional(),
-  error: z.string().optional(),
-});
-
 /** One page of a content type's library matching the filters, grouped across instances. */
 const browse = <T extends z.ZodType>(contentType: ContentType, item: T) =>
   base
@@ -280,12 +270,6 @@ export const media = {
     .route({ method: 'GET', path: '/api/backdrops' })
     .output(z.array(z.string())),
 
-  /** Searches every active searchable provider for a title. */
-  search: base
-    .route({ method: 'GET', path: '/api/search/metadata' })
-    .input(z.object({ title: z.string().min(1) }))
-    .output(z.array(SearchResultSchema)),
-
   /** Deletes Warden's stored media identity and enrichment data. */
   reset: base
     .route({ method: 'DELETE', path: '/api/media/reset' })
@@ -296,5 +280,4 @@ export type ManagedMovie = z.infer<typeof ManagedMovieSchema>;
 export type ManagedSeries = z.infer<typeof ManagedSeriesSchema>;
 export type MediaSourceDescriptor = z.infer<typeof MediaSourceDescriptorSchema>;
 export type MediaRuleDescriptor = z.infer<typeof MediaRuleDescriptorSchema>;
-export type SearchResult = z.infer<typeof SearchResultSchema>;
 export type BrowseQuery = z.input<typeof BrowseQuerySchema>;

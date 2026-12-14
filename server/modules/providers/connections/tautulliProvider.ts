@@ -146,14 +146,6 @@ export class TautulliProvider
     );
   }
 
-  public async searchHistory(title: string): Promise<TautulliHistoryItem[]> {
-    const data = await this.command<Pick<TautulliHistoryPage, 'data'>>('get_history', {
-      search: title,
-      length: 100,
-    });
-    return data.data.map(toHistoryItem);
-  }
-
   /**
    * Deletes every history row logged against the given Plex rating keys.
    * Tautulli logs history per played item, so a show's watch history lives on

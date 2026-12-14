@@ -29,7 +29,7 @@ export type { Library, LibraryCache, LibraryCopy, ReporterReliability } from './
 export { recordsFor, reporterReliability } from './libraryCache';
 export { createBackdropsProcedures } from './media.backdrops.procedures';
 // HTTP surface — the media procedures of the API contract. Absorbs the
-// rules, backdrops, and search route-drawn modules; each keeps its own URL.
+// rules and backdrops route-drawn modules; each keeps its own URL.
 export { createMediaProcedures } from './media.procedures';
 export type { MediaCradle } from './media.registrations';
 // Container contribution — the app builder composes Cradle from this slice
@@ -37,7 +37,6 @@ export type { MediaCradle } from './media.registrations';
 // unless consumers construct them directly.
 export { registerMediaDependencies } from './media.registrations';
 export { createRulesProcedures } from './media.rules.procedures';
-export { createSearchProcedures } from './media.search.procedures';
 // The canonical item shape a library copy carries: its catalog record and reported facts.
 export type { MediaItem } from './mediaItem';
 // The one evaluation of the catalog: which titles a set of conditions selects among copies.

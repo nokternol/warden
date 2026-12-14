@@ -30,6 +30,15 @@ is graphed, dated, and verified against code, not inferred from a plan.
 
 ## Healed
 
+### Title lookup — two mechanisms, one blocked (recorded 2026-11-01, MVP slice B4 — healed 2026-12-14, MVP slice C7)
+
+- **Fracture:** the title filter and the Search page's cross-provider metadata search both looked up a
+  title.
+- **Healed by:** Search was deleted on the owner's decision (2026-11-15): it was a development tool for
+  seeing what each provider held, not a product feature. The page, its route, procedure, result schema
+  and hook, and every connection method, answer schema, factory and mock route only it used are gone.
+  The title filter over Warden's own copy is the one title lookup.
+
 ### The Media page — its own copy of the owner's choice (recorded 2026-12-06 — healed 2026-12-07, MVP slice C14)
 
 - **Fracture:** against north-star belief 8 ("Two ways of answering one question is a defect") and system
@@ -691,7 +700,7 @@ Earlier entries in this ledger use the names that were current when they healed 
   exclude skip, the title key, the live lookups, the staleness window and the provider-metadata route
   are deleted.
 - **Different on purpose:** a run acts on the copy as it stands; refresh after a Warden action and one
-  shared evaluation are later slices. The Search page still reads live; it is deferred. The fixed
+  shared evaluation are later slices. The fixed
   refresh schedules are not different on purpose: they are the Open "Refresh schedules" entry below.
 
 ### Source instance choice — the identity job chose its own (recorded 2026-11-07 — healed 2026-11-16, MVP slice C16)
@@ -750,8 +759,8 @@ Earlier entries in this ledger use the names that were current when they healed 
   implements `testConnection`, and the connection test runs it on a connection the factory builds, at
   the stored address the owner entered (the unused `urlBase` setting is gone). A guard test fails if a
   non-test file outside one allowlist names a provider type.
-- **Left on purpose:** facts are still declared by provider type in media's tables, and Search still
-  builds its own connections; both are allowlisted in the guard test and recorded as Open below.
+- **Left on purpose:** facts are still declared by provider type in media's tables; this is allowlisted in the guard test
+  and recorded as Open below.
 
 ### Collaborators reached several ways (recorded and healed 2026-11-21, MVP slice C8)
 
@@ -1114,14 +1123,6 @@ Earlier entries in this ledger use the names that were current when they healed 
 - **Heals by:** one provider connection form, used to add and to edit, owning the fields, the hosted
   rule, the payload and the connection test; the add form and the card only say whether it starts empty
   or from a saved provider.
-
-### Title lookup — two mechanisms, one blocked (recorded 2026-11-01, MVP slice B4)
-
-- **Fracture:** the title filter and the Search page's cross-provider metadata search both look up a
-  title.
-- **Status:** Search is deferred in `contract/scope.ts`, so it is unreachable but present. The MVP slice
-  "One title lookup" in `docs/in_progress/mvp/plan.md` decides whether they do one job or two and
-  settles it, and the MVP does not close until it merges.
 
 ### A new media server needs more than its connection (recorded 2026-11-16, MVP slice C9)
 

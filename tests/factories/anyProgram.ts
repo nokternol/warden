@@ -44,7 +44,6 @@ import type { JellyfinItem } from '@server/modules/providers/connections/answers
 import {
   JellyfinItemSchema,
   JellyfinItemsAnswerSchema,
-  JellyfinLibrarySchema,
 } from '@server/modules/providers/connections/answers/jellyfin';
 import type { PlexMediaItem } from '@server/modules/providers/connections/answers/plex';
 import {
@@ -65,7 +64,6 @@ import {
 import {
   SeerrIssueSchema,
   SeerrRequestSchema,
-  SeerrSearchResultSchema,
   seerrPageSchema,
 } from '@server/modules/providers/connections/answers/seerr';
 import type { SonarrSeries } from '@server/modules/providers/connections/answers/sonarr';
@@ -420,10 +418,6 @@ export const plexTvUser = factoryOf(PlexTvUserSchema, () => ({
   ...absent<PlexTvUser>('username', 'title', 'thumb'),
 }));
 
-export const jellyfinLibrary = factoryOf(JellyfinLibrarySchema, () => ({
-  ItemId: String(nextId()),
-  CollectionType: 'movies',
-}));
 export const jellyfinItem = factoryOf(JellyfinItemSchema, () => ({
   Id: String(nextId()),
   Type: 'Movie',
@@ -465,10 +459,6 @@ export const seerrRequest = factoryOf(SeerrRequestSchema, () => {
 export const seerrIssue = factoryOf(SeerrIssueSchema, () => ({
   id: nextId(),
   media: { tmdbId: nextId() },
-}));
-export const seerrSearchResult = factoryOf(SeerrSearchResultSchema, () => ({
-  id: nextId(),
-  mediaType: 'movie',
 }));
 
 export const tmdbMovieDetails = factoryOf(TmdbMovieDetailsSchema, () => ({

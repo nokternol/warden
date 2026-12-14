@@ -24,7 +24,6 @@ describe('the mobile navigation', () => {
     );
     expect(within(nav()).getByRole('link', { name: 'System' })).toBeInTheDocument();
     expect(within(nav()).getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
-    expect(within(nav()).queryByRole('link', { name: 'Search' })).not.toBeInTheDocument();
     expect(within(nav()).queryByRole('link', { name: 'Dashboard' })).not.toBeInTheDocument();
   });
 });

@@ -140,12 +140,6 @@ export class RadarrProvider extends BaseProviderConnection implements MediaActua
     return this.client.get('tag', { searchParams: this.apiParams }).json<RadarrTag[]>();
   }
 
-  public async lookupMovies(term: string): Promise<RadarrMovie[]> {
-    return this.client
-      .get('movie/lookup', { searchParams: { ...this.apiParams, term } })
-      .json<RadarrMovie[]>();
-  }
-
   /** Unmonitors the movies in one editor request; nothing is read from Radarr first. */
   public async unmonitorMovies(movieIds: number[]): Promise<void> {
     if (movieIds.length === 0) return;

@@ -15,7 +15,6 @@
 export type { CatalogRefreshJobFactory } from './catalogRefreshJobFactory';
 export type {
   JellyfinItem,
-  JellyfinLibrary,
   JellyfinMediaSource,
   JellyfinMediaStream,
   JellyfinUserData,
@@ -24,18 +23,15 @@ export type { PlexMedia, PlexMediaItem, PlexMediaPart } from './connections/answ
 export type { RadarrMovie } from './connections/answers/radarr';
 export type { SeerrIssue, SeerrRequest } from './connections/answers/seerr';
 export type { SonarrSeries } from './connections/answers/sonarr';
-// Connection classes and the payload types callers read. Search (#238) imports
-// the classes directly; every other caller asks for a capability through the role interfaces and the factory's role
-// queries. Payload types that only the connections use (profiles, tags) are
-// module-private.
-export { JellyfinProvider } from './connections/jellyfinProvider';
+// Connection classes and the payload types callers read. The classes exported here serve
+// tests outside the module; production callers ask for a capability through the role
+// interfaces and the factory's role queries. Payload types that only the connections use
+// (profiles, tags) are module-private.
 export { PlexProvider } from './connections/plexProvider';
 export { RadarrProvider } from './connections/radarrProvider';
-export { SeerrProvider } from './connections/seerrProvider';
 export { SonarrProvider } from './connections/sonarrProvider';
 export type { TautulliHistoryItem } from './connections/tautulliProvider';
 export { TautulliProvider } from './connections/tautulliProvider';
-export { TmdbProvider } from './connections/tmdbProvider';
 export type { ProviderKind, ReportedFactKey, ReportedFacts } from './facts';
 // The facts non-source providers report about titles, by key.
 export { REPORTED_FACT_PRECEDENCE, ReportedFactsSchema } from './facts';

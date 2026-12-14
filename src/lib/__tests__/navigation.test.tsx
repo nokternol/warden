@@ -26,10 +26,10 @@ describe('the navigation', () => {
     const declared = {
       deferred: {
         ...scope.deferred,
-        pages: scope.deferred.pages.filter((page) => page !== '/search'),
+        pages: scope.deferred.pages.filter((page) => page !== '/dashboard'),
       },
     };
 
-    expect(offered(declared).map(({ label }) => label)).toContain('Search');
+    expect(offered(declared).map(({ label }) => label)).toContain('Dashboard');
   });
 });
