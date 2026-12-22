@@ -3,10 +3,11 @@ import { mediaIdentity, mediaItemPayload, mediaItems } from '@server/database/sc
 import type { DrizzleDb } from '@server/kernel/db';
 import { and, eq, isNotNull, isNull, ne, notInArray, or } from 'drizzle-orm';
 import { yieldToEventLoop } from '../../kernel/yieldToEventLoop';
-import { resolveGroup } from './groupResolver';
+import { PRIMARY_ID, resolveGroup } from './groupResolver';
 import { type ProviderListsData, storeProviderLists } from './providerLists';
 import { failureMessage, recordRefreshed, recordRefreshFailed } from './providerRefresh';
 import type {
+  AddressColumn,
   JellyfinLinks,
   MediaSource,
   MovieSource,
@@ -17,6 +18,28 @@ import type {
 
 const PLEX_CONTENT_TYPE: Record<string, ContentType> = { movie: 'movie', show: 'series' };
 const JELLYFIN_CONTENT_TYPE: Record<string, ContentType> = { Movie: 'movie', Series: 'series' };
+
+/** One item a media server lists, with the title ids the refresh matches it by. */
+interface ListedItem {
+  itemId: string;
+  /** Undefined when the server's type is neither a film nor a series: matched in both. */
+  contentType: ContentType | undefined;
+  titleIds: ReadonlyArray<{ column: 'tmdbId' | 'tvdbId'; id: number }>;
+}
+
+/**
+ * The ids an item names, in the order the refresh tries them: the primary id of its content type
+ * first (see PRIMARY_ID), and TMDB first when the content type is unknown.
+ */
+function titleIdsOf(
+  contentType: ContentType | undefined,
+  ids: { tmdbIds: number[]; tvdbIds: number[] }
+): ListedItem['titleIds'] {
+  const primary = contentType ? PRIMARY_ID[contentType] : 'tmdbId';
+  const columns: Array<'tmdbId' | 'tvdbId'> = [primary, primary === 'tmdbId' ? 'tvdbId' : 'tmdbId'];
+  const listed = { tmdbId: ids.tmdbIds, tvdbId: ids.tvdbIds };
+  return columns.flatMap((column) => listed[column].map((id) => ({ column, id })));
+}
 
 /** The pause between TVmaze lookups, unless the job is given another. */
 const defaultDelay = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -122,25 +145,19 @@ export class CatalogRefreshJob {
     for (const item of items) {
       await yieldToEventLoop();
       const contentType = item.type ? PLEX_CONTENT_TYPE[item.type] : undefined;
+      const tmdbIds: number[] = [];
+      const tvdbIds: number[] = [];
       for (const guid of item.Guid ?? []) {
         const tmdbMatch = guid.id.match(/^tmdb:\/\/(\d+)$/);
         const tvdbMatch = guid.id.match(/^tvdb:\/\/(\d+)$/);
-        if (tmdbMatch) {
-          changed += await this.stampIdentity(
-            { plexRatingKey: item.ratingKey },
-            mediaIdentity.tmdbId,
-            Number.parseInt(tmdbMatch[1], 10),
-            contentType
-          );
-        } else if (tvdbMatch) {
-          changed += await this.stampIdentity(
-            { plexRatingKey: item.ratingKey },
-            mediaIdentity.tvdbId,
-            Number.parseInt(tvdbMatch[1], 10),
-            contentType
-          );
-        }
+        if (tmdbMatch) tmdbIds.push(Number.parseInt(tmdbMatch[1], 10));
+        if (tvdbMatch) tvdbIds.push(Number.parseInt(tvdbMatch[1], 10));
       }
+      changed += await this.stampIdentity('plexRatingKey', {
+        itemId: item.ratingKey,
+        contentType,
+        titleIds: titleIdsOf(contentType, { tmdbIds, tvdbIds }),
+      });
     }
     await this.clearLinksNotListed(
       'plexRatingKey',
@@ -166,33 +183,49 @@ export class CatalogRefreshJob {
   }
 
   /**
-   * Stamp an actuator-addressing id (`plexRatingKey` / `jellyfinItemId`) onto identities
-   * matching `column = id`, scoped by `contentType` when known (an unscoped match could otherwise
-   * cross the movie/tv id namespaces — a TMDB movie id and a TMDB tv id with the same
-   * number are different titles). Only rows whose id is new or different are written. Returns rows
-   * actually changed.
+   * Links the item to the title its ids name. The first id in `titleIds` that names a title of the
+   * item's content type decides, and only that id's titles are linked: an item is one title, so a
+   * second id never links it to another. A title counts as named when it holds the id, even if its
+   * link is already right, so a repeat refresh changes nothing. Scoped by content type when known,
+   * since a TMDB movie id and a TMDB tv id with the same number are different titles. Only links
+   * that differ are written. Returns rows actually changed.
    */
-  private async stampIdentity(
-    set: { plexRatingKey: string } | { jellyfinItemId: string },
-    column: typeof mediaIdentity.tmdbId | typeof mediaIdentity.tvdbId,
-    id: number,
-    contentType: ContentType | undefined
-  ): Promise<number> {
-    const [target, value] =
-      'plexRatingKey' in set
-        ? [mediaIdentity.plexRatingKey, set.plexRatingKey]
-        : [mediaIdentity.jellyfinItemId, set.jellyfinItemId];
-    const result = await this.deps.db
-      .update(mediaIdentity)
-      .set(set)
-      .where(
-        and(
-          eq(column, id),
-          contentType ? eq(mediaIdentity.contentType, contentType) : undefined,
-          or(isNull(target), ne(target, value))
-        )
+  private async stampIdentity(column: AddressColumn, item: ListedItem): Promise<number> {
+    for (const titleId of item.titleIds) {
+      const named = and(
+        eq(mediaIdentity[titleId.column], titleId.id),
+        item.contentType ? eq(mediaIdentity.contentType, item.contentType) : undefined
       );
-    return result.rowsAffected;
+      const [title] = await this.deps.db
+        .select({ id: mediaIdentity.id })
+        .from(mediaIdentity)
+        .where(named)
+        .limit(1);
+      if (!title) continue;
+      if (column === 'plexRatingKey') {
+        const result = await this.deps.db
+          .update(mediaIdentity)
+          .set({ plexRatingKey: item.itemId })
+          .where(
+            and(
+              named,
+              or(isNull(mediaIdentity.plexRatingKey), ne(mediaIdentity.plexRatingKey, item.itemId))
+            )
+          );
+        return result.rowsAffected;
+      }
+      const result = await this.deps.db
+        .update(mediaIdentity)
+        .set({ jellyfinItemId: item.itemId })
+        .where(
+          and(
+            named,
+            or(isNull(mediaIdentity.jellyfinItemId), ne(mediaIdentity.jellyfinItemId, item.itemId))
+          )
+        );
+      return result.rowsAffected;
+    }
+    return 0;
   }
 
   async runForJellyfin(): Promise<number> {
@@ -208,21 +241,14 @@ export class CatalogRefreshJob {
       const contentType = item.Type ? JELLYFIN_CONTENT_TYPE[item.Type] : undefined;
       const tmdbId = Number.parseInt(item.ProviderIds?.Tmdb ?? '', 10);
       const tvdbId = Number.parseInt(item.ProviderIds?.Tvdb ?? '', 10);
-      if (!Number.isNaN(tmdbId)) {
-        changed += await this.stampIdentity(
-          { jellyfinItemId: item.Id },
-          mediaIdentity.tmdbId,
-          tmdbId,
-          contentType
-        );
-      } else if (!Number.isNaN(tvdbId)) {
-        changed += await this.stampIdentity(
-          { jellyfinItemId: item.Id },
-          mediaIdentity.tvdbId,
-          tvdbId,
-          contentType
-        );
-      }
+      changed += await this.stampIdentity('jellyfinItemId', {
+        itemId: item.Id,
+        contentType,
+        titleIds: titleIdsOf(contentType, {
+          tmdbIds: Number.isNaN(tmdbId) ? [] : [tmdbId],
+          tvdbIds: Number.isNaN(tvdbId) ? [] : [tvdbId],
+        }),
+      });
     }
     await this.clearLinksNotListed(
       'jellyfinItemId',

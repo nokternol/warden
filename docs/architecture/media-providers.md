@@ -224,8 +224,8 @@ tasks (`deleteFromLibrary`, `refreshMetadata`, `markPlayed`, `markUnplayed`) eac
 labels; `readReportedFacts` translates `getAllItems()` into them by rating key. A watch-history tracker
 outranks it for play count and last watched; between Plex and Jellyfin the first connected wins per
 title. Also stamped onto `media_identity` groups by the catalog refresh (`runForPlex`) for
-`plexRatingKey` matching, by the `Guid` ids a listing carries with `includeGuids=1` — never inserts a
-group of its own.
+`plexRatingKey` matching, by the rule in the "Links" bullet of
+[provider roles and identity](provider-roles-and-identity.md) — never inserts a group of its own.
 
 ## Jellyfin
 
@@ -233,8 +233,8 @@ group of its own.
 
 **Role:** fact reporter (a media server) + `MediaActuator`. Explicitly *not* `MediaSource`, same "media
 servers cannot own" limitation as Plex — Jellyfin only reports facts about Radarr/Sonarr-owned titles,
-matched by `jellyfinItemId` (stamped by the catalog refresh's `runForJellyfin` pass, matching by
-`contentType` + `tmdbId`/`tvdbId`, mirroring `runForPlex`). It declares
+matched by `jellyfinItemId` (stamped by the catalog refresh's `runForJellyfin` pass, by the rule in the
+"Links" bullet of [provider roles and identity](provider-roles-and-identity.md)). It declares
 `mediaServer: 'jellyfinItemId'` and implements `JellyfinLinks`.
 
 **Auth:** access token (`X-Emby-Authorization` header) plus a configured `userId` setting (today's model —

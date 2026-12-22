@@ -154,7 +154,14 @@ instance per type, never collapsed to one, and refreshes each provider on its ow
   lists, and finally sweep every group left with zero `media_item` rows. A removed copy still counts for
   the sweep, so a removed title keeps its group and its name.
 - **Links.** `runForPlex`/`runForJellyfin` never insert a group: they stamp `plexRatingKey` /
-  `jellyfinItemId` onto groups matching by `contentType` + `tmdbId`/`tvdbId`, and clear the link from
+  `jellyfinItemId` onto the title an item names. Every id the item lists is tried: first each id of the
+  primary kind of its content type (`tmdbId` for a film, `tvdbId` for a series, read from `PRIMARY_ID` in
+  [`groupResolver.ts`](ref:path:server/modules/providers/groupResolver.ts), which `resolveGroup` also
+  reads), in the order listed, then each id of the other kind. The search stops at the first id that
+  names a title of that content type, and only that id's titles are linked. So an item is one title, and
+  an action on it cannot reach a second one.
+  A title counts as named when it holds the id even if its link is already right, so a repeat refresh
+  changes nothing. Plex and Jellyfin share this rule. Links are cleared from
   every title whose item the server no longer lists. Plex ids come from each item's `Guid` list, which a
   listing includes only with `includeGuids=1`; a section whose answer omits `Metadata` is empty.
   `tests/fixtures/plex/` holds a real server's responses for
