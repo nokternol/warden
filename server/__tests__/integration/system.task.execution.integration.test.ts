@@ -100,7 +100,7 @@ describe('system task execution via container — system:enrichment', () => {
       expect.objectContaining({
         mediaIdentityId: identity.id,
         field: 'requestStatus',
-        value: 2,
+        value: 'approved',
       })
     );
   });

@@ -153,7 +153,7 @@ describe('GET /api/rules', () => {
     for (const field of res.body.data) {
       expect(field.key).toBeTruthy();
       expect(field.label).toBeTruthy();
-      expect(['boolean', 'number', 'string', 'instance-ids', 'string-list', 'range']).toContain(
+      expect(['boolean', 'string', 'instance-ids', 'string-list', 'range']).toContain(
         field.dataType
       );
       expect(Array.isArray(field.contentTypes)).toBe(true);

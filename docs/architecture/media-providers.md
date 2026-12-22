@@ -274,6 +274,12 @@ Seerr server and an Overseerr server alike; there is no separate Overseerr type.
 'hasIssue'], matchedBy: 'tmdbId' }`; `readReportedFacts` reads `getRequests()` and `getIssues()` into
 request status and whether any issue exists, keyed by TMDB id. The newest request by `createdAt` sets a title's status, whatever order Seerr answers in. Read by the `requestStatus` and
 `hasIssue` rules.
+
+The request status is in Warden's words, translated from Seerr's number as the answer is read: 1
+`pending`, 2 `approved`, 3 `declined`, 4 `failed`, 5 `completed` (`RequestStatuses` in
+[`contract/schemas.ts`](ref:path:contract/schemas.ts)). A number outside those five fails the whole
+read and names the number, since a status read as another could change which titles an automation
+removes. Overseerr v1.34.0 and older never send 5, so finished requests stay `approved` there.
 [`ProviderFactory`](ref:path:server/modules/providers/providerFactory.ts) builds it for the `SEERR` type, and
 the connection probe checks `/api/v1/status`. The tests mock both an Overseerr server and a Seerr server; behaviour against a live Seerr
 server is not yet verified.

@@ -538,7 +538,6 @@ names, so nothing is renamed twice.
   discriminated union on `dataType`:
   - a `boolean` may carry `valueLabels` (absent means Yes / No);
   - a `string` may carry `options` (without them it is free text, rendered as a text input);
-  - a `number` must carry `options`;
   - `string-list` must name a string lookup;
   - `instance-ids` (renamed from `csv-ids`) must name an id lookup.
 

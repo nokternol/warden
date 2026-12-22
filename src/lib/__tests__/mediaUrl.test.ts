@@ -48,7 +48,7 @@ const MORE_RULES: MediaRuleDescriptor[] = [
   {
     key: 'requestStatus',
     label: 'Request status',
-    dataType: 'number',
+    dataType: 'string',
     options: [],
     contentTypes: ['movie'],
     suppliedFor: ['movie'],
@@ -329,7 +329,7 @@ describe('every data type in the Media URL', () => {
   it('a filter of each data type, written to the Media URL and read back, is the same filter', () => {
     const movie: Filter[] = [
       { ruleKey: RuleKeys.title, dataType: DataTypes.string, value: 'alien' },
-      { ruleKey: RuleKeys.requestStatus, dataType: DataTypes.number, value: 3 },
+      { ruleKey: RuleKeys.requestStatus, dataType: DataTypes.string, value: 'declined' },
       { ruleKey: RuleKeys.watched, dataType: DataTypes.boolean, value: true },
       { ruleKey: RuleKeys.year, dataType: DataTypes.range, value: { min: 1990, max: 2000 } },
       {
@@ -348,8 +348,8 @@ describe('every data type in the Media URL', () => {
     expect(read.filters.movie).toEqual(expect.arrayContaining(movie));
   });
 
-  it('text a number rule cannot read is dropped', () => {
-    const { filters } = readMediaUrl({ requestStatus: 'abc' }, MORE_RULES);
+  it('an address holding a request status number is dropped', () => {
+    const { filters } = readMediaUrl({ requestStatus: '4' }, MORE_RULES);
     expect(filters.movie).toEqual([]);
   });
 

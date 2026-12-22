@@ -251,11 +251,18 @@ describe('GET /api/rules — options', () => {
     ]);
   });
 
-  it("a number rule's options carry numbers", async () => {
-    const options = (await servedRule('requestStatus', 'movie'))?.options as { value: unknown }[];
-
-    expect(options.map((o) => typeof o.value)).toEqual(['number', 'number', 'number', 'number']);
-  });
+  it.each(['movie', 'series'])(
+    'the request status rule offers every status Seerr reports, for a %s',
+    async (type) => {
+      expect((await servedRule('requestStatus', type))?.options).toEqual([
+        { value: 'pending', label: 'Pending' },
+        { value: 'approved', label: 'Approved' },
+        { value: 'declined', label: 'Declined' },
+        { value: 'failed', label: 'Failed' },
+        { value: 'completed', label: 'Completed' },
+      ]);
+    }
+  );
 
   it('the year rule carries the span of years the library holds across movies and series', async () => {
     await addRadarr('Radarr A', RADARR_A);

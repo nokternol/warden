@@ -1,3 +1,4 @@
+import { RequestStatusSchema } from '@contract/schemas';
 import { z } from 'zod';
 
 /**
@@ -8,7 +9,7 @@ import { z } from 'zod';
 export const ReportedFactsSchema = z.object({
   playCount: z.number(),
   lastWatchedAt: z.string(),
-  requestStatus: z.number(),
+  requestStatus: RequestStatusSchema,
   hasIssue: z.boolean(),
   productionStatus: z.string(),
   addedToMediaServerAt: z.string(),

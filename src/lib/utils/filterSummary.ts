@@ -50,12 +50,8 @@ function formatValue(rule: MediaRuleDescriptor | undefined, filter: Filter): str
     const labels = rule?.dataType === 'boolean' ? rule.valueLabels : undefined;
     return labels ? labels[value ? 'true' : 'false'] : value ? 'Yes' : 'No';
   }
-  if (
-    (rule?.dataType === 'string' || rule?.dataType === 'number') &&
-    rule.options &&
-    (typeof value === 'string' || typeof value === 'number')
-  ) {
-    const chosen = optionChoices<string | number>(rule.options, value).find((item) => item.chosen);
+  if (rule?.dataType === 'string' && rule.options && typeof value === 'string') {
+    const chosen = optionChoices(rule.options, value).find((item) => item.chosen);
     if (chosen) return choiceText(chosen);
   }
   if (filter.dataType === DataTypes['string-list']) {

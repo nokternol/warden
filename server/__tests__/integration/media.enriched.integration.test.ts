@@ -1,4 +1,4 @@
-import { DataTypes, RuleKeys } from '@contract/schemas';
+import { DataTypes, RequestStatuses, RuleKeys } from '@contract/schemas';
 import { buildContainer } from '@server/container';
 import {
   MetadataProviderType,
@@ -128,13 +128,19 @@ describe('Media browse — enriched predicates', () => {
 
   describe('requestStatus', () => {
     it('returns only movies whose merged enrichment status equals the requested value', async () => {
-      await seedEnrichment(1, { requestStatus: 2 });
-      await seedEnrichment(2, { requestStatus: 1 });
+      await seedEnrichment(1, { requestStatus: 'approved' });
+      await seedEnrichment(2, { requestStatus: 'pending' });
 
       const res = await client.get(
         browsePath(
           'movie',
-          [{ ruleKey: RuleKeys.requestStatus, dataType: DataTypes.number, value: 2 }],
+          [
+            {
+              ruleKey: RuleKeys.requestStatus,
+              dataType: DataTypes.string,
+              value: RequestStatuses.approved,
+            },
+          ],
           { pageSize: 100 }
         )
       );
@@ -146,7 +152,13 @@ describe('Media browse — enriched predicates', () => {
       const res = await client.get(
         browsePath(
           'movie',
-          [{ ruleKey: RuleKeys.requestStatus, dataType: DataTypes.number, value: 2 }],
+          [
+            {
+              ruleKey: RuleKeys.requestStatus,
+              dataType: DataTypes.string,
+              value: RequestStatuses.approved,
+            },
+          ],
           { pageSize: 100 }
         )
       );

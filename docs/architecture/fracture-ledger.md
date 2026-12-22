@@ -30,6 +30,16 @@ is graphed, dated, and verified against code, not inferred from a plan.
 
 ## Healed
 
+### The request-status rule — Seerr's numbers as Warden's vocabulary (recorded and healed 2026-12-22)
+
+- **Fracture:** north-star belief 8, "Each idea has one name and one way of working". The request-status
+  rule restated Seerr's request status numbers, and got one wrong: "Available" selected Seerr's failed
+  requests (4), where Seerr's own name for 4 is "failed".
+- **Healed by:** the Seerr connection translates each number to a word as it reads the answer
+  ([`seerrProvider.ts`](ref:path:server/modules/providers/connections/seerrProvider.ts)), and the words
+  are stated once in [`contract/schemas.ts`](ref:path:contract/schemas.ts) (`RequestStatuses`). The
+  fact, the filter and the rule's choices all use them.
+
 ### Media-server links — two ways to pick a title's id (recorded and healed 2026-12-22)
 
 - **Fracture:** north-star belief 8, "Two ways of answering one question is a defect". Plex linked an item

@@ -1,8 +1,28 @@
+import type { RequestStatus } from '@contract/schemas';
 import type { ReportedFacts } from '../facts';
 import type { FactReporter, ProviderTypeEntry } from '../roles';
 import type { SeerrIssue, SeerrPage, SeerrRequest } from './answers/seerr';
 import { BaseProviderConnection } from './baseProviderConnection';
 import { readPaged } from './pagedRead';
+
+/** Seerr's request status numbers, in Warden's words. */
+const REQUEST_STATUS_WORDS: Partial<Record<number, RequestStatus>> = {
+  1: 'pending',
+  2: 'approved',
+  3: 'declined',
+  4: 'failed',
+  5: 'completed',
+};
+
+/** Warden's word for a Seerr request status number. A number Warden does not know fails the read,
+ *  since a status read as a different one could change which titles an automation removes. */
+function requestStatusWord(status: number): RequestStatus {
+  const word = REQUEST_STATUS_WORDS[status];
+  if (word === undefined) {
+    throw new Error(`Seerr sent a request status Warden doesn't know: ${status}`);
+  }
+  return word;
+}
 
 /** How many items Seerr returns per page of a request or issue list. */
 export const SEERR_PAGE_SIZE = 100;
@@ -38,7 +58,9 @@ export class SeerrProvider extends BaseProviderConnection implements FactReporte
     const oldestFirst = [...requests].sort(
       (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)
     );
-    for (const request of oldestFirst) of(request.media.tmdbId).requestStatus = request.status;
+    for (const request of oldestFirst) {
+      of(request.media.tmdbId).requestStatus = requestStatusWord(request.status);
+    }
     for (const issue of issues) of(issue.media.tmdbId).hasIssue = true;
     return facts;
   }

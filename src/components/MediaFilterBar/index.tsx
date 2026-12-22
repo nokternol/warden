@@ -204,12 +204,10 @@ function conditionLabel(rule: MediaRuleDescriptor, filter: Filter): string | nul
       if (typeof value !== 'boolean') return null;
       return booleanOptions(rule).find((o) => o.value === String(value))?.label ?? null;
     }
-    case 'string':
-    case 'number': {
-      const options: readonly { value: string | number; label: string }[] | undefined =
-        rule.options;
+    case 'string': {
+      const options = rule.options;
       if (!options) return `“${String(value)}”`;
-      if (typeof value !== 'string' && typeof value !== 'number') return null;
+      if (typeof value !== 'string') return null;
       const chosen = optionChoices(options, value).find((item) => item.chosen);
       return chosen ? choiceText(chosen) : null;
     }
@@ -358,8 +356,7 @@ function RuleControl({
       );
     }
 
-    case 'string':
-    case 'number': {
+    case 'string': {
       const options = rule.options;
       if (!options && rule.dataType === 'string' && !rule.group) {
         return (
@@ -381,13 +378,13 @@ function RuleControl({
         );
       }
       if (!options) return null;
-      const chosen = typeof value === 'string' || typeof value === 'number' ? value : undefined;
+      const chosen = typeof value === 'string' ? value : undefined;
       const label = rule.shortLabel ?? rule.label;
       const control = (
         <OptionFilter
           variant={variant}
           label={variant === 'segment' ? label : undefined}
-          options={optionChoices<string | number>(options, chosen).map((item) => ({
+          options={optionChoices(options, chosen).map((item) => ({
             value: item.value,
             label: item.label,
             unlisted: item.kind === 'unlisted',
@@ -793,7 +790,6 @@ export function MediaFilterBar({
                       variant={
                         rule.dataType === 'boolean' ||
                         rule.dataType === 'string' ||
-                        rule.dataType === 'number' ||
                         rule.dataType === 'range'
                           ? 'chips'
                           : 'segment'

@@ -58,14 +58,14 @@ describe.each([
 });
 
 describe('SeerrProvider — reported facts', () => {
-  function request(tmdbId: number, status: number): SeerrRequest {
+  function request(tmdbId: number, status: number, createdAt = ''): SeerrRequest {
     return seerrRequest({
       id: 1,
       status,
       type: 'movie',
       requestedBy: { id: 1, displayName: 'u', email: 'u@u.com' },
       media: { tmdbId, title: 'T' },
-      createdAt: '',
+      createdAt,
     });
   }
 
@@ -83,8 +83,8 @@ describe('SeerrProvider — reported facts', () => {
 
     expect(await provider.readReportedFacts()).toEqual(
       new Map([
-        [100, { requestStatus: 2, hasIssue: true }],
-        [999, { requestStatus: 3 }],
+        [100, { requestStatus: 'approved', hasIssue: true }],
+        [999, { requestStatus: 'declined' }],
         [555, { hasIssue: true }],
       ])
     );
@@ -117,6 +117,73 @@ describe('SeerrProvider — reported facts', () => {
 
     const facts = await newestProvider.readReportedFacts();
 
-    expect(facts.get(100)?.requestStatus).toBe(5);
+    expect(facts.get(100)?.requestStatus).toBe('completed');
   });
+
+  it.each([
+    [1, 'pending'],
+    [2, 'approved'],
+    [3, 'declined'],
+    [4, 'failed'],
+    [5, 'completed'],
+  ])("reports Seerr's request status %i as %s", async (status, word) => {
+    const provider = new SeerrProvider(
+      { name: 'Seerr', url: 'http://localhost:5055', apiKey: 'k', settings: {} },
+      logger
+    );
+    vi.spyOn(provider, 'getRequests').mockResolvedValue([request(100, status)]);
+    vi.spyOn(provider, 'getIssues').mockResolvedValue([]);
+
+    expect(await provider.readReportedFacts()).toEqual(new Map([[100, { requestStatus: word }]]));
+  });
+
+  it.each([0, 6])('refuses an answer holding the unknown request status %i', async (status) => {
+    const provider = new SeerrProvider(
+      { name: 'Seerr', url: 'http://localhost:5055', apiKey: 'k', settings: {} },
+      logger
+    );
+    vi.spyOn(provider, 'getRequests').mockResolvedValue([request(100, 2), request(200, status)]);
+    vi.spyOn(provider, 'getIssues').mockResolvedValue([]);
+
+    await expect(provider.readReportedFacts()).rejects.toThrow(
+      `Seerr sent a request status Warden doesn't know: ${status}`
+    );
+  });
+
+  it('refuses an unknown request status on an older request too', async () => {
+    const provider = new SeerrProvider(
+      { name: 'Seerr', url: 'http://localhost:5055', apiKey: 'k', settings: {} },
+      logger
+    );
+    vi.spyOn(provider, 'getRequests').mockResolvedValue([
+      request(100, 2, '2026-02-01T00:00:00.000Z'),
+      request(100, 6, '2026-01-01T00:00:00.000Z'),
+    ]);
+    vi.spyOn(provider, 'getIssues').mockResolvedValue([]);
+
+    await expect(provider.readReportedFacts()).rejects.toThrow(
+      "Seerr sent a request status Warden doesn't know: 6"
+    );
+  });
+
+  it.each([
+    ['newest first', true],
+    ['oldest first', false],
+  ])(
+    'a newer pending request replaces an older completed one, listed %s',
+    async (_, newestFirst) => {
+      const provider = new SeerrProvider(
+        { name: 'Seerr', url: 'http://localhost:5055', apiKey: 'k', settings: {} },
+        logger
+      );
+      const completedOlder = request(100, 5, '2026-01-01T00:00:00.000Z');
+      const pendingNewer = request(100, 1, '2026-02-01T00:00:00.000Z');
+      vi.spyOn(provider, 'getRequests').mockResolvedValue(
+        newestFirst ? [pendingNewer, completedOlder] : [completedOlder, pendingNewer]
+      );
+      vi.spyOn(provider, 'getIssues').mockResolvedValue([]);
+
+      expect((await provider.readReportedFacts()).get(100)?.requestStatus).toBe('pending');
+    }
+  );
 });
