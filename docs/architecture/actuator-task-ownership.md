@@ -21,7 +21,7 @@ interface ActuatorTaskDescriptor {
   parameter?: ActuatorTaskParameter;
 }
 interface ActuatorTask extends ActuatorTaskDescriptor {
-  run(ids: ActuatorTargetId[], parameterValue?: string): Promise<void>;
+  run(ids: ActuatorTargetId[], parameterValue?: string): Promise<TaskReport>;
 }
 interface MediaActuator { readonly actuatorType: MetadataProviderType; tasks(): ActuatorTask[]; }
 ```
@@ -38,12 +38,17 @@ Radarr/Sonarr, `plexRatingKey` strings for Plex-addressed systems (Plex, Tautull
 strings for Jellyfin. The executor guarantees the space by construction (see "Non-source execution"
 below), so a task never receives an id it cannot address.
 
+`run` returns a `TaskReport` ([`taskReport.ts`](ref:path:server/modules/providers/taskReport.ts)): a map from each id the
+task was given to that title's outcome, `done`, or `notDone` or `unconfirmed` with the reason. A task that acts on
+several titles through one request answers that request for each of them; a task that sends one request per title
+answers each on its own.
+
 Discovery reads the descriptor off the task; the executor reads the runner. Both are derived from the role
 instance, so the question "what tasks does this system have" has exactly one answer and one source.
 
 ## The vocabulary is realised; only item-addressed tasks belong in it
 
-Every declared task executes against its provider's real API, with one exception noted below. The
+Every declared task executes against its provider's real API. The
 vocabulary was pruned to what the domain and the APIs can actually address before being realised:
 
 - **Radarr** — `unmonitorMovie`, `triggerSearch`, `deleteMovieWithFiles`, `changeQualityProfile`,
@@ -63,10 +68,7 @@ vocabulary was pruned to what the domain and the APIs can actually address befor
   identity) and `sendNotification` (no media target at all) were pruned — neither is an action on the
   media collection this system automates.
 
-An action declared but not yet wired is a **modelled task**: a first-class task in the right shape whose
-`run` throws via the shared `modelledRun(taskId)`. `deleteMovieKeepFiles`/`deleteSeriesKeepFiles` are the
-remaining modelled tasks. Honesty is kept by the explicit throw and by enablement defaulting off, so a
-modelled task is never reached by accident.
+An action Warden does not yet call is not declared as a task.
 
 ## Parameterized tasks carry exactly one value
 
@@ -135,7 +137,8 @@ surface advertises only what some configured instance can actually do.
 
 `AutomationExecutor` binds the specific provider instance by `automation.provider.id`, takes the task from
 `runnableTask` (offered, declared and enabled), evaluates the query, and calls
-`task.run(ids, automation.taskParameter)` — the runner already bound to the instance. A user run sends
+`task.run(ids, automation.taskParameter)` — the runner already bound to the instance — and gives each title the outcome its
+id has in the returned `TaskReport`. A user run sends
 no `media:changed`: the library copy changes only on the scheduled catalog refresh and enrichment, so
 what a run changed shows after the next refresh. `ActuatorTaskDescriptor.affects` ([`roles.ts`](ref:path:server/modules/providers/roles.ts))
 still declares whether a task has changed library data by the time it returns; nothing reads it yet, and
@@ -170,7 +173,13 @@ destructive, lists the reasons the row's check already holds that the run will b
 non-destructive Run Now starts at once. The run reads the library copy when it plans, after its status and
 blocking checks, and acts on that read; nothing is carried from the confirmation to the run.
 
-**Run safety.** A run is written as `running`, with its targets, before its task acts, and finished in place, so a restart mid-task leaves a record: startup closes any run still `running` as failed, stating some items may have changed. A run's outcome is one status, so a failure can mean a task changed some of its items. Before acting, a user run is skipped with its reason while any query, included or excluded, has a filter readiness finding that needs a fix ([`server/modules/media/filterReadiness.ts`](ref:path:server/modules/media/filterReadiness.ts)): among them a reported-fact filter no connected provider can supply, since a title with no stored value matches neither side of a filter, so an include misses it and an exclude on it protects nothing. A field no title holds a value for raises nothing: Warden believes a provider's successful refresh, so a value no title holds is the truth (north-star belief 6). Nothing is signed off. A destructive run is never skipped for its size (north-star belief 7): one that would act on more than half of what it could act on (20 or more) still acts. What it could act on is its own copies for a catalog-owning actuator, the titles linked to its media server for any other. The automation's check flags that large share for review (`largeShare`, [`AutomationReadinessSchema`](ref:path:contract/automations.ts)) and never lists it among its problems, so a flag never reads as a reason the run will be skipped. The automation's row shows the flag under it ([`src/components/AutomationRow/LargeShareFlag.tsx`](ref:path:src/components/AutomationRow/LargeShareFlag.tsx)), and that is the only warning: Warden has no push channel, so belief 7's warning "well before the schedule reaches it" depends on the owner opening the Automations page before the run. That is a departure, recorded Open in the [fracture ledger](fracture-ledger.md). Runs through one provider take turns, each using the automation as it stands when its turn comes. An excluded query protects the whole title from every actuator: a title that meets it, through any active instance's copies, is not selected (north-star belief 3). A second Run Now on a running automation answers 409, and so does deleting it, since its task would carry on acting for an automation the owner has removed, or deleting the provider it acts in, which deletes the automation.
+**Run safety.** A run is written as `running`, with its targets, before its task acts, and finished in place, so a restart mid-task leaves a record: startup closes any run still `running` as failed, stating some items may have changed, and leaves its items not confirmed. Every task answers with a report of each title as done, not done or not confirmed, with the reason when there is one. A run
+is an error when any title is not done or not confirmed; its message counts each of the two and gives each reason once, and
+each run item stores its outcome. A title is not confirmed from the moment its run starts, and stays so when the provider may
+have acted but gave no clear answer (a timeout, a 5xx, a dropped connection). Only a refusal that proves nothing was done (a
+4xx answer, or the key refused) makes a title not done. The outcomes are saved once, when the run ends, so a run cut off by a
+restart leaves every title not confirmed. A run ends only once every request it sent has been answered or given up on, and at
+most four per-title requests are open at once. Before acting, a user run is skipped with its reason while any query, included or excluded, has a filter readiness finding that needs a fix ([`server/modules/media/filterReadiness.ts`](ref:path:server/modules/media/filterReadiness.ts)): among them a reported-fact filter no connected provider can supply, since a title with no stored value matches neither side of a filter, so an include misses it and an exclude on it protects nothing. A field no title holds a value for raises nothing: Warden believes a provider's successful refresh, so a value no title holds is the truth (north-star belief 6). Nothing is signed off. A destructive run is never skipped for its size (north-star belief 7): one that would act on more than half of what it could act on (20 or more) still acts. What it could act on is its own copies for a catalog-owning actuator, the titles linked to its media server for any other. The automation's check flags that large share for review (`largeShare`, [`AutomationReadinessSchema`](ref:path:contract/automations.ts)) and never lists it among its problems, so a flag never reads as a reason the run will be skipped. The automation's row shows the flag under it ([`src/components/AutomationRow/LargeShareFlag.tsx`](ref:path:src/components/AutomationRow/LargeShareFlag.tsx)), and that is the only warning: Warden has no push channel, so belief 7's warning "well before the schedule reaches it" depends on the owner opening the Automations page before the run. That is a departure, recorded Open in the [fracture ledger](fracture-ledger.md). Runs through one provider take turns, each using the automation as it stands when its turn comes. An excluded query protects the whole title from every actuator: a title that meets it, through any active instance's copies, is not selected (north-star belief 3). A second Run Now on a running automation answers 409, and so does deleting it, since its task would carry on acting for an automation the owner has removed, or deleting the provider it acts in, which deletes the automation.
 
 ## Non-source execution: id translation through the identity graph
 
@@ -212,9 +221,12 @@ and clears links the server no longer lists.
 ## How it is wired
 
 - [`server/modules/providers/roles.ts`](ref:path:server/modules/providers/roles.ts) — `MediaActuator` / `ActuatorTask` / `ActuatorTaskDescriptor` contracts,
-  `ActuatorTargetId`, `modelledRun`, `requireParameter`, `isMediaActuator`.
+  `ActuatorTargetId`, `requireParameter`, `isMediaActuator`.
+- [`server/modules/providers/taskReport.ts`](ref:path:server/modules/providers/taskReport.ts) — `TaskReport` and `TargetResult`; `actOnEach` sends one request per
+  title and answers each by its own result, at most four open at once; `actOnAll` sends one request for all titles and
+  gives its answer to each.
 - `RadarrProvider`, `SonarrProvider` — `tasks()` bound to real API calls (bulk editor endpoints for the
-  parameterized three); `deleteMovieKeepFiles`/`deleteSeriesKeepFiles` modelled.
+  parameterized three); the delete tasks send one request per title.
 - `PlexProvider`, `JellyfinProvider`, `TautulliProvider` — `implements MediaActuator`, every task bound
   to its provider's real API.
 - [`server/modules/media/actuatorIdResolver.ts`](ref:path:server/modules/media/actuatorIdResolver.ts) — non-source id translation through the identity graph.
