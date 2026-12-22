@@ -30,6 +30,17 @@ is graphed, dated, and verified against code, not inferred from a plan.
 
 ## Healed
 
+### Media-server links — two ways to pick a title's id (recorded and healed 2026-12-22)
+
+- **Fracture:** north-star belief 8, "Two ways of answering one question is a defect". Plex linked an item
+  by every id it listed, and Jellyfin by its TMDB id, or its TVDB id only when there was no TMDB id. The two
+  servers disagreed about which title an item is, and a series could be linked to two titles, so an action
+  on one reached the other.
+- **Healed by:** one rule in `stampIdentity`, shared by both servers. The primary id of the content type is
+  tried first, read from `PRIMARY_ID`, which `resolveGroup` also reads; the other id is tried only when the
+  primary names no title. Code: [`catalogRefreshJob.ts`](ref:path:server/modules/providers/catalogRefreshJob.ts),
+  [`groupResolver.ts`](ref:path:server/modules/providers/groupResolver.ts).
+
 ### The Runs page — its own way to its address (recorded and healed 2026-12-14, #280)
 
 - **Fracture:** north-star belief 8, "Each idea has one name and one way of working". The Runs page
@@ -1110,6 +1121,16 @@ Earlier entries in this ledger use the names that were current when they healed 
   match), so a media-server run acts on one of a title's items when the server holds several editions
   of it. Only one Plex instance's items are linked (`runForPlex` reads a single Plex source).
 - **Heals by:** the link model holding every id a media server has for a title.
+
+### Two series with one TMDB id — an item whose TVDB id names neither links both (recorded 2026-12-22)
+
+- **Departure:** north-star belief 3 says "an exclusion protects all of it". When two series hold the same
+  TMDB id and a media-server item's TVDB id names neither, the refresh falls back to the TMDB id and links
+  the item to both series ([`catalogRefreshJob.ts`](ref:path:server/modules/providers/catalogRefreshJob.ts),
+  `stampIdentity`). A delete aimed at one then removes the other, even when the other is excluded.
+- **Why it stays:** nothing in the item's ids says which series it is. Linking neither would drop the
+  protection that favourites and watch history give both.
+- **Open:** the owner decides how such an item is matched. Until then the link goes to both.
 
 ### Media-server run history joins a source copy's state (recorded 2026-11-16, MVP slice C12)
 

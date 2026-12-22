@@ -1056,6 +1056,84 @@ describe('CatalogRefreshJob', () => {
       expect(changed).toBe(0);
       expect(series.jellyfinItemId).toBeNull();
     });
+
+    describe.each(['Jellyfin', 'Plex'] as const)('on %s', (server) => {
+      /** Runs one refresh of a server that lists one series item, named by the given TMDB and TVDB ids. */
+      const refresh = (ids: { tmdb: number; tvdb: number }): Promise<number> => {
+        const db = getDb();
+        if (server === 'Jellyfin') {
+          return new CatalogRefreshJob({
+            ...emptyCatalogRun(),
+            db,
+            jellyfinSource: {
+              providerId: jellyfinProviderId,
+              name: 'Jellyfin',
+              provider: {
+                getAllItems: vi.fn().mockResolvedValue([
+                  jellyfinItem({
+                    Id: 'item-1',
+                    Type: 'Series',
+                    ProviderIds: { Tmdb: String(ids.tmdb), Tvdb: String(ids.tvdb) },
+                  }),
+                ]),
+              },
+            },
+          }).runForJellyfin();
+        }
+        return new CatalogRefreshJob({
+          ...emptyCatalogRun(),
+          db,
+          plexSource: {
+            providerId: plexProviderId,
+            name: 'Plex',
+            provider: {
+              getAllItems: vi.fn().mockResolvedValue([
+                plexMediaItem({
+                  ratingKey: 'item-1',
+                  type: 'show',
+                  Guid: [{ id: `tmdb://${ids.tmdb}` }, { id: `tvdb://${ids.tvdb}` }],
+                }),
+              ]),
+            },
+          },
+        }).runForPlex();
+      };
+
+      /** The media server's link on each title, keyed by title name. */
+      const linksByTitle = async (): Promise<Record<string, string | null>> => {
+        const rows = await getDb().select().from(mediaIdentity);
+        return Object.fromEntries(
+          rows.map((row) => [
+            row.title ?? '',
+            server === 'Jellyfin' ? row.jellyfinItemId : row.plexRatingKey,
+          ])
+        );
+      };
+
+      it('links only the series its TVDB id names when its TMDB id names another, on every refresh', async () => {
+        await getDb()
+          .insert(mediaIdentity)
+          .values([
+            { contentType: 'series', title: 'Named by TMDB', tmdbId: 777, tvdbId: 502 },
+            { contentType: 'series', title: 'Named by TVDB', tvdbId: 501 },
+          ]);
+
+        expect(await refresh({ tmdb: 777, tvdb: 501 })).toBe(1);
+        expect(await linksByTitle()).toEqual({ 'Named by TMDB': null, 'Named by TVDB': 'item-1' });
+
+        expect(await refresh({ tmdb: 777, tvdb: 501 })).toBe(0);
+        expect(await linksByTitle()).toEqual({ 'Named by TMDB': null, 'Named by TVDB': 'item-1' });
+      });
+
+      it('links a series by TMDB id when its TVDB id names no title', async () => {
+        const db = getDb();
+        await db.insert(mediaIdentity).values({ contentType: 'series', tmdbId: 777, tvdbId: 501 });
+
+        expect(await refresh({ tmdb: 777, tvdb: 999 })).toBe(1);
+        const [series] = await db.select().from(mediaIdentity);
+        expect(server === 'Jellyfin' ? series.jellyfinItemId : series.plexRatingKey).toBe('item-1');
+      });
+    });
   });
 
   describe("against a real Plex server's responses", () => {
