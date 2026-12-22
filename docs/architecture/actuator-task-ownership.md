@@ -84,8 +84,9 @@ Jellyfin collection ids — each provider parses its own).
 - `GET /api/providers/task-options/{route}` answers, per configured instance, its choices for that
   route. A provider offers choices for a route exactly when one of its tasks names it; the procedure
   builds each provider's connection and asks its tasks, never its type. The choices are the instance's
-  stored list for the route from the catalog refresh (quality profiles by name, tags by label); a
-  Jellyfin collection has no stored list, so its choices are empty.
+  stored list for the route from the catalog refresh (quality profiles by name, tags by label,
+  collections by name). Each answer carries the `lists` refresh record of that instance, so the
+  builder can say how current the choices are.
 - The automation stores the value (`automations.taskParameter`, nullable) and the executor threads it
   into `run` alongside the ids.
 - A parameterized task invoked without its value rejects loudly via `requireParameter` — a missing value

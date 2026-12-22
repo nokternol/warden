@@ -41,6 +41,7 @@ reached (label, API path, host placeholder or default URL, key requirement) and 
 | Capability | Meaning | Declared by (today) |
 |---|---|---|
 | `source: ContentType` | Owns that content type's catalog | Radarr `movie`, Sonarr `series` |
+| `setupLists: true` | Answers setup lists (the `SetupLists` role), which the catalog refresh keeps | Radarr, Sonarr, Jellyfin |
 | `mediaServer: AddressColumn` | Is the media server titles' `<column>` links point into, and addresses titles by it | Plex `plexRatingKey`, Jellyfin `jellyfinItemId` |
 | `addressedBy: AddressColumn` | Addresses titles by a column it is not the media server for | Tautulli `plexRatingKey` |
 | `providerKind: ProviderKind` | The kind of fact reporter it is, where `mediaServer` does not already say | Tautulli `watchHistory`, Seerr `requestManager`, TMDB `metadata` |
@@ -54,7 +55,8 @@ provider type to connection class, in display order, built through `defineProvid
 reads each class's declared capabilities and requires the matching role interface
 ([`roles.ts`](ref:path:server/modules/providers/roles.ts)): `source: 'movie'` a `MovieSource`,
 `source: 'series'` a `SeriesSource`, `mediaServer: 'plexRatingKey'` a `PlexLinks`,
-`mediaServer: 'jellyfinItemId'` a `JellyfinLinks`, `facts` a `FactReporter`. It also refuses a class
+`mediaServer: 'jellyfinItemId'` a `JellyfinLinks`, `setupLists: true` a `SetupLists`, `facts` a
+`FactReporter`. It also refuses a class
 declaring `facts` that resolves to no kind (neither a media server nor a declared `providerKind`) or to
 no title id column (no address column and no `matchedBy`). A class declaring a capability it cannot
 serve does not compile; a `@ts-expect-error` fixture
@@ -65,7 +67,7 @@ Everything else is read from those declarations, never re-declared:
 
 - [`providerCatalogue.ts`](ref:path:server/modules/providers/providerCatalogue.ts) derives
   `PROVIDER_CATALOGUE`, the setup type list and the type labels; `SOURCE_OWNER`, `isMediaSourceType`
-  and `contentTypeOfSourceType` from `source`; `ADDRESS_COLUMN_BY_TYPE` from `mediaServer` or
+  and `contentTypeOfSourceType` from `source`; `keepsSetupLists` from `setupLists`; `ADDRESS_COLUMN_BY_TYPE` from `mediaServer` or
   `addressedBy`; `isMediaServerType`, `MEDIA_SERVER_BY_COLUMN` and `mediaServerOfColumn` (the media
   server whose links a title id column needs, the one lookup the run gate and `reporterReliability`
   share) from `mediaServer`; and, from
@@ -143,7 +145,7 @@ two-table split between the logical title and each instance's concrete copy of i
 [`catalogRefreshJobFactory.ts`](ref:path:server/modules/providers/catalogRefreshJobFactory.ts)), runs as
 the "Catalog refresh" system automation (stored task id `system:identity-resolution`). It is the only code
 that reads Radarr, Sonarr, Plex and Jellyfin library data; every feature reads what it stores through the
-library cache. Its factory loads the active rows of every type declaring `source` or `mediaServer` and
+library cache. Its factory loads the active rows of every type declaring `source`, `mediaServer` or `setupLists` and
 takes its inputs from the factory's role queries, each typed by its role interface (`MovieSource`,
 `SeriesSource`, `PlexLinks`, `JellyfinLinks`, and `TitleLookup` for TVmaze). It loops every active
 instance per type, never collapsed to one, and refreshes each provider on its own:
@@ -154,15 +156,22 @@ instance per type, never collapsed to one, and refreshes each provider on its ow
   lists, and finally sweep every group left with zero `media_item` rows. A removed copy still counts for
   the sweep, so a removed title keeps its group and its name.
 - **Links.** `runForPlex`/`runForJellyfin` never insert a group: they stamp `plexRatingKey` /
-  `jellyfinItemId` onto groups matching by `contentType` + `tmdbId`/`tvdbId`, and clear the link from
+  `jellyfinItemId` onto the title an item names. Every id the item lists is tried: first each id of the
+  primary kind of its content type (`tmdbId` for a film, `tvdbId` for a series, read from `PRIMARY_ID` in
+  [`groupResolver.ts`](ref:path:server/modules/providers/groupResolver.ts), which `resolveGroup` also
+  reads), in the order listed, then each id of the other kind. The search stops at the first id that
+  names a title of that content type, and only that id's titles are linked. So an item is one title, and
+  an action on it cannot reach a second one.
+  A title counts as named when it holds the id even if its link is already right, so a repeat refresh
+  changes nothing. Plex and Jellyfin share this rule. Links are cleared from
   every title whose item the server no longer lists. Plex ids come from each item's `Guid` list, which a
   listing includes only with `includeGuids=1`; a section whose answer omits `Metadata` is empty.
   `tests/fixtures/plex/` holds a real server's responses for
   [`catalogRefreshJob.test.ts`](ref:path:server/__tests__/modules/providers/catalogRefreshJob.test.ts).
 - **Setup lists.** `runForLists` stores each Radarr/Sonarr instance's tags, quality profiles, root
-  folders and (Sonarr) language profiles in `provider_lists`
+  folders and (Sonarr) language profiles, and each Jellyfin instance's collections, in `provider_lists`
   ([`providerLists.ts`](ref:path:server/modules/providers/providerLists.ts)). Each part is read on its
-  own, and a failed part keeps its last successful value. The lists are part of the disposable copy, so
+  own, and a failed part keeps its last successful value. A part the connection does not answer is skipped. The lists are part of the disposable copy, so
   they live apart from `metadata_provider`, which is the owner's configuration.
 
 ### Believing what a provider answers
@@ -262,9 +271,11 @@ write time; see [the EAV model](ref:path:docs/architecture/media-enrichment-eav-
 
 ## The MediaSource role and the copies it supplies
 
-`MediaSource` is the source role's interface
-([`roles.ts`](ref:path:server/modules/providers/roles.ts)): the setup lists a catalog-owning
-connection answers (tags, quality profiles, root folders, and Sonarr's language profiles), extended by
+`SetupLists` is the role for any connection that answers setup lists (tags, quality profiles, root
+folders, language profiles, collections), each optional
+([`roles.ts`](ref:path:server/modules/providers/roles.ts)). `MediaSource` is the source role's interface:
+the first three of those lists, which a catalog-owning connection always answers (Sonarr also answers
+language profiles), extended by
 `MovieSource` (`getMovies`) and `SeriesSource` (`getSeries`). It is what the catalog refresh reads from
 a connection declaring `source`; no other code reads a source connection. The library cache
 ([`libraryCache.ts`](ref:path:server/modules/media/libraryCache.ts)) loads each

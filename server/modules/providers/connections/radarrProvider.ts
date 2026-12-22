@@ -22,7 +22,7 @@ export class RadarrProvider extends BaseProviderConnection implements MediaActua
     apiKeyRequired: true,
     defaultPort: 7878,
     apiPath: '/api/v3',
-    capabilities: { source: 'movie' },
+    capabilities: { source: 'movie', setupLists: true },
   } as const satisfies ProviderTypeEntry;
 
   /** One call that needs the key, so a wrong key fails the test. */

@@ -28,6 +28,7 @@ export type TitleIdColumn = 'tmdbId' | AddressColumn;
 export interface ProviderCapabilities {
   readonly source?: ContentType;
   readonly mediaServer?: AddressColumn;
+  readonly setupLists?: true;
   readonly addressedBy?: AddressColumn;
   readonly providerKind?: ProviderKind;
   readonly facts?: {
@@ -58,11 +59,23 @@ type ProviderAddress =
   | { readonly defaultUrl: string; readonly defaultPort?: undefined };
 
 /**
- * The source role: a connection that owns a content type's catalog. These are the setup lists the
- * catalog refresh keeps for it (Sonarr also answers language profiles); `MovieSource` and
- * `SeriesSource` add the catalog itself. A class declaring `source` must construct one.
+ * The setup lists role: a list a service holds that a task chooses from. The catalog refresh
+ * keeps each list a connection answers; a list it does not answer is skipped.
  */
-export interface MediaSource {
+export interface SetupLists {
+  getTags?(): Promise<Array<{ id: number; label: string }>>;
+  getProfiles?(): Promise<Array<{ id: number; name: string }>>;
+  getRootFolders?(): Promise<Array<{ id: number; path: string }>>;
+  getLanguageProfiles?(): Promise<Array<{ id: number; name: string }>>;
+  getCollections?(): Promise<Array<{ id: string; name: string }>>;
+}
+
+/**
+ * The source role: a connection that owns a content type's catalog. It answers the first three
+ * setup lists (Sonarr also answers language profiles); `MovieSource` and `SeriesSource` add the
+ * catalog itself. A class declaring `source` must construct one.
+ */
+export interface MediaSource extends SetupLists {
   getTags(): Promise<Array<{ id: number; label: string }>>;
   getProfiles(): Promise<Array<{ id: number; name: string }>>;
   getRootFolders(): Promise<Array<{ id: number; path: string }>>;
@@ -116,7 +129,7 @@ export interface ActuatorTaskParameterField {
  * Declares the value(s) a task takes, carried with the automation and passed
  * to `run` at execution time. Discovery surfaces read this to know a value
  * must be captured with the task, and how to render its control:
- *  - `select`: one value chosen from a live provider-fetched list (a quality
+ *  - `select`: one value chosen from a provider's setup lists as last refreshed (a quality
  *    profile, a tag, a collection). `optionsRoute` names the all-instances-
  *    keyed discovery route (shaped like `getTasks`) the client fetches
  *    choices from.
