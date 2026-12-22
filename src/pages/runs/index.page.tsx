@@ -6,12 +6,13 @@ import RowTable from '@app/components/RowTable';
 import RunRow, { RUN_COLUMNS } from '@app/components/RunRow';
 import SidebarNav from '@app/components/SidebarNav';
 import TopBar from '@app/components/TopBar';
+import { useAddressBar } from '@app/hooks/useAddressBar';
 import { RUNS_PAGE_SIZE, useAutomationRuns } from '@app/hooks/useAutomationRuns';
-import { useAutomations } from '@app/hooks/useAutomations';
+import { type AutomationDto, useAutomations } from '@app/hooks/useAutomations';
+import { readRunsUrl, runsUrlOver } from '@app/lib/runsUrl';
 import { guardPage } from '@app/lib/utils/guardPage';
 import { History } from 'lucide-react';
 import type { GetServerSideProps } from 'next';
-import { useRouter } from 'next/router';
 
 export const getServerSideProps: GetServerSideProps = async (ctx) => {
   const refusal = await guardPage(ctx);
@@ -19,15 +20,31 @@ export const getServerSideProps: GetServerSideProps = async (ctx) => {
   return { props: {} };
 };
 
+/** The Automation box's first option, which stands for every automation. */
+const EVERY_AUTOMATION_OPTION = 0;
+
+/**
+ * The automation an option of the Automation box stands for: the first is every automation, then
+ * each automation offered, in order.
+ */
+function automationAtOption(
+  optionIndex: number,
+  automations: AutomationDto[] | undefined
+): number | undefined {
+  if (optionIndex === EVERY_AUTOMATION_OPTION) return undefined;
+  return automations?.[optionIndex - 1]?.id;
+}
+
 const RunsIcon = () => <History size={28} strokeWidth={1.25} aria-hidden="true" />;
 
 export default function RunsPage() {
-  const router = useRouter();
-  const param = router.query.automationId;
-  const automationId = typeof param === 'string' && /^\d+$/.test(param) ? Number(param) : undefined;
+  const address = useAddressBar();
+  // The runs follow the chosen automation as the address shows it; the box shows it as asked for.
+  const shownAutomation = readRunsUrl(address.shown);
+  const askedAutomation = readRunsUrl(address.asked);
   const { automations, error: automationsError, refresh: refreshAutomations } = useAutomations();
   const { runs, total, error, refresh, page, nextPage, prevPage } = useAutomationRuns({
-    automationId,
+    automationId: shownAutomation,
   });
   const hasMore = (page + 1) * RUNS_PAGE_SIZE < total;
   const hasPrev = page > 0;
@@ -45,16 +62,10 @@ export default function RunsPage() {
           <select
             id="runs-automation"
             className="field"
-            value={automationId ?? ''}
+            value={askedAutomation ?? ''}
             onChange={(e) => {
-              void router.replace(
-                {
-                  pathname: router.pathname,
-                  query: e.target.value ? { automationId: e.target.value } : {},
-                },
-                undefined,
-                { shallow: true }
-              );
+              const chosen = automationAtOption(e.target.selectedIndex, automations);
+              address.change((params) => runsUrlOver(params, chosen));
             }}
           >
             <option value="">All automations</option>
@@ -83,7 +94,7 @@ export default function RunsPage() {
                 icon={<RunsIcon />}
                 title="No runs yet"
                 description={
-                  automationId === undefined
+                  shownAutomation === undefined
                     ? 'Runs will appear here once your automations have executed.'
                     : 'This automation has not run yet.'
                 }

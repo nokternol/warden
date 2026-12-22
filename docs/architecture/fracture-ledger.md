@@ -30,6 +30,20 @@ is graphed, dated, and verified against code, not inferred from a plan.
 
 ## Healed
 
+### The Runs page — its own way to its address (recorded and healed 2026-12-14, #280)
+
+- **Fracture:** north-star belief 8, "Each idea has one name and one way of working". The Runs page
+  reached its address its own way: it read the router's query by hand, turning the text to a number
+  with its own pattern, and sent its own `router.replace` from the Automation box, while the Media
+  page reached its address through the address bar. Two ways answered how a page reads and changes its
+  own address, and only one ordered changes and gave way to Back and links.
+- **Healed by:** the Runs page reads and changes its address through the
+  [address bar](ref:path:src/hooks/useAddressBar.ts), and the
+  [Runs URL](ref:path:src/lib/runsUrl.ts) is its one reader and writer, reading with the contract's
+  `QueryIntSchema`. The automation row's Runs link takes its address from the Runs URL. The address
+  bar's send is the only write of a page's own address in `src/`
+  ([`address-bar.md`](ref:path:docs/architecture/address-bar.md)).
+
 ### Title lookup — two mechanisms, one blocked (recorded 2026-11-01, MVP slice B4 — healed 2026-12-14, MVP slice C7)
 
 - **Fracture:** the title filter and the Search page's cross-provider metadata search both looked up a
@@ -989,6 +1003,17 @@ Earlier entries in this ledger use the names that were current when they healed 
   runs say only its name.
 
 ## Open
+
+### A whole number in the address — two schemas, two rules (recorded 2026-12-14, #280)
+
+- **Departure:** north-star belief 8, "Two ways of answering one question is a defect, however well each
+  works". Both sides answer "is this text a whole number, and which one": [`IdSchema`](ref:label:IdSchema)
+  restates [`QueryIntSchema`](ref:label:QueryIntSchema)'s digit pattern, and its text branch accepts
+  `"0"` though its number branch accepts only positive numbers, so one id reads differently as text and
+  as a number.
+- **Sides:** `IdSchema` and `QueryIntSchema` in [`contract/schemas.ts`](ref:path:contract/schemas.ts).
+- **Heals by:** one statement of the digit rule that both read, with an id's text branch held to the
+  same positive rule as its number branch.
 
 ### Wording an active filter — chips in the filter bar and in a saved query's summary (recorded 2026-12-14, MVP slice C22)
 
