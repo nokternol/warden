@@ -25,11 +25,11 @@ The refreshes write these tables (schema in
 
 | Table | Holds | Written by |
 |---|---|---|
-| `media_item` + `media_item_payload` | each Radarr/Sonarr copy, its title group, and the provider's own record of it | the catalog refresh |
+| `media_item` + `media_item_payload` | each Radarr/Sonarr copy, its title group, and the provider's own record of it | the catalog refresh; marked removed by the provider settings service when its server changes |
 | `media_identity` | each title, its ids in other services, and its Plex/Jellyfin links | the catalog refresh |
-| `media_enrichment` | each fact about a title, per provider that reported it | the enrichment job |
-| `provider_lists` | each instance's setup lists: Radarr and Sonarr tags, quality profiles, root folders and language profiles; Jellyfin collections | the catalog refresh |
-| `provider_refresh` | when each kind of each provider's data last refreshed, and whether the latest attempt failed | both refreshes |
+| `media_enrichment` | each fact about a title, per provider that reported it | the enrichment job; deleted by the provider settings service when its server changes |
+| `provider_lists` | each instance's setup lists: Radarr and Sonarr tags, quality profiles, root folders and language profiles; Jellyfin collections | the catalog refresh; deleted by the provider settings service when its server changes |
+| `provider_refresh` | when each kind of each provider's data last refreshed, and whether the latest attempt failed | both refreshes; deleted by the provider settings service when its server changes |
 
 The refreshes and their rules (believing a successful answer, keeping data on failure) are described
 in the provider roles and identity doc.
@@ -98,10 +98,10 @@ query list, an automation's matches and its Run Now confirmation, the System pag
 
 ## When it reloads
 
-There is no time-based expiry: the copy changes only when a refresh writes it. The cache clears on
+There is no time-based expiry: the copy changes only when a refresh writes it, or when the provider settings service forgets what it read from a provider whose server changed. The cache clears on
 `media:changed`, which the catalog refresh and the enrichment job send whenever they finish (success
 or failure) and a media reset sends after deleting the copy. It also clears on `provider:changed`,
-since a provider joining, changing or leaving changes which copies are active. The next read loads
+since a provider joining, changing or leaving changes which copies are active. A change of server clears it too, in the same save and before the saved key is given to the logger, so no read pairs the new address with what was read from the old one. The next read loads
 again. A load in flight when the cache clears is not kept for later reads: `read` stores the promise of the
 load it starts, and a clear drops it, so the next read starts a new load. A reader already awaiting
 the older load still receives the older copy; its library version, lower than the newer load's, is

@@ -85,7 +85,8 @@ function summarize(raw: RawMetadataProvider): ProviderSummary {
  * Stored provider configuration. An address or key entered to be saved is checked first
  * (`providerInput`); one that is refused saves nothing. Every mutation that can change which providers are
  * active or what they serve sends `provider:changed`, which clears the caches built from
- * provider data; a new such mutation sends it too.
+ * provider data; a new such mutation sends it too. A save that points a provider at another server
+ * forgets what was read from it in the same batch, and `watchServers` tells refreshes that it happened.
  */
 export class ProviderSettingsService {
   private readonly db: DrizzleDb;
