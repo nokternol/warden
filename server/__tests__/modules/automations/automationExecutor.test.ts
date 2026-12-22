@@ -2312,6 +2312,52 @@ describe('non-source actuators — id translation through the identity graph', (
     expect(run.itemCount).toBe(items.data.length);
   });
 
+  it('acts on nothing and records no title when no selected title is linked', async () => {
+    const db = getDb();
+    const radarrProv = await seedRadarrProvider(providerSettingsService);
+    const plexProv = await seedPlexProvider();
+    await seedIdentityGraph(radarrProv.id, [null, null, null]);
+
+    const plexInstance = new PlexProvider(
+      { name: 'Test Plex', url: 'http://localhost:32400', apiKey: 'plex-token', settings: {} },
+      mockConnectionLogger
+    );
+    const deleteFromLibrary = vi
+      .spyOn(plexInstance, 'deleteFromLibrary')
+      .mockImplementation(
+        async (ids) =>
+          new Map<string, { outcome: 'done' }>(ids.map((key) => [key, { outcome: 'done' }]))
+      );
+    const automationRunService = new AutomationRunService({ db });
+    const executor = new AutomationExecutor({
+      ...executorCollaborators(),
+      automationService,
+      automationRunService,
+      providerSettingsService,
+      mediaQueryService,
+      filterReadiness: filterReadinessOver(getDb()),
+      providerFactory: { create: () => plexInstance },
+      libraryCache: fakeMovieSources(radarrProv.id),
+    });
+    const query = await seedMediaQuery(mediaQueryService);
+    const automation = await seedAutomation(automationService, {
+      queryId: query.id,
+      providerId: plexProv.id,
+      taskId: 'deleteFromLibrary',
+    });
+
+    const matches = await executor.matches(automation.id, {});
+    expect(matches).toMatchObject({ data: [], total: 0 });
+
+    await executor.execute(automation.id);
+
+    expect(deleteFromLibrary.mock.calls.flatMap(([ids]) => ids)).toEqual([]);
+    const [run] = await automationRunService.listRuns({ automationId: automation.id });
+    expect(run).toMatchObject({ status: 'success', itemCount: 0, error: null });
+    const items = await automationRunService.listRunItems(run.id);
+    expect(items.data).toEqual([]);
+  });
+
   it('records a title once when two instances hold it, acting on its one Plex id', async () => {
     const db = getDb();
     const radarrProv = await seedRadarrProvider(providerSettingsService);
