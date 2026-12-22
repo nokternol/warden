@@ -118,7 +118,7 @@ task is real (calls Radarr's API): `unmonitorMovies()`, `triggerMoviesSearch()`,
 `deleteMoviesKeepFiles()`, `changeQualityProfile()`, `applyTag()` (add/remove), `refreshMovies()`,
 `rescanMovies()`, `renameMovies()`, `refreshCollections()` (the last is instance-wide — Radarr's
 `RefreshCollections` command has no per-movie scope, so its task ignores the selected ids and fires
-once). None are modelled-only.
+once). None are modelled-only. Rescan sends one `RescanMovie` command per movie, because Radarr reads one `movieId` from it; without that field Radarr scans the whole library.
 
 **Wired into the media-item pipeline?** Yes — as `MediaSource`. Radarr's own fields (`genres`,
 `imdbRating`, `tags`, `qualityProfileId`, `certification`, `movieFileCount`, `releaseGroups`,
@@ -143,7 +143,7 @@ votes) leaves it undefined. Sonarr's `communityRating` is read the same way.
 `getSeries()`, `getProfiles()`, `getLanguageProfiles()`, `getRootFolders()`, `getTags()`. Every actuator task is real (calls Sonarr's API): `unmonitorSeries()`,
 `triggerSeriesSearch()`, `deleteSeries()`, `deleteSeriesKeepFiles()`, `changeQualityProfile()`,
 `applyTag()` (add/remove), `refreshSeries()`, `rescanSeries()`, `renameSeries()`. None are
-modelled-only. `moveSeries` and `changeLanguageProfile` are deliberately not built as tasks, because each needs a
+modelled-only. Rescan sends one `RescanSeries` command per series, because Sonarr reads one `seriesId` from it; without that field Sonarr scans the whole library. `moveSeries` and `changeLanguageProfile` are deliberately not built as tasks, because each needs a
 parameter (target root folder; target language profile id) that is not declared yet,
 the same reason Radarr's `moveMovie` is not built.
 

@@ -9,6 +9,12 @@ import { actOnAll, actOnEach, type TaskReport } from '../taskReport';
 import type { RadarrMovie, RadarrProfile, RadarrRootFolder, RadarrTag } from './answers/radarr';
 import { BaseProviderConnection } from './baseProviderConnection';
 
+/** A command takes only the id field its name reads. Radarr ignores any other field without an error. */
+type RadarrCommand =
+  | { name: 'MoviesSearch' | 'RefreshMovie' | 'RenameMovie'; movieIds: number[] }
+  | { name: 'RescanMovie'; movieId: number }
+  | { name: 'RefreshCollections' };
+
 export class RadarrProvider extends BaseProviderConnection implements MediaActuator {
   /** How this provider type is presented, reached and what it can do. */
   static readonly catalogueEntry = {
@@ -28,6 +34,11 @@ export class RadarrProvider extends BaseProviderConnection implements MediaActua
 
   private get apiParams() {
     return { apikey: this.provider.apiKey || '' };
+  }
+
+  /** The one place a command is sent: Radarr queues it and answers 201 before it runs. */
+  private sendCommand(command: RadarrCommand) {
+    return this.client.post('command', { searchParams: this.apiParams, json: command }).json();
   }
 
   public tasks(): ActuatorTask[] {
@@ -69,7 +80,7 @@ export class RadarrProvider extends BaseProviderConnection implements MediaActua
         id: 'rescanMovie',
         label: 'Rescan folder',
         destructive: false,
-        run: async (ids) => actOnAll(ids, () => this.rescanMovies(ids.map(Number))),
+        run: async (ids) => this.rescanMovies(ids.map(Number)),
       },
       {
         id: 'renameMovies',
@@ -153,12 +164,7 @@ export class RadarrProvider extends BaseProviderConnection implements MediaActua
 
   public async triggerMoviesSearch(movieIds: number[]): Promise<void> {
     if (movieIds.length === 0) return;
-    await this.client
-      .post('command', {
-        searchParams: this.apiParams,
-        json: { name: 'MoviesSearch', movieIds },
-      })
-      .json();
+    await this.sendCommand({ name: 'MoviesSearch', movieIds });
   }
 
   public async changeQualityProfile(movieIds: number[], qualityProfileId: number): Promise<void> {
@@ -207,41 +213,21 @@ export class RadarrProvider extends BaseProviderConnection implements MediaActua
 
   public async refreshMovies(movieIds: number[]): Promise<void> {
     if (movieIds.length === 0) return;
-    await this.client
-      .post('command', {
-        searchParams: this.apiParams,
-        json: { name: 'RefreshMovie', movieIds },
-      })
-      .json();
+    await this.sendCommand({ name: 'RefreshMovie', movieIds });
   }
 
-  public async rescanMovies(movieIds: number[]): Promise<void> {
-    if (movieIds.length === 0) return;
-    await this.client
-      .post('command', {
-        searchParams: this.apiParams,
-        json: { name: 'RescanMovie', movieIds },
-      })
-      .json();
+  /** One command per movie: Radarr reads one `movieId`, and without it scans the whole library. */
+  public async rescanMovies(movieIds: number[]): Promise<TaskReport> {
+    return actOnEach(movieIds, (id) => this.sendCommand({ name: 'RescanMovie', movieId: id }));
   }
 
   public async renameMovies(movieIds: number[]): Promise<void> {
     if (movieIds.length === 0) return;
-    await this.client
-      .post('command', {
-        searchParams: this.apiParams,
-        json: { name: 'RenameMovies', movieIds },
-      })
-      .json();
+    await this.sendCommand({ name: 'RenameMovie', movieIds });
   }
 
   /** RefreshCollectionsCommand is instance-wide, not per-movie — no `movieIds` in its payload. */
   public async refreshCollections(): Promise<void> {
-    await this.client
-      .post('command', {
-        searchParams: this.apiParams,
-        json: { name: 'RefreshCollections' },
-      })
-      .json();
+    await this.sendCommand({ name: 'RefreshCollections' });
   }
 }
