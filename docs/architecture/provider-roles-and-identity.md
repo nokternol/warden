@@ -162,8 +162,9 @@ instance per type, never collapsed to one, and refreshes each provider on its ow
   an action on it cannot reach a second one.
   A title counts as named when it holds the id even if its link is already right, so a repeat refresh
   changes nothing. Plex and Jellyfin share this rule. A title keeps a link only while the server's answer
-  names it: every other title's link is cleared, even when its item is still listed. Plex ids come from each item's `Guid` list, which a
-  listing includes only with `includeGuids=1`; a section whose answer omits `Metadata` is empty.
+  names it: every other title's link is cleared, even when its item is still listed. The links one answer
+  changes are saved together or not at all, in one batch. Plex ids come from each item's `Guid` list,
+  which a listing includes only with `includeGuids=1`; a section whose answer omits `Metadata` is empty.
   `tests/fixtures/plex/` holds a real server's responses for
   [`catalogRefreshJob.test.ts`](ref:path:server/__tests__/modules/providers/catalogRefreshJob.test.ts).
 - **Setup lists.** `runForLists` stores each Radarr/Sonarr instance's tags, quality profiles, root
@@ -175,9 +176,9 @@ instance per type, never collapsed to one, and refreshes each provider on its ow
 ### Believing what a provider answers
 
 A successful answer, empty or not, is that provider's truth: copies it no longer lists are marked
-removed, links to titles its answer no longer names are cleared. An error, timeout or malformed answer is a failure: the
-refresh keeps everything it held from that provider, records the failure and moves on to the next
-provider. A run in which any provider failed ends in error naming them, each once.
+removed, and links to titles its answer no longer names are cleared. An error, timeout or malformed
+answer is a failure: the refresh keeps everything it held from that provider, records the failure and
+moves on to the next provider. A run in which any provider failed ends in error naming them, each once.
 
 ### Refresh records
 
