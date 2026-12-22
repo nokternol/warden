@@ -373,13 +373,17 @@ export default function AutomationBuilder({
                 </option>
               ))}
             </select>
-            {noneToChoose && taskParameterRecord && (
-              <p id="task-parameter-none" className="mt-1.5 text-xs text-text-muted">
-                {taskParameterRecord.provider} has no {selectParameter.label.toLowerCase()} to
-                choose. Add one there, and it's offered here after the next Catalog refresh.
-              </p>
+            {taskParameterRecord && (
+              <div className="mt-1.5">
+                {noneToChoose && (
+                  <p id="task-parameter-none" className="text-xs text-text-muted">
+                    {taskParameterRecord.provider} has no {selectParameter.label.toLowerCase()} to
+                    choose. Add one there, and it's offered here after the next Catalog refresh.
+                  </p>
+                )}
+                <AsOfLine records={[taskParameterRecord]} />
+              </div>
             )}
-            {taskParameterRecord && <AsOfLine records={[taskParameterRecord]} />}
           </div>
         )}
 
