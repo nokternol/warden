@@ -33,9 +33,9 @@ export interface MediaRule {
   /** What a boolean rule's two values read as in the UI (*Monitored* / *Unmonitored*).
    *  Absent means the generic *Yes* / *No*. */
   valueLabels?: { true: string; false: string };
-  /** The fixed values an enum-shaped `string`/`number` rule accepts, each with its display
+  /** The fixed values an enum-shaped `string` rule accepts, each with its display
    *  label; each value has the rule's own type. */
-  options?: readonly { value: string | number; label: string }[];
+  options?: readonly { value: string; label: string }[];
   /** A shorter label for places the rule's section heading already gives context
    *  ("Status" under a "Series" heading). Absent means `label`. */
   shortLabel?: string;
@@ -107,7 +107,7 @@ function instanceListOptions<C extends ContentType>(
 /**
  * A rule as the client sees it, with the content types it serves and those a live, offered
  * supplier serves it for, or `undefined` when the rule has no control to offer (a multi-value rule
- * naming no lookup, a number rule with no options).
+ * naming no lookup, a string rule with no options).
  * Projects through the contract's `MediaRuleDescriptorSchema`, an allowlist that
  * drops every engine concern: the predicate and what it reads.
  */
@@ -822,10 +822,11 @@ export const MEDIA_RULES = {
       group: 'Requests',
       reads: 'requestStatus',
       options: [
-        { value: 1, label: 'Pending' },
-        { value: 2, label: 'Approved' },
-        { value: 3, label: 'Declined' },
-        { value: 4, label: 'Available' },
+        { value: 'pending', label: 'Pending' },
+        { value: 'approved', label: 'Approved' },
+        { value: 'declined', label: 'Declined' },
+        { value: 'failed', label: 'Failed' },
+        { value: 'completed', label: 'Completed' },
       ],
       shortLabel: 'Status',
       predicate: (item, value) => {

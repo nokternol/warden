@@ -67,7 +67,7 @@ describe('MEDIA_RULES', () => {
       for (const { rule, contentType } of served) {
         expect(rule.key).toBe(key);
         expect(rule.label).toBeTruthy();
-        expect(['boolean', 'number', 'string', 'instance-ids', 'csv-strings', 'range']).toContain(
+        expect(['boolean', 'string', 'instance-ids', 'csv-strings', 'range']).toContain(
           dataTypeOf(rule.key)
         );
         expect(suppliersOf(rule, contentType).length).toBeGreaterThan(0);
@@ -540,9 +540,9 @@ describe('series predicates', () => {
 
   it('requestStatus — movie: true when requestStatus equals value', () => {
     const rule = getRule('requestStatus', 'movie')!;
-    expect(rule.predicate({ ...baseMovie, requestStatus: 2 }, 2)).toBe(true);
-    expect(rule.predicate({ ...baseMovie, requestStatus: 1 }, 2)).toBe(false);
-    expect(rule.predicate({ ...baseMovie, requestStatus: undefined }, 2)).toBe(false);
+    expect(rule.predicate({ ...baseMovie, requestStatus: 'approved' }, 'approved')).toBe(true);
+    expect(rule.predicate({ ...baseMovie, requestStatus: 'pending' }, 'approved')).toBe(false);
+    expect(rule.predicate({ ...baseMovie, requestStatus: undefined }, 'approved')).toBe(false);
   });
 
   it('hasIssue — movie: true when hasIssue matches value', () => {

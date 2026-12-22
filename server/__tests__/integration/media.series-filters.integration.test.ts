@@ -1,4 +1,4 @@
-import { DataTypes, RuleKeys } from '@contract/schemas';
+import { DataTypes, RequestStatuses, RuleKeys } from '@contract/schemas';
 import { buildContainer } from '@server/container';
 import {
   MetadataProviderType,
@@ -357,12 +357,18 @@ describe('Media browse — series registry predicates', () => {
   describe('enriched predicates (seerr / productionStatus / lastWatched) on series', () => {
     it('requestStatus narrows by merged SONARR enrichment', async () => {
       const client = await clientWithSeries([series(1, 'Requested', {}), series(2, 'Other', {})]);
-      await seedEnrichment(1, { requestStatus: 2 });
-      await seedEnrichment(2, { requestStatus: 1 });
+      await seedEnrichment(1, { requestStatus: 'approved' });
+      await seedEnrichment(2, { requestStatus: 'pending' });
       const res = await client.get(
         browsePath(
           'series',
-          [{ ruleKey: RuleKeys.requestStatus, dataType: DataTypes.number, value: 2 }],
+          [
+            {
+              ruleKey: RuleKeys.requestStatus,
+              dataType: DataTypes.string,
+              value: RequestStatuses.approved,
+            },
+          ],
           { pageSize: 100 }
         )
       );
@@ -395,7 +401,13 @@ describe('Media browse — series registry predicates', () => {
       const res = await client.get(
         browsePath(
           'series',
-          [{ ruleKey: RuleKeys.requestStatus, dataType: DataTypes.number, value: 2 }],
+          [
+            {
+              ruleKey: RuleKeys.requestStatus,
+              dataType: DataTypes.string,
+              value: RequestStatuses.approved,
+            },
+          ],
           { pageSize: 100 }
         )
       );

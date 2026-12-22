@@ -1,4 +1,4 @@
-import { DataTypes, FilterSchema, RuleKeys } from '@contract/schemas';
+import { DataTypes, FilterSchema, RequestStatuses, RuleKeys } from '@contract/schemas';
 import { assert, describe, expect, it } from 'vitest';
 
 describe('a filter', () => {
@@ -26,15 +26,18 @@ describe('a filter', () => {
     expect(parsed.success).toBe(true);
   });
 
-  it('is refused when a request-status value is text', () => {
-    const result = FilterSchema.safeParse({ ruleKey: RuleKeys.requestStatus, value: '2' });
+  it('is refused when a request-status value is a number', () => {
+    const result = FilterSchema.safeParse({ ruleKey: RuleKeys.requestStatus, value: 2 });
     expect(result.success).toBe(false);
   });
 
-  it('is accepted when a request-status value is a number', () => {
-    const result = FilterSchema.safeParse({ ruleKey: RuleKeys.requestStatus, value: 2 });
+  it('is accepted when a request-status value is one of its words', () => {
+    const result = FilterSchema.safeParse({
+      ruleKey: RuleKeys.requestStatus,
+      value: RequestStatuses.approved,
+    });
     assert(result.success);
-    expect(result.data.value).toBe(2);
+    expect(result.data.value).toBe('approved');
   });
 
   it('naming no rule is refused with an error naming the key', () => {
@@ -53,7 +56,7 @@ describe('a filter', () => {
   it("a data type that is not its rule's is refused", () => {
     const result = FilterSchema.safeParse({
       ruleKey: RuleKeys.year,
-      dataType: DataTypes.number,
+      dataType: DataTypes.string,
       value: { min: 1990 },
     });
     expect(result.success).toBe(false);
@@ -62,7 +65,7 @@ describe('a filter', () => {
   it('a field its rule does not have is refused', () => {
     const result = FilterSchema.safeParse({
       ruleKey: RuleKeys.requestStatus,
-      value: 2,
+      value: RequestStatuses.approved,
       extra: true,
     });
     expect(result.success).toBe(false);
@@ -73,7 +76,7 @@ describe('a filter', () => {
     assert(!result.success);
     const message = result.error.issues.map((issue) => issue.message).join(' ');
     expect(message).not.toContain('Unknown filter rule key');
-    expect(message).toContain(DataTypes.number);
+    expect(message).toContain(RequestStatuses.approved);
   });
 
   it('that is not an object is refused, not thrown', () => {

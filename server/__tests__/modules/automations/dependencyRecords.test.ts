@@ -1,4 +1,4 @@
-import { DataTypes, type Filter, RuleKeys } from '@contract/schemas';
+import { DataTypes, type Filter, RequestStatuses, RuleKeys } from '@contract/schemas';
 import { automationRuns, MetadataProviderType } from '@server/database/schema';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { DomainEventBus } from '@server/kernel/eventBus';
@@ -315,7 +315,13 @@ describe('runs and the refresh records they depend on', () => {
       connection,
       act: deleteMovies,
       taskId: 'deleteMovieWithFiles',
-      exclude: [{ ruleKey: RuleKeys.requestStatus, dataType: DataTypes.number, value: 2 }],
+      exclude: [
+        {
+          ruleKey: RuleKeys.requestStatus,
+          dataType: DataTypes.string,
+          value: RequestStatuses.approved,
+        },
+      ],
     });
 
     expect(acted).toBe(false);

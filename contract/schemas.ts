@@ -70,12 +70,22 @@ export const MintedIdListSchema = z
 /** The data types a filter's value can take. */
 export const DataTypes = {
   string: 'string',
-  number: 'number',
   boolean: 'boolean',
   range: 'range',
   'csv-strings': 'csv-strings',
   'instance-ids': 'instance-ids',
 } as const;
+
+/** Where a title's newest request stands, in Warden's words. */
+export const RequestStatuses = {
+  pending: 'pending',
+  approved: 'approved',
+  declined: 'declined',
+  failed: 'failed',
+  completed: 'completed',
+} as const;
+export const RequestStatusSchema = z.enum(RequestStatuses);
+export type RequestStatus = z.infer<typeof RequestStatusSchema>;
 
 /** Every rule key, in registry order. */
 export const RuleKeys = {
@@ -128,7 +138,6 @@ export const RuleKeys = {
 } as const;
 
 const STRING = { dataType: DataTypes.string, value: z.string() } as const;
-const NUMBER = { dataType: DataTypes.number, value: z.number() } as const;
 const BOOLEAN = { dataType: DataTypes.boolean, value: z.boolean() } as const;
 const RANGE = { dataType: DataTypes.range, value: RangeValueSchema } as const;
 const CSV_STRINGS = { dataType: DataTypes['csv-strings'], value: z.string() } as const;
@@ -192,7 +201,7 @@ const FILTER_SHAPES = {
   [RuleKeys.nextAiringInDays]: RANGE,
   [RuleKeys.languageProfileIds]: INSTANCE_IDS,
   [RuleKeys.productionStatus]: STRING,
-  [RuleKeys.requestStatus]: NUMBER,
+  [RuleKeys.requestStatus]: { dataType: DataTypes.string, value: RequestStatusSchema },
   [RuleKeys.hasIssue]: BOOLEAN,
   [RuleKeys.lastWatchedDaysAgo]: RANGE,
 } as const satisfies { [K in RuleKey]: { dataType: DataTypeName; value: z.ZodType } };

@@ -183,7 +183,7 @@ export const PINNED_MEDIA_URL_PARAMETERS = [
   {
     key: 'requestStatus',
     contentTypes: ['movie', 'series'],
-    dataType: 'number',
+    dataType: 'string',
     parameter: 'requestStatus',
   },
   {

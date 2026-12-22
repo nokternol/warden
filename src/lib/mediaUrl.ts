@@ -32,7 +32,6 @@ const UrlNumber = z.codec(z.string().trim().min(1), z.number(), {
 
 const URL_TEXT = {
   string: z.string(),
-  number: UrlNumber,
   boolean: z.stringbool({ truthy: ['true'], falsy: ['false'] }),
   /** Each bound of a range is its own parameter. */
   range: UrlNumber,
@@ -206,8 +205,6 @@ function filterParams(paramBase: string, filter: Filter): Record<string, string>
       if (max !== undefined) params[`${paramBase}Max`] = z.encode(URL_TEXT.range, max);
       return params;
     }
-    case DataTypes.number:
-      return { [paramBase]: z.encode(URL_TEXT.number, filter.value) };
     case DataTypes.boolean:
       return { [paramBase]: z.encode(URL_TEXT.boolean, filter.value) };
     case DataTypes.string:

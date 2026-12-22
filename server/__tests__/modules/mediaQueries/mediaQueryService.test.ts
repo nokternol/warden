@@ -1,4 +1,4 @@
-import { DataTypes, type Filter, RuleKeys } from '@contract/schemas';
+import { DataTypes, type Filter, RequestStatuses, RuleKeys } from '@contract/schemas';
 import {
   MetadataProviderType,
   mediaQueryFilterValues,
@@ -100,16 +100,26 @@ describe('MediaQueryService', () => {
     expect(title?.value).toBe('Inception');
   });
 
-  it('a saved number-rule value reads back as a number', async () => {
+  it('a saved request status reads back as its word', async () => {
     await service.create({
       name: 'Approved',
       contentType: 'movie',
-      filters: [{ ruleKey: RuleKeys.requestStatus, dataType: DataTypes.number, value: 2 }],
+      filters: [
+        {
+          ruleKey: RuleKeys.requestStatus,
+          dataType: DataTypes.string,
+          value: RequestStatuses.approved,
+        },
+      ],
     });
 
     const [dto] = await service.list();
     expect(dto.filters).toEqual([
-      { ruleKey: RuleKeys.requestStatus, dataType: DataTypes.number, value: 2 },
+      {
+        ruleKey: RuleKeys.requestStatus,
+        dataType: DataTypes.string,
+        value: RequestStatuses.approved,
+      },
     ]);
   });
 

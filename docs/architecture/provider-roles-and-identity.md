@@ -216,7 +216,9 @@ one or the other:
 - A **reported fact** is a value a non-source provider reports about titles it can address, declared by
   key on that provider's connection (`capabilities.facts.reports`) and named for what it means, never for
   the product that reports it (`addedToMediaServerAt`, `requestStatus`, `productionStatus`). The value
-  type of each is [`ReportedFacts`](ref:path:server/modules/providers/facts.ts).
+  type of each is [`ReportedFacts`](ref:path:server/modules/providers/facts.ts). Its value is in Warden's
+  words: the connection translates what its service sends (a request status number, for example) as it
+  reads the answer, so nothing downstream sees the service's own code.
 
 A compile check beside the records ([`mediaItem.ts`](ref:path:server/modules/media/mediaItem.ts),
 `NoReportedFacts`) fails when a catalog record key is also a reported fact key, with a fixture proving

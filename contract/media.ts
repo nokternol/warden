@@ -168,13 +168,9 @@ const instanceOptionSchema = z.object({
   providerName: z.string(),
 });
 
-/** One pickable value of a `number` rule. */
-const numberOptionSchema = z.object({ value: z.number(), label: z.string() });
-
 /** The shape of one option, for each data type whose values are picked from options. */
 export const RuleOptionSchemas = {
   string: ruleOptionSchema,
-  number: numberOptionSchema,
   'csv-strings': ruleOptionSchema,
   'instance-ids': instanceOptionSchema,
 } as const;
@@ -199,8 +195,8 @@ const ruleDescriptorBase = {
  *
  * Each data type states what its control needs, so every valid descriptor has a
  * control: a boolean may name its value labels (absent means Yes / No), a string
- * with options is an enum and without them is free text, a number is always an
- * enum, and a multi-value rule carries the options read from the library, each id
+ * with options is an enum and without them is free text, and a multi-value rule
+ * carries the options read from the library, each id
  * option naming its instance. A range may carry the span its number takes in the
  * library. A rule that cannot satisfy its variant cannot be described, and is not
  * offered.
@@ -222,11 +218,6 @@ export const MediaRuleDescriptorSchema = z.discriminatedUnion('dataType', [
     ...ruleDescriptorBase,
     dataType: z.literal('string'),
     options: z.array(ruleOptionSchema).readonly().optional(),
-  }),
-  z.object({
-    ...ruleDescriptorBase,
-    dataType: z.literal('number'),
-    options: z.array(numberOptionSchema).readonly(),
   }),
   z.object({
     ...ruleDescriptorBase,

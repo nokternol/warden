@@ -81,13 +81,6 @@ const STORED_VALUE_CODECS: { [T in keyof typeof DataTypes]: StoredValueCodec } =
     },
     write: (value) => String(value),
   },
-  [DataTypes.number]: {
-    read: (text) => {
-      if (text.trim() === '' || !Number.isFinite(Number(text))) throw invalidStoredValue(text);
-      return Number(text);
-    },
-    write: (value) => String(value),
-  },
   [DataTypes.range]: {
     read: (text) => RangeValueSchema.parse(JSON.parse(text)),
     write: (value) => JSON.stringify(value),

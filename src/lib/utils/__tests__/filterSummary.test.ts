@@ -243,20 +243,20 @@ describe('summarizeFilters', () => {
     ).toBe('Status: Ended');
   });
 
-  it("names a number rule's value from its options", () => {
+  it('names a request status from its options', () => {
     const requestStatus: MediaRuleDescriptor = {
       ...base,
       key: 'requestStatus',
       label: 'Request status',
-      dataType: 'number',
+      dataType: 'string',
       options: [
-        { value: 1, label: 'Pending' },
-        { value: 2, label: 'Approved' },
+        { value: 'pending', label: 'Pending' },
+        { value: 'approved', label: 'Approved' },
       ],
     };
     expect(
       summarizeFilters(
-        [{ ruleKey: RuleKeys.requestStatus, dataType: DataTypes.number, value: 2 }],
+        [{ ruleKey: RuleKeys.requestStatus, dataType: DataTypes.string, value: 'approved' }],
         [requestStatus],
         'movie'
       )

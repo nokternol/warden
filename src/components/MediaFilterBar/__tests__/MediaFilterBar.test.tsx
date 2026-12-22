@@ -274,12 +274,13 @@ const ALL_RULES: GatedRule[] = [
     group: 'Requests',
     contentTypes: ['movie', 'series'],
     suppliedFor: ['movie', 'series'],
-    dataType: 'number',
+    dataType: 'string',
     options: [
-      { value: 1, label: 'Pending' },
-      { value: 2, label: 'Approved' },
-      { value: 3, label: 'Declined' },
-      { value: 4, label: 'Available' },
+      { value: 'pending', label: 'Pending' },
+      { value: 'approved', label: 'Approved' },
+      { value: 'declined', label: 'Declined' },
+      { value: 'failed', label: 'Failed' },
+      { value: 'completed', label: 'Completed' },
     ],
     shortLabel: 'Status',
     providers: ['SEERR'],
@@ -1692,7 +1693,7 @@ describe('MediaFilterBar — Seerr controls', () => {
     expect(screen.getByRole('button', { name: 'Approved' })).toBeInTheDocument();
   });
 
-  it('picking a request status sets the filter to its number', async () => {
+  it('picking a request status sets the filter to its word', async () => {
     const user = setupUser();
     const onFilterChange = vi.fn();
     render(
@@ -1702,7 +1703,7 @@ describe('MediaFilterBar — Seerr controls', () => {
     );
     await addFilter(user, 'Status');
     await user.click(screen.getByRole('button', { name: 'Approved' }));
-    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('requestStatus'), 2);
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('requestStatus'), 'approved');
   });
 
   it('does not show Seerr controls when SEERR is not configured', () => {

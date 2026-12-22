@@ -1,3 +1,4 @@
+import type { RequestStatus } from '@contract/schemas';
 import type { ReportedFacts } from '../facts';
 import type { FactReporter, ProviderTypeEntry } from '../roles';
 import type { SeerrIssue, SeerrPage, SeerrRequest } from './answers/seerr';
@@ -6,6 +7,15 @@ import { readPaged } from './pagedRead';
 
 /** How many items Seerr returns per page of a request or issue list. */
 export const SEERR_PAGE_SIZE = 100;
+
+/** Seerr's request status numbers, in Warden's words. */
+const REQUEST_STATUS_WORDS: Record<number, RequestStatus> = {
+  1: 'pending',
+  2: 'approved',
+  3: 'declined',
+  4: 'failed',
+  5: 'completed',
+};
 
 export class SeerrProvider extends BaseProviderConnection implements FactReporter {
   /** How this provider type is presented, reached and what it can do. */
@@ -38,7 +48,8 @@ export class SeerrProvider extends BaseProviderConnection implements FactReporte
     const oldestFirst = [...requests].sort(
       (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)
     );
-    for (const request of oldestFirst) of(request.media.tmdbId).requestStatus = request.status;
+    for (const request of oldestFirst)
+      of(request.media.tmdbId).requestStatus = REQUEST_STATUS_WORDS[request.status];
     for (const issue of issues) of(issue.media.tmdbId).hasIssue = true;
     return facts;
   }
