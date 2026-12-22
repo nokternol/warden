@@ -13,6 +13,7 @@ import {
   providerTaskAvailability,
   providerTaskOption,
   providerTaskOptionsAvailability,
+  refreshRecord,
 } from '@tests/factories/anyProgram';
 import { SWRConfig, unstable_serialize } from 'swr';
 import AutomationBuilder from './index';
@@ -191,4 +192,55 @@ export const Empty: Story = () =>
         ],
       }),
     ]
+  );
+
+const ADD_TO_COLLECTION = providerTask({
+  id: 'addToCollection',
+  label: 'Add to collection',
+  parameter: { type: 'select', label: 'Collection', optionsRoute: 'collections' },
+});
+
+const JELLYFIN_LISTS = { providerId: 1, provider: 'My Jellyfin', kind: 'lists' } as const;
+
+function collectionStory(
+  options: Array<{ id: string; label: string }>,
+  record: ReturnType<typeof refreshRecord>
+): React.ReactNode {
+  return withData(
+    [makeProvider({ id: 1, type: 'JELLYFIN', name: 'My Jellyfin' })],
+    [providerTaskAvailability({ providerId: 1, type: 'JELLYFIN', tasks: [ADD_TO_COLLECTION] })],
+    {
+      collections: [
+        providerTaskOptionsAvailability({
+          providerId: 1,
+          type: 'JELLYFIN',
+          options: options.map((option) => providerTaskOption(option)),
+          record,
+        }),
+      ],
+    }
+  );
+}
+
+export const CollectionTask: Story = () =>
+  collectionStory(
+    [{ id: 'c1', label: 'Marvel' }],
+    refreshRecord({ ...JELLYFIN_LISTS, refreshedAt: 1_794_816_000 })
+  );
+
+export const NoCollections: Story = () =>
+  collectionStory([], refreshRecord({ ...JELLYFIN_LISTS, refreshedAt: 1_794_816_000 }));
+
+export const CollectionsNotReadYet: Story = () =>
+  collectionStory([], refreshRecord({ ...JELLYFIN_LISTS, refreshedAt: null }));
+
+export const CollectionsFailedToRefresh: Story = () =>
+  collectionStory(
+    [{ id: 'c1', label: 'Marvel' }],
+    refreshRecord({
+      ...JELLYFIN_LISTS,
+      refreshedAt: 1_794_816_000,
+      failedAt: 1_794_816_001,
+      error: 'My Jellyfin answered with an error (500)',
+    })
   );

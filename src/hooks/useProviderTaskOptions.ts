@@ -16,6 +16,14 @@ export function optionsForProvider(
   return availability?.find((a) => a.providerId === providerId)?.options ?? [];
 }
 
+/** When the lists one provider instance's options come from were last refreshed, if it answered. */
+export function recordForProvider(
+  availability: ProviderTaskOptionsAvailability[] | undefined,
+  providerId: number
+): ProviderTaskOptionsAvailability['record'] | undefined {
+  return availability?.find((a) => a.providerId === providerId)?.record;
+}
+
 /**
  * Instance-keyed choices, as last refreshed, for a `select`-parameter task, fetched from its
  * `optionsRoute`. `route` is `undefined` when the selected task has no
