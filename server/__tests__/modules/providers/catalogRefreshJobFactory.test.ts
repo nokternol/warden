@@ -7,6 +7,7 @@ import {
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { CatalogRefreshJobFactory } from '@server/modules/providers/catalogRefreshJobFactory';
 import { ProviderFactory } from '@server/modules/providers/providerFactory';
+import { readProviderLists } from '@server/modules/providers/providerLists';
 import { ProviderSettingsService } from '@server/modules/providers/providerSettingsService';
 import type { CatalogRefreshJobLike } from '@server/modules/system/systemTaskRunner';
 import {
@@ -241,5 +242,73 @@ describe('CatalogRefreshJobFactory', () => {
       .from(mediaIdentity)
       .where(eq(mediaIdentity.contentType, 'series'));
     expect(row.tvMazeId).toBe(169);
+  });
+
+  it('reads the setup lists of every active instance that keeps them', async () => {
+    const db = getDb();
+    await db.insert(metadataProviders).values([
+      {
+        type: MetadataProviderType.JELLYFIN,
+        name: 'Jellyfin A',
+        url: 'http://localhost:8096',
+        apiKey: 'test-api-key',
+        settings: JSON.stringify({ userId: 'a' }),
+      },
+      {
+        type: MetadataProviderType.JELLYFIN,
+        name: 'Jellyfin B',
+        url: 'http://localhost:8097',
+        apiKey: 'test-api-key',
+        settings: JSON.stringify({ userId: 'b' }),
+      },
+      {
+        type: MetadataProviderType.PLEX,
+        name: 'Plex',
+        url: PLEX_URL,
+        apiKey: 'test-api-key',
+      },
+      {
+        type: MetadataProviderType.RADARR,
+        name: 'Radarr',
+        url: `${RADARR_URL}/api/v3`,
+        apiKey: 'test-api-key',
+      },
+    ]);
+    const collectionsFor = (id: string, name: string) =>
+      http.get(
+        `http://localhost:${id === 'a' ? 8096 : 8097}/Users/:userId/Items`,
+        ({ params, request }) => {
+          const itemTypes = new URL(request.url).searchParams.get('includeItemTypes');
+          expect(params.userId).toBe(id);
+          return HttpResponse.json({
+            Items:
+              itemTypes === 'BoxSet'
+                ? [jellyfinItem({ Id: `${id}1`, Name: name, Type: 'BoxSet' })]
+                : [],
+            TotalRecordCount: itemTypes === 'BoxSet' ? 1 : 0,
+          });
+        }
+      );
+    server.use(collectionsFor('a', 'Marvel'), collectionsFor('b', 'Oscars'));
+
+    const job = await makeFactory().create();
+    const instances = await job.runForLists();
+
+    const stored = await readProviderLists(db);
+    const byName = async (name: string) =>
+      (await db.select().from(metadataProviders).where(eq(metadataProviders.name, name)))[0].id;
+    expect(instances).toBe(3);
+    expect(stored.get(await byName('Jellyfin A'))).toEqual({
+      collections: [{ id: 'a1', name: 'Marvel' }],
+    });
+    expect(stored.get(await byName('Jellyfin B'))).toEqual({
+      collections: [{ id: 'b1', name: 'Oscars' }],
+    });
+    expect(stored.has(await byName('Plex'))).toBe(false);
+    expect(Object.keys(stored.get(await byName('Radarr')) ?? {}).sort()).toEqual([
+      'qualityProfiles',
+      'rootFolders',
+      'tags',
+    ]);
   });
 });

@@ -1,15 +1,18 @@
+import { MetadataProviderType } from '@server/database/schema';
 import type { DrizzleDb } from '@server/kernel/db';
 import { getChildLogger } from '@server/kernel/logger';
 import type { CatalogRefreshJobFactoryLike } from '@server/modules/system';
 import { CatalogRefreshJob } from './catalogRefreshJob';
-import { MEDIA_SERVER_BY_COLUMN, SOURCE_OWNER } from './providerCatalogue';
+import { isMediaServerType, isMediaSourceType, keepsSetupLists } from './providerCatalogue';
 import type { ProviderFactory } from './providerFactory';
 import type { ProviderSettingsService } from './providerSettingsService';
 
 const log = getChildLogger('CatalogRefreshJobFactory');
 
-/** The provider types the catalog refresh reads: each declaring `source` or `mediaServer`. */
-const REFRESHED_TYPES = [...Object.values(SOURCE_OWNER), ...Object.values(MEDIA_SERVER_BY_COLUMN)];
+/** The provider types the catalog refresh reads: each declaring `source`, `mediaServer` or `setupLists`. */
+const REFRESHED_TYPES = Object.values(MetadataProviderType).filter(
+  (type) => isMediaSourceType(type) || isMediaServerType(type) || keepsSetupLists(type)
+);
 
 export interface CatalogRefreshJobFactoryDeps {
   db: DrizzleDb;
@@ -36,7 +39,7 @@ export class CatalogRefreshJobFactory implements CatalogRefreshJobFactoryLike {
       db: this.db,
       movieSources,
       seriesSources,
-      listSources: [...movieSources, ...seriesSources],
+      listSources: this.providerFactory.setupListSourcesOf(rows, log),
       plexSource: this.providerFactory.plexServerOf(rows, log),
       jellyfinSource: this.providerFactory.jellyfinServerOf(rows, log),
       tvMazeLookup: this.providerFactory.tvMazeLookup(log),

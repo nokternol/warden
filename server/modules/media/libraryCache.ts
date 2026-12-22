@@ -12,6 +12,7 @@ import type { DomainEventBus } from '@server/kernel/eventBus';
 import {
   isMediaServerType,
   isMediaSourceType,
+  keepsSetupLists,
   mediaServerOfColumn,
   type ProviderListsData,
   type ProviderListsReader,
@@ -83,11 +84,13 @@ export interface Library {
 
 /**
  * The kinds of data a provider type refreshes into the copy, as it declares: a source refreshes
- * its catalog and setup lists, a media server the links into it, and a fact reporter its facts.
+ * its catalog, a connection that keeps setup lists refreshes them, a media server the links into
+ * it, and a fact reporter its facts.
  */
 function refreshedKinds(type: MetadataProviderType): RefreshKind[] {
   return [
-    ...(isMediaSourceType(type) ? (['catalog', 'lists'] as const) : []),
+    ...(isMediaSourceType(type) ? (['catalog'] as const) : []),
+    ...(keepsSetupLists(type) ? (['lists'] as const) : []),
     ...(isMediaServerType(type) ? (['links'] as const) : []),
     ...(reportsFacts(type) ? (['facts'] as const) : []),
   ];
@@ -156,18 +159,25 @@ export function recordsFor(library: Library, contentType: ContentType): RefreshR
   const owner = SOURCE_OWNER[contentType];
   return library.providers.flatMap((provider) => {
     if (isMediaSourceType(provider.type) && provider.type !== owner) return [];
-    return refreshedKinds(provider.type).map((kind) => {
-      const stored = library.records.find((r) => r.providerId === provider.id && r.kind === kind);
-      return {
-        providerId: provider.id,
-        provider: provider.name,
-        kind,
-        refreshedAt: stored?.refreshedAt ?? null,
-        failedAt: stored?.failedAt ?? null,
-        error: stored?.error ?? null,
-      };
-    });
+    return refreshedKinds(provider.type).map((kind) => refreshRecordOf(library, provider, kind));
   });
+}
+
+/** One provider's refresh record of one kind, as the loaded copy holds it. */
+function refreshRecordOf(
+  library: Library,
+  provider: { id: number; name: string },
+  kind: RefreshKind
+): RefreshRecord {
+  const stored = library.records.find((r) => r.providerId === provider.id && r.kind === kind);
+  return {
+    providerId: provider.id,
+    provider: provider.name,
+    kind,
+    refreshedAt: stored?.refreshedAt ?? null,
+    failedAt: stored?.failedAt ?? null,
+    error: stored?.error ?? null,
+  };
 }
 
 /**
@@ -218,8 +228,15 @@ export class LibraryCache implements ProviderListsReader {
   }
 
   /** One provider's stored lists, as the loaded copy holds them. */
-  async listsOf(providerId: number): Promise<ProviderListsData | undefined> {
-    return (await this.read()).lists.get(providerId);
+  async listsOf(provider: { id: number; name: string }): Promise<{
+    lists: ProviderListsData;
+    record: RefreshRecord;
+  }> {
+    const library = await this.read();
+    return {
+      lists: library.lists.get(provider.id) ?? {},
+      record: refreshRecordOf(library, provider, 'lists'),
+    };
   }
 
   private async load(version: number): Promise<Library> {

@@ -28,7 +28,7 @@ The refreshes write these tables (schema in
 | `media_item` + `media_item_payload` | each Radarr/Sonarr copy, its title group, and the provider's own record of it | the catalog refresh |
 | `media_identity` | each title, its ids in other services, and its Plex/Jellyfin links | the catalog refresh |
 | `media_enrichment` | each fact about a title, per provider that reported it | the enrichment job |
-| `provider_lists` | each Radarr/Sonarr instance's tags, quality profiles, root folders, language profiles | the catalog refresh |
+| `provider_lists` | each instance's setup lists: Radarr and Sonarr tags, quality profiles, root folders and language profiles; Jellyfin collections | the catalog refresh |
 | `provider_refresh` | when each kind of each provider's data last refreshed, and whether the latest attempt failed | both refreshes |
 
 The refreshes and their rules (believing a successful answer, keeping data on failure) are described
@@ -64,7 +64,9 @@ Everything that shows or uses library data:
 - **Task parameter choices** ([`providers.procedures.ts`](ref:path:server/modules/providers/providers.procedures.ts))
   read stored lists through the type-only
   [`ProviderListsReader`](ref:path:server/modules/providers/providerListsReader.ts), which the cache
-  implements and the container injects, so `providers` never imports `media`.
+  implements and the container injects, so `providers` never imports `media`. One read returns an
+  instance's lists together with its `lists` refresh record, so the choices and their time come from
+  the same copy.
 - **Runs, matches and the automation's check**
   ([`automationExecutor.ts`](ref:path:server/modules/automations/automationExecutor.ts)) plan on the
   copy as it stands, from one `select` over every active instance's copies, and address titles by their
