@@ -15,7 +15,7 @@ export class SonarrProvider extends BaseProviderConnection implements MediaActua
     apiKeyRequired: true,
     defaultPort: 8989,
     apiPath: '/api/v3',
-    capabilities: { source: 'series' },
+    capabilities: { source: 'series', setupLists: true },
   } as const satisfies ProviderTypeEntry;
 
   /** One call that needs the key, so a wrong key fails the test. */

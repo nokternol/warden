@@ -27,6 +27,7 @@ export type TitleIdColumn = 'tmdbId' | AddressColumn;
 export interface ProviderCapabilities {
   readonly source?: ContentType;
   readonly mediaServer?: AddressColumn;
+  readonly setupLists?: true;
   readonly addressedBy?: AddressColumn;
   readonly providerKind?: ProviderKind;
   readonly facts?: {

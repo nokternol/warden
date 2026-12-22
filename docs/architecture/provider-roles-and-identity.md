@@ -41,6 +41,7 @@ reached (label, API path, host placeholder or default URL, key requirement) and 
 | Capability | Meaning | Declared by (today) |
 |---|---|---|
 | `source: ContentType` | Owns that content type's catalog | Radarr `movie`, Sonarr `series` |
+| `setupLists: true` | Answers setup lists (the `SetupLists` role), which the catalog refresh keeps | Radarr, Sonarr, Jellyfin |
 | `mediaServer: AddressColumn` | Is the media server titles' `<column>` links point into, and addresses titles by it | Plex `plexRatingKey`, Jellyfin `jellyfinItemId` |
 | `addressedBy: AddressColumn` | Addresses titles by a column it is not the media server for | Tautulli `plexRatingKey` |
 | `providerKind: ProviderKind` | The kind of fact reporter it is, where `mediaServer` does not already say | Tautulli `watchHistory`, Seerr `requestManager`, TMDB `metadata` |
@@ -54,7 +55,8 @@ provider type to connection class, in display order, built through `defineProvid
 reads each class's declared capabilities and requires the matching role interface
 ([`roles.ts`](ref:path:server/modules/providers/roles.ts)): `source: 'movie'` a `MovieSource`,
 `source: 'series'` a `SeriesSource`, `mediaServer: 'plexRatingKey'` a `PlexLinks`,
-`mediaServer: 'jellyfinItemId'` a `JellyfinLinks`, `facts` a `FactReporter`. It also refuses a class
+`mediaServer: 'jellyfinItemId'` a `JellyfinLinks`, `setupLists: true` a `SetupLists`, `facts` a
+`FactReporter`. It also refuses a class
 declaring `facts` that resolves to no kind (neither a media server nor a declared `providerKind`) or to
 no title id column (no address column and no `matchedBy`). A class declaring a capability it cannot
 serve does not compile; a `@ts-expect-error` fixture
@@ -262,9 +264,11 @@ write time; see [the EAV model](ref:path:docs/architecture/media-enrichment-eav-
 
 ## The MediaSource role and the copies it supplies
 
-`MediaSource` is the source role's interface
-([`roles.ts`](ref:path:server/modules/providers/roles.ts)): the setup lists a catalog-owning
-connection answers (tags, quality profiles, root folders, and Sonarr's language profiles), extended by
+`SetupLists` is the role for any connection that answers setup lists (tags, quality profiles, root
+folders, language profiles, collections), each optional
+([`roles.ts`](ref:path:server/modules/providers/roles.ts)). `MediaSource` is the source role's interface:
+the first three of those lists, which a catalog-owning connection always answers (Sonarr also answers
+language profiles), extended by
 `MovieSource` (`getMovies`) and `SeriesSource` (`getSeries`). It is what the catalog refresh reads from
 a connection declaring `source`; no other code reads a source connection. The library cache
 ([`libraryCache.ts`](ref:path:server/modules/media/libraryCache.ts)) loads each

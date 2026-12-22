@@ -79,6 +79,7 @@ export class JellyfinProvider
     apiPath: '',
     capabilities: {
       mediaServer: 'jellyfinItemId',
+      setupLists: true,
       facts: {
         reports: [
           'playCount',
