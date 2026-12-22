@@ -194,6 +194,7 @@ export const providerTaskOptionsAvailability = factoryOf(
     providerId: nextId(),
     type: ProviderTypeSchema.enum.RADARR,
     options: [],
+    record: refreshRecord({ kind: 'lists' }),
   })
 );
 

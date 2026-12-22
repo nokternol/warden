@@ -159,18 +159,25 @@ export function recordsFor(library: Library, contentType: ContentType): RefreshR
   const owner = SOURCE_OWNER[contentType];
   return library.providers.flatMap((provider) => {
     if (isMediaSourceType(provider.type) && provider.type !== owner) return [];
-    return refreshedKinds(provider.type).map((kind) => {
-      const stored = library.records.find((r) => r.providerId === provider.id && r.kind === kind);
-      return {
-        providerId: provider.id,
-        provider: provider.name,
-        kind,
-        refreshedAt: stored?.refreshedAt ?? null,
-        failedAt: stored?.failedAt ?? null,
-        error: stored?.error ?? null,
-      };
-    });
+    return refreshedKinds(provider.type).map((kind) => refreshRecordOf(library, provider, kind));
   });
+}
+
+/** One provider's refresh record of one kind, as the loaded copy holds it. */
+function refreshRecordOf(
+  library: Library,
+  provider: { id: number; name: string },
+  kind: RefreshKind
+): RefreshRecord {
+  const stored = library.records.find((r) => r.providerId === provider.id && r.kind === kind);
+  return {
+    providerId: provider.id,
+    provider: provider.name,
+    kind,
+    refreshedAt: stored?.refreshedAt ?? null,
+    failedAt: stored?.failedAt ?? null,
+    error: stored?.error ?? null,
+  };
 }
 
 /**
@@ -221,8 +228,15 @@ export class LibraryCache implements ProviderListsReader {
   }
 
   /** One provider's stored lists, as the loaded copy holds them. */
-  async listsOf(providerId: number): Promise<ProviderListsData | undefined> {
-    return (await this.read()).lists.get(providerId);
+  async listsOf(provider: { id: number; name: string }): Promise<{
+    lists: ProviderListsData;
+    record: RefreshRecord;
+  }> {
+    const library = await this.read();
+    return {
+      lists: library.lists.get(provider.id) ?? {},
+      record: refreshRecordOf(library, provider, 'lists'),
+    };
   }
 
   private async load(version: number): Promise<Library> {

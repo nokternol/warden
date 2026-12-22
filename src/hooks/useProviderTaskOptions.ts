@@ -17,7 +17,7 @@ export function optionsForProvider(
 }
 
 /**
- * Instance-keyed live choices for a `select`-parameter task, fetched from its
+ * Instance-keyed choices, as last refreshed, for a `select`-parameter task, fetched from its
  * `optionsRoute`. `route` is `undefined` when the selected task has no
  * `select` parameter; it, or a route the contract doesn't declare, skips the
  * fetch.

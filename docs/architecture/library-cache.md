@@ -64,7 +64,9 @@ Everything that shows or uses library data:
 - **Task parameter choices** ([`providers.procedures.ts`](ref:path:server/modules/providers/providers.procedures.ts))
   read stored lists through the type-only
   [`ProviderListsReader`](ref:path:server/modules/providers/providerListsReader.ts), which the cache
-  implements and the container injects, so `providers` never imports `media`.
+  implements and the container injects, so `providers` never imports `media`. One read returns an
+  instance's lists together with its `lists` refresh record, so the choices and their time come from
+  the same copy.
 - **Runs, matches and the automation's check**
   ([`automationExecutor.ts`](ref:path:server/modules/automations/automationExecutor.ts)) plan on the
   copy as it stands, from one `select` over every active instance's copies, and address titles by their

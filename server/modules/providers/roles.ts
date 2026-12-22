@@ -128,7 +128,7 @@ export interface ActuatorTaskParameterField {
  * Declares the value(s) a task takes, carried with the automation and passed
  * to `run` at execution time. Discovery surfaces read this to know a value
  * must be captured with the task, and how to render its control:
- *  - `select`: one value chosen from a live provider-fetched list (a quality
+ *  - `select`: one value chosen from a provider's setup lists as last refreshed (a quality
  *    profile, a tag, a collection). `optionsRoute` names the all-instances-
  *    keyed discovery route (shaped like `getTasks`) the client fetches
  *    choices from.
