@@ -34,6 +34,7 @@ import {
 } from '../media';
 import type { MediaQueryRecord, MediaQueryService } from '../mediaQueries';
 import {
+  type ActuatorTargetId,
   type ActuatorTask,
   ADDRESS_COLUMN_BY_TYPE,
   type IProviderFactory,
@@ -44,9 +45,9 @@ import {
   providerTypeLabel,
   runnableTask,
   SOURCE_OWNER,
+  type TargetResult,
+  type TaskReport,
 } from '../providers';
-import type { ActuatorTargetId } from '../providers/roles';
-import type { TargetResult, TaskReport } from '../providers/taskReport';
 import type { AutomationRunService, RunTargets } from './automationRunService';
 import type { AutomationQueryDto, AutomationService } from './automationService';
 
