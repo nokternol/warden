@@ -51,16 +51,16 @@ page loads does not send the owner back.
 The page reads two addresses ([`AddressBarView`](ref:label:AddressBarView)):
 
 - **shown:** the address the router shows. What the page loads and acts on reads it.
-- **asked:** the newest address asked for, what is typed over the newest address sent. The controls
-  read it, so a choice shows at once while it is on its way.
+- **asked:** the newest address asked for, what is typed over the newest address sent. A
+  control that reads it shows a choice at once, while it is on its way.
 
 `changing` says a change is typed, waiting or on its way, so what is shown is not yet current.
 
 Its two users:
 
 - **The Media view** ([`useMediaView`](ref:path:src/hooks/useMediaView.ts)): results, Save and the
-  filter count read the filters as shown ([`filtersOf`](ref:label:filtersOf())); typed inputs read
-  them as asked (`askedFiltersOf`), and the results say "Updating results…" while `changing`. How the
+  filter count read the filters as shown ([`filtersOf`](ref:label:filtersOf())), and the tab and sort
+  are read as shown too; the filter controls read the filters as asked (`askedFiltersOf`), and the results say "Updating results…" while `changing`. How the
   Media page uses it is in [`media-page.md`](ref:path:docs/architecture/media-page.md).
 - **The Runs page** ([`index.page.tsx`](ref:path:src/pages/runs/index.page.tsx)): the runs list and
   the empty-state wording read the chosen automation as shown; the Automation box reads it as asked
