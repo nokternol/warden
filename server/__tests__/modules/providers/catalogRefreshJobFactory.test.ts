@@ -8,6 +8,7 @@ import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { CatalogRefreshJobFactory } from '@server/modules/providers/catalogRefreshJobFactory';
 import { ProviderFactory } from '@server/modules/providers/providerFactory';
 import { readProviderLists } from '@server/modules/providers/providerLists';
+import { readRefreshRecords } from '@server/modules/providers/providerRefresh';
 import { ProviderSettingsService } from '@server/modules/providers/providerSettingsService';
 import type { CatalogRefreshJobLike } from '@server/modules/system/systemTaskRunner';
 import {
@@ -20,9 +21,9 @@ import { appConfig } from '@tests/factories/serverOnly';
 import { providerSettingsCollaborators } from '@tests/helpers/collaborators';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { HttpResponse, http } from 'msw';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const testConfig = appConfig();
 
@@ -310,5 +311,106 @@ describe('CatalogRefreshJobFactory', () => {
       'rootFolders',
       'tags',
     ]);
+  });
+});
+
+describe('a refresh that starts while a provider is being pointed elsewhere', () => {
+  const OLD = 'http://old:7878';
+  const NEW = 'http://new:7878';
+  let db: ReturnType<typeof getDb>;
+  let service: ProviderSettingsService;
+  let radarrId: number;
+
+  /** The copies of Radarr not marked removed, and its refresh records. */
+  async function heldByRadarr() {
+    const copies = await db
+      .select({ tmdbId: mediaIdentity.tmdbId })
+      .from(mediaItems)
+      .innerJoin(mediaIdentity, eq(mediaIdentity.id, mediaItems.mediaIdentityId))
+      .where(and(eq(mediaItems.providerId, radarrId), eq(mediaItems.deleted, false)));
+    const records = await readRefreshRecords(db);
+    return {
+      copies,
+      records: records.filter((r) => r.providerId === radarrId).map((r) => r.kind),
+    };
+  }
+
+  beforeEach(async () => {
+    await initializeDatabase(testConfig);
+    db = getDb();
+    service = new ProviderSettingsService({ ...providerSettingsCollaborators(), db });
+    radarrId = (
+      await service.create({
+        type: MetadataProviderType.RADARR,
+        name: 'Radarr',
+        ...serviceAt(OLD),
+        apiKey: 'k1',
+      })
+    ).id;
+    server.use(
+      http.get(`${OLD}/api/v3/movie`, () =>
+        HttpResponse.json([radarrMovie({ id: 1, tmdbId: 101, title: 'Heat' })])
+      )
+    );
+    await runCatalogRefresh(
+      await new CatalogRefreshJobFactory({
+        db,
+        providerSettingsService: service,
+        providerFactory: new ProviderFactory(),
+      }).create()
+    );
+  });
+
+  it.each([
+    ['while its server answers', 'answers'],
+    ['between reading the settings and starting', 'starts'],
+  ] as const)('keeps a changed provider unread when the change comes %s', async (_, when) => {
+    const factory = new CatalogRefreshJobFactory({
+      db,
+      providerSettingsService: service,
+      providerFactory: new ProviderFactory(),
+    });
+    const change = () => service.update(radarrId, serviceAt(NEW));
+    if (when === 'answers') {
+      server.use(
+        http.get(`${OLD}/api/v3/movie`, async () => {
+          await change();
+          return HttpResponse.json([radarrMovie({ id: 1, tmdbId: 101, title: 'Heat' })]);
+        })
+      );
+    }
+
+    if (when === 'starts') {
+      const read = service.findActiveByTypes.bind(service);
+      vi.spyOn(service, 'findActiveByTypes').mockImplementationOnce(async (types) => {
+        const rows = await read(types);
+        await change();
+        return rows;
+      });
+    }
+    const job = await factory.create();
+    await job.runForMovies();
+
+    expect(await heldByRadarr()).toEqual({ copies: [], records: [] });
+  });
+
+  it('reads the new server at the next refresh', async () => {
+    await service.update(radarrId, serviceAt(NEW));
+    server.use(
+      http.get(`${NEW}/api/v3/movie`, () =>
+        HttpResponse.json([radarrMovie({ id: 1, tmdbId: 102, title: 'Treasured' })])
+      )
+    );
+
+    const job = await new CatalogRefreshJobFactory({
+      db,
+      providerSettingsService: service,
+      providerFactory: new ProviderFactory(),
+    }).create();
+    await job.runForMovies();
+
+    const held = await heldByRadarr();
+    expect(held.copies.map((c) => c.tmdbId)).toEqual([102]);
+    expect(held.records).toEqual(['catalog']);
   });
 });
