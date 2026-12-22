@@ -424,8 +424,7 @@ describe('AutomationRunService', () => {
 
       await service.closeInterruptedRuns();
 
-      const { data } = await service.listRunItems(run.id);
-      expect(Object.fromEntries(data.map((item) => [item.title, item.outcome]))).toEqual({
+      expect(await outcomesOf(service, run.id, 2)).toEqual({
         Alien: 'unconfirmed',
         Brazil: 'unconfirmed',
       });
