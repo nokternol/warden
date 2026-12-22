@@ -1805,6 +1805,288 @@ describe('CatalogRefreshJob', () => {
       expect(await readRefreshRecords(getDb())).toEqual([]);
     });
   });
+
+  describe('a server that changed while it was read', () => {
+    /** The provider whose server changes while its answer is read, once a fake names it. */
+    let changed: number | undefined;
+    const isSameServer = (providerId: number) => providerId !== changed;
+
+    beforeEach(() => {
+      changed = undefined;
+    });
+
+    it('stores and records nothing from Radarr that changed while it was read', async () => {
+      const db = getDb();
+      await db.insert(mediaIdentity).values({ contentType: 'movie', tmdbId: 100 });
+      const job = new CatalogRefreshJob({
+        ...emptyCatalogRun(),
+        db,
+        isSameServer,
+        movieSources: [
+          {
+            providerId: radarrProviderId,
+            name: 'Radarr',
+            provider: {
+              getMovies: async () => {
+                changed = radarrProviderId;
+                return [makeMovie({ id: 1, tmdbId: 100 })];
+              },
+            },
+          },
+        ],
+      });
+
+      await job.runForMovies();
+
+      expect(await db.select().from(mediaItems)).toEqual([]);
+      expect(await readRefreshRecords(db)).toEqual([]);
+      expect(job.failedProviders()).toEqual([]);
+    });
+
+    it('stores and records nothing from Sonarr that changed while it was read', async () => {
+      const db = getDb();
+      await db.insert(mediaIdentity).values({ contentType: 'movie', tmdbId: 100 });
+      const job = new CatalogRefreshJob({
+        ...emptyCatalogRun(),
+        db,
+        isSameServer,
+        seriesSources: [
+          {
+            providerId: sonarrProviderId,
+            name: 'Sonarr',
+            provider: {
+              getSeries: async () => {
+                changed = sonarrProviderId;
+                return [makeSeries({ id: 10, tvdbId: 200, tvMazeId: 400 })];
+              },
+            },
+          },
+        ],
+      });
+
+      await job.runForSeries();
+
+      expect(await db.select().from(mediaItems)).toEqual([]);
+      expect(await readRefreshRecords(db)).toEqual([]);
+      expect(job.failedProviders()).toEqual([]);
+    });
+
+    it('stores and records nothing from Plex that changed while it was read', async () => {
+      const db = getDb();
+      await db.insert(mediaIdentity).values({ contentType: 'movie', tmdbId: 100 });
+      const job = new CatalogRefreshJob({
+        ...emptyCatalogRun(),
+        db,
+        isSameServer,
+        plexSource: {
+          providerId: plexProviderId,
+          name: 'Plex',
+          provider: {
+            getAllItems: async () => {
+              changed = plexProviderId;
+              return [plexMediaItem({ ratingKey: 'plex-key-42', Guid: [{ id: 'tmdb://100' }] })];
+            },
+          },
+        },
+      });
+
+      await job.runForPlex();
+
+      const [title] = await db.select().from(mediaIdentity);
+      expect(title.plexRatingKey).toBeNull();
+      expect(await readRefreshRecords(db)).toEqual([]);
+      expect(job.failedProviders()).toEqual([]);
+    });
+
+    it('stores and records nothing from Jellyfin that changed while it was read', async () => {
+      const db = getDb();
+      await db.insert(mediaIdentity).values({ contentType: 'movie', tmdbId: 100 });
+      const job = new CatalogRefreshJob({
+        ...emptyCatalogRun(),
+        db,
+        isSameServer,
+        jellyfinSource: {
+          providerId: jellyfinProviderId,
+          name: 'Jellyfin',
+          provider: {
+            getAllItems: async () => {
+              changed = jellyfinProviderId;
+              return [jellyfinItem({ Id: 'jf-1', Type: 'Movie', ProviderIds: { Tmdb: '100' } })];
+            },
+          },
+        },
+      });
+
+      await job.runForJellyfin();
+
+      const [title] = await db.select().from(mediaIdentity);
+      expect(title.jellyfinItemId).toBeNull();
+      expect(await readRefreshRecords(db)).toEqual([]);
+      expect(job.failedProviders()).toEqual([]);
+    });
+
+    it('records no failure for a server that changed before it failed', async () => {
+      const db = getDb();
+      const job = new CatalogRefreshJob({
+        ...emptyCatalogRun(),
+        db,
+        isSameServer,
+        movieSources: [
+          {
+            providerId: radarrProviderId,
+            name: 'Radarr',
+            provider: {
+              getMovies: async () => {
+                changed = radarrProviderId;
+                throw new Error('timed out');
+              },
+            },
+          },
+        ],
+      });
+
+      await job.runForMovies();
+
+      expect(await readRefreshRecords(db)).toEqual([]);
+      expect(job.failedProviders()).toEqual([]);
+    });
+
+    it('stops partway when the server changes between titles', async () => {
+      const db = getDb();
+      const job = new CatalogRefreshJob({
+        ...emptyCatalogRun(),
+        db,
+        isSameServer,
+        tvMazeLookup: {
+          lookupByTvdbId: async () => {
+            changed = sonarrProviderId;
+            return null;
+          },
+        },
+        seriesSources: [
+          {
+            providerId: sonarrProviderId,
+            name: 'Sonarr',
+            provider: {
+              getSeries: async () => [
+                makeSeries({ id: 1, tvdbId: 201, tvMazeId: undefined }),
+                makeSeries({ id: 2, tvdbId: 202, tvMazeId: undefined }),
+              ],
+            },
+          },
+        ],
+      });
+
+      await job.runForSeries();
+
+      const stored = await db.select({ externalId: mediaItems.externalId }).from(mediaItems);
+      expect(stored.map((row) => row.externalId)).toEqual([1]);
+      expect(await readRefreshRecords(db)).toEqual([]);
+    });
+
+    it('still refreshes the other series servers when one changes between titles', async () => {
+      const db = getDb();
+      const job = new CatalogRefreshJob({
+        ...emptyCatalogRun(),
+        db,
+        isSameServer,
+        tvMazeLookup: {
+          lookupByTvdbId: async () => {
+            changed = sonarrProviderId;
+            return null;
+          },
+        },
+        seriesSources: [
+          {
+            providerId: sonarrProviderId,
+            name: 'Sonarr',
+            provider: {
+              getSeries: async () => [makeSeries({ id: 1, tvdbId: 201, tvMazeId: undefined })],
+            },
+          },
+          {
+            providerId: sonarr4kProviderId,
+            name: 'Sonarr 4k',
+            provider: {
+              getSeries: async () => [makeSeries({ id: 2, tvdbId: 202, tvMazeId: 402 })],
+            },
+          },
+        ],
+      });
+
+      await job.runForSeries();
+
+      const stored = await db
+        .select({ providerId: mediaItems.providerId, externalId: mediaItems.externalId })
+        .from(mediaItems);
+      expect(stored.map((row) => [row.providerId, row.externalId])).toEqual([
+        [sonarrProviderId, 1],
+        [sonarr4kProviderId, 2],
+      ]);
+      const records = await readRefreshRecords(db);
+      expect(records.map((r) => [r.providerId, r.kind])).toEqual([[sonarr4kProviderId, 'catalog']]);
+    });
+
+    it('stores no lists from a server that changed while they were read', async () => {
+      const db = getDb();
+      const job = new CatalogRefreshJob({
+        ...emptyCatalogRun(),
+        db,
+        isSameServer,
+        listSources: [
+          {
+            providerId: radarrProviderId,
+            name: 'Radarr',
+            provider: {
+              getProfiles: async () => {
+                changed = radarrProviderId;
+                return [{ id: 1, name: 'HD' }];
+              },
+            },
+          },
+        ],
+      });
+
+      await job.runForLists();
+
+      expect(await readProviderLists(db)).toEqual(new Map());
+      expect(await readRefreshRecords(db)).toEqual([]);
+    });
+
+    it('still refreshes the other providers', async () => {
+      const db = getDb();
+      const job = new CatalogRefreshJob({
+        ...emptyCatalogRun(),
+        db,
+        isSameServer,
+        movieSources: [
+          {
+            providerId: radarrProviderId,
+            name: 'Radarr',
+            provider: {
+              getMovies: async () => {
+                changed = radarrProviderId;
+                return [makeMovie({ id: 1, tmdbId: 100 })];
+              },
+            },
+          },
+          {
+            providerId: radarr4kProviderId,
+            name: 'Radarr 4k',
+            provider: { getMovies: async () => [makeMovie({ id: 2, tmdbId: 200 })] },
+          },
+        ],
+      });
+
+      await job.runForMovies();
+
+      const stored = await db.select({ externalId: mediaItems.externalId }).from(mediaItems);
+      expect(stored.map((row) => row.externalId)).toEqual([2]);
+      const records = await readRefreshRecords(db);
+      expect(records.map((r) => [r.providerId, r.kind])).toEqual([[radarr4kProviderId, 'catalog']]);
+      expect(job.failedProviders()).toEqual([]);
+    });
+  });
 });
 
 /** The link fields of one title, with `value` in the column the refresh writes. */

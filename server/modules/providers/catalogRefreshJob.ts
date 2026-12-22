@@ -6,6 +6,7 @@ import { yieldToEventLoop } from '../../kernel/yieldToEventLoop';
 import { PRIMARY_ID, resolveGroup } from './groupResolver';
 import { type ProviderListsData, storeProviderLists } from './providerLists';
 import { failureMessage, recordRefreshed, recordRefreshFailed } from './providerRefresh';
+import type { SameServer } from './providerSettingsService';
 import type {
   AddressColumn,
   JellyfinLinks,
@@ -90,6 +91,11 @@ interface Deps {
   delay: (ms: number) => Promise<void>;
   /** One entry per active Radarr or Sonarr instance whose setup lists are kept. */
   listSources: Array<{ providerId: number; name: string; provider: SetupLists }>;
+  /**
+   * Whether a provider still is the server it was when this run began. A write that belongs to a
+   * provider is made only while it holds; a provider that changed is stored nothing from.
+   */
+  isSameServer: SameServer;
 }
 
 /** What a caller passes: every run dependency, and the TVmaze delay if not the real pause. */
@@ -137,6 +143,7 @@ export class CatalogRefreshJob {
   ): Promise<T[] | undefined> {
     try {
       const answer: unknown = await read();
+      if (!this.deps.isSameServer(source.providerId)) return undefined;
       if (!isListOf(answer, key)) {
         throw new Error(
           `Malformed answer: expected a list of records with a ${key.type} ${key.field}`
@@ -144,6 +151,7 @@ export class CatalogRefreshJob {
       }
       return answer as T[];
     } catch (err) {
+      if (!this.deps.isSameServer(source.providerId)) return undefined;
       this.failed.push(source.name);
       await recordRefreshFailed(this.deps.db, source.providerId, kind, failureMessage(err));
       return undefined;
@@ -178,7 +186,8 @@ export class CatalogRefreshJob {
         titleIds: titleIdsOf(contentType, { tmdbIds, tvdbIds }),
       });
     }
-    const changed = await this.stampIdentity('plexRatingKey', listed);
+    const changed = await this.stampIdentity(source.providerId, 'plexRatingKey', listed);
+    if (!this.deps.isSameServer(source.providerId)) return 0;
     await recordRefreshed(this.deps.db, source.providerId, 'links');
     return changed;
   }
@@ -191,6 +200,7 @@ export class CatalogRefreshJob {
    * Returns how many titles gained an id they did not hold.
    */
   private async stampIdentity(
+    providerId: number,
     column: AddressColumn,
     items: readonly ListedItem[]
   ): Promise<number> {
@@ -248,6 +258,7 @@ export class CatalogRefreshJob {
       );
     }
     const [first, ...rest] = statements;
+    if (!this.deps.isSameServer(providerId)) return 0;
     if (first) await this.deps.db.batch([first, ...rest]);
     return gained;
   }
@@ -274,7 +285,8 @@ export class CatalogRefreshJob {
         }),
       });
     }
-    const changed = await this.stampIdentity('jellyfinItemId', listed);
+    const changed = await this.stampIdentity(source.providerId, 'jellyfinItemId', listed);
+    if (!this.deps.isSameServer(source.providerId)) return 0;
     await recordRefreshed(this.deps.db, source.providerId, 'links');
     return changed;
   }
@@ -313,7 +325,9 @@ export class CatalogRefreshJob {
           errors.push(failureMessage(err));
         }
       }
+      if (!this.deps.isSameServer(providerId)) continue;
       await storeProviderLists(this.deps.db, providerId, parts as ProviderListsData);
+      if (!this.deps.isSameServer(providerId)) continue;
       if (errors.length > 0) {
         this.failed.push(name);
         await recordRefreshFailed(this.deps.db, providerId, 'lists', errors.join('; '));
@@ -343,6 +357,7 @@ export class CatalogRefreshJob {
       const fetchedExternalIds: number[] = [];
       for (const s of series) {
         await yieldToEventLoop();
+        if (!this.deps.isSameServer(providerId)) break;
         const identityId = await resolveGroup(this.deps.db, 'series', {
           tvdbId: s.tvdbId,
           tmdbId: s.tmdbId,
@@ -351,6 +366,7 @@ export class CatalogRefreshJob {
           title: s.title,
           year: s.year,
         });
+        if (!this.deps.isSameServer(providerId)) break;
         await this.upsertMediaItem(providerId, s.id, identityId, now, s);
         fetchedExternalIds.push(s.id);
 
@@ -368,7 +384,9 @@ export class CatalogRefreshJob {
           }
         }
       }
+      if (!this.deps.isSameServer(providerId)) continue;
       await this.markItemsLeftSource(providerId, fetchedExternalIds);
+      if (!this.deps.isSameServer(providerId)) continue;
       await recordRefreshed(this.deps.db, providerId, 'catalog');
       total += series.length;
     }
@@ -395,16 +413,20 @@ export class CatalogRefreshJob {
       const fetchedExternalIds: number[] = [];
       for (const movie of movies) {
         await yieldToEventLoop();
+        if (!this.deps.isSameServer(providerId)) break;
         const identityId = await resolveGroup(this.deps.db, 'movie', {
           tmdbId: movie.tmdbId,
           imdbId: movie.imdbId,
           title: movie.title,
           year: movie.year,
         });
+        if (!this.deps.isSameServer(providerId)) break;
         await this.upsertMediaItem(providerId, movie.id, identityId, now, movie);
         fetchedExternalIds.push(movie.id);
       }
+      if (!this.deps.isSameServer(providerId)) continue;
       await this.markItemsLeftSource(providerId, fetchedExternalIds);
+      if (!this.deps.isSameServer(providerId)) continue;
       await recordRefreshed(this.deps.db, providerId, 'catalog');
       total += movies.length;
     }
