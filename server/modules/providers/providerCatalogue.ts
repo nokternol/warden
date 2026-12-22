@@ -74,6 +74,11 @@ export function isMediaServerType(type: MetadataProviderType): boolean {
   return PROVIDER_CATALOGUE[type].capabilities.mediaServer !== undefined;
 }
 
+/** Whether a provider type answers setup lists (declares `setupLists`). */
+export function keepsSetupLists(type: MetadataProviderType): boolean {
+  return PROVIDER_CATALOGUE[type].capabilities.setupLists === true;
+}
+
 /** Whether a provider type owns a media catalog (declares `source`). */
 export function isMediaSourceType(type: MetadataProviderType): boolean {
   return contentTypeOfSourceType(type) !== undefined;

@@ -12,6 +12,7 @@ import type { DomainEventBus } from '@server/kernel/eventBus';
 import {
   isMediaServerType,
   isMediaSourceType,
+  keepsSetupLists,
   mediaServerOfColumn,
   type ProviderListsData,
   type ProviderListsReader,
@@ -83,11 +84,13 @@ export interface Library {
 
 /**
  * The kinds of data a provider type refreshes into the copy, as it declares: a source refreshes
- * its catalog and setup lists, a media server the links into it, and a fact reporter its facts.
+ * its catalog, a connection that keeps setup lists refreshes them, a media server the links into
+ * it, and a fact reporter its facts.
  */
 function refreshedKinds(type: MetadataProviderType): RefreshKind[] {
   return [
-    ...(isMediaSourceType(type) ? (['catalog', 'lists'] as const) : []),
+    ...(isMediaSourceType(type) ? (['catalog'] as const) : []),
+    ...(keepsSetupLists(type) ? (['lists'] as const) : []),
     ...(isMediaServerType(type) ? (['links'] as const) : []),
     ...(reportsFacts(type) ? (['facts'] as const) : []),
   ];
