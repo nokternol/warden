@@ -52,20 +52,6 @@ describe('RadarrProvider', () => {
 describe('RadarrProvider — task methods', () => {
   const provider = new RadarrProvider(mockConfig, mockLogger);
 
-  it('triggerMoviesSearch posts MoviesSearch command with given IDs', async () => {
-    let commandBody: unknown = null;
-    server.use(
-      http.post(`${RADARR_BASE}/command`, async ({ request }) => {
-        commandBody = await request.json();
-        return HttpResponse.json({ id: 99 });
-      })
-    );
-
-    await provider.triggerMoviesSearch([1, 2, 3]);
-
-    expect(commandBody).toEqual({ name: 'MoviesSearch', movieIds: [1, 2, 3] });
-  });
-
   it('deleteMovies sends DELETE /movie/{id} with deleteFiles=true for each ID', async () => {
     const deleted: Array<{ id: number; deleteFiles: string | null }> = [];
     server.use(
@@ -96,48 +82,6 @@ describe('RadarrProvider — task methods', () => {
 
     expect(deleted.map((d) => d.id)).toEqual(expect.arrayContaining([6, 7]));
     expect(deleted.every((d) => d.deleteFiles === 'false')).toBe(true);
-  });
-
-  it('refreshMovies posts RefreshMovie command with given IDs', async () => {
-    let commandBody: unknown = null;
-    server.use(
-      http.post(`${RADARR_BASE}/command`, async ({ request }) => {
-        commandBody = await request.json();
-        return HttpResponse.json({ id: 1 });
-      })
-    );
-
-    await provider.refreshMovies([1, 2]);
-
-    expect(commandBody).toEqual({ name: 'RefreshMovie', movieIds: [1, 2] });
-  });
-
-  it('renameMovies posts RenameMovies command with given IDs', async () => {
-    let commandBody: unknown = null;
-    server.use(
-      http.post(`${RADARR_BASE}/command`, async ({ request }) => {
-        commandBody = await request.json();
-        return HttpResponse.json({ id: 1 });
-      })
-    );
-
-    await provider.renameMovies([4, 5]);
-
-    expect(commandBody).toEqual({ name: 'RenameMovies', movieIds: [4, 5] });
-  });
-
-  it('refreshCollections posts RefreshCollections command with no item scope', async () => {
-    let commandBody: unknown = null;
-    server.use(
-      http.post(`${RADARR_BASE}/command`, async ({ request }) => {
-        commandBody = await request.json();
-        return HttpResponse.json({ id: 1 });
-      })
-    );
-
-    await provider.refreshCollections();
-
-    expect(commandBody).toEqual({ name: 'RefreshCollections' });
   });
 
   it('unmonitorMovies sends one editor request with monitored:false, reading no library', async () => {
@@ -324,6 +268,51 @@ describe('RadarrProvider — each task reports its outcome through tasks()', () 
       ])
     );
   });
+
+  it.each(['triggerSearch', 'refreshMovie', 'renameMovies'] as const)(
+    '%s asks Radarr to act on the chosen movies',
+    async (id) => {
+      const queue = radarrCommandQueue([1, 2, 3]);
+      server.use(queue.handler);
+      const command = {
+        triggerSearch: 'MoviesSearch',
+        refreshMovie: 'RefreshMovie',
+        renameMovies: 'RenameMovie',
+      }[id];
+
+      expect(await task(id).run([1, 3])).toEqual(
+        new Map([
+          [1, { outcome: 'done' }],
+          [3, { outcome: 'done' }],
+        ])
+      );
+      expect(queue.accepted).toEqual([{ command, titles: [1, 3] }]);
+    }
+  );
+
+  it('refreshCollection refreshes every collection once', async () => {
+    const queue = radarrCommandQueue([1, 2, 3]);
+    server.use(queue.handler);
+
+    expect(await task('refreshCollection').run([1, 3])).toEqual(
+      new Map([
+        [1, { outcome: 'done' }],
+        [3, { outcome: 'done' }],
+      ])
+    );
+    expect(queue.accepted).toEqual([{ command: 'RefreshCollections', titles: [1, 2, 3] }]);
+  });
+
+  it.each(['triggerSearch', 'refreshMovie', 'rescanMovie', 'renameMovies'])(
+    '%s sends nothing for an empty selection',
+    async (id) => {
+      const queue = radarrCommandQueue([1, 2, 3]);
+      server.use(queue.handler);
+
+      expect(await task(id).run([])).toEqual(new Map());
+      expect(queue.accepted).toEqual([]);
+    }
+  );
 
   it.each(['unmonitorMovie', 'triggerSearch', 'refreshMovie', 'renameMovies', 'refreshCollection'])(
     '%s reports the one answer for every title',
