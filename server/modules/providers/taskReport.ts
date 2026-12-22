@@ -42,3 +42,24 @@ export async function actOnEach<Id extends ActuatorTargetId>(
   await Promise.all(Array.from({ length: Math.min(TARGETS_AT_ONCE, ids.length) }, lane));
   return new Map(ids.map((id, index) => [id, results[index]]));
 }
+
+/**
+ * One request for all titles: its one answer is every title's answer. With no titles there is no
+ * title to report on, so a failed call rejects the task instead.
+ */
+export async function actOnAll(
+  ids: readonly ActuatorTargetId[],
+  act: () => Promise<unknown>
+): Promise<TaskReport> {
+  if (ids.length === 0) {
+    await act();
+    return new Map();
+  }
+  let result: TargetResult = { outcome: 'done' };
+  try {
+    await act();
+  } catch (error) {
+    result = resultOf(error);
+  }
+  return new Map<ActuatorTargetId, TargetResult>(ids.map((id) => [id, result]));
+}

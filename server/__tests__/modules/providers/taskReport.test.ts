@@ -3,6 +3,7 @@ import {
   NoAnswerInTime,
 } from '@server/modules/providers/connections/providerCallFailure';
 import {
+  actOnAll,
   actOnEach,
   type TargetResult,
   type TaskReport,
@@ -106,5 +107,19 @@ describe('task report', () => {
     calls[5].resolve();
     calls[6].resolve();
     expect((await reported).size).toBe(6);
+  });
+
+  it('gives every title the one answer', async () => {
+    expect(await actOnAll([1, 2], () => Promise.resolve())).toEqual(report({ 1: done, 2: done }));
+    expect(await actOnAll([1, 2], () => Promise.reject(refused))).toEqual(
+      report({ 1: notDone(refused.message), 2: notDone(refused.message) })
+    );
+    expect(await actOnAll([1, 2], () => Promise.reject(silent))).toEqual(
+      report({ 1: unconfirmed(silent.message), 2: unconfirmed(silent.message) })
+    );
+  });
+
+  it('fails when the call fails and names no titles', async () => {
+    await expect(actOnAll([], () => Promise.reject(refused))).rejects.toBe(refused);
   });
 });
