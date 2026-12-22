@@ -45,7 +45,7 @@ const URL_TEXT = {
   boolean: z.stringbool({ truthy: ['true'], falsy: ['false'] }),
   /** Each bound of a range is its own parameter. */
   range: UrlNumber,
-  'csv-strings': UrlNames,
+  'string-list': UrlNames,
   'instance-ids': z.codec(z.string(), MintedIdListSchema, {
     decode: parseMintedIds,
     encode: (minted) => minted.map(mintedIdText).join(','),
@@ -223,8 +223,8 @@ function filterParams(paramBase: string, filter: Filter): Record<string, string 
     case DataTypes.string:
       // An empty text value (a cleared title search) selects nothing, so it is not a filter.
       return filter.value === '' ? {} : { [paramBase]: filter.value };
-    case DataTypes['csv-strings']:
-      return { [paramBase]: z.encode(URL_TEXT['csv-strings'], filter.value) };
+    case DataTypes['string-list']:
+      return { [paramBase]: z.encode(URL_TEXT['string-list'], filter.value) };
   }
 }
 

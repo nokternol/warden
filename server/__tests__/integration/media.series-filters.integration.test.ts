@@ -140,7 +140,7 @@ describe('Media browse — series registry predicates', () => {
           [
             {
               ruleKey: RuleKeys.certification,
-              dataType: DataTypes['csv-strings'],
+              dataType: DataTypes['string-list'],
               value: ['TV-MA'],
             },
           ],

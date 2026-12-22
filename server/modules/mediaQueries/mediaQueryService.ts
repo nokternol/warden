@@ -74,7 +74,7 @@ function invalidStoredValue(text: string): Error {
  */
 const STORED_VALUE_CODECS: { [T in keyof typeof DataTypes]: StoredValueCodec } = {
   [DataTypes.string]: { read: (text) => text, write: (value) => String(value) },
-  [DataTypes['csv-strings']]: {
+  [DataTypes['string-list']]: {
     read: (text) => TextListSchema.parse(JSON.parse(text)),
     write: (value) => JSON.stringify(value),
   },

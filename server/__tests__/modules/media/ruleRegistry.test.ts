@@ -67,7 +67,7 @@ describe('MEDIA_RULES', () => {
       for (const { rule, contentType } of served) {
         expect(rule.key).toBe(key);
         expect(rule.label).toBeTruthy();
-        expect(['boolean', 'number', 'string', 'instance-ids', 'csv-strings', 'range']).toContain(
+        expect(['boolean', 'number', 'string', 'instance-ids', 'string-list', 'range']).toContain(
           dataTypeOf(rule.key)
         );
         expect(suppliersOf(rule, contentType).length).toBeGreaterThan(0);
@@ -79,7 +79,7 @@ describe('MEDIA_RULES', () => {
 
 // ─── dataType classification ───────────────────────────────────────────────────
 // The dataType is the contract the client reads to choose an input widget: `instance-ids`
-// means numeric ids, `csv-strings` means free-text tokens. It must match what the
+// means numeric ids, `string-list` means free-text tokens. It must match what the
 // predicate parses, otherwise the UI offers the wrong control.
 
 describe('suppliersOf', () => {
@@ -97,17 +97,17 @@ describe('suppliersOf', () => {
 });
 
 describe('dataType classification', () => {
-  it('genres compares strings — csv-strings, both content types', () => {
-    expect(dataTypeOf(getRule('genres', 'movie')!.key)).toBe('csv-strings');
-    expect(dataTypeOf(getRule('genres', 'series')!.key)).toBe('csv-strings');
+  it('genres compares strings — string-list, both content types', () => {
+    expect(dataTypeOf(getRule('genres', 'movie')!.key)).toBe('string-list');
+    expect(dataTypeOf(getRule('genres', 'series')!.key)).toBe('string-list');
   });
 
-  it('certification compares strings — csv-strings', () => {
-    expect(dataTypeOf(getRule('certification', 'movie')!.key)).toBe('csv-strings');
+  it('certification compares strings — string-list', () => {
+    expect(dataTypeOf(getRule('certification', 'movie')!.key)).toBe('string-list');
   });
 
-  it('network compares strings — csv-strings', () => {
-    expect(dataTypeOf(getRule('network', 'series')!.key)).toBe('csv-strings');
+  it('network compares strings — string-list', () => {
+    expect(dataTypeOf(getRule('network', 'series')!.key)).toBe('string-list');
   });
 
   it('tagIds / qualityProfileIds compare numeric ids — instance-ids', () => {
@@ -125,9 +125,9 @@ describe('dataType classification', () => {
     expect(dataTypeOf(getRule('movieFileCount', 'movie')!.key)).toBe('range');
   });
 
-  it('releaseGroups / collectionName compare strings — csv-strings', () => {
-    expect(dataTypeOf(getRule('releaseGroups', 'movie')!.key)).toBe('csv-strings');
-    expect(dataTypeOf(getRule('collectionName', 'movie')!.key)).toBe('csv-strings');
+  it('releaseGroups / collectionName compare strings — string-list', () => {
+    expect(dataTypeOf(getRule('releaseGroups', 'movie')!.key)).toBe('string-list');
+    expect(dataTypeOf(getRule('collectionName', 'movie')!.key)).toBe('string-list');
   });
 
   it('inCinemasDaysAgo / physicalReleaseDaysAgo / digitalReleaseDaysAgo are bounded — range', () => {

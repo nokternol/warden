@@ -58,8 +58,8 @@ function formatValue(rule: MediaRuleDescriptor | undefined, filter: Filter): str
     const chosen = optionChoices<string | number>(rule.options, value).find((item) => item.chosen);
     if (chosen) return choiceText(chosen);
   }
-  if (filter.dataType === DataTypes['csv-strings']) {
-    if (rule?.dataType !== 'csv-strings') return filter.value.join('; ');
+  if (filter.dataType === DataTypes['string-list']) {
+    if (rule?.dataType !== 'string-list') return filter.value.join('; ');
     return stringChoices(rule.options, filter.value)
       .filter((item) => item.chosen)
       .map(choiceText)

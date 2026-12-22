@@ -214,10 +214,10 @@ function conditionLabel(rule: MediaRuleDescriptor, filter: Filter): string | nul
       return chosen ? choiceText(chosen) : null;
     }
     case 'instance-ids':
-    case 'csv-strings': {
+    case 'string-list': {
       const count =
         filter.dataType === DataTypes['instance-ids'] ||
-        filter.dataType === DataTypes['csv-strings']
+        filter.dataType === DataTypes['string-list']
           ? filter.value.length
           : 0;
       return count > 0 ? `${rule.label} · ${count}` : null;
@@ -433,8 +433,8 @@ function RuleControl({
       );
     }
 
-    case 'csv-strings': {
-      const chosen = filter?.dataType === DataTypes['csv-strings'] ? filter.value : [];
+    case 'string-list': {
+      const chosen = filter?.dataType === DataTypes['string-list'] ? filter.value : [];
       const items = stringChoices(rule.options, chosen);
       return (
         <MultiSelectFilter

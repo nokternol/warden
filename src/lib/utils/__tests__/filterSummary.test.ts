@@ -36,7 +36,7 @@ const RULES: MediaRuleDescriptor[] = [
     ...base,
     key: 'genres',
     label: 'Genres',
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     options: [
       { value: 'Drama', label: 'Drama' },
       { value: 'Comedy', label: 'Comedy' },
@@ -154,7 +154,7 @@ describe('summarizeFilters', () => {
         ...base,
         key: 'genres',
         label: 'Genres',
-        dataType: 'csv-strings',
+        dataType: 'string-list',
         options: [{ value: 'Horror', label: 'Horror' }],
       },
     ];
@@ -162,7 +162,7 @@ describe('summarizeFilters', () => {
       [
         {
           ruleKey: RuleKeys.genres,
-          dataType: DataTypes['csv-strings'],
+          dataType: DataTypes['string-list'],
           value: ['Horror', 'Noir'],
         },
       ],
@@ -273,7 +273,7 @@ describe('summarizeFilters', () => {
     expect(
       one({
         ruleKey: RuleKeys.genres,
-        dataType: DataTypes['csv-strings'],
+        dataType: DataTypes['string-list'],
         value: ['Drama', 'Comedy'],
       })
     ).toBe('Genres: Drama; Comedy');
@@ -285,7 +285,7 @@ describe('summarizeFilters', () => {
       ...base,
       key: 'collectionName',
       label: 'Collection',
-      dataType: 'csv-strings',
+      dataType: 'string-list',
       options: [
         { value: crouching, label: crouching },
         { value: 'Star Wars Collection', label: 'Star Wars Collection' },
@@ -293,7 +293,7 @@ describe('summarizeFilters', () => {
     };
     const collection = (value: string[]): Filter => ({
       ruleKey: RuleKeys.collectionName,
-      dataType: DataTypes['csv-strings'],
+      dataType: DataTypes['string-list'],
       value,
     });
 

@@ -69,7 +69,7 @@ export const FilterNoLongerOffered: Story = () => (
       query={{
         ...query(),
         filters: [
-          { ruleKey: RuleKeys.certification, dataType: DataTypes['csv-strings'], value: ['PG'] },
+          { ruleKey: RuleKeys.certification, dataType: DataTypes['string-list'], value: ['PG'] },
         ],
       }}
       onLoad={noop}
@@ -86,7 +86,7 @@ export const NamesHoldingCommas: Story = () => (
         filters: [
           {
             ruleKey: RuleKeys.collectionName,
-            dataType: DataTypes['csv-strings'],
+            dataType: DataTypes['string-list'],
             value: ['Crouching Tiger, Hidden Dragon Collection', 'Star Wars Collection'],
           },
         ],

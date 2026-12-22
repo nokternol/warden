@@ -56,7 +56,7 @@ const MORE_RULES: MediaRuleDescriptor[] = [
   {
     key: 'genres',
     label: 'Genres',
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     options: [],
     contentTypes: ['movie'],
     suppliedFor: ['movie'],
@@ -70,7 +70,7 @@ describe('chosen names in the Media URL', () => {
     const movie: Filter[] = [
       {
         ruleKey: RuleKeys.genres,
-        dataType: DataTypes['csv-strings'],
+        dataType: DataTypes['string-list'],
         value: ['Smith, Jones', 'Drama'],
       },
     ];
@@ -81,7 +81,7 @@ describe('chosen names in the Media URL', () => {
 
   it('writes one chosen name as plain text, as the router reports it, and reads it back', () => {
     const movie: Filter[] = [
-      { ruleKey: RuleKeys.genres, dataType: DataTypes['csv-strings'], value: ['Smith, Jones'] },
+      { ruleKey: RuleKeys.genres, dataType: DataTypes['string-list'], value: ['Smith, Jones'] },
     ];
     const { query } = mediaUrlFor({ tab: 'movie', filters: { movie } }, MORE_RULES);
     expect(query).toEqual({ genres: 'Smith, Jones' });
@@ -91,7 +91,7 @@ describe('chosen names in the Media URL', () => {
   it('reads an address in the old joined form as one name, never as several', () => {
     const { filters } = readMediaUrl({ genres: 'Drama,Horror' }, MORE_RULES);
     expect(filters.movie).toEqual([
-      { ruleKey: RuleKeys.genres, dataType: DataTypes['csv-strings'], value: ['Drama,Horror'] },
+      { ruleKey: RuleKeys.genres, dataType: DataTypes['string-list'], value: ['Drama,Horror'] },
     ]);
   });
 
@@ -340,7 +340,7 @@ describe('every data type in the Media URL', () => {
           { providerId: 4, id: 2 },
         ],
       },
-      { ruleKey: RuleKeys.genres, dataType: DataTypes['csv-strings'], value: ['Drama', 'Horror'] },
+      { ruleKey: RuleKeys.genres, dataType: DataTypes['string-list'], value: ['Drama', 'Horror'] },
     ];
     const { query } = mediaUrlFor({ tab: 'movie', filters: { movie } }, MORE_RULES);
     const read = readMediaUrl(query, MORE_RULES);

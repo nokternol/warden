@@ -115,7 +115,7 @@ describe('Media browse — registry-delegated predicates', () => {
           [
             {
               ruleKey: RuleKeys.certification,
-              dataType: DataTypes['csv-strings'],
+              dataType: DataTypes['string-list'],
               value: ['PG-13'],
             },
           ],

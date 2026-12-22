@@ -172,7 +172,7 @@ describe('MediaQueryService', () => {
     await service.create({
       name: 'Series genres',
       contentType: 'series',
-      filters: [{ ruleKey: RuleKeys.genres, dataType: DataTypes['csv-strings'], value: ['Drama'] }],
+      filters: [{ ruleKey: RuleKeys.genres, dataType: DataTypes['string-list'], value: ['Drama'] }],
     });
     const [dto] = await service.list();
     expect(dto.health.findings).toEqual([]);
@@ -293,7 +293,7 @@ describe('MediaQueryService', () => {
   it('chosen names holding commas and quotes read back exactly', async () => {
     const filter: Filter = {
       ruleKey: RuleKeys.collectionName,
-      dataType: DataTypes['csv-strings'],
+      dataType: DataTypes['string-list'],
       value: ['Crouching Tiger, Hidden Dragon Collection', 'The "Best" Collection'],
     };
 
@@ -324,7 +324,7 @@ describe('MediaQueryService', () => {
         name: 'Movie Q',
         contentType: 'movie',
         filters: [
-          { ruleKey: RuleKeys.fileResolution, dataType: DataTypes['csv-strings'], value: ['1080'] },
+          { ruleKey: RuleKeys.fileResolution, dataType: DataTypes['string-list'], value: ['1080'] },
         ],
       });
       await getDb()

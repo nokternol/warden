@@ -175,7 +175,7 @@ const numberOptionSchema = z.object({ value: z.number(), label: z.string() });
 export const RuleOptionSchemas = {
   string: ruleOptionSchema,
   number: numberOptionSchema,
-  'csv-strings': ruleOptionSchema,
+  'string-list': ruleOptionSchema,
   'instance-ids': instanceOptionSchema,
 } as const;
 
@@ -230,7 +230,7 @@ export const MediaRuleDescriptorSchema = z.discriminatedUnion('dataType', [
   }),
   z.object({
     ...ruleDescriptorBase,
-    dataType: z.literal('csv-strings'),
+    dataType: z.literal('string-list'),
     options: z.array(ruleOptionSchema).readonly(),
   }),
   z.object({

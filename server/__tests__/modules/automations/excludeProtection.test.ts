@@ -338,7 +338,7 @@ describe('exclude protection', () => {
       filters: [
         {
           ruleKey: RuleKeys.collectionName,
-          dataType: DataTypes['csv-strings'],
+          dataType: DataTypes['string-list'],
           value: ['Crouching Tiger, Hidden Dragon Collection', 'Star Wars Collection'],
         },
       ],

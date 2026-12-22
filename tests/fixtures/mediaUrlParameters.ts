@@ -42,31 +42,31 @@ export const PINNED_MEDIA_URL_PARAMETERS = [
   {
     key: 'fileContainer',
     contentTypes: ['movie', 'series'],
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     parameter: 'fileContainer',
   },
   {
     key: 'videoCodec',
     contentTypes: ['movie', 'series'],
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     parameter: 'videoCodec',
   },
   {
     key: 'audioCodec',
     contentTypes: ['movie', 'series'],
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     parameter: 'audioCodec',
   },
   {
     key: 'fileResolution',
     contentTypes: ['movie', 'series'],
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     parameter: 'fileResolution',
   },
   {
     key: 'labels',
     contentTypes: ['movie', 'series'],
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     parameter: 'labels',
   },
   {
@@ -88,8 +88,8 @@ export const PINNED_MEDIA_URL_PARAMETERS = [
     dataType: 'instance-ids',
     parameter: 'movieQualityProfileIds',
   },
-  { key: 'genres', contentTypes: ['movie'], dataType: 'csv-strings', parameter: 'movieGenres' },
-  { key: 'studio', contentTypes: ['movie'], dataType: 'csv-strings', parameter: 'movieStudio' },
+  { key: 'genres', contentTypes: ['movie'], dataType: 'string-list', parameter: 'movieGenres' },
+  { key: 'studio', contentTypes: ['movie'], dataType: 'string-list', parameter: 'movieStudio' },
   {
     key: 'runtimeMinutes',
     contentTypes: ['movie'],
@@ -106,7 +106,7 @@ export const PINNED_MEDIA_URL_PARAMETERS = [
   {
     key: 'releaseGroups',
     contentTypes: ['movie'],
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     parameter: 'releaseGroups',
   },
   {
@@ -130,7 +130,7 @@ export const PINNED_MEDIA_URL_PARAMETERS = [
   {
     key: 'collectionName',
     contentTypes: ['movie'],
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     parameter: 'collectionName',
   },
   { key: 'isAvailable', contentTypes: ['movie'], dataType: 'boolean', parameter: 'isAvailable' },
@@ -143,10 +143,10 @@ export const PINNED_MEDIA_URL_PARAMETERS = [
     dataType: 'instance-ids',
     parameter: 'seriesQualityProfileIds',
   },
-  { key: 'genres', contentTypes: ['series'], dataType: 'csv-strings', parameter: 'seriesGenres' },
+  { key: 'genres', contentTypes: ['series'], dataType: 'string-list', parameter: 'seriesGenres' },
   { key: 'seriesType', contentTypes: ['series'], dataType: 'string', parameter: 'seriesType' },
-  { key: 'studio', contentTypes: ['series'], dataType: 'csv-strings', parameter: 'seriesStudio' },
-  { key: 'network', contentTypes: ['series'], dataType: 'csv-strings', parameter: 'network' },
+  { key: 'studio', contentTypes: ['series'], dataType: 'string-list', parameter: 'seriesStudio' },
+  { key: 'network', contentTypes: ['series'], dataType: 'string-list', parameter: 'network' },
   {
     key: 'communityRating',
     contentTypes: ['series'],
