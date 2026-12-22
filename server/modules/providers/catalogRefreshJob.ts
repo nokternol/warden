@@ -33,14 +33,12 @@ interface ListedItem {
  */
 function titleIdsOf(
   contentType: ContentType | undefined,
-  ids: { tmdbId?: number; tvdbId?: number }
+  ids: { tmdbIds: number[]; tvdbIds: number[] }
 ): ListedItem['titleIds'] {
   const primary = contentType ? PRIMARY_ID[contentType] : 'tmdbId';
   const columns: Array<'tmdbId' | 'tvdbId'> = [primary, primary === 'tmdbId' ? 'tvdbId' : 'tmdbId'];
-  return columns.flatMap((column) => {
-    const id = ids[column];
-    return id === undefined ? [] : [{ column, id }];
-  });
+  const listed = { tmdbId: ids.tmdbIds, tvdbId: ids.tvdbIds };
+  return columns.flatMap((column) => listed[column].map((id) => ({ column, id })));
 }
 
 /** The pause between TVmaze lookups, unless the job is given another. */
@@ -147,18 +145,18 @@ export class CatalogRefreshJob {
     for (const item of items) {
       await yieldToEventLoop();
       const contentType = item.type ? PLEX_CONTENT_TYPE[item.type] : undefined;
-      let tmdbId: number | undefined;
-      let tvdbId: number | undefined;
+      const tmdbIds: number[] = [];
+      const tvdbIds: number[] = [];
       for (const guid of item.Guid ?? []) {
         const tmdbMatch = guid.id.match(/^tmdb:\/\/(\d+)$/);
         const tvdbMatch = guid.id.match(/^tvdb:\/\/(\d+)$/);
-        if (tmdbMatch) tmdbId ??= Number.parseInt(tmdbMatch[1], 10);
-        if (tvdbMatch) tvdbId ??= Number.parseInt(tvdbMatch[1], 10);
+        if (tmdbMatch) tmdbIds.push(Number.parseInt(tmdbMatch[1], 10));
+        if (tvdbMatch) tvdbIds.push(Number.parseInt(tvdbMatch[1], 10));
       }
       changed += await this.stampIdentity('plexRatingKey', {
         itemId: item.ratingKey,
         contentType,
-        titleIds: titleIdsOf(contentType, { tmdbId, tvdbId }),
+        titleIds: titleIdsOf(contentType, { tmdbIds, tvdbIds }),
       });
     }
     await this.clearLinksNotListed(
@@ -247,8 +245,8 @@ export class CatalogRefreshJob {
         itemId: item.Id,
         contentType,
         titleIds: titleIdsOf(contentType, {
-          tmdbId: Number.isNaN(tmdbId) ? undefined : tmdbId,
-          tvdbId: Number.isNaN(tvdbId) ? undefined : tvdbId,
+          tmdbIds: Number.isNaN(tmdbId) ? [] : [tmdbId],
+          tvdbIds: Number.isNaN(tvdbId) ? [] : [tvdbId],
         }),
       });
     }

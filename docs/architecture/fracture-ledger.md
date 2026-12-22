@@ -36,9 +36,9 @@ is graphed, dated, and verified against code, not inferred from a plan.
   by every id it listed, and Jellyfin by its TMDB id, or its TVDB id only when there was no TMDB id. The two
   servers disagreed about which title an item is, and a series could be linked to two titles, so an action
   on one reached the other.
-- **Healed by:** one rule in `stampIdentity`, shared by both servers. The primary id of the content type is
-  tried first, read from `PRIMARY_ID`, which `resolveGroup` also reads; the other id is tried only when the
-  primary names no title. Code: [`catalogRefreshJob.ts`](ref:path:server/modules/providers/catalogRefreshJob.ts),
+- **Healed by:** one rule in `stampIdentity`, shared by both servers. Every id the item lists is tried, the
+  ids of the primary kind of the content type first (read from `PRIMARY_ID`, which `resolveGroup` also
+  reads), in the order listed, then the other kind; the search stops at the first id that names a title. Code: [`catalogRefreshJob.ts`](ref:path:server/modules/providers/catalogRefreshJob.ts),
   [`groupResolver.ts`](ref:path:server/modules/providers/groupResolver.ts).
 
 ### The Runs page — its own way to its address (recorded and healed 2026-12-14, #280)

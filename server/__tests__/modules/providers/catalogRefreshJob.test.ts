@@ -1134,6 +1134,88 @@ describe('CatalogRefreshJob', () => {
         expect(server === 'Jellyfin' ? series.jellyfinItemId : series.plexRatingKey).toBe('item-1');
       });
     });
+
+    it('links a Plex series by its second TVDB id when the first names no title', async () => {
+      const db = getDb();
+      await db.insert(mediaIdentity).values({ contentType: 'series', tvdbId: 501 });
+      const plexProvider = {
+        getAllItems: vi.fn().mockResolvedValue([
+          plexMediaItem({
+            ratingKey: 'item-1',
+            type: 'show',
+            Guid: [{ id: 'tvdb://999' }, { id: 'tvdb://501' }],
+          }),
+        ]),
+      };
+
+      const changed = await new CatalogRefreshJob({
+        ...emptyCatalogRun(),
+        db,
+        plexSource: { providerId: plexProviderId, name: 'Plex', provider: plexProvider },
+      }).runForPlex();
+
+      const [series] = await db.select().from(mediaIdentity);
+      expect(changed).toBe(1);
+      expect(series.plexRatingKey).toBe('item-1');
+    });
+
+    it('links a Plex film by its second TMDB id when the first names no title', async () => {
+      const db = getDb();
+      await db.insert(mediaIdentity).values({ contentType: 'movie', tmdbId: 584 });
+      const plexProvider = {
+        getAllItems: vi.fn().mockResolvedValue([
+          plexMediaItem({
+            ratingKey: 'item-1',
+            type: 'movie',
+            Guid: [{ id: 'tmdb://999' }, { id: 'tmdb://584' }],
+          }),
+        ]),
+      };
+
+      const changed = await new CatalogRefreshJob({
+        ...emptyCatalogRun(),
+        db,
+        plexSource: { providerId: plexProviderId, name: 'Plex', provider: plexProvider },
+      }).runForPlex();
+
+      const [movie] = await db.select().from(mediaIdentity);
+      expect(changed).toBe(1);
+      expect(movie.plexRatingKey).toBe('item-1');
+    });
+
+    it('tries every TVDB id of a Plex series before any TMDB id', async () => {
+      const db = getDb();
+      await db.insert(mediaIdentity).values([
+        { contentType: 'series', title: 'Named by TMDB', tmdbId: 777, tvdbId: 502 },
+        { contentType: 'series', title: 'Named by TVDB', tvdbId: 501 },
+      ]);
+      const plexProvider = {
+        getAllItems: vi.fn().mockResolvedValue([
+          plexMediaItem({
+            ratingKey: 'item-1',
+            type: 'show',
+            Guid: [{ id: 'tmdb://777' }, { id: 'tvdb://999' }, { id: 'tvdb://501' }],
+          }),
+        ]),
+      };
+      const job = new CatalogRefreshJob({
+        ...emptyCatalogRun(),
+        db,
+        plexSource: { providerId: plexProviderId, name: 'Plex', provider: plexProvider },
+      });
+
+      expect(await job.runForPlex()).toBe(1);
+      const linksAfterFirst = await db.select().from(mediaIdentity);
+      expect(
+        Object.fromEntries(linksAfterFirst.map((row) => [row.title, row.plexRatingKey]))
+      ).toEqual({ 'Named by TMDB': null, 'Named by TVDB': 'item-1' });
+
+      expect(await job.runForPlex()).toBe(0);
+      const linksAfterSecond = await db.select().from(mediaIdentity);
+      expect(
+        Object.fromEntries(linksAfterSecond.map((row) => [row.title, row.plexRatingKey]))
+      ).toEqual({ 'Named by TMDB': null, 'Named by TVDB': 'item-1' });
+    });
   });
 
   describe("against a real Plex server's responses", () => {
