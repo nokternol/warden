@@ -1,6 +1,7 @@
 import { MetadataProviderType } from '@server/database/schema';
 import type { ReportedFacts } from '../facts';
 import type { ActuatorTask, FactReporter, MediaActuator, ProviderTypeEntry } from '../roles';
+import { actOnAll } from '../taskReport';
 import type { TautulliHistoryPage, TautulliHistoryRow, TautulliResponse } from './answers/tautulli';
 import { BaseProviderConnection } from './baseProviderConnection';
 import { playHistoryFacts } from './factMapping';
@@ -74,7 +75,7 @@ export class TautulliProvider
         label: 'Delete watch history',
         destructive: true,
         affects: 'media',
-        run: async (ids) => this.deleteWatchHistory(ids.map(String)),
+        run: async (ids) => actOnAll(ids, () => this.deleteWatchHistory(ids.map(String))),
       },
     ];
   }

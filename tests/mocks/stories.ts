@@ -9,6 +9,7 @@ import {
   providerTask,
   providerTaskAvailability,
   refreshRecord,
+  runItem,
 } from '@tests/factories/anyProgram';
 import { delay, type RequestHandler } from 'msw';
 import { worker } from './browser';
@@ -99,6 +100,23 @@ const storyMocks: Record<string, RequestHandler[]> = {
     })),
   ],
   /** One Radarr instance offering a non-destructive task and a destructive one. */
+  /** A failed run of three titles: one done, one not done, one not confirmed. */
+  failedRunOutcomes: [
+    mockProcedure(contract.automations.runItems, () => ({
+      data: [
+        runItem({ id: 21, mediaItemId: 21, title: 'Alien', year: 1979, outcome: 'done' }),
+        runItem({ id: 22, mediaItemId: 22, title: 'Brazil', year: 1985, outcome: 'notDone' }),
+        runItem({
+          id: 23,
+          mediaItemId: 23,
+          title: 'Collateral',
+          year: 2004,
+          outcome: 'unconfirmed',
+        }),
+      ],
+      total: 3,
+    })),
+  ],
   builderDestructiveTask: [
     mockProcedure(contract.providers.list, () => [
       provider({

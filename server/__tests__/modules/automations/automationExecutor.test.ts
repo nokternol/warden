@@ -26,7 +26,9 @@ import {
   TautulliProvider,
 } from '@server/modules/providers';
 import type { ProviderConfig } from '@server/modules/providers/connections/baseProviderConnection';
-import { automation, mediaQueryRecord } from '@tests/factories/anyProgram';
+import type { ActuatorTargetId, ActuatorTask } from '@server/modules/providers/roles';
+import type { TargetResult, TaskReport } from '@server/modules/providers/taskReport';
+import { automation, mediaQueryRecord, providerTask } from '@tests/factories/anyProgram';
 import { appConfig, metadataProvider } from '@tests/factories/serverOnly';
 import {
   automationServiceCollaborators,
@@ -42,6 +44,15 @@ import { radarrMovie, sonarrSeries } from '../../../../tests/factories/anyProgra
 import { server } from '../../../../tests/mocks/server';
 
 const testConfig = appConfig();
+
+/** A promise its test settles, so a run can be held until the test lets it finish. */
+function deferred() {
+  let resolve: () => void = () => {};
+  const promise = new Promise<void>((onResolve) => {
+    resolve = onResolve;
+  });
+  return { promise, resolve };
+}
 
 const RADARR_URL = 'http://localhost:7878';
 const SONARR_URL = 'http://localhost:8989';
@@ -89,7 +100,7 @@ function sonarrSource(
   series: SonarrSeries[],
   actions: {
     unmonitorSeries?: (ids: number[]) => Promise<void>;
-    triggerSeriesSearch?: (ids: number[]) => Promise<void>;
+    triggerSeriesSearch?: (ids: number[]) => Promise<TaskReport>;
   } = {}
 ): SonarrProvider {
   const provider = new SonarrProvider(mockSonarrConfig, mockConnectionLogger);
@@ -839,7 +850,8 @@ describe('AutomationExecutor', () => {
         unmonitorSeries: async (ids: number[]) => {
           unmonitored.push(...ids);
         },
-        triggerSeriesSearch: async () => {},
+        triggerSeriesSearch: async (ids) =>
+          new Map<number, { outcome: 'done' }>(ids.map((id) => [id, { outcome: 'done' }])),
       });
 
       const mockFactory: IProviderFactory = { create: () => mockSonarr };
@@ -1232,7 +1244,8 @@ describe('AutomationExecutor', () => {
         unmonitorSeries: async (ids: number[]) => {
           unmonitored.push(...ids);
         },
-        triggerSeriesSearch: async () => {},
+        triggerSeriesSearch: async (ids) =>
+          new Map<number, { outcome: 'done' }>(ids.map((id) => [id, { outcome: 'done' }])),
       });
       const mockFactory: IProviderFactory = { create: () => mockSonarr };
       const query = await seedMediaQuery(
@@ -1476,7 +1489,12 @@ describe('AutomationExecutor', () => {
     it('never runs the task and records no run', async () => {
       const db = getDb();
       const radarr = radarrSource([radarrMovie({ id: 1, title: 'Alien', hasFile: true })]);
-      const deleteMovies = vi.spyOn(radarr, 'deleteMovies').mockResolvedValue(undefined);
+      const deleteMovies = vi
+        .spyOn(radarr, 'deleteMovies')
+        .mockImplementation(
+          async (ids) =>
+            new Map<number, { outcome: 'done' }>(ids.map((id) => [id, { outcome: 'done' }]))
+        );
       const provider = await seedRadarrProvider(providerSettingsService);
       const query = await seedMediaQuery(mediaQueryService);
       const automation = await seedAutomation(automationService, {
@@ -1864,6 +1882,282 @@ describe('AutomationExecutor', () => {
   });
 });
 
+describe('run outcomes — each title records what its task reported', () => {
+  let automationService: AutomationService;
+  let providerSettingsService: ProviderSettingsService;
+  let mediaQueryService: MediaQueryService;
+  let runService: AutomationRunService;
+
+  beforeEach(async () => {
+    await initializeDatabase(testConfig);
+    const db = getDb();
+    automationService = new AutomationService({ ...automationServiceCollaborators(db), db });
+    providerSettingsService = new ProviderSettingsService({
+      ...providerSettingsCollaborators(),
+      db,
+    });
+    mediaQueryService = new MediaQueryService({ db, filterReadiness: filterReadinessOver(db) });
+    runService = new AutomationRunService({ db });
+  });
+
+  afterEach(async () => {
+    await _resetDatabase();
+    server.resetHandlers();
+  });
+
+  const done: TargetResult = { outcome: 'done' };
+  const notDone = (reason: string): TargetResult => ({ outcome: 'notDone', reason });
+  const unconfirmed = (reason: string): TargetResult => ({ outcome: 'unconfirmed', reason });
+  const report = (entries: Record<number, TargetResult>): TaskReport =>
+    new Map(Object.entries(entries).map(([id, result]) => [Number(id), result]));
+  const REFUSED = 'Radarr answered with an error (400)';
+  const SILENT = 'Radarr took too long to answer';
+
+  /**
+   * Runs an unmonitor against Radarr holding Alien (1), Brazil (2) and Collateral (3), with the
+   * task answering as `task` says. Returns the run and its items' outcomes by title.
+   */
+  async function runWith(task: ActuatorTask['run']) {
+    const radarrProv = await seedRadarrProvider(providerSettingsService);
+    const libraryCache = libraryCacheHolding([
+      {
+        providerId: radarrProv.id,
+        rows: ['Alien', 'Brazil', 'Collateral'].map((title, i) =>
+          radarrMovie({ id: i + 1, tmdbId: (i + 1) * 100, title })
+        ),
+      },
+    ]);
+    const radarr = new RadarrProvider(mockRadarrConfig, mockConnectionLogger);
+    vi.spyOn(radarr, 'tasks').mockReturnValue([
+      { ...providerTask({ id: 'unmonitorMovie', destructive: true }), run: task },
+    ]);
+    const executor = new AutomationExecutor({
+      ...executorCollaborators(),
+      automationService,
+      automationRunService: runService,
+      providerSettingsService,
+      mediaQueryService,
+      filterReadiness: filterReadinessOver(getDb()),
+      providerFactory: { create: () => radarr },
+      libraryCache,
+    });
+    const query = await seedMediaQuery(mediaQueryService);
+    const automation = await seedAutomation(automationService, {
+      queryId: query.id,
+      providerId: radarrProv.id,
+      taskId: 'unmonitorMovie',
+    });
+
+    await executor.execute(automation.id);
+
+    const [run] = await runService.listRuns({ limit: 1 });
+    const { data } = await runService.listRunItems(run.id, { limit: 10 });
+    return { run, items: Object.fromEntries(data.map((item) => [item.title, item.outcome])) };
+  }
+
+  it('records which titles went when some did not', async () => {
+    const { run, items } = await runWith(() =>
+      Promise.resolve(report({ 1: done, 2: notDone(REFUSED), 3: unconfirmed(SILENT) }))
+    );
+
+    expect(items).toEqual({ Alien: 'done', Brazil: 'notDone', Collateral: 'unconfirmed' });
+    expect(run.status).toBe('error');
+    expect(run.itemCount).toBe(3);
+    expect(run.error).toBe(`1 of 3 not done, 1 of 3 not confirmed: ${REFUSED}; ${SILENT}`);
+  });
+
+  it.each([
+    ['every title went', { 1: done, 2: done, 3: done }, 'success', null],
+    [
+      'two titles were refused for one reason',
+      { 1: notDone(REFUSED), 2: notDone(REFUSED), 3: done },
+      'error',
+      `2 of 3 not done: ${REFUSED}`,
+    ],
+    ['one title was not reported', { 1: done, 2: done }, 'error', '1 of 3 not confirmed'],
+  ])('says %s', async (_name, entries, status, error) => {
+    const { run } = await runWith(() => Promise.resolve<TaskReport>(report(entries)));
+
+    expect(run.status).toBe(status);
+    expect(run.error).toBe(error);
+  });
+
+  it('records the same outcome for two titles that share a Plex id', async () => {
+    const db = getDb();
+    const radarrProv = await seedRadarrProvider(providerSettingsService);
+    const plexProv = await providerSettingsService.create({
+      type: MetadataProviderType.PLEX,
+      name: 'Test Plex',
+      ...serviceAt('http://localhost:32400'),
+      apiKey: 'plex-token',
+      settings: { enabledTasks: ['deleteFromLibrary'] },
+    });
+    // Heat and Heat (1995) are two titles that Plex holds under one rating key.
+    const titles = [
+      { externalId: 1, tmdbId: 100, title: 'Alien', plexRatingKey: 'rk-1' },
+      { externalId: 2, tmdbId: 200, title: 'Heat', plexRatingKey: 'rk-5' },
+      { externalId: 3, tmdbId: 300, title: 'Heat (1995)', plexRatingKey: 'rk-5' },
+    ];
+    for (const { externalId, tmdbId, title, plexRatingKey } of titles) {
+      const [identity] = await db
+        .insert(mediaIdentity)
+        .values({ contentType: 'movie', tmdbId, title, plexRatingKey })
+        .returning({ id: mediaIdentity.id });
+      await db
+        .insert(mediaItems)
+        .values({ providerId: radarrProv.id, externalId, mediaIdentityId: identity.id });
+    }
+    const libraryCache = libraryCacheHolding([
+      {
+        providerId: radarrProv.id,
+        rows: titles.map(({ externalId, tmdbId, title }) =>
+          radarrMovie({ id: externalId, tmdbId, title })
+        ),
+      },
+    ]);
+    const plex = new PlexProvider(
+      { name: 'Test Plex', url: 'http://localhost:32400', apiKey: 'plex-token', settings: {} },
+      mockConnectionLogger
+    );
+    const byPlexId: TaskReport = new Map<ActuatorTargetId, TargetResult>([
+      ['rk-1', done],
+      ['rk-5', notDone('Plex answered with an error (400)')],
+    ]);
+    vi.spyOn(plex, 'tasks').mockReturnValue([
+      {
+        ...providerTask({ id: 'deleteFromLibrary', destructive: true }),
+        run: () => Promise.resolve(byPlexId),
+      },
+    ]);
+    const executor = new AutomationExecutor({
+      ...executorCollaborators(),
+      automationService,
+      automationRunService: runService,
+      providerSettingsService,
+      mediaQueryService,
+      filterReadiness: filterReadinessOver(getDb()),
+      providerFactory: { create: () => plex },
+      libraryCache,
+    });
+    const query = await seedMediaQuery(mediaQueryService);
+    const automation = await seedAutomation(automationService, {
+      queryId: query.id,
+      providerId: plexProv.id,
+      taskId: 'deleteFromLibrary',
+    });
+
+    await executor.execute(automation.id);
+
+    const [run] = await runService.listRuns({ limit: 1 });
+    const { data } = await runService.listRunItems(run.id, { limit: 10 });
+    expect(Object.fromEntries(data.map((item) => [item.title, item.outcome]))).toEqual({
+      Alien: 'done',
+      Heat: 'notDone',
+      'Heat (1995)': 'notDone',
+    });
+    expect(run.error).toMatch(/^2 of 3 not done/);
+  });
+
+  it('starts the next run in a service only after the last one has reported', async () => {
+    const log: string[] = [];
+    const aStarted = deferred();
+    const releaseA = deferred();
+    const radarrOne = new RadarrProvider(mockRadarrConfig, mockConnectionLogger);
+    const radarrTwo = new RadarrProvider(mockRadarrConfig, mockConnectionLogger);
+    let runsInOne = 0;
+    vi.spyOn(radarrOne, 'tasks').mockReturnValue([
+      {
+        ...providerTask({ id: 'unmonitorMovie', destructive: true }),
+        run: async (): Promise<TaskReport> => {
+          runsInOne += 1;
+          if (runsInOne === 1) {
+            log.push('A starts');
+            aStarted.resolve();
+            await releaseA.promise;
+            log.push('A reports');
+            return new Map();
+          }
+          log.push('B starts');
+          return new Map();
+        },
+      },
+    ]);
+    vi.spyOn(radarrTwo, 'tasks').mockReturnValue([
+      {
+        ...providerTask({ id: 'unmonitorMovie', destructive: true }),
+        run: async (): Promise<TaskReport> => {
+          log.push('C starts');
+          return new Map();
+        },
+      },
+    ]);
+    const radarrOneProv = await seedRadarrProvider(providerSettingsService);
+    const radarrTwoProv = await providerSettingsService.create({
+      type: MetadataProviderType.RADARR,
+      name: 'Second Radarr',
+      ...serviceAt('http://localhost:7879'),
+      apiKey: 'test-api-key',
+      settings: { enabledTasks: ['unmonitorMovie'] },
+    });
+    const libraryCache = libraryCacheHolding([
+      {
+        providerId: radarrOneProv.id,
+        rows: [radarrMovie({ id: 1, tmdbId: 100, title: 'Alien' })],
+      },
+      {
+        providerId: radarrTwoProv.id,
+        rows: [radarrMovie({ id: 2, tmdbId: 200, title: 'Brazil' })],
+      },
+    ]);
+    const executor = new AutomationExecutor({
+      ...executorCollaborators(),
+      automationService,
+      automationRunService: runService,
+      providerSettingsService,
+      mediaQueryService,
+      filterReadiness: filterReadinessOver(getDb()),
+      providerFactory: {
+        create: (settings) => (settings.name === 'Test Radarr' ? radarrOne : radarrTwo),
+      },
+      libraryCache,
+    });
+    const query = await seedMediaQuery(mediaQueryService);
+    const seedNamed = (name: string, providerId: number) =>
+      automationService.create({
+        name,
+        queries: [{ queryId: query.id, role: 'include' }],
+        providerId,
+        taskId: 'unmonitorMovie',
+        schedule: '0 * * * *',
+      });
+    const a = await seedNamed('Automation A', radarrOneProv.id);
+    const b = await seedNamed('Automation B', radarrOneProv.id);
+    const c = await seedNamed('Automation C', radarrTwoProv.id);
+
+    const runA = executor.execute(a.id);
+    await aStarted.promise;
+    const runB = executor.execute(b.id);
+    await executor.execute(c.id);
+
+    expect(log).toEqual(['A starts', 'C starts']);
+    releaseA.resolve();
+    await Promise.all([runA, runB]);
+    expect(log).toEqual(['A starts', 'C starts', 'A reports', 'B starts']);
+  });
+
+  it('confirms nothing when the task throws', async () => {
+    const { run, items } = await runWith(() => Promise.reject<TaskReport>(new Error('boom')));
+
+    expect(items).toEqual({
+      Alien: 'unconfirmed',
+      Brazil: 'unconfirmed',
+      Collateral: 'unconfirmed',
+    });
+    expect(run.status).toBe('error');
+    expect(run.error).toBe('boom');
+  });
+});
+
 describe('non-source actuators — id translation through the identity graph', () => {
   let automationService: AutomationService;
   let providerSettingsService: ProviderSettingsService;
@@ -1945,7 +2239,10 @@ describe('non-source actuators — id translation through the identity graph', (
     );
     const deleteFromLibrary = vi
       .spyOn(plexInstance, 'deleteFromLibrary')
-      .mockResolvedValue(undefined);
+      .mockImplementation(
+        async (ids) =>
+          new Map<string, { outcome: 'done' }>(ids.map((key) => [key, { outcome: 'done' }]))
+      );
 
     const executor = new AutomationExecutor({
       ...executorCollaborators(),
@@ -1985,7 +2282,10 @@ describe('non-source actuators — id translation through the identity graph', (
       { name: 'Test Plex', url: 'http://localhost:32400', apiKey: 'plex-token', settings: {} },
       mockConnectionLogger
     );
-    vi.spyOn(plexInstance, 'deleteFromLibrary').mockResolvedValue(undefined);
+    vi.spyOn(plexInstance, 'deleteFromLibrary').mockImplementation(
+      async (ids) =>
+        new Map<string, { outcome: 'done' }>(ids.map((key) => [key, { outcome: 'done' }]))
+    );
     const automationRunService = new AutomationRunService({ db });
     const executor = new AutomationExecutor({
       ...executorCollaborators(),
@@ -2076,7 +2376,10 @@ describe('non-source actuators — id translation through the identity graph', (
     );
     const deleteFromLibrary = vi
       .spyOn(plexInstance, 'deleteFromLibrary')
-      .mockResolvedValue(undefined);
+      .mockImplementation(
+        async (ids) =>
+          new Map<string, { outcome: 'done' }>(ids.map((key) => [key, { outcome: 'done' }]))
+      );
     const automationRunService = new AutomationRunService({ db });
     const executor = new AutomationExecutor({
       ...executorCollaborators(),
@@ -2281,7 +2584,10 @@ describe('non-source actuators — id translation through the identity graph', (
       { name: 'Test Plex', url: 'http://localhost:32400', apiKey: 'plex-token', settings: {} },
       mockConnectionLogger
     );
-    vi.spyOn(plexInstance, 'deleteFromLibrary').mockResolvedValue(undefined);
+    vi.spyOn(plexInstance, 'deleteFromLibrary').mockImplementation(
+      async (ids) =>
+        new Map<string, { outcome: 'done' }>(ids.map((key) => [key, { outcome: 'done' }]))
+    );
     const automationRunService = new AutomationRunService({ db });
     const executor = new AutomationExecutor({
       ...executorCollaborators(),

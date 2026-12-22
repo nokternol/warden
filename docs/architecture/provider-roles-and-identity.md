@@ -196,7 +196,7 @@ item that run's history must still name, so the row stays and is marked. The lib
 copies out, so no feature shows or acts on them. `resolveGroup` reads only `media_identity`, so a title that
 returns reuses its retained group, and the upsert clears the mark on the same row.
 
-`automation_run_items(runId, mediaItemId, title, year)` links a run to every copy it targeted
+`automation_run_items(runId, mediaItemId, title, year, outcome)` links a run to every copy it targeted. `outcome` is what the run's task did to that copy: `done`, `notDone` or `unconfirmed`; it starts `unconfirmed` and is set when the run ends
 (`AutomationRunService.listRunItems` / `listItemRuns`,
 [`server/modules/automations/automationRunService.ts`](ref:path:server/modules/automations/automationRunService.ts)).
 A run takes its targets' `media_item` ids straight from the library cache, so every target is a recorded

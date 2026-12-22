@@ -28,6 +28,21 @@ const failed = (): AutomationRunDto => ({
   error: 'Connection refused',
 });
 
+/** A failed run of three titles, with the error text the executor writes for their outcomes. */
+const failedWithOutcomes = (): AutomationRunDto =>
+  automationRun({
+    id: 6,
+    automationId: 1,
+    automationName: 'Nightly Cleanup',
+    task: { label: 'Unmonitor movie', provider: 'Radarr Main' },
+    ranAt: '2026-06-02T02:00:00.000Z',
+    status: 'error',
+    itemCount: 3,
+    error:
+      '1 of 3 not done, 1 of 3 not confirmed: Radarr Main answered with an error (404); Radarr Main took too long to answer',
+    createdAt: '2026-06-02T02:00:00.000Z',
+  });
+
 const skipped = (): AutomationRunDto => ({
   ...succeeded(),
   id: 3,
@@ -86,6 +101,14 @@ export const ExpandedWithRemovedItem: Story = () => (
   </RunsTable>
 );
 ExpandedWithRemovedItem.storyName = 'Expanded (one title since removed)';
+
+export const ExpandedWithOutcomes: Story = () => (
+  <RunsTable>
+    <RunRow run={failedWithOutcomes()} defaultExpanded />
+  </RunsTable>
+);
+ExpandedWithOutcomes.storyName = 'Expanded failed run (titles done, not done, not confirmed)';
+ExpandedWithOutcomes.meta = { mocks: 'failedRunOutcomes' };
 
 export const Skipped: Story = () => (
   <RunsTable>
