@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { base } from './base';
-import { IdSchema, ProviderAddressSchema, ProviderSchema, ProviderTypeSchema } from './schemas';
+import {
+  IdSchema,
+  ProviderAddressSchema,
+  ProviderSchema,
+  ProviderTypeSchema,
+  RefreshRecordSchema,
+} from './schemas';
 
 /** The routes a `select`-parameter task names as `optionsRoute`: one per list a task chooses from. */
 export const TaskOptionsRouteSchema = z.enum(['quality-profiles', 'tags', 'collections']);
@@ -45,6 +51,8 @@ export const ProviderTaskOptionsAvailabilitySchema = z.object({
   providerId: z.number(),
   type: z.string(),
   options: z.array(ProviderTaskOptionSchema),
+  /** When the lists the options come from were last refreshed, and whether that failed. */
+  record: RefreshRecordSchema,
 });
 
 const ProviderSettingsInputSchema = z.object({
@@ -129,7 +137,7 @@ export const providers = {
     .route({ method: 'GET', path: '/api/providers/tasks' })
     .output(z.array(ProviderTaskAvailabilitySchema)),
 
-  /** Per configured instance, the live choices it offers for one options route. */
+  /** Per configured instance, the choices it offers for one options route, as last refreshed. */
   taskOptions: base
     .route({ method: 'GET', path: '/api/providers/task-options/{route}' })
     .input(z.object({ route: TaskOptionsRouteSchema }))

@@ -20,9 +20,13 @@ describe('the provider class map', () => {
     const reporting = { reports: expect.any(Array) };
     expect(declared).toEqual({
       [MetadataProviderType.PLEX]: { mediaServer: 'plexRatingKey', facts: reporting },
-      [MetadataProviderType.JELLYFIN]: { mediaServer: 'jellyfinItemId', facts: reporting },
-      [MetadataProviderType.RADARR]: { source: 'movie' },
-      [MetadataProviderType.SONARR]: { source: 'series' },
+      [MetadataProviderType.JELLYFIN]: {
+        mediaServer: 'jellyfinItemId',
+        facts: reporting,
+        setupLists: true,
+      },
+      [MetadataProviderType.RADARR]: { source: 'movie', setupLists: true },
+      [MetadataProviderType.SONARR]: { source: 'series', setupLists: true },
       [MetadataProviderType.TAUTULLI]: {
         addressedBy: 'plexRatingKey',
         providerKind: 'watchHistory',

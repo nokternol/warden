@@ -154,6 +154,32 @@ describe('LibraryCache', () => {
       videoCodec: 'hevc',
     });
   });
+
+  it('names the lists refresh of every provider that keeps setup lists', async () => {
+    await getDb()
+      .insert(metadataProviders)
+      .values([
+        { type: MetadataProviderType.JELLYFIN, name: 'Jellyfin', url: 'http://jellyfin' },
+        { type: MetadataProviderType.PLEX, name: 'Plex', url: 'http://plex' },
+      ]);
+    const cache = new LibraryCache({ db: getDb(), eventBus: new DomainEventBus() });
+
+    const { records } = await cache.contentOf('movie');
+
+    const kinds = records.map((record) => ({ provider: record.provider, kind: record.kind }));
+    expect(kinds).toEqual(
+      expect.arrayContaining([
+        { provider: 'Radarr', kind: 'catalog' },
+        { provider: 'Radarr', kind: 'lists' },
+        { provider: 'Jellyfin', kind: 'facts' },
+        { provider: 'Jellyfin', kind: 'links' },
+        { provider: 'Jellyfin', kind: 'lists' },
+        { provider: 'Plex', kind: 'facts' },
+        { provider: 'Plex', kind: 'links' },
+      ])
+    );
+    expect(kinds).toHaveLength(7);
+  });
 });
 
 describe('reporterReliability', () => {

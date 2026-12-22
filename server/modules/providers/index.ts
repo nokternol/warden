@@ -44,6 +44,7 @@ export {
   contentTypeOfSourceType,
   isMediaServerType,
   isMediaSourceType,
+  keepsSetupLists,
   mediaServerOfColumn,
   providerKindOf,
   providerTypeLabel,
@@ -79,6 +80,7 @@ export type { ProvidersCradle } from './providers.registrations';
 export { registerProvidersDependencies } from './providers.registrations';
 // Provider roles — the capability vocabulary connections implement.
 export type {
+  ActuatorTargetId,
   ActuatorTask,
   ActuatorTaskDescriptor,
   AddressColumn,
@@ -89,4 +91,6 @@ export type {
 export type { RunningAutomations } from './runningAutomations';
 // Task availability: whether a task may run on a provider instance, asked by automations.
 export { offeredTasks, runnableTask } from './taskEnablement';
+// The per-target outcome of an actuator task run, reported back to the caller.
+export type { TargetResult, TaskReport } from './taskReport';
 export type { TmdbService } from './tmdbService';

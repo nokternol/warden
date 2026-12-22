@@ -103,6 +103,52 @@ describe('JellyfinProvider — getAllItems', () => {
   });
 });
 
+describe('JellyfinProvider — getCollections', () => {
+  const provider = new JellyfinProvider(mockConfig, logger);
+
+  it('lists the collections the configured user can see, by id and name', async () => {
+    let captured: URL | null = null;
+    server.use(
+      http.get(`${JELLYFIN_URL}/Users/:userId/Items`, ({ params, request }) => {
+        captured = new URL(request.url);
+        expect(params.userId).toBe('test-user-id');
+        return HttpResponse.json({
+          Items: [
+            jellyfinItem({ Id: 'c1', Name: 'Marvel', Type: 'BoxSet' }),
+            jellyfinItem({ Id: 'c2', Name: 'Oscars', Type: 'BoxSet' }),
+          ],
+          TotalRecordCount: 2,
+        });
+      })
+    );
+
+    const collections = await provider.getCollections();
+
+    expect(collections).toEqual([
+      { id: 'c1', name: 'Marvel' },
+      { id: 'c2', name: 'Oscars' },
+    ]);
+    expect(captured!.searchParams.get('includeItemTypes')).toBe('BoxSet');
+    expect(captured!.searchParams.get('recursive')).toBe('true');
+  });
+
+  it('answers an empty list when Jellyfin has no collections', async () => {
+    server.use(
+      http.get(`${JELLYFIN_URL}/Users/:userId/Items`, () =>
+        HttpResponse.json({ Items: [], TotalRecordCount: 0 })
+      )
+    );
+
+    expect(await provider.getCollections()).toEqual([]);
+  });
+
+  it('fails on an answer that is not a list of items', async () => {
+    server.use(http.get(`${JELLYFIN_URL}/Users/:userId/Items`, () => HttpResponse.json({})));
+
+    await expect(provider.getCollections()).rejects.toThrow('A service page holds no valid total');
+  });
+});
+
 describe('JellyfinProvider — actuator tasks', () => {
   const provider = new JellyfinProvider(mockConfig, logger);
   const task = (id: string) => provider.tasks().find((t) => t.id === id)!;
@@ -249,7 +295,9 @@ describe('JellyfinProvider — deleting an item already gone', () => {
       http.delete(`${JELLYFIN_URL}/Items/:id`, () => new HttpResponse(null, { status: 404 }))
     );
 
-    await expect(provider.deleteItems(['jf-1'])).resolves.toBeUndefined();
+    await expect(provider.deleteItems(['jf-1'])).resolves.toEqual(
+      new Map([['jf-1', { outcome: 'done' }]])
+    );
   });
 });
 
@@ -357,4 +405,94 @@ describe('JellyfinProvider — reported facts', () => {
       'sd',
     ]);
   });
+});
+
+describe('JellyfinProvider — each task reports its outcome through tasks()', () => {
+  const provider = new JellyfinProvider(mockConfig, logger);
+  const task = (id: string) => provider.tasks().find((t) => t.id === id)!;
+
+  /** Answers by the item id: item 2 is refused, item 3 gets a sign-in page, the rest succeed. */
+  function answerFor(id: string) {
+    if (id === '2') return HttpResponse.json({}, { status: 400 });
+    if (id === '3') {
+      return new HttpResponse('<html>sign in</html>', {
+        status: 200,
+        headers: { 'Content-Type': 'text/html' },
+      });
+    }
+    return HttpResponse.json({});
+  }
+
+  const routes = {
+    deleteItem: () =>
+      http.delete(`${JELLYFIN_URL}/Items/:id`, ({ params }) => answerFor(String(params.id))),
+    refreshMetadata: () =>
+      http.post(`${JELLYFIN_URL}/Items/:id/Refresh`, ({ params }) => answerFor(String(params.id))),
+    markPlayed: () =>
+      http.post(`${JELLYFIN_URL}/UserPlayedItems/:id`, ({ params }) =>
+        answerFor(String(params.id))
+      ),
+    markUnplayed: () =>
+      http.delete(`${JELLYFIN_URL}/UserPlayedItems/:id`, ({ params }) =>
+        answerFor(String(params.id))
+      ),
+  };
+
+  it.each(['deleteItem', 'refreshMetadata', 'markPlayed', 'markUnplayed'] as const)(
+    '%s reports each title by its own answer',
+    async (id) => {
+      server.use(routes[id]());
+
+      expect(await task(id).run(['1', '2', '3'])).toEqual(
+        new Map([
+          ['1', { outcome: 'done' }],
+          ['2', { outcome: 'notDone', reason: 'Test Jellyfin answered with an error (400)' }],
+          [
+            '3',
+            {
+              outcome: 'unconfirmed',
+              reason: "Test Jellyfin answered with something that isn't its API",
+            },
+          ],
+        ])
+      );
+    }
+  );
+
+  it('deleteItem counts a title already gone as done', async () => {
+    server.use(
+      http.delete(`${JELLYFIN_URL}/Items/:id`, () => new HttpResponse(null, { status: 404 }))
+    );
+
+    expect(await task('deleteItem').run(['1'])).toEqual(new Map([['1', { outcome: 'done' }]]));
+  });
+
+  it.each(['addToCollection', 'removeFromCollection'])(
+    '%s reports the one answer for every title',
+    async (id) => {
+      const parameter = 'c1';
+      server.use(
+        http.all(`${JELLYFIN_URL}/Collections/:collection/Items`, () => HttpResponse.json({}))
+      );
+      expect(await task(id).run(['1', '2'], parameter)).toEqual(
+        new Map([
+          ['1', { outcome: 'done' }],
+          ['2', { outcome: 'done' }],
+        ])
+      );
+
+      server.use(
+        http.all(
+          `${JELLYFIN_URL}/Collections/:collection/Items`,
+          () => new HttpResponse(null, { status: 400 })
+        )
+      );
+      expect(await task(id).run(['1', '2'], parameter)).toEqual(
+        new Map([
+          ['1', { outcome: 'notDone', reason: 'Test Jellyfin answered with an error (400)' }],
+          ['2', { outcome: 'notDone', reason: 'Test Jellyfin answered with an error (400)' }],
+        ])
+      );
+    }
+  );
 });

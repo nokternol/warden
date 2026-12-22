@@ -6,6 +6,7 @@ import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createProvidersProcedures, ProviderSettingsService } from '@server/modules/providers';
+import { jellyfinItem } from '@tests/factories/anyProgram';
 import { appEnv, usersRow } from '@tests/factories/serverOnly';
 import { createApiClient, expectSuccessResponse } from '@tests/helpers/api';
 import { providerSettingsCollaborators } from '@tests/helpers/collaborators';
@@ -15,7 +16,7 @@ import { proceduresOffered } from '@tests/helpers/scope';
 import { server } from '@tests/mocks/server';
 import express, { type Express } from 'express';
 import { HttpResponse, http } from 'msw';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 describe('Providers API Integration', () => {
   let app: Express;
@@ -98,6 +99,47 @@ describe('Providers API Integration', () => {
     });
   });
 
+  afterEach(async () => {
+    for (const provider of await providerSettingsService.list()) {
+      if (provider.type === MetadataProviderType.JELLYFIN) {
+        await providerSettingsService.delete(provider.id);
+      }
+    }
+  });
+
+  /** Jellyfin answers its collections to a BoxSet request and an empty page to any other. */
+  function answerCollections(collections: Array<{ id: string; name: string }>) {
+    const state = { requests: 0, collections };
+    server.use(
+      http.get('http://localhost:8096/Users/:userId/Items', ({ request }) => {
+        state.requests++;
+        const boxSets = new URL(request.url).searchParams.get('includeItemTypes') === 'BoxSet';
+        const items = boxSets
+          ? state.collections.map((c) => jellyfinItem({ Id: c.id, Name: c.name, Type: 'BoxSet' }))
+          : [];
+        return HttpResponse.json({ Items: items, TotalRecordCount: items.length });
+      })
+    );
+    return state;
+  }
+
+  async function choicesFor(route: string) {
+    const response = await client.get(`/api/providers/task-options/${route}`);
+    return expectSuccessResponse(response) as Array<{
+      providerId: number;
+      type: string;
+      options: Array<{ id: string; label: string }>;
+      record: {
+        providerId: number;
+        provider: string;
+        kind: string;
+        refreshedAt: number | null;
+        failedAt: number | null;
+        error: string | null;
+      };
+    }>;
+  }
+
   describe('GET /api/providers/task-options/:route', () => {
     it('serves per configured instance its stored quality profiles, without reading Radarr', async () => {
       const radarr = await providerSettingsService.create({
@@ -157,22 +199,103 @@ describe('Providers API Integration', () => {
       ]);
     });
 
-    it('returns an empty options list for collections — no provider fetches real collections yet', async () => {
+    it("offers a collection task the instance's stored collections, without reading Jellyfin", async () => {
       const jellyfin = await providerSettingsService.create({
         type: MetadataProviderType.JELLYFIN,
-        name: 'My Jellyfin',
+        name: 'Collections Jellyfin',
         ...serviceAt('http://localhost:8096'),
         apiKey: 'k',
+        settings: { userId: 'u' },
+      });
+      const jellyfinState = answerCollections([{ id: 'c1', name: 'Marvel' }]);
+      await refreshCatalog(cradle);
+      jellyfinState.requests = 0;
+
+      const data = await choicesFor('collections');
+
+      const entry = data.find((e) => e.providerId === jellyfin.id);
+      expect(entry?.options).toEqual([{ id: 'c1', label: 'Marvel' }]);
+      expect(jellyfinState.requests).toBe(0);
+      expect(entry?.record).toEqual({
+        providerId: jellyfin.id,
+        provider: 'Collections Jellyfin',
+        kind: 'lists',
+        refreshedAt: expect.any(Number),
+        failedAt: null,
+        error: null,
+      });
+    });
+
+    it('says the lists of a provider never refreshed are not read yet', async () => {
+      const jellyfin = await providerSettingsService.create({
+        type: MetadataProviderType.JELLYFIN,
+        name: 'Unread Jellyfin',
+        ...serviceAt('http://localhost:8096'),
+        apiKey: 'k',
+        settings: { userId: 'u' },
       });
 
-      const response = await client.get('/api/providers/task-options/collections');
-      const data = expectSuccessResponse(response) as Array<{
-        providerId: number;
-        options: unknown[];
-      }>;
+      const data = await choicesFor('collections');
 
       const entry = data.find((e) => e.providerId === jellyfin.id);
       expect(entry?.options).toEqual([]);
+      expect(entry?.record).toEqual({
+        providerId: jellyfin.id,
+        provider: 'Unread Jellyfin',
+        kind: 'lists',
+        refreshedAt: null,
+        failedAt: null,
+        error: null,
+      });
+    });
+
+    it('keeps offering the last collections when the next read fails, and says it failed', async () => {
+      const jellyfin = await providerSettingsService.create({
+        type: MetadataProviderType.JELLYFIN,
+        name: 'Failing Jellyfin',
+        ...serviceAt('http://localhost:8096'),
+        apiKey: 'k',
+        settings: { userId: 'u' },
+      });
+      answerCollections([{ id: 'c1', name: 'Marvel' }]);
+      await refreshCatalog(cradle);
+      server.use(
+        http.get(
+          'http://localhost:8096/Users/:userId/Items',
+          () => new HttpResponse(null, { status: 500 })
+        )
+      );
+      await expect(refreshCatalog(cradle)).rejects.toThrow('Failing Jellyfin');
+      cradle.eventBus.emit('media:changed', {});
+
+      const data = await choicesFor('collections');
+
+      const entry = data.find((e) => e.providerId === jellyfin.id);
+      expect(entry?.options).toEqual([{ id: 'c1', label: 'Marvel' }]);
+      expect(entry?.record.refreshedAt).toEqual(expect.any(Number));
+      expect(entry?.record.failedAt).toEqual(expect.any(Number));
+      expect(entry?.record.error).toMatch(/500/);
+    });
+
+    it('offers no collections once Jellyfin has none', async () => {
+      const jellyfin = await providerSettingsService.create({
+        type: MetadataProviderType.JELLYFIN,
+        name: 'Emptied Jellyfin',
+        ...serviceAt('http://localhost:8096'),
+        apiKey: 'k',
+        settings: { userId: 'u' },
+      });
+      const jellyfinState = answerCollections([{ id: 'c1', name: 'Marvel' }]);
+      await refreshCatalog(cradle);
+      jellyfinState.collections = [];
+      await refreshCatalog(cradle);
+
+      const data = await choicesFor('collections');
+
+      const entry = data.find((e) => e.providerId === jellyfin.id);
+      expect(entry?.options).toEqual([]);
+      expect(entry?.record.refreshedAt).toEqual(expect.any(Number));
+      expect(entry?.record.failedAt).toBeNull();
     });
   });
 });

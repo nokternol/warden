@@ -19,6 +19,7 @@ import type {
   ProviderCapabilities,
   ProviderTypeEntry,
   SeriesSource,
+  SetupLists,
 } from './roles';
 
 /** The role interfaces a class must construct, given the capabilities it declares. */
@@ -28,6 +29,7 @@ type RolesDeclaredBy<C extends ProviderCapabilities> = (C extends { source: 'mov
   (C extends { source: 'series' } ? SeriesSource : unknown) &
   (C extends { mediaServer: 'plexRatingKey' } ? PlexLinks : unknown) &
   (C extends { mediaServer: 'jellyfinItemId' } ? JellyfinLinks : unknown) &
+  (C extends { setupLists: true } ? SetupLists : unknown) &
   (C extends { facts: object } ? FactReporter : unknown);
 
 /**

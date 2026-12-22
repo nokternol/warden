@@ -532,6 +532,9 @@ export const AutomationRunSchema = z
   })
   .strict();
 
+/** What a run's task did to one source copy: done, not done, or not confirmed. */
+export const ItemOutcomeSchema = z.enum(['done', 'notDone', 'unconfirmed']);
+
 /** One source copy a run targeted, titled through its group; `deleted` once it left its source. */
 export const RunItemSchema = z
   .object({
@@ -540,10 +543,12 @@ export const RunItemSchema = z
     title: z.string().nullable(),
     year: z.number().nullable(),
     deleted: z.boolean(),
+    outcome: ItemOutcomeSchema,
   })
   .strict();
 
 export type AutomationStatus = z.infer<typeof AutomationStatusSchema>;
+export type ItemOutcome = z.infer<typeof ItemOutcomeSchema>;
 export type AutomationRunStatus = z.infer<typeof AutomationRunStatusSchema>;
 export type AutomationLastRun = z.infer<typeof AutomationLastRunSchema>;
 export type AutomationDto = z.infer<typeof AutomationSchema>;

@@ -1,4 +1,4 @@
-import { ContentTypeSchema } from '@contract/schemas';
+import { ContentTypeSchema, ItemOutcomeSchema } from '@contract/schemas';
 import { type MetadataProvider, MetadataProviderType, UserType } from '@server/database/schema';
 import * as tables from '@server/database/tableSchemas';
 import { type AppConfig, configObjectSchema, configSchema } from '@server/kernel/config';
@@ -152,6 +152,7 @@ export const automationRunItemsRow = factoryOf(tables.automationRunItemsRowSchem
   runId: nextId(),
   mediaItemId: nextId(),
   year: 1999,
+  outcome: ItemOutcomeSchema.enum.unconfirmed,
 }));
 
 export const enrichmentFieldRow = factoryOf(tables.enrichmentFieldRowSchema, () => ({

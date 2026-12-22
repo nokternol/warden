@@ -103,7 +103,10 @@ describe('exclude protection', () => {
     );
     const deleteFromLibrary = vi
       .spyOn(plexInstance, 'deleteFromLibrary')
-      .mockResolvedValue(undefined);
+      .mockImplementation(
+        async (ids) =>
+          new Map<string, { outcome: 'done' }>(ids.map((key) => [key, { outcome: 'done' }]))
+      );
     const executor = new AutomationExecutor({
       ...executorCollaborators(),
       automationService,
@@ -230,7 +233,12 @@ describe('exclude protection', () => {
       { name: 'Radarr A', url: 'http://localhost:7878/api/v3', apiKey: 'k', settings: {} },
       getChildLogger('excludeProtection')
     );
-    const deleteMovies = vi.spyOn(radarrA, 'deleteMovies').mockResolvedValue(undefined);
+    const deleteMovies = vi
+      .spyOn(radarrA, 'deleteMovies')
+      .mockImplementation(
+        async (ids) =>
+          new Map<number, { outcome: 'done' }>(ids.map((id) => [id, { outcome: 'done' }]))
+      );
     const executor = new AutomationExecutor({
       ...executorCollaborators(),
       automationService,
@@ -373,7 +381,12 @@ describe('exclude protection', () => {
       { name: 'Radarr A', url: 'http://localhost:7878/api/v3', apiKey: 'k', settings: {} },
       getChildLogger('excludeProtection')
     );
-    const deleteMovies = vi.spyOn(radarrA, 'deleteMovies').mockResolvedValue(undefined);
+    const deleteMovies = vi
+      .spyOn(radarrA, 'deleteMovies')
+      .mockImplementation(
+        async (ids) =>
+          new Map<number, { outcome: 'done' }>(ids.map((id) => [id, { outcome: 'done' }]))
+      );
     const executor = new AutomationExecutor({
       ...executorCollaborators(),
       automationService,

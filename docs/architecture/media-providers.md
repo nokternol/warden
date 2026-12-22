@@ -216,8 +216,7 @@ implements `PlexLinks`, the item list the catalog refresh links titles from.
 
 **What the app can pull today** ([`connections/plexProvider.ts`](ref:path:server/modules/providers/connections/plexProvider.ts)):
 `getLibraries()` (one answer: it lists sections, not titles), `getLibraryContents(libraryKey)` (a section's items, oldest first, through the [paged read](ref:label:readPaged())), `getAllItems()` (flattens every library). Actuator
-tasks (`deleteFromLibrary`, `moveToTrash`, `refreshMetadata`, `markPlayed`, `markUnplayed`) are all
-modelled-only.
+tasks (`deleteFromLibrary`, `refreshMetadata`, `markPlayed`, `markUnplayed`) each call Plex's API.
 
 **Wired into the media-item pipeline?** Yes. Its `facts` declaration lists play count, last watched,
 `addedToMediaServerAt` (its library-added time), studio, runtime, the primary file's details
@@ -225,8 +224,8 @@ modelled-only.
 labels; `readReportedFacts` translates `getAllItems()` into them by rating key. A watch-history tracker
 outranks it for play count and last watched; between Plex and Jellyfin the first connected wins per
 title. Also stamped onto `media_identity` groups by the catalog refresh (`runForPlex`) for
-`plexRatingKey` matching, by the `Guid` ids a listing carries with `includeGuids=1` — never inserts a
-group of its own.
+`plexRatingKey` matching, by the rule in the "Links" bullet of
+[provider roles and identity](provider-roles-and-identity.md) — never inserts a group of its own.
 
 ## Jellyfin
 
@@ -234,8 +233,8 @@ group of its own.
 
 **Role:** fact reporter (a media server) + `MediaActuator`. Explicitly *not* `MediaSource`, same "media
 servers cannot own" limitation as Plex — Jellyfin only reports facts about Radarr/Sonarr-owned titles,
-matched by `jellyfinItemId` (stamped by the catalog refresh's `runForJellyfin` pass, matching by
-`contentType` + `tmdbId`/`tvdbId`, mirroring `runForPlex`). It declares
+matched by `jellyfinItemId` (stamped by the catalog refresh's `runForJellyfin` pass, by the rule in the
+"Links" bullet of [provider roles and identity](provider-roles-and-identity.md)). It declares
 `mediaServer: 'jellyfinItemId'` and implements `JellyfinLinks`.
 
 **Auth:** access token (`X-Emby-Authorization` header) plus a configured `userId` setting (today's model —
@@ -243,7 +242,8 @@ one Jellyfin user per configured instance, not full multi-user).
 
 **What the app can pull today** ([`connections/jellyfinProvider.ts`](ref:path:server/modules/providers/connections/jellyfinProvider.ts)):
 `getAllItems()` (user-scoped `Users/{userId}/Items`,
-so the response carries per-user `UserData` — `IsFavorite`/`PlayCount`/`LastPlayedDate`/`Played`).
+so the response carries per-user `UserData` — `IsFavorite`/`PlayCount`/`LastPlayedDate`/`Played`),
+and `getCollections()` (the `BoxSet` items the same user can see, by id and name).
 Actuator tasks (`deleteItem`, `refreshMetadata`, `markPlayed`, `markUnplayed`, `addToCollection`,
 `removeFromCollection`) are all real, bound to Jellyfin's API.
 

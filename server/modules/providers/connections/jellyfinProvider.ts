@@ -7,6 +7,7 @@ import {
   type ProviderTypeEntry,
   requireParameter,
 } from '../roles';
+import { actOnAll, actOnEach, type TaskReport } from '../taskReport';
 import type { JellyfinItem, JellyfinItemsAnswer } from './answers/jellyfin';
 import { BaseProviderConnection } from './baseProviderConnection';
 import { defined, playHistoryFacts } from './factMapping';
@@ -79,6 +80,7 @@ export class JellyfinProvider
     apiPath: '',
     capabilities: {
       mediaServer: 'jellyfinItemId',
+      setupLists: true,
       facts: {
         reports: [
           'playCount',
@@ -142,11 +144,10 @@ export class JellyfinProvider
         destructive: false,
         affects: 'media',
         parameter: { type: 'select', label: 'Collection', optionsRoute: 'collections' },
-        run: async (ids, parameterValue) =>
-          this.addToCollection(
-            ids.map(String),
-            requireParameter('addToCollection', parameterValue)
-          ),
+        run: async (ids, parameterValue) => {
+          const collection = requireParameter('addToCollection', parameterValue);
+          return actOnAll(ids, () => this.addToCollection(ids.map(String), collection));
+        },
       },
       {
         id: 'removeFromCollection',
@@ -154,11 +155,10 @@ export class JellyfinProvider
         destructive: false,
         affects: 'media',
         parameter: { type: 'select', label: 'Collection', optionsRoute: 'collections' },
-        run: async (ids, parameterValue) =>
-          this.removeFromCollection(
-            ids.map(String),
-            requireParameter('removeFromCollection', parameterValue)
-          ),
+        run: async (ids, parameterValue) => {
+          const collection = requireParameter('removeFromCollection', parameterValue);
+          return actOnAll(ids, () => this.removeFromCollection(ids.map(String), collection));
+        },
       },
     ];
   }
@@ -191,6 +191,12 @@ export class JellyfinProvider
     });
   }
 
+  /** Every collection the configured user can see, by id and name. */
+  public async getCollections(): Promise<Array<{ id: string; name: string }>> {
+    const items = await this.readItems({ recursive: 'true', includeItemTypes: 'BoxSet' });
+    return items.map((item) => ({ id: item.Id, name: item.Name }));
+  }
+
   /** Every item the query matches, oldest first, page by page. */
   private readItems(query: Record<string, string>): Promise<JellyfinItem[]> {
     return readPaged(
@@ -214,44 +220,36 @@ export class JellyfinProvider
     );
   }
 
-  public async deleteItems(itemIds: string[]): Promise<void> {
-    await Promise.all(
-      itemIds.map((id) =>
-        this.client.delete(`Items/${id}`, { notFoundIsAnswer: true, headers: this.authHeader })
-      )
+  public async deleteItems(itemIds: string[]): Promise<TaskReport> {
+    return actOnEach(itemIds, (id) =>
+      this.client.delete(`Items/${id}`, { notFoundIsAnswer: true, headers: this.authHeader })
     );
   }
 
-  public async refreshMetadata(itemIds: string[]): Promise<void> {
-    await Promise.all(
-      itemIds.map((id) =>
-        this.client.post(`Items/${id}/Refresh`, {
-          headers: this.authHeader,
-          searchParams: { metadataRefreshMode: 'FullRefresh', imageRefreshMode: 'FullRefresh' },
-        })
-      )
+  public async refreshMetadata(itemIds: string[]): Promise<TaskReport> {
+    return actOnEach(itemIds, (id) =>
+      this.client.post(`Items/${id}/Refresh`, {
+        headers: this.authHeader,
+        searchParams: { metadataRefreshMode: 'FullRefresh', imageRefreshMode: 'FullRefresh' },
+      })
     );
   }
 
-  public async markPlayed(itemIds: string[]): Promise<void> {
-    await Promise.all(
-      itemIds.map((id) =>
-        this.client.post(`UserPlayedItems/${id}`, {
-          headers: this.authHeader,
-          searchParams: { userId: this.userId },
-        })
-      )
+  public async markPlayed(itemIds: string[]): Promise<TaskReport> {
+    return actOnEach(itemIds, (id) =>
+      this.client.post(`UserPlayedItems/${id}`, {
+        headers: this.authHeader,
+        searchParams: { userId: this.userId },
+      })
     );
   }
 
-  public async markUnplayed(itemIds: string[]): Promise<void> {
-    await Promise.all(
-      itemIds.map((id) =>
-        this.client.delete(`UserPlayedItems/${id}`, {
-          headers: this.authHeader,
-          searchParams: { userId: this.userId },
-        })
-      )
+  public async markUnplayed(itemIds: string[]): Promise<TaskReport> {
+    return actOnEach(itemIds, (id) =>
+      this.client.delete(`UserPlayedItems/${id}`, {
+        headers: this.authHeader,
+        searchParams: { userId: this.userId },
+      })
     );
   }
 

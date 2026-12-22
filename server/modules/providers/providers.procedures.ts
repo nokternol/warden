@@ -8,6 +8,7 @@ import { getChildLogger } from '@server/kernel/logger';
 import { probeConnection } from './connectionProbe';
 import { describeProviderTypes, providerTypeLabel } from './providerCatalogue';
 import { addressOf } from './providerInput';
+import type { ProviderListsData } from './providerLists';
 import type { ProviderListsReader } from './providerListsReader';
 import type { ProvidersCradle } from './providers.registrations';
 import { isMediaActuator, type MediaActuator } from './roles';
@@ -41,23 +42,15 @@ function namesRoute(actuator: MediaActuator, route: TaskOptionsRoute): boolean {
   });
 }
 
-/**
- * A provider instance's choices for `route`, from the lists the catalog refresh stored. Collections
- * have no stored list, so the answer for them is empty.
- */
-async function storedChoices(
-  providerId: number,
-  route: TaskOptionsRoute,
-  lists: ProviderListsReader
-): Promise<TaskOption[]> {
-  const stored = await lists.listsOf(providerId);
+/** A provider instance's choices for `route`, from the lists the catalog refresh stored. */
+function storedChoices(lists: ProviderListsData, route: TaskOptionsRoute): TaskOption[] {
   switch (route) {
     case 'quality-profiles':
-      return (stored?.qualityProfiles ?? []).map((p) => ({ id: String(p.id), label: p.name }));
+      return (lists.qualityProfiles ?? []).map((p) => ({ id: String(p.id), label: p.name }));
     case 'tags':
-      return (stored?.tags ?? []).map((t) => ({ id: String(t.id), label: t.label }));
+      return (lists.tags ?? []).map((t) => ({ id: String(t.id), label: t.label }));
     case 'collections':
-      return [];
+      return (lists.collections ?? []).map((c) => ({ id: c.id, label: c.name }));
   }
 }
 
@@ -181,8 +174,9 @@ export function createProvidersProcedures(
           const instance = providerFactory.create(p, log);
           if (!isMediaActuator(instance) || !namesRoute(instance, params.route)) return undefined;
           try {
-            const options = await storedChoices(p.id, params.route, libraryCache);
-            return { providerId: p.id, type: p.type, options };
+            const { lists, record } = await libraryCache.listsOf(p);
+            const options = storedChoices(lists, params.route);
+            return { providerId: p.id, type: p.type, options, record };
           } catch (err) {
             log.warn('Task options fetch failed', { provider: p.name, route: params.route, err });
             return undefined;
