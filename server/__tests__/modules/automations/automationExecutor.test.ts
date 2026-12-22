@@ -45,6 +45,15 @@ import { server } from '../../../../tests/mocks/server';
 
 const testConfig = appConfig();
 
+/** A promise its test settles, so a run can be held until the test lets it finish. */
+function deferred() {
+  let resolve: () => void = () => {};
+  const promise = new Promise<void>((onResolve) => {
+    resolve = onResolve;
+  });
+  return { promise, resolve };
+}
+
 const RADARR_URL = 'http://localhost:7878';
 const SONARR_URL = 'http://localhost:8989';
 
@@ -2040,6 +2049,93 @@ describe('run outcomes — each title records what its task reported', () => {
       'Heat (1995)': 'notDone',
     });
     expect(run.error).toMatch(/^2 of 3 not done/);
+  });
+
+  it('starts the next run in a service only after the last one has reported', async () => {
+    const log: string[] = [];
+    const aStarted = deferred();
+    const releaseA = deferred();
+    const radarrOne = new RadarrProvider(mockRadarrConfig, mockConnectionLogger);
+    const radarrTwo = new RadarrProvider(mockRadarrConfig, mockConnectionLogger);
+    let runsInOne = 0;
+    vi.spyOn(radarrOne, 'tasks').mockReturnValue([
+      {
+        ...providerTask({ id: 'unmonitorMovie', destructive: true }),
+        run: (): Promise<void> => {
+          runsInOne += 1;
+          if (runsInOne === 1) {
+            log.push('A starts');
+            aStarted.resolve();
+            return releaseA.promise.then(() => {
+              log.push('A reports');
+            });
+          }
+          log.push('B starts');
+          return Promise.resolve();
+        },
+      },
+    ]);
+    vi.spyOn(radarrTwo, 'tasks').mockReturnValue([
+      {
+        ...providerTask({ id: 'unmonitorMovie', destructive: true }),
+        run: (): Promise<void> => {
+          log.push('C starts');
+          return Promise.resolve();
+        },
+      },
+    ]);
+    const radarrOneProv = await seedRadarrProvider(providerSettingsService);
+    const radarrTwoProv = await providerSettingsService.create({
+      type: MetadataProviderType.RADARR,
+      name: 'Second Radarr',
+      ...serviceAt('http://localhost:7879'),
+      apiKey: 'test-api-key',
+      settings: { enabledTasks: ['unmonitorMovie'] },
+    });
+    const libraryCache = libraryCacheHolding([
+      {
+        providerId: radarrOneProv.id,
+        rows: [radarrMovie({ id: 1, tmdbId: 100, title: 'Alien' })],
+      },
+      {
+        providerId: radarrTwoProv.id,
+        rows: [radarrMovie({ id: 2, tmdbId: 200, title: 'Brazil' })],
+      },
+    ]);
+    const executor = new AutomationExecutor({
+      ...executorCollaborators(),
+      automationService,
+      automationRunService: runService,
+      providerSettingsService,
+      mediaQueryService,
+      filterReadiness: filterReadinessOver(getDb()),
+      providerFactory: {
+        create: (settings) => (settings.name === 'Test Radarr' ? radarrOne : radarrTwo),
+      },
+      libraryCache,
+    });
+    const query = await seedMediaQuery(mediaQueryService);
+    const seedNamed = (name: string, providerId: number) =>
+      automationService.create({
+        name,
+        queries: [{ queryId: query.id, role: 'include' }],
+        providerId,
+        taskId: 'unmonitorMovie',
+        schedule: '0 * * * *',
+      });
+    const a = await seedNamed('Automation A', radarrOneProv.id);
+    const b = await seedNamed('Automation B', radarrOneProv.id);
+    const c = await seedNamed('Automation C', radarrTwoProv.id);
+
+    const runA = executor.execute(a.id);
+    await aStarted.promise;
+    const runB = executor.execute(b.id);
+    await executor.execute(c.id);
+
+    expect(log).toEqual(['A starts', 'C starts']);
+    releaseA.resolve();
+    await Promise.all([runA, runB]);
+    expect(log).toEqual(['A starts', 'C starts', 'A reports', 'B starts']);
   });
 
   it('confirms nothing when the task throws', async () => {
