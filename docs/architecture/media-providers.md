@@ -118,7 +118,7 @@ task is real (calls Radarr's API): `unmonitorMovies()`, `triggerMoviesSearch()`,
 `deleteMoviesKeepFiles()`, `changeQualityProfile()`, `applyTag()` (add/remove), `refreshMovies()`,
 `rescanMovies()`, `renameMovies()`, `refreshCollections()` (the last is instance-wide — Radarr's
 `RefreshCollections` command has no per-movie scope, so its task ignores the selected ids and fires
-once). None are modelled-only.
+once). None are modelled-only. Rescan sends one `RescanMovie` command per movie, because Radarr reads one `movieId` from it; without that field Radarr scans the whole library.
 
 **Wired into the media-item pipeline?** Yes — as `MediaSource`. Radarr's own fields (`genres`,
 `imdbRating`, `tags`, `qualityProfileId`, `certification`, `movieFileCount`, `releaseGroups`,

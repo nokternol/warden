@@ -69,7 +69,7 @@ export class RadarrProvider extends BaseProviderConnection implements MediaActua
         id: 'rescanMovie',
         label: 'Rescan folder',
         destructive: false,
-        run: async (ids) => actOnAll(ids, () => this.rescanMovies(ids.map(Number))),
+        run: async (ids) => this.rescanMovies(ids.map(Number)),
       },
       {
         id: 'renameMovies',
@@ -215,14 +215,16 @@ export class RadarrProvider extends BaseProviderConnection implements MediaActua
       .json();
   }
 
-  public async rescanMovies(movieIds: number[]): Promise<void> {
-    if (movieIds.length === 0) return;
-    await this.client
-      .post('command', {
-        searchParams: this.apiParams,
-        json: { name: 'RescanMovie', movieIds },
-      })
-      .json();
+  /** One command per movie: Radarr reads one `movieId`, and without it scans the whole library. */
+  public async rescanMovies(movieIds: number[]): Promise<TaskReport> {
+    return actOnEach(movieIds, (id) =>
+      this.client
+        .post('command', {
+          searchParams: this.apiParams,
+          json: { name: 'RescanMovie', movieId: id },
+        })
+        .json()
+    );
   }
 
   public async renameMovies(movieIds: number[]): Promise<void> {
