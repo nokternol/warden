@@ -68,8 +68,8 @@ function invalidStoredValue(text: string): Error {
 
 /**
  * Each data type's stored value codec. Reading is exact — a boolean reads only `'true'`/`'false'`,
- * a number only non-empty finite numeric text, a range or instance-scoped value only JSON that its
- * schema accepts, text as stored — so anything else is a defect and errors.
+ * a range or instance-scoped value only JSON that its schema accepts, text as stored — so anything
+ * else is a defect and errors.
  */
 const STORED_VALUE_CODECS: { [T in keyof typeof DataTypes]: StoredValueCodec } = {
   [DataTypes.string]: { read: (text) => text, write: (value) => String(value) },

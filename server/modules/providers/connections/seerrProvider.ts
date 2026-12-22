@@ -5,8 +5,17 @@ import type { SeerrIssue, SeerrPage, SeerrRequest } from './answers/seerr';
 import { BaseProviderConnection } from './baseProviderConnection';
 import { readPaged } from './pagedRead';
 
-/** Seerr's word for a request status number. A number Warden does not know fails the read, since
- *  a status read as a different one could change which titles an automation removes. */
+/** Seerr's request status numbers, in Warden's words. */
+const REQUEST_STATUS_WORDS: Partial<Record<number, RequestStatus>> = {
+  1: 'pending',
+  2: 'approved',
+  3: 'declined',
+  4: 'failed',
+  5: 'completed',
+};
+
+/** Warden's word for a Seerr request status number. A number Warden does not know fails the read,
+ *  since a status read as a different one could change which titles an automation removes. */
 function requestStatusWord(status: number): RequestStatus {
   const word = REQUEST_STATUS_WORDS[status];
   if (word === undefined) {
@@ -17,15 +26,6 @@ function requestStatusWord(status: number): RequestStatus {
 
 /** How many items Seerr returns per page of a request or issue list. */
 export const SEERR_PAGE_SIZE = 100;
-
-/** Seerr's request status numbers, in Warden's words. A number not listed here is refused. */
-const REQUEST_STATUS_WORDS: Partial<Record<number, RequestStatus>> = {
-  1: 'pending',
-  2: 'approved',
-  3: 'declined',
-  4: 'failed',
-  5: 'completed',
-};
 
 export class SeerrProvider extends BaseProviderConnection implements FactReporter {
   /** How this provider type is presented, reached and what it can do. */

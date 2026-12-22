@@ -30,7 +30,7 @@ is graphed, dated, and verified against code, not inferred from a plan.
 
 ## Healed
 
-### The request-status rule — Seerr's numbers as Warden's vocabulary (healed 2026-12-22, fix 08)
+### The request-status rule — Seerr's numbers as Warden's vocabulary (recorded and healed 2026-12-22)
 
 - **Fracture:** north-star belief 8, "Each idea has one name and one way of working". The request-status
   rule restated Seerr's request status numbers, and got one wrong: "Available" selected Seerr's failed

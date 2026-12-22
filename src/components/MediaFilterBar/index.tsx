@@ -206,9 +206,9 @@ function conditionLabel(rule: MediaRuleDescriptor, filter: Filter): string | nul
       return booleanOptions(rule).find((o) => o.value === String(value))?.label ?? null;
     }
     case 'string': {
-      const options: readonly { value: string; label: string }[] | undefined = rule.options;
+      const options = rule.options;
       if (!options) return `“${String(value)}”`;
-      if (typeof value !== 'string' && typeof value !== 'number') return null;
+      if (typeof value !== 'string') return null;
       const chosen = optionChoices(options, value).find((item) => item.chosen);
       return chosen ? choiceText(chosen) : null;
     }
@@ -384,7 +384,7 @@ function RuleControl({
         <OptionFilter
           variant={variant}
           label={variant === 'segment' ? label : undefined}
-          options={optionChoices<string>(options, chosen).map((item) => ({
+          options={optionChoices(options, chosen).map((item) => ({
             value: item.value,
             label: item.label,
             unlisted: item.kind === 'unlisted',

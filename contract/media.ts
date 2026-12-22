@@ -196,10 +196,9 @@ const ruleDescriptorBase = {
  * Each data type states what its control needs, so every valid descriptor has a
  * control: a boolean may name its value labels (absent means Yes / No), a string
  * with options is an enum and without them is free text, and a multi-value rule
- * carries the options read from the library, each id
- * option naming its instance. A range may carry the span its number takes in the
- * library. A rule that cannot satisfy its variant cannot be described, and is not
- * offered.
+ * carries the options read from the library, each id option naming its instance.
+ * A range may carry the span its number takes in the library. A rule that cannot
+ * satisfy its variant cannot be described, and is not offered.
  */
 export const MediaRuleDescriptorSchema = z.discriminatedUnion('dataType', [
   z.object({
