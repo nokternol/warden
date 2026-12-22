@@ -65,6 +65,30 @@ describe('MediaQueryService', () => {
     await expect(service.list()).rejects.toThrow();
   });
 
+  it.each(['1', '2', '3', '4', '5', 'available', ''])(
+    'a stored request status that is not one of the words is an error when read back: %s',
+    async (stored) => {
+      const saved = await service.create({
+        name: 'Movie Q',
+        contentType: 'movie',
+        filters: [
+          {
+            ruleKey: RuleKeys.requestStatus,
+            dataType: DataTypes.string,
+            value: RequestStatuses.failed,
+          },
+        ],
+      });
+      await getDb()
+        .update(mediaQueryFilterValues)
+        .set({ value: stored })
+        .where(eq(mediaQueryFilterValues.mediaQueryId, saved.id));
+
+      await expect(service.list()).rejects.toThrow();
+      await expect(service.getById(saved.id)).rejects.toThrow();
+    }
+  );
+
   it("a stored filter whose rule does not apply to the query's content type is an error when read back", async () => {
     const saved = await service.create({
       name: 'Movie Q',
