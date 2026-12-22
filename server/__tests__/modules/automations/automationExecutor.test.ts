@@ -26,7 +26,7 @@ import {
   TautulliProvider,
 } from '@server/modules/providers';
 import type { ProviderConfig } from '@server/modules/providers/connections/baseProviderConnection';
-import type { ActuatorTask } from '@server/modules/providers/roles';
+import type { ActuatorTargetId, ActuatorTask } from '@server/modules/providers/roles';
 import type { TargetResult, TaskReport } from '@server/modules/providers/taskReport';
 import { automation, mediaQueryRecord, providerTask } from '@tests/factories/anyProgram';
 import { appConfig, metadataProvider } from '@tests/factories/serverOnly';
@@ -1964,6 +1964,82 @@ describe('run outcomes — each title records what its task reported', () => {
 
     expect(run.status).toBe(status);
     expect(run.error).toBe(error);
+  });
+
+  it('records the same outcome for two titles that share a Plex id', async () => {
+    const db = getDb();
+    const radarrProv = await seedRadarrProvider(providerSettingsService);
+    const plexProv = await providerSettingsService.create({
+      type: MetadataProviderType.PLEX,
+      name: 'Test Plex',
+      ...serviceAt('http://localhost:32400'),
+      apiKey: 'plex-token',
+      settings: { enabledTasks: ['deleteFromLibrary'] },
+    });
+    // Heat and Heat (1995) are two titles that Plex holds under one rating key.
+    const titles = [
+      { externalId: 1, tmdbId: 100, title: 'Alien', plexRatingKey: 'rk-1' },
+      { externalId: 2, tmdbId: 200, title: 'Heat', plexRatingKey: 'rk-5' },
+      { externalId: 3, tmdbId: 300, title: 'Heat (1995)', plexRatingKey: 'rk-5' },
+    ];
+    for (const { externalId, tmdbId, title, plexRatingKey } of titles) {
+      const [identity] = await db
+        .insert(mediaIdentity)
+        .values({ contentType: 'movie', tmdbId, title, plexRatingKey })
+        .returning({ id: mediaIdentity.id });
+      await db
+        .insert(mediaItems)
+        .values({ providerId: radarrProv.id, externalId, mediaIdentityId: identity.id });
+    }
+    const libraryCache = libraryCacheHolding([
+      {
+        providerId: radarrProv.id,
+        rows: titles.map(({ externalId, tmdbId, title }) =>
+          radarrMovie({ id: externalId, tmdbId, title })
+        ),
+      },
+    ]);
+    const plex = new PlexProvider(
+      { name: 'Test Plex', url: 'http://localhost:32400', apiKey: 'plex-token', settings: {} },
+      mockConnectionLogger
+    );
+    const byPlexId: TaskReport = new Map<ActuatorTargetId, TargetResult>([
+      ['rk-1', done],
+      ['rk-5', notDone('Plex answered with an error (400)')],
+    ]);
+    vi.spyOn(plex, 'tasks').mockReturnValue([
+      {
+        ...providerTask({ id: 'deleteFromLibrary', destructive: true }),
+        run: () => Promise.resolve(byPlexId),
+      },
+    ]);
+    const executor = new AutomationExecutor({
+      ...executorCollaborators(),
+      automationService,
+      automationRunService: runService,
+      providerSettingsService,
+      mediaQueryService,
+      filterReadiness: filterReadinessOver(getDb()),
+      providerFactory: { create: () => plex },
+      libraryCache,
+    });
+    const query = await seedMediaQuery(mediaQueryService);
+    const automation = await seedAutomation(automationService, {
+      queryId: query.id,
+      providerId: plexProv.id,
+      taskId: 'deleteFromLibrary',
+    });
+
+    await executor.execute(automation.id);
+
+    const [run] = await runService.listRuns({ limit: 1 });
+    const { data } = await runService.listRunItems(run.id, { limit: 10 });
+    expect(Object.fromEntries(data.map((item) => [item.title, item.outcome]))).toEqual({
+      Alien: 'done',
+      Heat: 'notDone',
+      'Heat (1995)': 'notDone',
+    });
+    expect(run.error).toMatch(/^2 of 3 not done/);
   });
 
   it('confirms nothing when the task throws', async () => {
