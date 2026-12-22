@@ -47,6 +47,8 @@ export interface LibraryCopy<C extends ContentType = ContentType> {
   record: CopyRecord[C];
   /** The title's ids in the media servers, as the catalog refresh linked them. */
   links: { plexRatingKey: string | null; jellyfinItemId: string | null };
+  /** The types of the active services Warden holds an answer from about this title. */
+  answeredBy: ReadonlySet<MetadataProviderType>;
   /** The copy as the query engine reads it: normalised, carrying its title group and facts. */
   item: MediaItemOf[C];
   /**
@@ -274,10 +276,15 @@ export class LibraryCache implements ProviderListsReader {
       readProviderLists(db),
     ]);
 
-    const factsByTitle = resolveFacts(
-      factRows,
-      new Map(providers.map((p) => [p.id, p.type as MetadataProviderType]))
-    );
+    const typeOf = new Map(providers.map((p) => [p.id, p.type as MetadataProviderType]));
+    const factsByTitle = resolveFacts(factRows, typeOf);
+    const answeredBy = new Map<number, Set<MetadataProviderType>>();
+    for (const fact of factRows) {
+      const type = typeOf.get(fact.providerId);
+      if (!type) continue;
+      const types = answeredBy.get(fact.mediaIdentityId) ?? new Set<MetadataProviderType>();
+      answeredBy.set(fact.mediaIdentityId, types.add(type));
+    }
 
     const library: Library = {
       copies: { movie: [], series: [] },
@@ -302,6 +309,7 @@ export class LibraryCache implements ProviderListsReader {
         providerId: row.providerId,
         record,
         links: { plexRatingKey: row.plexRatingKey, jellyfinItemId: row.jellyfinItemId },
+        answeredBy: answeredBy.get(row.mediaIdentityId) ?? new Set<MetadataProviderType>(),
         item,
         identity: { title: row.title, year: row.year },
       };
