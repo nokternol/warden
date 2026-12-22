@@ -9,6 +9,7 @@ import {
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { getChildLogger } from '@server/kernel/logger';
 import { CatalogRefreshJob } from '@server/modules/providers/catalogRefreshJob';
+import type { JellyfinItem } from '@server/modules/providers/connections/answers/jellyfin';
 import type { PlexMediaItem } from '@server/modules/providers/connections/answers/plex';
 import type { RadarrMovie } from '@server/modules/providers/connections/answers/radarr';
 import type { SonarrSeries } from '@server/modules/providers/connections/answers/sonarr';
@@ -1540,6 +1541,138 @@ describe('CatalogRefreshJob', () => {
       await refreshPlex([plexItem('10', [102])]);
 
       expect(await linksIn('jellyfinItemId')).toEqual({ Unwanted: 'jf-10' });
+    });
+
+    /** Runs one Jellyfin refresh in which the server lists exactly `items`. */
+    function refreshJellyfin(items: JellyfinItem[]): Promise<number> {
+      return new CatalogRefreshJob({
+        ...emptyCatalogRun(),
+        db: getDb(),
+        jellyfinSource: {
+          providerId: jellyfinProviderId,
+          name: 'Jellyfin',
+          provider: { getAllItems: vi.fn().mockResolvedValue(items) },
+        },
+      }).runForJellyfin();
+    }
+
+    /** A Jellyfin film listed as `Id`, naming the TMDB id `tmdb`, or none when null. */
+    const jellyfinListing = (Id: string, tmdb: string | null) =>
+      jellyfinItem({ Id, Type: 'Movie', ProviderIds: tmdb === null ? {} : { Tmdb: tmdb } });
+
+    it.each([
+      {
+        case: 'match corrected',
+        before: ['jf-10', null],
+        items: [jellyfinListing('jf-10', '102')],
+        after: [null, 'jf-10'],
+        changed: 1,
+      },
+      {
+        case: 'server replaced',
+        before: ['jf-10', 'jf-20'],
+        items: [jellyfinListing('jf-10', '102')],
+        after: [null, 'jf-10'],
+        changed: 1,
+      },
+      {
+        case: 'match removed',
+        before: ['jf-10', 'jf-20'],
+        items: [jellyfinListing('jf-10', null), jellyfinListing('jf-20', '102')],
+        after: [null, 'jf-20'],
+        changed: 0,
+      },
+      {
+        case: 'now a film Warden does not hold',
+        before: ['jf-10', 'jf-20'],
+        items: [jellyfinListing('jf-10', '999'), jellyfinListing('jf-20', '102')],
+        after: [null, 'jf-20'],
+        changed: 0,
+      },
+      {
+        case: 'two items swapped',
+        before: ['jf-10', 'jf-20'],
+        items: [jellyfinListing('jf-10', '102'), jellyfinListing('jf-20', '101')],
+        after: ['jf-20', 'jf-10'],
+        changed: 2,
+      },
+      {
+        case: 'nothing listed',
+        before: ['jf-10', 'jf-20'],
+        items: [],
+        after: [null, null],
+        changed: 0,
+      },
+    ])('gives a Jellyfin item only to the title it now names: $case', async (c) => {
+      await holdTitles('jellyfinItemId', { Unwanted: c.before[0], Treasured: c.before[1] });
+
+      const changed = await refreshJellyfin(c.items);
+
+      expect(await linksIn('jellyfinItemId')).toEqual({
+        Unwanted: c.after[0],
+        Treasured: c.after[1],
+      });
+      expect(changed).toBe(c.changed);
+    });
+
+    it("clears a Jellyfin link the item's TMDB id once gave to the wrong series", async () => {
+      await getDb()
+        .insert(mediaIdentity)
+        .values([
+          {
+            contentType: 'series',
+            title: 'Unwanted',
+            tvdbId: 502,
+            tmdbId: 777,
+            jellyfinItemId: 'jf-9',
+          },
+          { contentType: 'series', title: 'Kept', tvdbId: 501 },
+        ]);
+      const item = jellyfinItem({
+        Id: 'jf-9',
+        Type: 'Series',
+        ProviderIds: { Tmdb: '777', Tvdb: '501' },
+      });
+
+      expect(await refreshJellyfin([item])).toBe(1);
+      expect(await linksIn('jellyfinItemId')).toEqual({ Unwanted: null, Kept: 'jf-9' });
+      expect(await refreshJellyfin([item])).toBe(0);
+    });
+
+    it('leaves Plex links alone when Jellyfin is refreshed', async () => {
+      const db = getDb();
+      await db.insert(mediaIdentity).values([
+        {
+          contentType: 'movie',
+          title: 'Unwanted',
+          tmdbId: 101,
+          plexRatingKey: '10',
+          jellyfinItemId: 'jf-10',
+        },
+        { contentType: 'movie', title: 'Treasured', tmdbId: 102 },
+      ]);
+
+      await refreshJellyfin([jellyfinListing('jf-10', '102')]);
+
+      expect(await linksIn('plexRatingKey')).toEqual({ Unwanted: '10', Treasured: null });
+    });
+
+    it('keeps every Jellyfin link when Jellyfin fails', async () => {
+      await holdTitles('jellyfinItemId', { Unwanted: 'jf-10', Treasured: 'jf-20' });
+      const job = new CatalogRefreshJob({
+        ...emptyCatalogRun(),
+        db: getDb(),
+        jellyfinSource: {
+          providerId: jellyfinProviderId,
+          name: 'Jellyfin',
+          provider: { getAllItems: vi.fn().mockRejectedValue(new Error('Jellyfin is down')) },
+        },
+      });
+
+      await job.runForJellyfin();
+
+      expect(await linksIn('jellyfinItemId')).toEqual({ Unwanted: 'jf-10', Treasured: 'jf-20' });
+      expect(job.failedProviders()).toEqual(['Jellyfin']);
     });
   });
 });
