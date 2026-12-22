@@ -137,7 +137,13 @@ describe('Media browse — series registry predicates', () => {
       const res = await client.get(
         browsePath(
           'series',
-          [{ ruleKey: RuleKeys.certification, dataType: DataTypes['csv-strings'], value: 'TV-MA' }],
+          [
+            {
+              ruleKey: RuleKeys.certification,
+              dataType: DataTypes['string-list'],
+              value: ['TV-MA'],
+            },
+          ],
           { pageSize: 100 }
         )
       );

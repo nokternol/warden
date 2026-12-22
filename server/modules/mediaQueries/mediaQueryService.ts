@@ -9,6 +9,7 @@ import {
   RangeValueSchema,
   type RuleKey,
   RuleKeySchema,
+  TextListSchema,
 } from '@contract/schemas';
 import { isOfferedRule, scope } from '@contract/scope';
 import { eq } from 'drizzle-orm';
@@ -73,7 +74,10 @@ function invalidStoredValue(text: string): Error {
  */
 const STORED_VALUE_CODECS: { [T in keyof typeof DataTypes]: StoredValueCodec } = {
   [DataTypes.string]: { read: (text) => text, write: (value) => String(value) },
-  [DataTypes['csv-strings']]: { read: (text) => text, write: (value) => String(value) },
+  [DataTypes['string-list']]: {
+    read: (text) => TextListSchema.parse(JSON.parse(text)),
+    write: (value) => JSON.stringify(value),
+  },
   [DataTypes.boolean]: {
     read: (text) => {
       if (text !== 'true' && text !== 'false') throw invalidStoredValue(text);

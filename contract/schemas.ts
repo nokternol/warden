@@ -67,13 +67,21 @@ export const MintedIdListSchema = z
     error: 'the same minted id is chosen twice',
   });
 
+/** Chosen names: at least one, none empty, none repeated. Names are kept exactly as written. */
+export const TextListSchema = z
+  .array(z.string().min(1))
+  .min(1)
+  .refine((names) => new Set(names).size === names.length, {
+    error: 'the same name is chosen twice',
+  });
+
 /** The data types a filter's value can take. */
 export const DataTypes = {
   string: 'string',
   number: 'number',
   boolean: 'boolean',
   range: 'range',
-  'csv-strings': 'csv-strings',
+  'string-list': 'string-list',
   'instance-ids': 'instance-ids',
 } as const;
 
@@ -131,7 +139,7 @@ const STRING = { dataType: DataTypes.string, value: z.string() } as const;
 const NUMBER = { dataType: DataTypes.number, value: z.number() } as const;
 const BOOLEAN = { dataType: DataTypes.boolean, value: z.boolean() } as const;
 const RANGE = { dataType: DataTypes.range, value: RangeValueSchema } as const;
-const CSV_STRINGS = { dataType: DataTypes['csv-strings'], value: z.string() } as const;
+const STRING_LIST = { dataType: DataTypes['string-list'], value: TextListSchema } as const;
 const INSTANCE_IDS = {
   dataType: DataTypes['instance-ids'],
   value: MintedIdListSchema,
@@ -155,34 +163,34 @@ const FILTER_SHAPES = {
   [RuleKeys.addedDaysAgo]: RANGE,
   [RuleKeys.addedToMediaServerDaysAgo]: RANGE,
   [RuleKeys.sizeOnDiskGb]: RANGE,
-  [RuleKeys.certification]: CSV_STRINGS,
+  [RuleKeys.certification]: STRING_LIST,
   [RuleKeys.hasFile]: BOOLEAN,
   [RuleKeys.fileSizeGb]: RANGE,
   [RuleKeys.releaseDaysAgo]: RANGE,
-  [RuleKeys.fileContainer]: CSV_STRINGS,
-  [RuleKeys.videoCodec]: CSV_STRINGS,
-  [RuleKeys.audioCodec]: CSV_STRINGS,
-  [RuleKeys.fileResolution]: CSV_STRINGS,
-  [RuleKeys.labels]: CSV_STRINGS,
+  [RuleKeys.fileContainer]: STRING_LIST,
+  [RuleKeys.videoCodec]: STRING_LIST,
+  [RuleKeys.audioCodec]: STRING_LIST,
+  [RuleKeys.fileResolution]: STRING_LIST,
+  [RuleKeys.labels]: STRING_LIST,
   [RuleKeys.monitored]: BOOLEAN,
   [RuleKeys.isFavorite]: BOOLEAN,
   [RuleKeys.tagIds]: INSTANCE_IDS,
   [RuleKeys.qualityProfileIds]: INSTANCE_IDS,
-  [RuleKeys.genres]: CSV_STRINGS,
-  [RuleKeys.studio]: CSV_STRINGS,
+  [RuleKeys.genres]: STRING_LIST,
+  [RuleKeys.studio]: STRING_LIST,
   [RuleKeys.runtimeMinutes]: RANGE,
   [RuleKeys.imdbRating]: RANGE,
   [RuleKeys.movieFileCount]: RANGE,
-  [RuleKeys.releaseGroups]: CSV_STRINGS,
+  [RuleKeys.releaseGroups]: STRING_LIST,
   [RuleKeys.inCinemasDaysAgo]: RANGE,
   [RuleKeys.physicalReleaseDaysAgo]: RANGE,
   [RuleKeys.digitalReleaseDaysAgo]: RANGE,
-  [RuleKeys.collectionName]: CSV_STRINGS,
+  [RuleKeys.collectionName]: STRING_LIST,
   [RuleKeys.isAvailable]: BOOLEAN,
   [RuleKeys.radarrStatus]: STRING,
   [RuleKeys.seriesStatus]: STRING,
   [RuleKeys.seriesType]: STRING,
-  [RuleKeys.network]: CSV_STRINGS,
+  [RuleKeys.network]: STRING_LIST,
   [RuleKeys.communityRating]: RANGE,
   [RuleKeys.ended]: BOOLEAN,
   [RuleKeys.lastAiredDaysAgo]: RANGE,

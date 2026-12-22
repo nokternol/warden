@@ -220,13 +220,6 @@ function distinctValues<C extends ContentType>(
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function parseCsvStrings(value: string): string[] {
-  return value
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
-
 function daysElapsed(isoDate: string): number {
   return Math.floor((Date.now() - Date.parse(isoDate)) / 86_400_000);
 }
@@ -287,8 +280,7 @@ const GENRES = {
   reads: 'catalog',
   readOptions: distinctValues((item) => item.genres),
   predicate: (item, value) => {
-    const genres = parseCsvStrings(value);
-    return (item.genres ?? []).some((g) => genres.includes(g));
+    return (item.genres ?? []).some((g) => value.includes(g));
   },
 } satisfies RuleOf<typeof RuleKeys.genres, ContentType>;
 
@@ -300,7 +292,7 @@ const STUDIO = {
   readOptions: distinctValues((item) => item.studio),
   predicate: (item, value) => {
     if (!item.studio) return false;
-    return parseCsvStrings(value).includes(item.studio);
+    return value.includes(item.studio);
   },
 } satisfies RuleOf<typeof RuleKeys.studio, ContentType>;
 
@@ -381,7 +373,7 @@ export const MEDIA_RULES = {
       reads: 'catalog',
       predicate: (item, value) => {
         if (!item.certification) return false;
-        const certs = parseCsvStrings(value).map((c) => c.toLowerCase());
+        const certs = value.map((c) => c.toLowerCase());
         return certs.includes(item.certification.toLowerCase());
       },
     },
@@ -429,7 +421,7 @@ export const MEDIA_RULES = {
       readOptions: distinctValues((item) => item.fileContainer),
       predicate: (item, value) => {
         if (!item.fileContainer) return false;
-        return parseCsvStrings(value).includes(item.fileContainer);
+        return value.includes(item.fileContainer);
       },
     },
   },
@@ -442,7 +434,7 @@ export const MEDIA_RULES = {
       readOptions: distinctValues((item) => item.videoCodec),
       predicate: (item, value) => {
         if (!item.videoCodec) return false;
-        return parseCsvStrings(value).includes(item.videoCodec);
+        return value.includes(item.videoCodec);
       },
     },
   },
@@ -455,7 +447,7 @@ export const MEDIA_RULES = {
       readOptions: distinctValues((item) => item.audioCodec),
       predicate: (item, value) => {
         if (!item.audioCodec) return false;
-        return parseCsvStrings(value).includes(item.audioCodec);
+        return value.includes(item.audioCodec);
       },
     },
   },
@@ -468,7 +460,7 @@ export const MEDIA_RULES = {
       readOptions: distinctValues((item) => item.fileResolution),
       predicate: (item, value) => {
         if (!item.fileResolution) return false;
-        return parseCsvStrings(value).includes(item.fileResolution);
+        return value.includes(item.fileResolution);
       },
     },
   },
@@ -480,8 +472,7 @@ export const MEDIA_RULES = {
       reads: 'labels',
       readOptions: distinctValues((item) => item.labels),
       predicate: (item, value) => {
-        const labels = parseCsvStrings(value);
-        return (item.labels ?? []).some((l) => labels.includes(l));
+        return (item.labels ?? []).some((l) => value.includes(l));
       },
     },
   },
@@ -567,8 +558,7 @@ export const MEDIA_RULES = {
       reads: 'catalog',
       readOptions: distinctValues((item) => item.releaseGroups),
       predicate: (item, value) => {
-        const groups = parseCsvStrings(value);
-        return (item.releaseGroups ?? []).some((g) => groups.includes(g));
+        return (item.releaseGroups ?? []).some((g) => value.includes(g));
       },
     },
   },
@@ -617,7 +607,7 @@ export const MEDIA_RULES = {
       readOptions: distinctValues((item) => item.collectionName),
       predicate: (item, value) => {
         if (!item.collectionName) return false;
-        return parseCsvStrings(value).includes(item.collectionName);
+        return value.includes(item.collectionName);
       },
     },
   },
@@ -694,7 +684,7 @@ export const MEDIA_RULES = {
       readOptions: distinctValues((item) => item.network),
       predicate: (item, value) => {
         if (!item.network) return false;
-        return parseCsvStrings(value).includes(item.network);
+        return value.includes(item.network);
       },
     },
   },

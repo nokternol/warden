@@ -43,6 +43,105 @@ const RULES: MediaRuleDescriptor[] = [
   },
 ];
 
+const MORE_RULES: MediaRuleDescriptor[] = [
+  ...RULES,
+  {
+    key: 'requestStatus',
+    label: 'Request status',
+    dataType: 'number',
+    options: [],
+    contentTypes: ['movie'],
+    suppliedFor: ['movie'],
+  },
+  {
+    key: 'genres',
+    label: 'Genres',
+    dataType: 'string-list',
+    options: [],
+    contentTypes: ['movie'],
+    suppliedFor: ['movie'],
+  },
+];
+
+describe('chosen names in the Media URL', () => {
+  const genresRule = MORE_RULES.find((r) => r.key === 'genres')!;
+
+  it('writes several chosen names as one parameter each, and reads them back', () => {
+    const movie: Filter[] = [
+      {
+        ruleKey: RuleKeys.genres,
+        dataType: DataTypes['string-list'],
+        value: ['Smith, Jones', 'Drama'],
+      },
+    ];
+    const { query } = mediaUrlFor({ tab: 'movie', filters: { movie } }, MORE_RULES);
+    expect(query).toEqual({ genres: ['Smith, Jones', 'Drama'] });
+    expect(readMediaUrl(query, MORE_RULES).filters.movie).toEqual(movie);
+  });
+
+  it('writes one chosen name as plain text, as the router reports it, and reads it back', () => {
+    const movie: Filter[] = [
+      { ruleKey: RuleKeys.genres, dataType: DataTypes['string-list'], value: ['Smith, Jones'] },
+    ];
+    const { query } = mediaUrlFor({ tab: 'movie', filters: { movie } }, MORE_RULES);
+    expect(query).toEqual({ genres: 'Smith, Jones' });
+    expect(readMediaUrl(query, MORE_RULES).filters.movie).toEqual(movie);
+  });
+
+  it('reads an address in the old joined form as one name, never as several', () => {
+    const { filters } = readMediaUrl({ genres: 'Drama,Horror' }, MORE_RULES);
+    expect(filters.movie).toEqual([
+      { ruleKey: RuleKeys.genres, dataType: DataTypes['string-list'], value: ['Drama,Horror'] },
+    ]);
+  });
+
+  it.each([
+    ['empty text', ''],
+    ['no names', []],
+    ['an empty name', ['Drama', '']],
+    ['one name twice', ['Drama', 'Drama']],
+  ])('ignores chosen names the contract refuses: %s', (_label, value) => {
+    const { filters } = readMediaUrl({ genres: value }, MORE_RULES);
+    expect(filters.movie).toEqual([]);
+  });
+
+  it('ignores a repeated parameter that holds one value', () => {
+    const { filters, sort } = readMediaUrl(
+      { watched: ['true', 'false'], title: ['a', 'b'], movieSort: ['year_desc', 'title_asc'] },
+      MORE_RULES
+    );
+    expect(filters.movie).toEqual([]);
+    expect(sort.movie).toBe('title_asc');
+  });
+
+  it('clearing chosen names removes every one from the address', () => {
+    const params = withFilterParams(
+      { genres: ['A', 'B'], title: 'x' },
+      genresRule,
+      undefined,
+      MORE_RULES
+    );
+    expect(params).toEqual({ title: 'x' });
+  });
+
+  it('reads the well-formed ids of a tags parameter and drops the rest', () => {
+    const { filters } = readMediaUrl(
+      { movieTagIds: '1:2, x ,3,0:1,1:0,2:2.5,1:2:3,-1:4, 4:7 ' },
+      MORE_RULES
+    );
+    expect(filters.movie).toEqual([
+      {
+        ruleKey: RuleKeys.tagIds,
+        dataType: DataTypes['instance-ids'],
+        value: [
+          { providerId: 1, id: 2 },
+          { providerId: 4, id: 7 },
+        ],
+      },
+    ]);
+  });
+});
+
 describe('readMediaUrl', () => {
   it('puts the qualifying instance inside an instance-scoped value', () => {
     const { filters } = readMediaUrl({ movieTagIds: '3:1,3:2' }, RULES);
@@ -227,26 +326,6 @@ describe('canOpenInMedia', () => {
 });
 
 describe('every data type in the Media URL', () => {
-  const MORE_RULES: MediaRuleDescriptor[] = [
-    ...RULES,
-    {
-      key: 'requestStatus',
-      label: 'Request status',
-      dataType: 'number',
-      options: [],
-      contentTypes: ['movie'],
-      suppliedFor: ['movie'],
-    },
-    {
-      key: 'genres',
-      label: 'Genres',
-      dataType: 'csv-strings',
-      options: [],
-      contentTypes: ['movie'],
-      suppliedFor: ['movie'],
-    },
-  ];
-
   it('a filter of each data type, written to the Media URL and read back, is the same filter', () => {
     const movie: Filter[] = [
       { ruleKey: RuleKeys.title, dataType: DataTypes.string, value: 'alien' },
@@ -261,7 +340,7 @@ describe('every data type in the Media URL', () => {
           { providerId: 4, id: 2 },
         ],
       },
-      { ruleKey: RuleKeys.genres, dataType: DataTypes['csv-strings'], value: 'Drama,Horror' },
+      { ruleKey: RuleKeys.genres, dataType: DataTypes['string-list'], value: ['Drama', 'Horror'] },
     ];
     const { query } = mediaUrlFor({ tab: 'movie', filters: { movie } }, MORE_RULES);
     const read = readMediaUrl(query, MORE_RULES);

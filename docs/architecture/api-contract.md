@@ -107,8 +107,8 @@ reads a type from a request checks at compile time that the contract's list equa
 
 oRPC's OpenAPI link sends a GET's input as bracket-notation query params, and every value arrives at
 the server as a string. That is fine for a page number the input schema coerces, but not for a value
-whose type matters, such as a `Filter` whose `value` may be a boolean, a number, a `{ min, max }` range
-or a list of `{ providerId, id }` minted ids. Such a value travels as one JSON query param instead: `jsonQuery`
+whose type matters, such as a `Filter` whose `value` may be a boolean, a number, a `{ min, max }` range,
+a list of `{ providerId, id }` minted ids or a list of names. Such a value travels as one JSON query param instead: `jsonQuery`
 in [`contract/media.ts`](ref:path:contract/media.ts) parses the string and pipes it into the schema the
 value would have anywhere else.
 

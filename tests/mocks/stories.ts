@@ -11,6 +11,7 @@ import {
   providerTaskOption,
   providerTaskOptionsAvailability,
   refreshRecord,
+  ruleDescriptor,
   runItem,
 } from '@tests/factories/anyProgram';
 import { delay, type RequestHandler } from 'msw';
@@ -60,6 +61,24 @@ const destructiveRadarrTask = mockProcedure(contract.providers.tasks, () => [
   }),
 ]);
 
+/** The served rules offer one movie collection rule, so a saved query on it can open in Media. */
+const collectionRules = mockProcedure(contract.media.rules, () => [
+  ruleDescriptor({
+    key: 'collectionName',
+    label: 'Collection',
+    dataType: 'string-list',
+    contentTypes: ['movie'],
+    suppliedFor: ['movie'],
+    options: [
+      {
+        value: 'Crouching Tiger, Hidden Dragon Collection',
+        label: 'Crouching Tiger, Hidden Dragon Collection',
+      },
+      { value: 'Star Wars Collection', label: 'Star Wars Collection' },
+    ],
+  }),
+]);
+
 /** The answers an automation builder story needs: its providers, their tasks and, where it has choices, those by route. */
 function builderSet(
   providers: Array<ReturnType<typeof provider>>,
@@ -87,6 +106,8 @@ function builderSet(
  * its mocks rather than importing them.
  */
 const storyMocks: Record<string, RequestHandler[]> = {
+  /** Movie rules offering both collections, so a query holding them can open in Media. */
+  collectionRules: [collectionRules],
   /** 2,000 movies and 1,500 series, each page answering after a short wait. */
   largeLibrary: [
     mockProcedure(contract.media.browse.movie, async ({ request }) => {

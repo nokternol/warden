@@ -1,4 +1,3 @@
-import { parseMintedIds } from '@app/lib/multiValueFilter';
 import { type MediaRuleDescriptor, SORT_DEFAULT, type Sort, SortSchema } from '@contract/media';
 import {
   type ContentType,
@@ -6,9 +5,12 @@ import {
   DataTypes,
   type Filter,
   FilterSchema,
+  type MintedId,
   MintedIdListSchema,
   mintedIdText,
+  parseMintedIdText,
   type RangeValue,
+  TextListSchema,
 } from '@contract/schemas';
 import { z } from 'zod';
 
@@ -30,13 +32,20 @@ const UrlNumber = z.codec(z.string().trim().min(1), z.number(), {
   encode: String,
 });
 
+/** Chosen names: each name is one parameter, so a repeated parameter holds several. One name is
+ *  written as plain text, which is how the router reports a parameter given once. */
+const UrlNames = z.codec(z.union([z.string(), z.array(z.string())]), TextListSchema, {
+  decode: (raw) => (typeof raw === 'string' ? [raw] : raw),
+  encode: (names) => (names.length === 1 ? names[0] : names),
+});
+
 const URL_TEXT = {
   string: z.string(),
   number: UrlNumber,
   boolean: z.stringbool({ truthy: ['true'], falsy: ['false'] }),
   /** Each bound of a range is its own parameter. */
   range: UrlNumber,
-  'csv-strings': z.string(),
+  'string-list': UrlNames,
   'instance-ids': z.codec(z.string(), MintedIdListSchema, {
     decode: parseMintedIds,
     encode: (minted) => minted.map(mintedIdText).join(','),
@@ -121,7 +130,7 @@ export function readMediaUrl(query: Query, rules: MediaRuleDescriptor[]): MediaC
   const sort: Record<ContentType, Sort> = { movie: SORT_DEFAULT, series: SORT_DEFAULT };
 
   for (const [param, raw] of Object.entries(query)) {
-    if (typeof raw !== 'string') continue;
+    if (raw === undefined) continue;
     if (param === 'movieSort' || param === 'seriesSort') {
       // An unknown sort shows titles in the default order.
       const known = SortSchema.safeParse(raw);
@@ -130,6 +139,7 @@ export function readMediaUrl(query: Query, rules: MediaRuleDescriptor[]): MediaC
       const meta = index.reverse.get(param);
       if (!meta) continue;
       if (meta.bound) {
+        if (typeof raw !== 'string') continue;
         const n = z.safeDecode(URL_TEXT.range, raw);
         if (n.success) {
           const range = { ...ranges.get(meta.rule), [meta.bound]: n.data };
@@ -157,7 +167,7 @@ export function readMediaUrl(query: Query, rules: MediaRuleDescriptor[]): MediaC
 }
 
 /** The value a parameter's text holds for its rule, or undefined when the text cannot be read. */
-function readValue(rule: MediaRuleDescriptor, raw: string): unknown {
+function readValue(rule: MediaRuleDescriptor, raw: string | string[]): unknown {
   const read = z.safeDecode(URL_TEXT[rule.dataType], raw);
   return read.success ? read.data : undefined;
 }
@@ -173,9 +183,9 @@ export function mediaUrlFor(
     sort?: Partial<Record<ContentType, Sort>>;
   },
   rules: MediaRuleDescriptor[]
-): { pathname: string; query: Record<string, string> } {
+): { pathname: string; query: Record<string, string | string[]> } {
   const index = computeFieldIndex(rules);
-  const query: Record<string, string> = {};
+  const query: Record<string, string | string[]> = {};
   for (const contentType of CONTENT_TYPES) {
     const sort = choice.sort?.[contentType];
     if (sort !== undefined && sort !== SORT_DEFAULT) query[`${contentType}Sort`] = sort;
@@ -194,7 +204,7 @@ export function mediaUrlFor(
 }
 
 /** The parameters that write a filter's value under `paramBase`; none when it selects nothing. */
-function filterParams(paramBase: string, filter: Filter): Record<string, string> {
+function filterParams(paramBase: string, filter: Filter): Record<string, string | string[]> {
   switch (filter.dataType) {
     case DataTypes['instance-ids']: {
       return { [paramBase]: z.encode(URL_TEXT['instance-ids'], filter.value) };
@@ -211,9 +221,10 @@ function filterParams(paramBase: string, filter: Filter): Record<string, string>
     case DataTypes.boolean:
       return { [paramBase]: z.encode(URL_TEXT.boolean, filter.value) };
     case DataTypes.string:
-    case DataTypes['csv-strings']:
       // An empty text value (a cleared title search) selects nothing, so it is not a filter.
       return filter.value === '' ? {} : { [paramBase]: filter.value };
+    case DataTypes['string-list']:
+      return { [paramBase]: z.encode(URL_TEXT['string-list'], filter.value) };
   }
 }
 
@@ -235,6 +246,12 @@ export function withFilterParams(
   // written; a value the rule cannot take is not written.
   const filter = FilterSchema.safeParse({ ruleKey: rule.key, value });
   return filter.success ? { ...rest, ...filterParams(paramBase, filter.data) } : rest;
+}
+
+/** The minted ids in a comma-separated value of `<providerId>:<id>` pairs; a part that is not two
+ *  positive integers joined by one colon is dropped. */
+function parseMintedIds(csv: string): MintedId[] {
+  return csv.split(',').flatMap((part) => parseMintedIdText(part.trim()) ?? []);
 }
 
 const CHOICE_PARAMETERS = new Set(['tab', 'movieSort', 'seriesSort']);

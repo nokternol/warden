@@ -195,7 +195,7 @@ const ALL_RULES: GatedRule[] = [
     group: 'Movies',
     contentTypes: ['movie'],
     suppliedFor: ['movie'],
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     options: [],
     providers: ['RADARR'],
   },
@@ -223,7 +223,7 @@ const ALL_RULES: GatedRule[] = [
     group: 'Movies',
     contentTypes: ['movie'],
     suppliedFor: ['movie'],
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     options: [],
     providers: ['RADARR'],
   },
@@ -260,7 +260,7 @@ const ALL_RULES: GatedRule[] = [
     group: 'Movies',
     contentTypes: ['movie'],
     suppliedFor: ['movie'],
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     options: [],
     providers: ['RADARR'],
   },
@@ -296,7 +296,7 @@ const ALL_RULES: GatedRule[] = [
     group: 'Movies',
     contentTypes: ['movie'],
     suppliedFor: ['movie'],
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     options: [],
     providers: ['PLEX', 'JELLYFIN'],
   },
@@ -350,7 +350,7 @@ const ALL_RULES: GatedRule[] = [
     group: 'Series',
     contentTypes: ['series'],
     suppliedFor: ['series'],
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     options: [],
     providers: ['SONARR'],
   },
@@ -385,7 +385,7 @@ const ALL_RULES: GatedRule[] = [
     group: 'Series',
     contentTypes: ['series'],
     suppliedFor: ['series'],
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     options: [],
     providers: ['SONARR'],
   },
@@ -395,7 +395,7 @@ const ALL_RULES: GatedRule[] = [
     group: 'Series',
     contentTypes: ['series'],
     suppliedFor: ['series'],
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     options: [],
     providers: ['PLEX', 'JELLYFIN'],
   },
@@ -478,7 +478,7 @@ const ALL_RULES: GatedRule[] = [
     group: 'Media server',
     contentTypes: ['movie', 'series'],
     suppliedFor: ['movie', 'series'],
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     options: [],
     providers: ['PLEX', 'JELLYFIN'],
   },
@@ -488,7 +488,7 @@ const ALL_RULES: GatedRule[] = [
     group: 'Media server',
     contentTypes: ['movie', 'series'],
     suppliedFor: ['movie', 'series'],
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     options: [],
     providers: ['PLEX', 'JELLYFIN'],
   },
@@ -498,7 +498,7 @@ const ALL_RULES: GatedRule[] = [
     group: 'Media server',
     contentTypes: ['movie', 'series'],
     suppliedFor: ['movie', 'series'],
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     options: [],
     providers: ['PLEX', 'JELLYFIN'],
   },
@@ -508,7 +508,7 @@ const ALL_RULES: GatedRule[] = [
     group: 'Media server',
     contentTypes: ['movie', 'series'],
     suppliedFor: ['movie', 'series'],
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     options: [],
     providers: ['PLEX', 'JELLYFIN'],
   },
@@ -518,7 +518,7 @@ const ALL_RULES: GatedRule[] = [
     group: 'Media server',
     contentTypes: ['movie', 'series'],
     suppliedFor: ['movie', 'series'],
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     options: [],
     providers: ['PLEX', 'JELLYFIN'],
   },
@@ -586,7 +586,10 @@ function FilterBarWrapper({
 
   const activeQualifier = filters.movie
     .map(({ value }) =>
-      Array.isArray(value) && value.length > 0 && 'providerId' in value[0]
+      Array.isArray(value) &&
+      value.length > 0 &&
+      typeof value[0] === 'object' &&
+      'providerId' in value[0]
         ? value[0].providerId
         : undefined
     )
@@ -768,7 +771,7 @@ const DESCRIPTOR_ONLY_RULES: MediaRuleDescriptor[] = [
     group: 'Video',
     contentTypes: ['movie'],
     suppliedFor: ['movie'],
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     options: textOptions(['h264', 'hevc', 'mpeg2video']),
   },
   {
@@ -787,7 +790,7 @@ export const DescriptorOnlyRules: Story = () => {
       shared: [{ ruleKey: RuleKeys.isFavorite, dataType: DataTypes.boolean, value: true }],
       movie: [
         { ruleKey: RuleKeys.radarrStatus, dataType: DataTypes.string, value: 'dolbyVision' },
-        { ruleKey: RuleKeys.videoCodec, dataType: DataTypes['csv-strings'], value: 'hevc' },
+        { ruleKey: RuleKeys.videoCodec, dataType: DataTypes['string-list'], value: ['hevc'] },
         { ruleKey: RuleKeys.productionStatus, dataType: DataTypes.string, value: "Director's Cut" },
       ],
     })
@@ -809,3 +812,53 @@ export const DescriptorOnlyRules: Story = () => {
     </div>
   );
 };
+
+const COLLECTION_RULE: MediaRuleDescriptor = {
+  key: RuleKeys.collectionName,
+  label: 'Collection',
+  group: 'Movies',
+  contentTypes: ['movie'],
+  suppliedFor: ['movie'],
+  dataType: 'string-list',
+  options: textOptions(['Crouching Tiger, Hidden Dragon Collection', 'Star Wars Collection']),
+};
+
+/** A movie collection filter holding a name with a comma, shown in the filter bar. The sheet's open
+ *  state is the story's own: the desktop story starts closed, the phone story starts open. */
+function NameHoldingACommaBar({ initialMobileOpen }: { initialMobileOpen: boolean }) {
+  const [mobileOpen, setMobileOpen] = useState(initialMobileOpen);
+  const { filters, onFilterChange, clear } = useStoryFilters(
+    storyFilters({
+      movie: [
+        {
+          ruleKey: RuleKeys.collectionName,
+          dataType: DataTypes['string-list'],
+          value: ['Crouching Tiger, Hidden Dragon Collection'],
+        },
+      ],
+    })
+  );
+
+  return (
+    <div className="bg-surface-bg min-h-screen">
+      <MediaFilterBar
+        rules={[COLLECTION_RULE]}
+        filters={filters}
+        askedFilters={filters}
+        onFilterChange={onFilterChange}
+        onFilterType={onFilterChange}
+        clearAll={clear}
+        isActive={true}
+        mobileOpen={mobileOpen}
+        onMobileClose={() => setMobileOpen(false)}
+      />
+    </div>
+  );
+}
+
+export const NameHoldingAComma: Story = () => <NameHoldingACommaBar initialMobileOpen={false} />;
+
+export const NameHoldingACommaPhone: Story = () => (
+  <NameHoldingACommaBar initialMobileOpen={true} />
+);
+NameHoldingACommaPhone.meta = { width: 390 };
