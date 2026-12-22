@@ -972,6 +972,92 @@ describe('CatalogRefreshJob', () => {
     expect(items).toHaveLength(1);
   });
 
+  describe('which title a media server item links to', () => {
+    it('links a Jellyfin series by TVDB id when Sonarr gave no TMDB id', async () => {
+      const db = getDb();
+      await db.insert(mediaIdentity).values({ contentType: 'series', tvdbId: 501, tmdbId: null });
+      const jellyfinProvider = {
+        getAllItems: vi.fn().mockResolvedValue([
+          jellyfinItem({
+            Id: 'item-1',
+            Type: 'Series',
+            ProviderIds: { Tmdb: '777', Tvdb: '501' },
+          }),
+        ]),
+      };
+
+      const changed = await new CatalogRefreshJob({
+        ...emptyCatalogRun(),
+        db,
+        jellyfinSource: {
+          providerId: jellyfinProviderId,
+          name: 'Jellyfin',
+          provider: jellyfinProvider,
+        },
+      }).runForJellyfin();
+
+      const [series] = await db.select().from(mediaIdentity);
+      expect(changed).toBe(1);
+      expect(series.jellyfinItemId).toBe('item-1');
+    });
+
+    it('links a Jellyfin series by TVDB id when Sonarr gave another TMDB id', async () => {
+      const db = getDb();
+      await db.insert(mediaIdentity).values({ contentType: 'series', tvdbId: 501, tmdbId: 300 });
+      const jellyfinProvider = {
+        getAllItems: vi.fn().mockResolvedValue([
+          jellyfinItem({
+            Id: 'item-1',
+            Type: 'Series',
+            ProviderIds: { Tmdb: '777', Tvdb: '501' },
+          }),
+        ]),
+      };
+
+      const changed = await new CatalogRefreshJob({
+        ...emptyCatalogRun(),
+        db,
+        jellyfinSource: {
+          providerId: jellyfinProviderId,
+          name: 'Jellyfin',
+          provider: jellyfinProvider,
+        },
+      }).runForJellyfin();
+
+      const [series] = await db.select().from(mediaIdentity);
+      expect(changed).toBe(1);
+      expect(series.jellyfinItemId).toBe('item-1');
+    });
+
+    it('never links a Jellyfin film to a series holding the same TVDB number', async () => {
+      const db = getDb();
+      await db.insert(mediaIdentity).values({ contentType: 'series', tvdbId: 501 });
+      const jellyfinProvider = {
+        getAllItems: vi.fn().mockResolvedValue([
+          jellyfinItem({
+            Id: 'film-1',
+            Type: 'Movie',
+            ProviderIds: { Tmdb: '999', Tvdb: '501' },
+          }),
+        ]),
+      };
+
+      const changed = await new CatalogRefreshJob({
+        ...emptyCatalogRun(),
+        db,
+        jellyfinSource: {
+          providerId: jellyfinProviderId,
+          name: 'Jellyfin',
+          provider: jellyfinProvider,
+        },
+      }).runForJellyfin();
+
+      const [series] = await db.select().from(mediaIdentity);
+      expect(changed).toBe(0);
+      expect(series.jellyfinItemId).toBeNull();
+    });
+  });
+
   describe("against a real Plex server's responses", () => {
     const PLEX_URL = 'http://plex.fixture:32400';
     const fixture = (name: string) =>

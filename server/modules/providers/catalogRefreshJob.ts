@@ -208,21 +208,24 @@ export class CatalogRefreshJob {
       const contentType = item.Type ? JELLYFIN_CONTENT_TYPE[item.Type] : undefined;
       const tmdbId = Number.parseInt(item.ProviderIds?.Tmdb ?? '', 10);
       const tvdbId = Number.parseInt(item.ProviderIds?.Tvdb ?? '', 10);
+      let linked = 0;
       if (!Number.isNaN(tmdbId)) {
-        changed += await this.stampIdentity(
+        linked = await this.stampIdentity(
           { jellyfinItemId: item.Id },
           mediaIdentity.tmdbId,
           tmdbId,
           contentType
         );
-      } else if (!Number.isNaN(tvdbId)) {
-        changed += await this.stampIdentity(
+      }
+      if (linked === 0 && !Number.isNaN(tvdbId)) {
+        linked = await this.stampIdentity(
           { jellyfinItemId: item.Id },
           mediaIdentity.tvdbId,
           tvdbId,
           contentType
         );
       }
+      changed += linked;
     }
     await this.clearLinksNotListed(
       'jellyfinItemId',
