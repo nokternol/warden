@@ -161,8 +161,8 @@ instance per type, never collapsed to one, and refreshes each provider on its ow
   names a title of that content type, and only that id's titles are linked. So an item is one title, and
   an action on it cannot reach a second one.
   A title counts as named when it holds the id even if its link is already right, so a repeat refresh
-  changes nothing. Plex and Jellyfin share this rule. Links are cleared from
-  every title whose item the server no longer lists. Plex ids come from each item's `Guid` list, which a
+  changes nothing. Plex and Jellyfin share this rule. A title keeps a link only while the server's answer
+  names it: every other title's link is cleared, even when its item is still listed. Plex ids come from each item's `Guid` list, which a
   listing includes only with `includeGuids=1`; a section whose answer omits `Metadata` is empty.
   `tests/fixtures/plex/` holds a real server's responses for
   [`catalogRefreshJob.test.ts`](ref:path:server/__tests__/modules/providers/catalogRefreshJob.test.ts).
@@ -175,7 +175,7 @@ instance per type, never collapsed to one, and refreshes each provider on its ow
 ### Believing what a provider answers
 
 A successful answer, empty or not, is that provider's truth: copies it no longer lists are marked
-removed, links it no longer lists are cleared. An error, timeout or malformed answer is a failure: the
+removed, links to titles its answer no longer names are cleared. An error, timeout or malformed answer is a failure: the
 refresh keeps everything it held from that provider, records the failure and moves on to the next
 provider. A run in which any provider failed ends in error naming them, each once.
 

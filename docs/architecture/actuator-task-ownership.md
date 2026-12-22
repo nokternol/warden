@@ -207,7 +207,7 @@ Plex's column, while Plex and Jellyfin declare `mediaServer` for theirs. `ADDRES
 ([`providerCatalogue.ts`](ref:path:server/modules/providers/providerCatalogue.ts)); the executor still
 reads them as tables keyed by provider type, a departure recorded in the fracture ledger. The catalog refresh links titles to Plex and Jellyfin items (`runForPlex`,
 `runForJellyfin`, [`server/modules/providers/catalogRefreshJob.ts`](ref:path:server/modules/providers/catalogRefreshJob.ts))
-and clears links the server no longer lists.
+and clears links to titles the server's answer no longer names.
 
 ## How it is wired
 
