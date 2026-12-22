@@ -18,16 +18,27 @@ function resultOf(error: unknown): TargetResult {
     : { outcome: 'unconfirmed', reason: error.message };
 }
 
+/** Most requests in flight at once; a request answered frees its place for the next title. */
+const TARGETS_AT_ONCE = 4;
+
 /** One request per title. Waits for every answer before reporting. */
 export async function actOnEach<Id extends ActuatorTargetId>(
   ids: readonly Id[],
   act: (id: Id) => Promise<unknown>
 ): Promise<TaskReport> {
-  const settled = await Promise.allSettled(ids.map((id) => act(id)));
-  return new Map(
-    ids.map((id, index) => {
-      const answer = settled[index];
-      return [id, answer.status === 'fulfilled' ? { outcome: 'done' } : resultOf(answer.reason)];
-    })
-  );
+  const results = new Array<TargetResult>(ids.length);
+  let next = 0;
+  const lane = async () => {
+    while (next < ids.length) {
+      const index = next++;
+      try {
+        await act(ids[index]);
+        results[index] = { outcome: 'done' };
+      } catch (error) {
+        results[index] = resultOf(error);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(TARGETS_AT_ONCE, ids.length) }, lane));
+  return new Map(ids.map((id, index) => [id, results[index]]));
 }

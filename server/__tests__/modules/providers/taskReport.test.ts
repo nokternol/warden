@@ -84,4 +84,27 @@ describe('task report', () => {
       reason: expect.stringMatching(/^(?!.*SECRET).+$/),
     });
   });
+
+  it('acts on 4 titles at once, and starts the next only when one is answered', async () => {
+    const started: number[] = [];
+    const calls = { 1: held(), 2: held(), 3: held(), 4: held(), 5: held(), 6: held() };
+    const fifthStarted = held();
+    const reported = actOnEach([1, 2, 3, 4, 5, 6] as const, (id) => {
+      started.push(id);
+      if (id === 5) fifthStarted.resolve();
+      return calls[id].promise;
+    });
+
+    expect(started).toEqual([1, 2, 3, 4]);
+    calls[2].reject(refused);
+    await fifthStarted.promise;
+
+    expect(started).toEqual([1, 2, 3, 4, 5]);
+    calls[1].resolve();
+    calls[3].resolve();
+    calls[4].resolve();
+    calls[5].resolve();
+    calls[6].resolve();
+    expect((await reported).size).toBe(6);
+  });
 });
