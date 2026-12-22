@@ -103,6 +103,52 @@ describe('JellyfinProvider — getAllItems', () => {
   });
 });
 
+describe('JellyfinProvider — getCollections', () => {
+  const provider = new JellyfinProvider(mockConfig, logger);
+
+  it('lists the collections the configured user can see, by id and name', async () => {
+    let captured: URL | null = null;
+    server.use(
+      http.get(`${JELLYFIN_URL}/Users/:userId/Items`, ({ params, request }) => {
+        captured = new URL(request.url);
+        expect(params.userId).toBe('test-user-id');
+        return HttpResponse.json({
+          Items: [
+            jellyfinItem({ Id: 'c1', Name: 'Marvel', Type: 'BoxSet' }),
+            jellyfinItem({ Id: 'c2', Name: 'Oscars', Type: 'BoxSet' }),
+          ],
+          TotalRecordCount: 2,
+        });
+      })
+    );
+
+    const collections = await provider.getCollections();
+
+    expect(collections).toEqual([
+      { id: 'c1', name: 'Marvel' },
+      { id: 'c2', name: 'Oscars' },
+    ]);
+    expect(captured!.searchParams.get('includeItemTypes')).toBe('BoxSet');
+    expect(captured!.searchParams.get('recursive')).toBe('true');
+  });
+
+  it('answers an empty list when Jellyfin has no collections', async () => {
+    server.use(
+      http.get(`${JELLYFIN_URL}/Users/:userId/Items`, () =>
+        HttpResponse.json({ Items: [], TotalRecordCount: 0 })
+      )
+    );
+
+    expect(await provider.getCollections()).toEqual([]);
+  });
+
+  it('fails on an answer that is not a list of items', async () => {
+    server.use(http.get(`${JELLYFIN_URL}/Users/:userId/Items`, () => HttpResponse.json({})));
+
+    await expect(provider.getCollections()).rejects.toThrow('A service page holds no valid total');
+  });
+});
+
 describe('JellyfinProvider — actuator tasks', () => {
   const provider = new JellyfinProvider(mockConfig, logger);
   const task = (id: string) => provider.tasks().find((t) => t.id === id)!;

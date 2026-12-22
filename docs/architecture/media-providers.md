@@ -243,7 +243,8 @@ one Jellyfin user per configured instance, not full multi-user).
 
 **What the app can pull today** ([`connections/jellyfinProvider.ts`](ref:path:server/modules/providers/connections/jellyfinProvider.ts)):
 `getAllItems()` (user-scoped `Users/{userId}/Items`,
-so the response carries per-user `UserData` — `IsFavorite`/`PlayCount`/`LastPlayedDate`/`Played`).
+so the response carries per-user `UserData` — `IsFavorite`/`PlayCount`/`LastPlayedDate`/`Played`),
+and `getCollections()` (the `BoxSet` items the same user can see, by id and name).
 Actuator tasks (`deleteItem`, `refreshMetadata`, `markPlayed`, `markUnplayed`, `addToCollection`,
 `removeFromCollection`) are all real, bound to Jellyfin's API.
 
