@@ -160,9 +160,9 @@ instance per type, never collapsed to one, and refreshes each provider on its ow
   `tests/fixtures/plex/` holds a real server's responses for
   [`catalogRefreshJob.test.ts`](ref:path:server/__tests__/modules/providers/catalogRefreshJob.test.ts).
 - **Setup lists.** `runForLists` stores each Radarr/Sonarr instance's tags, quality profiles, root
-  folders and (Sonarr) language profiles in `provider_lists`
+  folders and (Sonarr) language profiles, and each Jellyfin instance's collections, in `provider_lists`
   ([`providerLists.ts`](ref:path:server/modules/providers/providerLists.ts)). Each part is read on its
-  own, and a failed part keeps its last successful value. The lists are part of the disposable copy, so
+  own, and a failed part keeps its last successful value. A part the connection does not answer is skipped. The lists are part of the disposable copy, so
   they live apart from `metadata_provider`, which is the owner's configuration.
 
 ### Believing what a provider answers

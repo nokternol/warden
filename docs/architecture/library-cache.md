@@ -28,7 +28,7 @@ The refreshes write these tables (schema in
 | `media_item` + `media_item_payload` | each Radarr/Sonarr copy, its title group, and the provider's own record of it | the catalog refresh |
 | `media_identity` | each title, its ids in other services, and its Plex/Jellyfin links | the catalog refresh |
 | `media_enrichment` | each fact about a title, per provider that reported it | the enrichment job |
-| `provider_lists` | each Radarr/Sonarr instance's tags, quality profiles, root folders, language profiles | the catalog refresh |
+| `provider_lists` | each instance's setup lists: Radarr and Sonarr tags, quality profiles, root folders and language profiles; Jellyfin collections | the catalog refresh |
 | `provider_refresh` | when each kind of each provider's data last refreshed, and whether the latest attempt failed | both refreshes |
 
 The refreshes and their rules (believing a successful answer, keeping data on failure) are described

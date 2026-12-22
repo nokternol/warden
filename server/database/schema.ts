@@ -438,13 +438,13 @@ export type ProviderRefreshRow = typeof providerRefresh.$inferSelect;
 
 // ---------------------------------------------------------------------------
 // providerLists — one provider's setup lists (tags, quality profiles, root
-// folders, language profiles), part of the disposable copy rather than the
+// folders, language profiles, collections), part of the disposable copy rather than the
 // owner's configuration in `metadata_provider`.
 // ---------------------------------------------------------------------------
 export const providerLists = sqliteTable('provider_lists', {
   providerId: integer('providerId')
     .primaryKey()
     .references(() => metadataProviders.id, { onDelete: 'cascade' }),
-  /** JSON: `{ tags?, qualityProfiles?, rootFolders?, languageProfiles? }`. */
+  /** JSON: `{ tags?, qualityProfiles?, rootFolders?, languageProfiles?, collections? }`. */
   data: text('data').notNull(),
 });

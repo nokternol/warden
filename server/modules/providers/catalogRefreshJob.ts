@@ -8,10 +8,10 @@ import { type ProviderListsData, storeProviderLists } from './providerLists';
 import { failureMessage, recordRefreshed, recordRefreshFailed } from './providerRefresh';
 import type {
   JellyfinLinks,
-  MediaSource,
   MovieSource,
   PlexLinks,
   SeriesSource,
+  SetupLists,
   TitleLookup,
 } from './roles';
 
@@ -47,7 +47,7 @@ interface Deps {
   /** Waits between TVmaze lookups. */
   delay: (ms: number) => Promise<void>;
   /** One entry per active Radarr or Sonarr instance whose setup lists are kept. */
-  listSources: Array<{ providerId: number; name: string; provider: MediaSource }>;
+  listSources: Array<{ providerId: number; name: string; provider: SetupLists }>;
 }
 
 /** What a caller passes: every run dependency, and the TVmaze delay if not the real pause. */
@@ -239,27 +239,29 @@ export class CatalogRefreshJob {
   async runForLists(): Promise<number> {
     const sources = this.deps.listSources;
     for (const { providerId, name, provider } of sources) {
-      const named = (rows: Array<{ id: number; name: string }>) =>
+      const named = (rows: Array<{ id: number | string; name: string }>) =>
         rows.map(({ id, name }) => ({ id, name }));
-      const reads: Array<[keyof ProviderListsData, (() => Promise<unknown>) | undefined]> = [
-        ['tags', async () => (await provider.getTags()).map(({ id, label }) => ({ id, label }))],
-        ['qualityProfiles', async () => named(await provider.getProfiles())],
+      const reads: Array<[keyof ProviderListsData, () => Promise<unknown> | undefined]> = [
+        [
+          'tags',
+          () => provider.getTags?.().then((rows) => rows.map(({ id, label }) => ({ id, label }))),
+        ],
+        ['qualityProfiles', () => provider.getProfiles?.().then(named)],
         [
           'rootFolders',
-          async () => (await provider.getRootFolders()).map(({ id, path }) => ({ id, path })),
+          () =>
+            provider.getRootFolders?.().then((rows) => rows.map(({ id, path }) => ({ id, path }))),
         ],
-        [
-          'languageProfiles',
-          provider.getLanguageProfiles &&
-            (async () => named((await provider.getLanguageProfiles?.()) ?? [])),
-        ],
+        ['languageProfiles', () => provider.getLanguageProfiles?.().then(named)],
+        ['collections', () => provider.getCollections?.().then(named)],
       ];
       const parts: Record<string, unknown> = {};
       const errors: string[] = [];
       for (const [part, read] of reads) {
-        if (!read) continue;
+        const pending = read();
+        if (!pending) continue;
         try {
-          parts[part] = await read();
+          parts[part] = await pending;
         } catch (err) {
           errors.push(failureMessage(err));
         }
