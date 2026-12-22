@@ -1,3 +1,4 @@
+import type { ItemOutcome } from '@contract/schemas';
 import { MetadataProviderType, mediaIdentity, mediaItems } from '@server/database/schema';
 /**
  * AutomationRunService tests.
@@ -25,7 +26,7 @@ import {
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { and, eq } from 'drizzle-orm';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const testConfig = appConfig();
 
@@ -103,6 +104,31 @@ async function movies(...items: NormalizedMovie[]): Promise<RunTargets> {
   }
   return { contentType: 'movie', mediaItemIds };
 }
+
+/** Each run item's outcome by title, for every item of the run. */
+async function outcomesOf(service: AutomationRunService, runId: number, count: number) {
+  const { data } = await service.listRunItems(runId, { limit: count });
+  return Object.fromEntries(data.map((item) => [item.title, item.outcome]));
+}
+
+/** How many statements the database client was sent while `work` ran. */
+async function statementsSentBy(work: () => Promise<unknown>): Promise<number> {
+  const client = getDb().$client;
+  const execute = vi.spyOn(client, 'execute');
+  const batch = vi.spyOn(client, 'batch');
+  try {
+    await work();
+    return (
+      execute.mock.calls.length +
+      batch.mock.calls.reduce((sent, [statements]) => sent + statements.length, 0)
+    );
+  } finally {
+    execute.mockRestore();
+    batch.mockRestore();
+  }
+}
+
+const OUTCOMES: ItemOutcome[] = ['done', 'notDone', 'unconfirmed'];
 
 // ---------------------------------------------------------------------------
 // Tests
@@ -404,6 +430,106 @@ describe('AutomationRunService', () => {
         Brazil: 'unconfirmed',
       });
       expect((await service.listRuns())[0].status).toBe('error');
+    });
+  });
+
+  describe('outcomes', () => {
+    it("records each title's outcome, leaving one it was not told about not confirmed", async () => {
+      const { automation, provider } = await seedFixtures();
+      const targets = await movies(
+        catalogMovie(provider.id, 1, 'Alien'),
+        catalogMovie(provider.id, 2, 'Brazil'),
+        catalogMovie(provider.id, 3, 'Collateral')
+      );
+      const [alien, brazil] = targets.mediaItemIds;
+      const run = await service.beginRun({ automationId: automation.id, kind: 'user', targets });
+
+      await service.finishRun(run.id, {
+        status: 'error',
+        itemCount: 3,
+        outcomes: new Map<number, ItemOutcome>([
+          [alien, 'done'],
+          [brazil, 'notDone'],
+        ]),
+      });
+
+      expect(await outcomesOf(service, run.id, 3)).toEqual({
+        Alien: 'done',
+        Brazil: 'notDone',
+        Collateral: 'unconfirmed',
+      });
+    });
+
+    it("leaves another run's outcomes for the same title alone", async () => {
+      const { automation, provider } = await seedFixtures();
+      const first = await service.beginRun({
+        automationId: automation.id,
+        kind: 'user',
+        targets: await movies(catalogMovie(provider.id, 1, 'Alien')),
+      });
+      const second = await service.beginRun({
+        automationId: automation.id,
+        kind: 'user',
+        targets: await movies(catalogMovie(provider.id, 1, 'Alien')),
+      });
+
+      await service.finishRun(second.id, {
+        status: 'success',
+        itemCount: 1,
+        outcomes: new Map<number, ItemOutcome>([
+          [(await movies(catalogMovie(provider.id, 1, 'Alien'))).mediaItemIds[0], 'done'],
+        ]),
+      });
+
+      expect(await outcomesOf(service, second.id, 1)).toEqual({ Alien: 'done' });
+      expect(await outcomesOf(service, first.id, 1)).toEqual({ Alien: 'unconfirmed' });
+    });
+
+    it('keeps each outcome after the library data is reset', async () => {
+      const { automation, provider } = await seedFixtures();
+      const targets = await movies(
+        catalogMovie(provider.id, 1, 'Alien'),
+        catalogMovie(provider.id, 2, 'Brazil')
+      );
+      const run = await service.beginRun({ automationId: automation.id, kind: 'user', targets });
+      await service.finishRun(run.id, {
+        status: 'error',
+        itemCount: 2,
+        outcomes: new Map<number, ItemOutcome>([
+          [targets.mediaItemIds[0], 'done'],
+          [targets.mediaItemIds[1], 'notDone'],
+        ]),
+      });
+
+      await resetMediaData(getDb());
+
+      expect(await outcomesOf(service, run.id, 2)).toEqual({ Alien: 'done', Brazil: 'notDone' });
+    });
+
+    it('saves outcomes in as many statements for 300 titles as for 3', async () => {
+      const { automation, provider } = await seedFixtures();
+      const finishWith = async (count: number) => {
+        const movieList = Array.from({ length: count }, (_, i) =>
+          catalogMovie(provider.id, count * 1000 + i + 1, `Film ${count}-${i}`)
+        );
+        const targets = await movies(...movieList);
+        const run = await service.beginRun({ automationId: automation.id, kind: 'user', targets });
+        const outcomes = new Map(
+          targets.mediaItemIds.map((id, i) => [id, OUTCOMES[i % OUTCOMES.length]] as const)
+        );
+
+        const statements = await statementsSentBy(() =>
+          service.finishRun(run.id, { status: 'error', itemCount: count, outcomes })
+        );
+
+        const expected = Object.fromEntries(
+          movieList.map((movie, i) => [movie.title, OUTCOMES[i % OUTCOMES.length]])
+        );
+        expect(await outcomesOf(service, run.id, count)).toEqual(expected);
+        return statements;
+      };
+
+      expect(await finishWith(300)).toBe(await finishWith(3));
     });
   });
 

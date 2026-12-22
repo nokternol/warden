@@ -127,6 +127,17 @@ const RUN_COLUMNS = {
   createdAt: automationRuns.createdAt,
 };
 
+/** The media item ids that share each outcome, one entry per outcome any title has. */
+function idsByOutcome(outcomes: ReadonlyMap<number, ItemOutcome>): [ItemOutcome, number[]][] {
+  const groups = new Map<ItemOutcome, number[]>();
+  for (const [mediaItemId, value] of outcomes) {
+    const ids = groups.get(value);
+    if (ids) ids.push(mediaItemId);
+    else groups.set(value, [mediaItemId]);
+  }
+  return [...groups];
+}
+
 export class AutomationRunService {
   private readonly db: DrizzleDb;
 
@@ -180,14 +191,37 @@ export class AutomationRunService {
     });
   }
 
+  /**
+   * Records how the run ended and what its task did to each title, in one batch: a run is never
+   * finished without its outcomes. A title missing from `outcomes` stays not confirmed.
+   */
   async finishRun(
     runId: number,
-    outcome: { status: AutomationRunStatus; itemCount: number; error?: string }
+    outcome: {
+      status: AutomationRunStatus;
+      itemCount: number;
+      error?: string;
+      /** Each targeted title's outcome, keyed by its media item id. */
+      outcomes?: ReadonlyMap<number, ItemOutcome>;
+    }
   ): Promise<AutomationRunDto> {
-    await this.db
+    const updateRun = this.db
       .update(automationRuns)
       .set({ status: outcome.status, itemCount: outcome.itemCount, error: outcome.error ?? null })
       .where(eq(automationRuns.id, runId));
+    // One statement per outcome, however many titles share it: the ids go in as one JSON value.
+    const updateItems = idsByOutcome(outcome.outcomes ?? new Map()).map(([value, mediaItemIds]) =>
+      this.db
+        .update(automationRunItems)
+        .set({ outcome: value })
+        .where(
+          and(
+            eq(automationRunItems.runId, runId),
+            sql`${automationRunItems.mediaItemId} IN (SELECT value FROM json_each(${JSON.stringify(mediaItemIds)}))`
+          )
+        )
+    );
+    await this.db.batch([updateRun, ...updateItems]);
     const [row] = await this.db
       .select(RUN_COLUMNS)
       .from(automationRuns)
