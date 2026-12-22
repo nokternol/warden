@@ -13,6 +13,10 @@ import { getChildLogger, keepOutOfLogs } from '@server/kernel/logger';
 import { and, eq, inArray } from 'drizzle-orm';
 import { isMediaSourceType } from './providerCatalogue';
 import { forgetProvider, isAnotherServer } from './providerForget';
+
+/** Whether a provider is still the server it was when the asker began. */
+export type SameServer = (providerId: number) => boolean;
+
 import { addressOf, checkKey, partsOf } from './providerInput';
 
 const log = getChildLogger('ProviderSettingsService');
@@ -86,6 +90,9 @@ function summarize(raw: RawMetadataProvider): ProviderSummary {
 export class ProviderSettingsService {
   private readonly db: DrizzleDb;
   private readonly eventBus: DomainEventBus;
+  /** Counts the changes of a provider to another server; each one takes the next number. */
+  private serverChanges = 0;
+  private readonly serverChangedAt = new Map<number, number>();
 
   constructor({ db, eventBus }: { db: DrizzleDb; eventBus: DomainEventBus }) {
     this.db = db;
@@ -100,6 +107,15 @@ export class ProviderSettingsService {
   async keepSavedKeysOutOfLogs(): Promise<void> {
     const rows = await this.db.select({ apiKey: metadataProviders.apiKey }).from(metadataProviders);
     keepOutOfLogs(rows.flatMap(({ apiKey }) => (apiKey === null ? [] : [apiKey])));
+  }
+
+  /**
+   * Starts watching for servers changing: the answer for a provider is false once it has been
+   * pointed at another server since this call, as `providerForget` judges it.
+   */
+  watchServers(): SameServer {
+    const since = this.serverChanges;
+    return (providerId) => (this.serverChangedAt.get(providerId) ?? 0) <= since;
   }
 
   async list(): Promise<ProviderSummary[]> {
@@ -161,6 +177,11 @@ export class ProviderSettingsService {
       apiKey: patch.apiKey ?? current.apiKey,
       settings: patch.settings === undefined ? current.settings : patch.settings,
     });
+
+    if (anotherServer) {
+      this.serverChanges += 1;
+      this.serverChangedAt.set(id, this.serverChanges);
+    }
 
     const updateValues: Partial<NewMetadataProvider> = {};
 

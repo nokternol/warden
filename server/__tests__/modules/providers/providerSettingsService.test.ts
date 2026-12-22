@@ -712,5 +712,36 @@ describe('ProviderSettingsService', () => {
 
       expect(seen).toEqual([[other.id]]);
     });
+
+    it('says a provider changed only to those who began before the change', async () => {
+      const sameServer = service.watchServers();
+
+      await service.update(radarr.id, { name: 'Renamed' });
+      expect(sameServer(radarr.id)).toBe(true);
+
+      await service.update(radarr.id, serviceAt('http://new:7878'));
+      expect(sameServer(radarr.id)).toBe(false);
+      expect(sameServer(other.id)).toBe(true);
+      expect(service.watchServers()(radarr.id)).toBe(true);
+    });
+
+    it('still says so when it changes back', async () => {
+      const sameServer = service.watchServers();
+
+      await service.update(radarr.id, serviceAt('http://new:7878'));
+      await service.update(radarr.id, serviceAt('http://old:7878'));
+
+      expect(sameServer(radarr.id)).toBe(false);
+    });
+
+    it('says so before anything reads the change', async () => {
+      const sameServer = service.watchServers();
+      const seen: boolean[] = [];
+      eventBus.on('provider:changed', () => seen.push(sameServer(radarr.id)));
+
+      await service.update(radarr.id, serviceAt('http://new:7878'));
+
+      expect(seen).toEqual([false]);
+    });
   });
 });
