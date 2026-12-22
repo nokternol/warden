@@ -137,6 +137,35 @@ describe('SeerrProvider — reported facts', () => {
     expect(await provider.readReportedFacts()).toEqual(new Map([[100, { requestStatus: word }]]));
   });
 
+  it.each([0, 6])('refuses an answer holding the unknown request status %i', async (status) => {
+    const provider = new SeerrProvider(
+      { name: 'Seerr', url: 'http://localhost:5055', apiKey: 'k', settings: {} },
+      logger
+    );
+    vi.spyOn(provider, 'getRequests').mockResolvedValue([request(100, 2), request(200, status)]);
+    vi.spyOn(provider, 'getIssues').mockResolvedValue([]);
+
+    await expect(provider.readReportedFacts()).rejects.toThrow(
+      `Seerr sent a request status Warden doesn't know: ${status}`
+    );
+  });
+
+  it('refuses an unknown request status on an older request too', async () => {
+    const provider = new SeerrProvider(
+      { name: 'Seerr', url: 'http://localhost:5055', apiKey: 'k', settings: {} },
+      logger
+    );
+    vi.spyOn(provider, 'getRequests').mockResolvedValue([
+      request(100, 2, '2026-02-01T00:00:00.000Z'),
+      request(100, 6, '2026-01-01T00:00:00.000Z'),
+    ]);
+    vi.spyOn(provider, 'getIssues').mockResolvedValue([]);
+
+    await expect(provider.readReportedFacts()).rejects.toThrow(
+      "Seerr sent a request status Warden doesn't know: 6"
+    );
+  });
+
   it.each([
     ['newest first', true],
     ['oldest first', false],
