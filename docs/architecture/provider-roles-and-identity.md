@@ -145,7 +145,7 @@ two-table split between the logical title and each instance's concrete copy of i
 [`catalogRefreshJobFactory.ts`](ref:path:server/modules/providers/catalogRefreshJobFactory.ts)), runs as
 the "Catalog refresh" system automation (stored task id `system:identity-resolution`). It is the only code
 that reads Radarr, Sonarr, Plex and Jellyfin library data; every feature reads what it stores through the
-library cache. Its factory loads the active rows of every type declaring `source` or `mediaServer` and
+library cache. Its factory loads the active rows of every type declaring `source`, `mediaServer` or `setupLists` and
 takes its inputs from the factory's role queries, each typed by its role interface (`MovieSource`,
 `SeriesSource`, `PlexLinks`, `JellyfinLinks`, and `TitleLookup` for TVmaze). It loops every active
 instance per type, never collapsed to one, and refreshes each provider on its own:
