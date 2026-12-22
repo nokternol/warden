@@ -73,7 +73,7 @@ describe('SeerrProvider — reported facts', () => {
     return { id: 1, status: 1, media: { tmdbId } };
   }
 
-  it('reports request status and whether an issue exists, by TMDB id', async () => {
+  it('says there is no issue for a title it was asked about and holds nothing on', async () => {
     const provider = new SeerrProvider(
       { name: 'Seerr', url: 'http://localhost:5055', apiKey: 'k', settings: {} },
       logger
@@ -81,13 +81,34 @@ describe('SeerrProvider — reported facts', () => {
     vi.spyOn(provider, 'getRequests').mockResolvedValue([request(100, 2), request(999, 3)]);
     vi.spyOn(provider, 'getIssues').mockResolvedValue([issue(100), issue(555)]);
 
-    expect(await provider.readReportedFacts()).toEqual(
+    expect(await provider.readReportedFacts([100, 200])).toEqual(
       new Map([
         [100, { requestStatus: 'approved', hasIssue: true }],
-        [999, { requestStatus: 'declined' }],
+        [200, { hasIssue: false }],
+        [999, { requestStatus: 'declined', hasIssue: false }],
         [555, { hasIssue: true }],
       ])
     );
+  });
+
+  it('answers nothing when its issues cannot be read', async () => {
+    server.use(
+      http.get('http://seerr-issues-fail.local/api/v1/request', () =>
+        HttpResponse.json({
+          pageInfo: { results: 1 },
+          results: [seerrRequest({ id: 1, status: 2, media: { tmdbId: 100, title: 'T' } })],
+        })
+      ),
+      http.get('http://seerr-issues-fail.local/api/v1/issue', () =>
+        HttpResponse.json({ message: 'unavailable' }, { status: 400 })
+      )
+    );
+    const failingProvider = new SeerrProvider(
+      { name: 'Seerr', url: 'http://seerr-issues-fail.local', apiKey: 'k', settings: {} },
+      logger
+    );
+
+    await expect(failingProvider.readReportedFacts([100])).rejects.toThrow();
   });
 
   it('keeps the newest request status when a title has several requests', async () => {
@@ -115,7 +136,7 @@ describe('SeerrProvider — reported facts', () => {
       logger
     );
 
-    const facts = await newestProvider.readReportedFacts();
+    const facts = await newestProvider.readReportedFacts([100]);
 
     expect(facts.get(100)?.requestStatus).toBe('completed');
   });
@@ -134,7 +155,9 @@ describe('SeerrProvider — reported facts', () => {
     vi.spyOn(provider, 'getRequests').mockResolvedValue([request(100, status)]);
     vi.spyOn(provider, 'getIssues').mockResolvedValue([]);
 
-    expect(await provider.readReportedFacts()).toEqual(new Map([[100, { requestStatus: word }]]));
+    expect(await provider.readReportedFacts([100])).toEqual(
+      new Map([[100, { requestStatus: word, hasIssue: false }]])
+    );
   });
 
   it.each([0, 6])('refuses an answer holding the unknown request status %i', async (status) => {
@@ -145,7 +168,7 @@ describe('SeerrProvider — reported facts', () => {
     vi.spyOn(provider, 'getRequests').mockResolvedValue([request(100, 2), request(200, status)]);
     vi.spyOn(provider, 'getIssues').mockResolvedValue([]);
 
-    await expect(provider.readReportedFacts()).rejects.toThrow(
+    await expect(provider.readReportedFacts([100])).rejects.toThrow(
       `Seerr sent a request status Warden doesn't know: ${status}`
     );
   });
@@ -161,7 +184,7 @@ describe('SeerrProvider — reported facts', () => {
     ]);
     vi.spyOn(provider, 'getIssues').mockResolvedValue([]);
 
-    await expect(provider.readReportedFacts()).rejects.toThrow(
+    await expect(provider.readReportedFacts([100])).rejects.toThrow(
       "Seerr sent a request status Warden doesn't know: 6"
     );
   });
@@ -183,7 +206,7 @@ describe('SeerrProvider — reported facts', () => {
       );
       vi.spyOn(provider, 'getIssues').mockResolvedValue([]);
 
-      expect((await provider.readReportedFacts()).get(100)?.requestStatus).toBe('pending');
+      expect((await provider.readReportedFacts([100])).get(100)?.requestStatus).toBe('pending');
     }
   );
 });
