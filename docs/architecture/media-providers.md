@@ -143,7 +143,7 @@ votes) leaves it undefined. Sonarr's `communityRating` is read the same way.
 `getSeries()`, `getProfiles()`, `getLanguageProfiles()`, `getRootFolders()`, `getTags()`. Every actuator task is real (calls Sonarr's API): `unmonitorSeries()`,
 `triggerSeriesSearch()`, `deleteSeries()`, `deleteSeriesKeepFiles()`, `changeQualityProfile()`,
 `applyTag()` (add/remove), `refreshSeries()`, `rescanSeries()`, `renameSeries()`. None are
-modelled-only. `moveSeries` and `changeLanguageProfile` are deliberately not built as tasks, because each needs a
+modelled-only. Rescan sends one `RescanSeries` command per series, because Sonarr reads one `seriesId` from it; without that field Sonarr scans the whole library. `moveSeries` and `changeLanguageProfile` are deliberately not built as tasks, because each needs a
 parameter (target root folder; target language profile id) that is not declared yet,
 the same reason Radarr's `moveMovie` is not built.
 

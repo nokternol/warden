@@ -9,6 +9,11 @@ import { actOnAll, actOnEach, type TaskReport } from '../taskReport';
 import type { SonarrProfile, SonarrRootFolder, SonarrSeries, SonarrTag } from './answers/sonarr';
 import { BaseProviderConnection } from './baseProviderConnection';
 
+/** A command takes only the id field its name reads. Sonarr ignores any other field without an error. */
+type SonarrCommand =
+  | { name: 'SeriesSearch' | 'RescanSeries'; seriesId: number }
+  | { name: 'RefreshSeries' | 'RenameSeries'; seriesIds: number[] };
+
 export class SonarrProvider extends BaseProviderConnection implements MediaActuator {
   /** How this provider type is presented, reached and what it can do. */
   static readonly catalogueEntry = {
@@ -28,6 +33,11 @@ export class SonarrProvider extends BaseProviderConnection implements MediaActua
 
   private get apiParams() {
     return { apikey: this.provider.apiKey || '' };
+  }
+
+  /** The one place a command is sent: Sonarr queues it and answers 201 before it runs. */
+  private sendCommand(command: SonarrCommand) {
+    return this.client.post('command', { searchParams: this.apiParams, json: command }).json();
   }
 
   public tasks(): ActuatorTask[] {
@@ -69,7 +79,7 @@ export class SonarrProvider extends BaseProviderConnection implements MediaActua
         id: 'rescanSeries',
         label: 'Rescan folder',
         destructive: false,
-        run: async (ids) => actOnAll(ids, () => this.rescanSeries(ids.map(Number))),
+        run: async (ids) => this.rescanSeries(ids.map(Number)),
       },
       {
         id: 'renameSeries',
@@ -152,14 +162,7 @@ export class SonarrProvider extends BaseProviderConnection implements MediaActua
   }
 
   public async triggerSeriesSearch(seriesIds: number[]): Promise<TaskReport> {
-    return actOnEach(seriesIds, (id) =>
-      this.client
-        .post('command', {
-          searchParams: this.apiParams,
-          json: { name: 'SeriesSearch', seriesId: id },
-        })
-        .json()
-    );
+    return actOnEach(seriesIds, (id) => this.sendCommand({ name: 'SeriesSearch', seriesId: id }));
   }
 
   public async changeQualityProfile(seriesIds: number[], qualityProfileId: number): Promise<void> {
@@ -212,31 +215,16 @@ export class SonarrProvider extends BaseProviderConnection implements MediaActua
 
   public async refreshSeries(seriesIds: number[]): Promise<void> {
     if (seriesIds.length === 0) return;
-    await this.client
-      .post('command', {
-        searchParams: this.apiParams,
-        json: { name: 'RefreshSeries', seriesIds },
-      })
-      .json();
+    await this.sendCommand({ name: 'RefreshSeries', seriesIds });
   }
 
-  public async rescanSeries(seriesIds: number[]): Promise<void> {
-    if (seriesIds.length === 0) return;
-    await this.client
-      .post('command', {
-        searchParams: this.apiParams,
-        json: { name: 'RescanSeries', seriesIds },
-      })
-      .json();
+  /** One command per series: Sonarr reads one `seriesId`, and without it scans the whole library. */
+  public async rescanSeries(seriesIds: number[]): Promise<TaskReport> {
+    return actOnEach(seriesIds, (id) => this.sendCommand({ name: 'RescanSeries', seriesId: id }));
   }
 
   public async renameSeries(seriesIds: number[]): Promise<void> {
     if (seriesIds.length === 0) return;
-    await this.client
-      .post('command', {
-        searchParams: this.apiParams,
-        json: { name: 'RenameSeries', seriesIds },
-      })
-      .json();
+    await this.sendCommand({ name: 'RenameSeries', seriesIds });
   }
 }
