@@ -135,7 +135,12 @@ describe('runs and the refresh records they depend on', () => {
       { name: 'Radarr A', url: 'http://localhost:7878/api/v3', apiKey: 'k', settings: {} },
       log
     );
-    const deleteMovies = vi.spyOn(connection, 'deleteMovies').mockResolvedValue(undefined);
+    const deleteMovies = vi
+      .spyOn(connection, 'deleteMovies')
+      .mockImplementation(
+        async (ids) =>
+          new Map<number, { outcome: 'done' }>(ids.map((id) => [id, { outcome: 'done' }]))
+      );
     const search = vi.spyOn(connection, 'triggerMoviesSearch').mockResolvedValue(undefined);
     return { connection, deleteMovies, search };
   }
@@ -288,7 +293,12 @@ describe('runs and the refresh records they depend on', () => {
       { name: 'Plex', url: 'http://localhost:32400', apiKey: 'token', settings: {} },
       log
     );
-    const deleteFromLibrary = vi.spyOn(connection, 'deleteFromLibrary').mockResolvedValue();
+    const deleteFromLibrary = vi
+      .spyOn(connection, 'deleteFromLibrary')
+      .mockImplementation(
+        async (ids) =>
+          new Map<string, { outcome: 'done' }>(ids.map((key) => [key, { outcome: 'done' }]))
+      );
 
     const { run, acted } = await runOnce({
       providerId: plexId,

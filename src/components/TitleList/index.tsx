@@ -2,15 +2,28 @@ import { LoadError, SkeletonRows } from '@app/components/AsyncBoundary';
 import Badge from '@app/components/Badge';
 import Button from '@app/components/Button';
 import { cn } from '@app/lib/utils/cn';
+import type { ItemOutcome } from '@contract/schemas';
 import styles from './TitleList.module.css';
 
-/** One title in the list, by its year, marked when it has since left its source. */
+/** One title in the list, by its year, marked when it has since left its source or a run did not finish it. */
 export interface ListedTitle {
   key: number;
   title: string | null;
   year: number | null;
   removed?: boolean;
+  /** What a run's task did to the title; absent for a title no run acted on. */
+  outcome?: ItemOutcome;
 }
+
+/** The mark a title with each outcome carries; a done title carries none. */
+const OUTCOME_MARK: Record<
+  ItemOutcome,
+  { label: string; variant: 'error' | 'warning' } | undefined
+> = {
+  done: undefined,
+  notDone: { label: 'Not done', variant: 'error' },
+  unconfirmed: { label: 'Not confirmed', variant: 'warning' },
+};
 
 /** A listing of titles fetched a page at a time, as its hook answers it. */
 export interface TitlePages {
@@ -72,7 +85,8 @@ export default function TitleList({
   );
 }
 
-function Title({ title: { title, year, removed } }: { title: ListedTitle }) {
+function Title({ title: { title, year, removed, outcome } }: { title: ListedTitle }) {
+  const mark = outcome === undefined ? undefined : OUTCOME_MARK[outcome];
   return (
     <li className={cn(styles.item, removed && styles.itemRemoved)}>
       <span className={cn(styles.itemTitle, removed && styles.itemTitleRemoved)}>
@@ -82,6 +96,11 @@ function Title({ title: { title, year, removed } }: { title: ListedTitle }) {
       {removed && (
         <Badge variant="default" size="sm" title="This item has since left its source">
           Removed
+        </Badge>
+      )}
+      {mark && (
+        <Badge variant={mark.variant} size="sm">
+          {mark.label}
         </Badge>
       )}
     </li>

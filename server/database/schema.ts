@@ -4,6 +4,7 @@ import type {
   AutomationRunStatus,
   AutomationStatus,
   ContentType,
+  ItemOutcome,
   ProviderType,
   QueryRole,
   RefreshKind,
@@ -343,6 +344,8 @@ export const automationRunItems = sqliteTable(
     mediaItemId: integer('mediaItemId').references(() => mediaItems.id, { onDelete: 'set null' }),
     title: text('title'),
     year: integer('year'),
+    /** What the run's task did to this copy; not confirmed until a task reports it. */
+    outcome: text('outcome').$type<ItemOutcome>().notNull().default('unconfirmed'),
   },
   (table) => [
     uniqueIndex('idx_automation_run_items_run_item').on(table.runId, table.mediaItemId),

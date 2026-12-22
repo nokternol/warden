@@ -102,6 +102,7 @@ function TargetedItems({ runId }: { runId: number }) {
     title: item.title,
     year: item.year,
     removed: item.deleted,
+    outcome: item.outcome,
   }));
   return (
     <tr className={cn(table.detailRow, styles.itemsRow)}>

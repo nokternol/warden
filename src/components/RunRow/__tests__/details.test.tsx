@@ -84,4 +84,23 @@ describe('RunRow details', () => {
     expect(await screen.findByText(/couldn.t load more items/i)).toBeInTheDocument();
     expect(screen.getByText('Title 99')).toBeInTheDocument();
   });
+
+  it('shows which titles of a failed run were not done', async () => {
+    server.use(
+      mockProcedure(contract.automations.runItems, () => ({
+        data: [
+          runItem({ id: 1, mediaItemId: 1, title: 'Alien', year: 1979, outcome: 'done' }),
+          runItem({ id: 2, mediaItemId: 2, title: 'Brazil', year: 1985, outcome: 'notDone' }),
+        ],
+        total: 2,
+      }))
+    );
+    const user = userEvent.setup();
+    row();
+    await user.click(screen.getByRole('button', { name: 'Show items' }));
+
+    const marks = await screen.findAllByText('Not done');
+    expect(marks).toHaveLength(1);
+    expect(marks[0].closest('li')).toHaveTextContent('Brazil');
+  });
 });

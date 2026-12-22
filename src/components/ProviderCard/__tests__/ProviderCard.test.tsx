@@ -202,7 +202,14 @@ describe('ProviderCard', () => {
     });
 
     it('sends the parts as they stand after the owner changes one', async () => {
-      const { user, onUpdate } = await edit(mockProvider, radarrType);
+      const { user, onUpdate } = await edit(
+        {
+          ...mockProvider,
+          url: 'http://localhost:7878',
+          address: { scheme: 'http', machine: 'localhost', port: 7878 },
+        },
+        radarrType
+      );
 
       await user.clear(screen.getByLabelText('Port'));
       await user.type(screen.getByLabelText('Port'), '7879');

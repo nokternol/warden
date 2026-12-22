@@ -216,8 +216,7 @@ implements `PlexLinks`, the item list the catalog refresh links titles from.
 
 **What the app can pull today** ([`connections/plexProvider.ts`](ref:path:server/modules/providers/connections/plexProvider.ts)):
 `getLibraries()` (one answer: it lists sections, not titles), `getLibraryContents(libraryKey)` (a section's items, oldest first, through the [paged read](ref:label:readPaged())), `getAllItems()` (flattens every library). Actuator
-tasks (`deleteFromLibrary`, `moveToTrash`, `refreshMetadata`, `markPlayed`, `markUnplayed`) are all
-modelled-only.
+tasks (`deleteFromLibrary`, `refreshMetadata`, `markPlayed`, `markUnplayed`) each call Plex's API.
 
 **Wired into the media-item pipeline?** Yes. Its `facts` declaration lists play count, last watched,
 `addedToMediaServerAt` (its library-added time), studio, runtime, the primary file's details

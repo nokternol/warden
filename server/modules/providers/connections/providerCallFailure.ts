@@ -26,12 +26,17 @@ export abstract class ProviderCallFailure extends Error {
     this.name = 'ProviderCallFailure';
   }
 
+  /** Whether the failure shows the provider did not do what the call asked. */
+  abstract readonly provesNotDone: boolean;
+
   /** The kind and what it knows, for the connection's log line. */
   abstract details(): FailureDetails;
 }
 
 /** The provider answered, refusing the key (401 or 403): the address worked. */
 export class KeyRefused extends ProviderCallFailure {
+  readonly provesNotDone = true;
+
   constructor(
     provider: string,
     readonly status: number
@@ -46,11 +51,15 @@ export class KeyRefused extends ProviderCallFailure {
 
 /** The provider answered with any other error status. */
 export class ErrorAnswer extends ProviderCallFailure {
+  /** A 4xx refuses the call; after a 5xx the provider may still have done it. */
+  readonly provesNotDone: boolean;
+
   constructor(
     provider: string,
     readonly status: number
   ) {
     super(`${provider} answered with an error (${status})`);
+    this.provesNotDone = status < 500;
   }
 
   details(): FailureDetails {
@@ -60,6 +69,8 @@ export class ErrorAnswer extends ProviderCallFailure {
 
 /** No answer came within the connection's timeout. */
 export class NoAnswerInTime extends ProviderCallFailure {
+  readonly provesNotDone = false;
+
   constructor(provider: string) {
     super(`${provider} took too long to answer`);
   }
@@ -71,6 +82,9 @@ export class NoAnswerInTime extends ProviderCallFailure {
 
 /** Nothing answered at the address: refused, no such host, dropped. `code` is the network's reason. */
 export class Unreachable extends ProviderCallFailure {
+  /** A refused connection can be the retry of an attempt that did reach the provider. */
+  readonly provesNotDone = false;
+
   constructor(
     provider: string,
     readonly code: string | undefined
@@ -88,6 +102,8 @@ export class Unreachable extends ProviderCallFailure {
  * worked. `code` is the network's reason.
  */
 export class AnswerCutOff extends ProviderCallFailure {
+  readonly provesNotDone = false;
+
   constructor(
     provider: string,
     readonly code: string | undefined
@@ -105,6 +121,8 @@ export class AnswerCutOff extends ProviderCallFailure {
  * only the class name of the error, because its message can repeat the request's address or key.
  */
 export class Unexpected extends ProviderCallFailure {
+  readonly provesNotDone = false;
+
   constructor(
     provider: string,
     readonly errorName: string
@@ -119,6 +137,8 @@ export class Unexpected extends ProviderCallFailure {
 
 /** The provider answered with something that isn't JSON, such as a proxy's sign-in page. */
 export class UnreadableAnswer extends ProviderCallFailure {
+  readonly provesNotDone = false;
+
   constructor(
     provider: string,
     readonly contentType: string | null
