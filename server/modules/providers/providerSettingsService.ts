@@ -13,11 +13,10 @@ import { getChildLogger, keepOutOfLogs } from '@server/kernel/logger';
 import { and, eq, inArray } from 'drizzle-orm';
 import { isMediaSourceType } from './providerCatalogue';
 import { forgetProvider, isAnotherServer } from './providerForget';
+import { addressOf, checkKey, partsOf } from './providerInput';
 
 /** Whether a provider is still the server it was when the asker began. */
 export type SameServer = (providerId: number) => boolean;
-
-import { addressOf, checkKey, partsOf } from './providerInput';
 
 const log = getChildLogger('ProviderSettingsService');
 
