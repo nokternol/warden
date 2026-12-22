@@ -9,6 +9,7 @@ import {
   providerTask,
   providerTaskAvailability,
   refreshRecord,
+  ruleDescriptor,
 } from '@tests/factories/anyProgram';
 import { delay, type RequestHandler } from 'msw';
 import { worker } from './browser';
@@ -57,6 +58,24 @@ const destructiveRadarrTask = mockProcedure(contract.providers.tasks, () => [
   }),
 ]);
 
+/** The served rules offer one movie collection rule, so a saved query on it can open in Media. */
+const collectionRules = mockProcedure(contract.media.rules, () => [
+  ruleDescriptor({
+    key: 'collectionName',
+    label: 'Collection',
+    dataType: 'string-list',
+    contentTypes: ['movie'],
+    suppliedFor: ['movie'],
+    options: [
+      {
+        value: 'Crouching Tiger, Hidden Dragon Collection',
+        label: 'Crouching Tiger, Hidden Dragon Collection',
+      },
+      { value: 'Star Wars Collection', label: 'Star Wars Collection' },
+    ],
+  }),
+]);
+
 /**
  * API answers a Ladle story needs beyond the shared handlers, by name. A story asks for a set by
  * setting `meta = { mocks: '<name>' }`; Ladle's global provider (`.ladle/components.tsx`) applies it
@@ -64,6 +83,8 @@ const destructiveRadarrTask = mockProcedure(contract.providers.tasks, () => [
  * its mocks rather than importing them.
  */
 const storyMocks: Record<string, RequestHandler[]> = {
+  /** Movie rules offering both collections, so a query holding them can open in Media. */
+  collectionRules: [collectionRules],
   /** 2,000 movies and 1,500 series, each page answering after a short wait. */
   largeLibrary: [
     mockProcedure(contract.media.browse.movie, async ({ request }) => {

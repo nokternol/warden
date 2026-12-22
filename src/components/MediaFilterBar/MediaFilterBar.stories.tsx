@@ -823,7 +823,10 @@ const COLLECTION_RULE: MediaRuleDescriptor = {
   options: textOptions(['Crouching Tiger, Hidden Dragon Collection', 'Star Wars Collection']),
 };
 
-export const NameHoldingAComma: Story = () => {
+/** A movie collection filter holding a name with a comma, shown in the filter bar. The sheet's open
+ *  state is the story's own: the desktop story starts closed, the phone story starts open. */
+function NameHoldingACommaBar({ initialMobileOpen }: { initialMobileOpen: boolean }) {
+  const [mobileOpen, setMobileOpen] = useState(initialMobileOpen);
   const { filters, onFilterChange, clear } = useStoryFilters(
     storyFilters({
       movie: [
@@ -846,9 +849,16 @@ export const NameHoldingAComma: Story = () => {
         onFilterType={onFilterChange}
         clearAll={clear}
         isActive={true}
-        mobileOpen={false}
-        onMobileClose={() => {}}
+        mobileOpen={mobileOpen}
+        onMobileClose={() => setMobileOpen(false)}
       />
     </div>
   );
-};
+}
+
+export const NameHoldingAComma: Story = () => <NameHoldingACommaBar initialMobileOpen={false} />;
+
+export const NameHoldingACommaPhone: Story = () => (
+  <NameHoldingACommaBar initialMobileOpen={true} />
+);
+NameHoldingACommaPhone.meta = { width: 390 };

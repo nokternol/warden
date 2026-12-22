@@ -280,8 +280,7 @@ const GENRES = {
   reads: 'catalog',
   readOptions: distinctValues((item) => item.genres),
   predicate: (item, value) => {
-    const genres = value;
-    return (item.genres ?? []).some((g) => genres.includes(g));
+    return (item.genres ?? []).some((g) => value.includes(g));
   },
 } satisfies RuleOf<typeof RuleKeys.genres, ContentType>;
 
@@ -473,8 +472,7 @@ export const MEDIA_RULES = {
       reads: 'labels',
       readOptions: distinctValues((item) => item.labels),
       predicate: (item, value) => {
-        const labels = value;
-        return (item.labels ?? []).some((l) => labels.includes(l));
+        return (item.labels ?? []).some((l) => value.includes(l));
       },
     },
   },
@@ -560,8 +558,7 @@ export const MEDIA_RULES = {
       reads: 'catalog',
       readOptions: distinctValues((item) => item.releaseGroups),
       predicate: (item, value) => {
-        const groups = value;
-        return (item.releaseGroups ?? []).some((g) => groups.includes(g));
+        return (item.releaseGroups ?? []).some((g) => value.includes(g));
       },
     },
   },

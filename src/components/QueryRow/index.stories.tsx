@@ -96,3 +96,4 @@ export const NamesHoldingCommas: Story = () => (
     />
   </Panel>
 );
+NamesHoldingCommas.meta = { mocks: 'collectionRules' };
