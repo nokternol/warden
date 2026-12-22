@@ -100,7 +100,7 @@ function sonarrSource(
   series: SonarrSeries[],
   actions: {
     unmonitorSeries?: (ids: number[]) => Promise<void>;
-    triggerSeriesSearch?: (ids: number[]) => Promise<void>;
+    triggerSeriesSearch?: (ids: number[]) => Promise<TaskReport>;
   } = {}
 ): SonarrProvider {
   const provider = new SonarrProvider(mockSonarrConfig, mockConnectionLogger);
@@ -850,7 +850,8 @@ describe('AutomationExecutor', () => {
         unmonitorSeries: async (ids: number[]) => {
           unmonitored.push(...ids);
         },
-        triggerSeriesSearch: async () => {},
+        triggerSeriesSearch: async (ids) =>
+          new Map<number, { outcome: 'done' }>(ids.map((id) => [id, { outcome: 'done' }])),
       });
 
       const mockFactory: IProviderFactory = { create: () => mockSonarr };
@@ -1243,7 +1244,8 @@ describe('AutomationExecutor', () => {
         unmonitorSeries: async (ids: number[]) => {
           unmonitored.push(...ids);
         },
-        triggerSeriesSearch: async () => {},
+        triggerSeriesSearch: async (ids) =>
+          new Map<number, { outcome: 'done' }>(ids.map((id) => [id, { outcome: 'done' }])),
       });
       const mockFactory: IProviderFactory = { create: () => mockSonarr };
       const query = await seedMediaQuery(

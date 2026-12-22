@@ -264,6 +264,36 @@ describe('SonarrProvider — each task reports its outcome through tasks()', () 
   const provider = new SonarrProvider(mockConfig, logger);
   const task = (id: string) => provider.tasks().find((t) => t.id === id)!;
 
+  it('triggerSearch reports each title by its own answer', async () => {
+    server.use(
+      http.post(`${SONARR_BASE}/command`, async ({ request }) => {
+        const { seriesId } = (await request.json()) as { seriesId: number };
+        if (seriesId === 2) return HttpResponse.json({}, { status: 400 });
+        if (seriesId === 3) {
+          return new HttpResponse('<html>sign in</html>', {
+            status: 200,
+            headers: { 'Content-Type': 'text/html' },
+          });
+        }
+        return HttpResponse.json({});
+      })
+    );
+
+    expect(await task('triggerSearch').run([1, 2, 3])).toEqual(
+      new Map([
+        [1, { outcome: 'done' }],
+        [2, { outcome: 'notDone', reason: 'Test Sonarr answered with an error (400)' }],
+        [
+          3,
+          {
+            outcome: 'unconfirmed',
+            reason: "Test Sonarr answered with something that isn't its API",
+          },
+        ],
+      ])
+    );
+  });
+
   it.each(['deleteSeriesWithFiles', 'deleteSeriesKeepFiles'])(
     '%s reports each title by its own answer',
     async (id) => {
@@ -296,7 +326,7 @@ describe('SonarrProvider — each task reports its outcome through tasks()', () 
     }
   );
 
-  it.each(['unmonitorSeries', 'triggerSearch', 'refreshSeries', 'rescanSeries', 'renameSeries'])(
+  it.each(['unmonitorSeries', 'refreshSeries', 'rescanSeries', 'renameSeries'])(
     '%s reports the one answer for every title',
     async (id) => {
       server.use(http.all(`${SONARR_BASE}/*`, () => HttpResponse.json({})));

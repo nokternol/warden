@@ -43,7 +43,7 @@ export class SonarrProvider extends BaseProviderConnection implements MediaActua
         id: 'triggerSearch',
         label: 'Trigger episode search',
         destructive: false,
-        run: async (ids) => actOnAll(ids, () => this.triggerSeriesSearch(ids.map(Number))),
+        run: async (ids) => this.triggerSeriesSearch(ids.map(Number)),
       },
       {
         id: 'deleteSeriesWithFiles',
@@ -151,16 +151,14 @@ export class SonarrProvider extends BaseProviderConnection implements MediaActua
       .json();
   }
 
-  public async triggerSeriesSearch(seriesIds: number[]): Promise<void> {
-    await Promise.all(
-      seriesIds.map((id) =>
-        this.client
-          .post('command', {
-            searchParams: this.apiParams,
-            json: { name: 'SeriesSearch', seriesId: id },
-          })
-          .json()
-      )
+  public async triggerSeriesSearch(seriesIds: number[]): Promise<TaskReport> {
+    return actOnEach(seriesIds, (id) =>
+      this.client
+        .post('command', {
+          searchParams: this.apiParams,
+          json: { name: 'SeriesSearch', seriesId: id },
+        })
+        .json()
     );
   }
 
