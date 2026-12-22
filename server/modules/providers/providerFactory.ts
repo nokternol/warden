@@ -12,6 +12,7 @@ import type {
   PlexLinks,
   ProviderCapabilities,
   SeriesSource,
+  SetupLists,
   TitleIdColumn,
   TitleLookup,
 } from './roles';
@@ -108,6 +109,11 @@ export class ProviderFactory implements IProviderFactory {
   /** Every row whose type declares the series source, with its connection. */
   seriesSourcesOf(rows: ProviderRow[], logger: Logger): Array<RoleInstance<SeriesSource>> {
     return connectionsDeclaring(rows, 'source', 'series', logger);
+  }
+
+  /** Every row whose type keeps setup lists, with its connection. */
+  setupListSourcesOf(rows: ProviderRow[], logger: Logger): Array<RoleInstance<SetupLists>> {
+    return connectionsDeclaring(rows, 'setupLists', true, logger);
   }
 
   /** The row whose type is the media server for `plexRatingKey` links, with its connection. */

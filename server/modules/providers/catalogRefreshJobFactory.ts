@@ -36,7 +36,7 @@ export class CatalogRefreshJobFactory implements CatalogRefreshJobFactoryLike {
       db: this.db,
       movieSources,
       seriesSources,
-      listSources: [...movieSources, ...seriesSources],
+      listSources: this.providerFactory.setupListSourcesOf(rows, log),
       plexSource: this.providerFactory.plexServerOf(rows, log),
       jellyfinSource: this.providerFactory.jellyfinServerOf(rows, log),
       tvMazeLookup: this.providerFactory.tvMazeLookup(log),
