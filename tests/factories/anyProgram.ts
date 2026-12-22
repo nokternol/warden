@@ -229,7 +229,7 @@ export const runItem = factoryOf(RunItemSchema, () => ({
   mediaItemId: nextId(),
   year: 1999,
   deleted: false,
-  outcome: ItemOutcomeSchema.enum.unconfirmed,
+  outcome: ItemOutcomeSchema.enum.done,
 }));
 
 export const mediaQueryRecord = factoryOf(MediaQueryRecordSchema, () => ({
