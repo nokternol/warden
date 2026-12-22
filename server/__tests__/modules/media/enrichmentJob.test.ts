@@ -51,7 +51,12 @@ describe('EnrichmentJob', () => {
   }
 
   function job(reporters: ReturnType<typeof fakeReporter>[]) {
-    return new EnrichmentJob({ db: getDb(), enrichmentQueries: queries, reporters });
+    return new EnrichmentJob({
+      db: getDb(),
+      enrichmentQueries: queries,
+      reporters,
+      isSameServer: () => true,
+    });
   }
 
   it("stores each reporter's facts under its own provider and records the refresh", async () => {

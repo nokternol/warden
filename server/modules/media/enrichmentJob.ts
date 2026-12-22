@@ -1,7 +1,12 @@
 import { mediaIdentity } from '../../database/schema';
 import type { DrizzleDb } from '../../kernel/db';
 import { yieldToEventLoop } from '../../kernel/yieldToEventLoop';
-import type { FactReporterInstance, ReportedFactKey, ReportedFacts } from '../providers';
+import type {
+  FactReporterInstance,
+  ReportedFactKey,
+  ReportedFacts,
+  SameServer,
+} from '../providers';
 import { failureMessage, recordRefreshed, recordRefreshFailed } from '../providers';
 import type { EnrichmentQueries } from './enrichment/enrichment.queries';
 
@@ -10,6 +15,11 @@ interface Deps {
   enrichmentQueries: EnrichmentQueries;
   /** Every active fact reporter; an empty list when none is active. */
   reporters: FactReporterInstance[];
+  /**
+   * Whether a reporter still is the server it was when this run began. Its facts are stored and
+   * recorded only while it holds.
+   */
+  isSameServer: SameServer;
 }
 
 /** The facts among `facts` that the reporter declares, with defined, non-null values. */
@@ -67,9 +77,12 @@ export class EnrichmentJob {
           const declared = declaredFacts(facts, reports);
           for (const titleId of titlesById.get(id) ?? []) factsByTitle.set(titleId, declared);
         }
+        if (!this.deps.isSameServer(providerId)) continue;
         await this.deps.enrichmentQueries.replaceProviderFacts(providerId, factsByTitle);
+        if (!this.deps.isSameServer(providerId)) continue;
         await recordRefreshed(this.deps.db, providerId, 'facts');
       } catch (err) {
+        if (!this.deps.isSameServer(providerId)) continue;
         this.failed.push(name);
         await recordRefreshFailed(this.deps.db, providerId, 'facts', failureMessage(err));
       }
