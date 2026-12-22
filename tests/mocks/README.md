@@ -25,6 +25,7 @@ mocks/
     seerr.ts      # Seerr API mocks, served as an Overseerr and a Seerr server (outbound)
   browser.ts      # MSW browser worker (Cypress, Ladle)
   stories.ts      # Named per-story handler sets; a story sets `meta = { mocks: '<name>' }` and Ladle applies it
+  arrCommands.ts  # Radarr and Sonarr command queues (outbound): answer each command as the service does and record the titles it would act on
   server.ts       # MSW Node server (Vitest — both client and server tests)
 ```
 

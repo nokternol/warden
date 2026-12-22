@@ -1,6 +1,7 @@
 import { getChildLogger } from '@server/kernel/logger';
 import type { ProviderConfig } from '@server/modules/providers/connections/baseProviderConnection';
 import { SonarrProvider } from '@server/modules/providers/connections/sonarrProvider';
+import { sonarrCommandQueue } from '@tests/mocks/arrCommands';
 import { server } from '@tests/mocks/server';
 import { HttpResponse, http } from 'msw';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -66,26 +67,6 @@ describe('SonarrProvider', () => {
 describe('SonarrProvider — task methods', () => {
   const provider = new SonarrProvider(mockConfig, logger);
 
-  it('triggerSeriesSearch posts one SeriesSearch command per series ID', async () => {
-    const commandBodies: unknown[] = [];
-    server.use(
-      http.post(`${SONARR_BASE}/command`, async ({ request }) => {
-        commandBodies.push(await request.json());
-        return HttpResponse.json({ id: 99 });
-      })
-    );
-
-    await provider.triggerSeriesSearch([1, 2]);
-
-    expect(commandBodies).toHaveLength(2);
-    expect(commandBodies).toEqual(
-      expect.arrayContaining([
-        { name: 'SeriesSearch', seriesId: 1 },
-        { name: 'SeriesSearch', seriesId: 2 },
-      ])
-    );
-  });
-
   it('deleteSeries sends DELETE /series/{id} with deleteFiles=true for each ID', async () => {
     const deleted: Array<{ id: number; deleteFiles: string | null }> = [];
     server.use(
@@ -116,48 +97,6 @@ describe('SonarrProvider — task methods', () => {
 
     expect(deleted.map((d) => d.id)).toEqual(expect.arrayContaining([6, 7]));
     expect(deleted.every((d) => d.deleteFiles === 'false')).toBe(true);
-  });
-
-  it('refreshSeries posts RefreshSeries command with given IDs', async () => {
-    let commandBody: unknown = null;
-    server.use(
-      http.post(`${SONARR_BASE}/command`, async ({ request }) => {
-        commandBody = await request.json();
-        return HttpResponse.json({ id: 1 });
-      })
-    );
-
-    await provider.refreshSeries([1, 2]);
-
-    expect(commandBody).toEqual({ name: 'RefreshSeries', seriesIds: [1, 2] });
-  });
-
-  it('rescanSeries posts RescanSeries command with given IDs', async () => {
-    let commandBody: unknown = null;
-    server.use(
-      http.post(`${SONARR_BASE}/command`, async ({ request }) => {
-        commandBody = await request.json();
-        return HttpResponse.json({ id: 1 });
-      })
-    );
-
-    await provider.rescanSeries([3]);
-
-    expect(commandBody).toEqual({ name: 'RescanSeries', seriesIds: [3] });
-  });
-
-  it('renameSeries posts RenameSeries command with given IDs', async () => {
-    let commandBody: unknown = null;
-    server.use(
-      http.post(`${SONARR_BASE}/command`, async ({ request }) => {
-        commandBody = await request.json();
-        return HttpResponse.json({ id: 1 });
-      })
-    );
-
-    await provider.renameSeries([4, 5]);
-
-    expect(commandBody).toEqual({ name: 'RenameSeries', seriesIds: [4, 5] });
   });
 
   it('unmonitorSeries sends one editor request with monitored:false, reading no library', async () => {
@@ -264,35 +203,78 @@ describe('SonarrProvider — each task reports its outcome through tasks()', () 
   const provider = new SonarrProvider(mockConfig, logger);
   const task = (id: string) => provider.tasks().find((t) => t.id === id)!;
 
-  it('triggerSearch reports each title by its own answer', async () => {
-    server.use(
-      http.post(`${SONARR_BASE}/command`, async ({ request }) => {
-        const { seriesId } = (await request.json()) as { seriesId: number };
-        if (seriesId === 2) return HttpResponse.json({}, { status: 400 });
-        if (seriesId === 3) {
-          return new HttpResponse('<html>sign in</html>', {
-            status: 200,
-            headers: { 'Content-Type': 'text/html' },
-          });
-        }
-        return HttpResponse.json({});
-      })
-    );
+  it.each(['triggerSearch', 'rescanSeries'])(
+    '%s reports each title by its own answer',
+    async (id) => {
+      server.use(
+        http.post(`${SONARR_BASE}/command`, async ({ request }) => {
+          const { seriesId } = (await request.json()) as { seriesId: number };
+          if (seriesId === 2) return HttpResponse.json({}, { status: 400 });
+          if (seriesId === 3) {
+            return new HttpResponse('<html>sign in</html>', {
+              status: 200,
+              headers: { 'Content-Type': 'text/html' },
+            });
+          }
+          return HttpResponse.json({});
+        })
+      );
 
-    expect(await task('triggerSearch').run([1, 2, 3])).toEqual(
-      new Map([
-        [1, { outcome: 'done' }],
-        [2, { outcome: 'notDone', reason: 'Test Sonarr answered with an error (400)' }],
-        [
-          3,
-          {
-            outcome: 'unconfirmed',
-            reason: "Test Sonarr answered with something that isn't its API",
-          },
+      expect(await task(id).run([1, 2, 3])).toEqual(
+        new Map([
+          [1, { outcome: 'done' }],
+          [2, { outcome: 'notDone', reason: 'Test Sonarr answered with an error (400)' }],
+          [
+            3,
+            {
+              outcome: 'unconfirmed',
+              reason: "Test Sonarr answered with something that isn't its API",
+            },
+          ],
+        ])
+      );
+    }
+  );
+
+  it.each(['triggerSearch', 'rescanSeries', 'refreshSeries', 'renameSeries'] as const)(
+    '%s asks Sonarr to act on the chosen series',
+    async (id) => {
+      const queue = sonarrCommandQueue([1, 2, 3]);
+      server.use(queue.handler);
+      const expected = {
+        triggerSearch: [
+          { command: 'SeriesSearch', titles: [1] },
+          { command: 'SeriesSearch', titles: [3] },
         ],
-      ])
-    );
-  });
+        rescanSeries: [
+          { command: 'RescanSeries', titles: [1] },
+          { command: 'RescanSeries', titles: [3] },
+        ],
+        refreshSeries: [{ command: 'RefreshSeries', titles: [1, 3] }],
+        renameSeries: [{ command: 'RenameSeries', titles: [1, 3] }],
+      }[id];
+
+      expect(await task(id).run([1, 3])).toEqual(
+        new Map([
+          [1, { outcome: 'done' }],
+          [3, { outcome: 'done' }],
+        ])
+      );
+      expect(queue.accepted).toHaveLength(expected.length);
+      expect(queue.accepted).toEqual(expect.arrayContaining(expected));
+    }
+  );
+
+  it.each(['triggerSearch', 'rescanSeries', 'refreshSeries', 'renameSeries'])(
+    '%s sends nothing for an empty selection',
+    async (id) => {
+      const queue = sonarrCommandQueue([1, 2, 3]);
+      server.use(queue.handler);
+
+      expect(await task(id).run([])).toEqual(new Map());
+      expect(queue.accepted).toEqual([]);
+    }
+  );
 
   it.each(['deleteSeriesWithFiles', 'deleteSeriesKeepFiles'])(
     '%s reports each title by its own answer',
@@ -326,7 +308,7 @@ describe('SonarrProvider — each task reports its outcome through tasks()', () 
     }
   );
 
-  it.each(['unmonitorSeries', 'refreshSeries', 'rescanSeries', 'renameSeries'])(
+  it.each(['unmonitorSeries', 'refreshSeries', 'renameSeries'])(
     '%s reports the one answer for every title',
     async (id) => {
       server.use(http.all(`${SONARR_BASE}/*`, () => HttpResponse.json({})));
