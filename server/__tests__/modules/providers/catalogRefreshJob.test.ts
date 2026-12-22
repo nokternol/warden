@@ -336,6 +336,45 @@ describe('CatalogRefreshJob', () => {
 
       expect((await readProviderLists(db)).get(jellyfinProviderId)).toEqual({ collections: [] });
     });
+    it('keeps a list read that throws on its call, and still refreshes the next provider', async () => {
+      const db = getDb();
+      const jellyfin: {
+        getTags: ReturnType<typeof vi.fn>;
+        getCollections: () => unknown;
+      } = {
+        getTags: vi.fn().mockResolvedValue([{ id: 1, label: 'keep' }]),
+        getCollections: vi.fn().mockResolvedValue([{ id: 'c1', name: 'Marvel' }]),
+      };
+      const radarr = { getTags: vi.fn().mockResolvedValue([{ id: 2, label: 'other' }]) };
+      const listSources = [
+        { providerId: jellyfinProviderId, name: 'Jellyfin', provider: jellyfin },
+        { providerId: radarrProviderId, name: 'Radarr', provider: radarr },
+      ];
+      await new CatalogRefreshJob({ ...emptyCatalogRun(), db, listSources }).runForLists();
+
+      jellyfin.getCollections = () => {
+        throw new Error('collections broke');
+      };
+      const job = new CatalogRefreshJob({ ...emptyCatalogRun(), db, listSources });
+      await job.runForLists();
+
+      const stored = await readProviderLists(db);
+      expect(stored.get(jellyfinProviderId)).toEqual({
+        tags: [{ id: 1, label: 'keep' }],
+        collections: [{ id: 'c1', name: 'Marvel' }],
+      });
+      expect(stored.get(radarrProviderId)).toEqual({ tags: [{ id: 2, label: 'other' }] });
+      expect(job.failedProviders()).toEqual(['Jellyfin']);
+      expect(await readRefreshRecords(db)).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            providerId: jellyfinProviderId,
+            kind: 'lists',
+            error: 'collections broke',
+          }),
+        ])
+      );
+    });
   });
 
   it('runForJellyfin sets jellyfinItemId where a Jellyfin ProviderIds.Tmdb matches, content-type-scoped', async () => {

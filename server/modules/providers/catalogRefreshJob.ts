@@ -258,9 +258,9 @@ export class CatalogRefreshJob {
       const parts: Record<string, unknown> = {};
       const errors: string[] = [];
       for (const [part, read] of reads) {
-        const pending = read();
-        if (!pending) continue;
         try {
+          const pending = read();
+          if (!pending) continue;
           parts[part] = await pending;
         } catch (err) {
           errors.push(failureMessage(err));
