@@ -1674,6 +1674,21 @@ describe('CatalogRefreshJob', () => {
       expect(await linksIn('jellyfinItemId')).toEqual({ Unwanted: 'jf-10', Treasured: 'jf-20' });
       expect(job.failedProviders()).toEqual(['Jellyfin']);
     });
+
+    it.each([
+      { case: 'link the new title', refused: 'NEW.tmdbId = 102' },
+      { case: 'clear the old title', refused: 'NEW.plexRatingKey IS NULL' },
+    ])('changes no link when the database refuses to $case', async (c) => {
+      await holdTitles('plexRatingKey', { Unwanted: '10', Treasured: null });
+      await getDb().$client.execute(
+        `CREATE TRIGGER refuse BEFORE UPDATE OF plexRatingKey ON media_identity WHEN ${c.refused} BEGIN SELECT RAISE(ABORT, 'refused'); END`
+      );
+
+      await expect(refreshPlex([plexItem('10', [102])])).rejects.toThrow();
+
+      expect(await linksIn('plexRatingKey')).toEqual({ Unwanted: '10', Treasured: null });
+      expect(await readRefreshRecords(getDb())).toEqual([]);
+    });
   });
 });
 

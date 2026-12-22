@@ -185,7 +185,8 @@ export class CatalogRefreshJob {
   /**
    * Makes `column` hold exactly what `items` say: each item links to the title its ids name, and
    * every other title's link is cleared, since a successful answer is the server's truth. The last
-   * item listed that names a title is the one it links to. Only links that differ are written.
+   * item listed that names a title is the one it links to. Only links that differ are written, all
+   * in one batch, so a refused write leaves every link as it was.
    * Returns how many titles gained an id they did not hold.
    */
   private async stampIdentity(
@@ -206,15 +207,23 @@ export class CatalogRefreshJob {
     for (const item of items) {
       for (const title of titlesNamedBy(item, titles)) itemOf.set(title.id, item.itemId);
     }
+    const writes: Array<{
+      id: number;
+      link: { plexRatingKey: string | null } | { jellyfinItemId: string | null };
+    }> = [];
     let gained = 0;
     for (const title of titles) {
       const current = column === 'plexRatingKey' ? title.plexRatingKey : title.jellyfinItemId;
       const next = itemOf.get(title.id) ?? null;
       if (next === current) continue;
       const link = column === 'plexRatingKey' ? { plexRatingKey: next } : { jellyfinItemId: next };
-      await this.deps.db.update(mediaIdentity).set(link).where(eq(mediaIdentity.id, title.id));
+      writes.push({ id: title.id, link });
       if (next !== null) gained++;
     }
+    const [first, ...rest] = writes.map((write) =>
+      this.deps.db.update(mediaIdentity).set(write.link).where(eq(mediaIdentity.id, write.id))
+    );
+    if (first) await this.deps.db.batch([first, ...rest]);
     return gained;
   }
 
