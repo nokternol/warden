@@ -24,6 +24,7 @@ import {
   sonarrSeries,
 } from '@tests/factories/anyProgram';
 import { appConfig } from '@tests/factories/serverOnly';
+import { changingAfterReads } from '@tests/helpers/changingDb';
 import { emptyCatalogRun } from '@tests/helpers/collaborators';
 import { slicePage } from '@tests/mocks/handlers/slicePage';
 import { server } from '@tests/mocks/server';
@@ -2025,6 +2026,40 @@ describe('CatalogRefreshJob', () => {
       ]);
       const records = await readRefreshRecords(db);
       expect(records.map((r) => [r.providerId, r.kind])).toEqual([[sonarr4kProviderId, 'catalog']]);
+    });
+
+    it('stores no lists from a server that changes during the lists store read', async () => {
+      const db = getDb();
+      let armed = false;
+      const job = new CatalogRefreshJob({
+        ...emptyCatalogRun(),
+        db: changingAfterReads(
+          db,
+          () => {
+            changed = radarrProviderId;
+          },
+          () => armed
+        ),
+        isSameServer,
+        listSources: [
+          {
+            providerId: radarrProviderId,
+            name: 'Radarr',
+            provider: {
+              getProfiles: async () => {
+                armed = true;
+                return [{ id: 1, name: 'HD' }];
+              },
+            },
+          },
+        ],
+      });
+
+      await job.runForLists();
+
+      expect(await readProviderLists(db)).toEqual(new Map());
+      expect(await readRefreshRecords(db)).toEqual([]);
+      expect(job.failedProviders()).toEqual([]);
     });
 
     it('stores no lists from a server that changed while they were read', async () => {

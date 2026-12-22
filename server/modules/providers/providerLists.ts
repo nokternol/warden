@@ -19,18 +19,22 @@ export async function readProviderLists(db: DrizzleDb): Promise<Map<number, Prov
 
 /**
  * Stores the parts of one provider's lists that were read; a part left out keeps its last
- * successful value.
+ * successful value. `isSameServer` answers whether the provider still is the server the lists came
+ * from. It is asked after the read of the stored lists and immediately before the insert, and
+ * nothing is written when it answers false.
  */
 export async function storeProviderLists(
   db: DrizzleDb,
   providerId: number,
-  parts: ProviderListsData
+  parts: ProviderListsData,
+  isSameServer: () => boolean
 ): Promise<void> {
   const [stored] = await db
     .select({ data: providerLists.data })
     .from(providerLists)
     .where(eq(providerLists.providerId, providerId));
   const data = JSON.stringify({ ...(stored ? JSON.parse(stored.data) : {}), ...parts });
+  if (!isSameServer()) return;
   await db
     .insert(providerLists)
     .values({ providerId, data })

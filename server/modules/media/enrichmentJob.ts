@@ -77,8 +77,9 @@ export class EnrichmentJob {
           const declared = declaredFacts(facts, reports);
           for (const titleId of titlesById.get(id) ?? []) factsByTitle.set(titleId, declared);
         }
-        if (!this.deps.isSameServer(providerId)) continue;
-        await this.deps.enrichmentQueries.replaceProviderFacts(providerId, factsByTitle);
+        await this.deps.enrichmentQueries.replaceProviderFacts(providerId, factsByTitle, () =>
+          this.deps.isSameServer(providerId)
+        );
         if (!this.deps.isSameServer(providerId)) continue;
         await recordRefreshed(this.deps.db, providerId, 'facts');
       } catch (err) {

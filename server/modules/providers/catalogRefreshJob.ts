@@ -325,8 +325,9 @@ export class CatalogRefreshJob {
           errors.push(failureMessage(err));
         }
       }
-      if (!this.deps.isSameServer(providerId)) continue;
-      await storeProviderLists(this.deps.db, providerId, parts as ProviderListsData);
+      await storeProviderLists(this.deps.db, providerId, parts as ProviderListsData, () =>
+        this.deps.isSameServer(providerId)
+      );
       if (!this.deps.isSameServer(providerId)) continue;
       if (errors.length > 0) {
         this.failed.push(name);
