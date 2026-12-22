@@ -171,7 +171,7 @@ const instanceOptionSchema = z.object({
 /** The shape of one option, for each data type whose values are picked from options. */
 export const RuleOptionSchemas = {
   string: ruleOptionSchema,
-  'csv-strings': ruleOptionSchema,
+  'string-list': ruleOptionSchema,
   'instance-ids': instanceOptionSchema,
 } as const;
 
@@ -220,7 +220,7 @@ export const MediaRuleDescriptorSchema = z.discriminatedUnion('dataType', [
   }),
   z.object({
     ...ruleDescriptorBase,
-    dataType: z.literal('csv-strings'),
+    dataType: z.literal('string-list'),
     options: z.array(ruleOptionSchema).readonly(),
   }),
   z.object({

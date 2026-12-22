@@ -11,7 +11,7 @@ const OFFERED = PINNED_MEDIA_URL_PARAMETERS.map(
       contentTypes,
       suppliedFor: [],
       dataType,
-      ...(['csv-strings', 'instance-ids'].includes(dataType) ? { options: [] } : {}),
+      ...(['string-list', 'instance-ids'].includes(dataType) ? { options: [] } : {}),
     }) as MediaRuleDescriptor
 );
 

@@ -5,8 +5,15 @@ import {
   type ProviderTypeEntry,
   requireParameter,
 } from '../roles';
+import { actOnAll, actOnEach, type TaskReport } from '../taskReport';
 import type { RadarrMovie, RadarrProfile, RadarrRootFolder, RadarrTag } from './answers/radarr';
 import { BaseProviderConnection } from './baseProviderConnection';
+
+/** A command takes only the id field its name reads. Radarr ignores any other field without an error. */
+type RadarrCommand =
+  | { name: 'MoviesSearch' | 'RefreshMovie' | 'RenameMovie'; movieIds: number[] }
+  | { name: 'RescanMovie'; movieId: number }
+  | { name: 'RefreshCollections' };
 
 export class RadarrProvider extends BaseProviderConnection implements MediaActuator {
   /** How this provider type is presented, reached and what it can do. */
@@ -15,7 +22,7 @@ export class RadarrProvider extends BaseProviderConnection implements MediaActua
     apiKeyRequired: true,
     defaultPort: 7878,
     apiPath: '/api/v3',
-    capabilities: { source: 'movie' },
+    capabilities: { source: 'movie', setupLists: true },
   } as const satisfies ProviderTypeEntry;
 
   /** One call that needs the key, so a wrong key fails the test. */
@@ -29,6 +36,11 @@ export class RadarrProvider extends BaseProviderConnection implements MediaActua
     return { apikey: this.provider.apiKey || '' };
   }
 
+  /** The one place a command is sent: Radarr queues it and answers 201 before it runs. */
+  private sendCommand(command: RadarrCommand) {
+    return this.client.post('command', { searchParams: this.apiParams, json: command }).json();
+  }
+
   public tasks(): ActuatorTask[] {
     return [
       {
@@ -36,13 +48,13 @@ export class RadarrProvider extends BaseProviderConnection implements MediaActua
         label: 'Unmonitor movie',
         destructive: false,
         affects: 'media',
-        run: async (ids) => this.unmonitorMovies(ids.map(Number)),
+        run: async (ids) => actOnAll(ids, () => this.unmonitorMovies(ids.map(Number))),
       },
       {
         id: 'triggerSearch',
         label: 'Trigger download search',
         destructive: false,
-        run: async (ids) => this.triggerMoviesSearch(ids.map(Number)),
+        run: async (ids) => actOnAll(ids, () => this.triggerMoviesSearch(ids.map(Number))),
       },
       {
         id: 'deleteMovieWithFiles',
@@ -62,7 +74,7 @@ export class RadarrProvider extends BaseProviderConnection implements MediaActua
         id: 'refreshMovie',
         label: 'Refresh metadata',
         destructive: false,
-        run: async (ids) => this.refreshMovies(ids.map(Number)),
+        run: async (ids) => actOnAll(ids, () => this.refreshMovies(ids.map(Number))),
       },
       {
         id: 'rescanMovie',
@@ -75,13 +87,13 @@ export class RadarrProvider extends BaseProviderConnection implements MediaActua
         label: 'Rename files',
         destructive: false,
         affects: 'media',
-        run: async (ids) => this.renameMovies(ids.map(Number)),
+        run: async (ids) => actOnAll(ids, () => this.renameMovies(ids.map(Number))),
       },
       {
         id: 'refreshCollection',
         label: 'Refresh collection metadata',
         destructive: false,
-        run: async () => this.refreshCollections(),
+        run: async (ids) => actOnAll(ids, () => this.refreshCollections()),
       },
       {
         id: 'changeQualityProfile',
@@ -89,11 +101,10 @@ export class RadarrProvider extends BaseProviderConnection implements MediaActua
         destructive: false,
         affects: 'media',
         parameter: { type: 'select', label: 'Quality profile', optionsRoute: 'quality-profiles' },
-        run: async (ids, parameterValue) =>
-          this.changeQualityProfile(
-            ids.map(Number),
-            Number(requireParameter('changeQualityProfile', parameterValue))
-          ),
+        run: async (ids, parameterValue) => {
+          const profile = Number(requireParameter('changeQualityProfile', parameterValue));
+          return actOnAll(ids, () => this.changeQualityProfile(ids.map(Number), profile));
+        },
       },
       {
         id: 'addTag',
@@ -101,8 +112,10 @@ export class RadarrProvider extends BaseProviderConnection implements MediaActua
         destructive: false,
         affects: 'media',
         parameter: { type: 'select', label: 'Tag', optionsRoute: 'tags' },
-        run: async (ids, parameterValue) =>
-          this.applyTag(ids.map(Number), Number(requireParameter('addTag', parameterValue)), 'add'),
+        run: async (ids, parameterValue) => {
+          const tag = Number(requireParameter('addTag', parameterValue));
+          return actOnAll(ids, () => this.applyTag(ids.map(Number), tag, 'add'));
+        },
       },
       {
         id: 'removeTag',
@@ -110,12 +123,10 @@ export class RadarrProvider extends BaseProviderConnection implements MediaActua
         destructive: false,
         affects: 'media',
         parameter: { type: 'select', label: 'Tag', optionsRoute: 'tags' },
-        run: async (ids, parameterValue) =>
-          this.applyTag(
-            ids.map(Number),
-            Number(requireParameter('removeTag', parameterValue)),
-            'remove'
-          ),
+        run: async (ids, parameterValue) => {
+          const tag = Number(requireParameter('removeTag', parameterValue));
+          return actOnAll(ids, () => this.applyTag(ids.map(Number), tag, 'remove'));
+        },
       },
     ];
   }
@@ -153,12 +164,7 @@ export class RadarrProvider extends BaseProviderConnection implements MediaActua
 
   public async triggerMoviesSearch(movieIds: number[]): Promise<void> {
     if (movieIds.length === 0) return;
-    await this.client
-      .post('command', {
-        searchParams: this.apiParams,
-        json: { name: 'MoviesSearch', movieIds },
-      })
-      .json();
+    await this.sendCommand({ name: 'MoviesSearch', movieIds });
   }
 
   public async changeQualityProfile(movieIds: number[], qualityProfileId: number): Promise<void> {
@@ -179,73 +185,49 @@ export class RadarrProvider extends BaseProviderConnection implements MediaActua
       .json();
   }
 
-  public async deleteMovies(movieIds: number[]): Promise<void> {
-    await Promise.all(
-      movieIds.map((id) =>
-        this.client
-          .delete(`movie/${id}`, {
-            notFoundIsAnswer: true,
-            searchParams: { ...this.apiParams, deleteFiles: 'true', addImportExclusion: 'false' },
-          })
-          .json()
-      )
+  public async deleteMovies(movieIds: number[]): Promise<TaskReport> {
+    return actOnEach(movieIds, (id) =>
+      this.client
+        .delete(`movie/${id}`, {
+          notFoundIsAnswer: true,
+          searchParams: { ...this.apiParams, deleteFiles: 'true', addImportExclusion: 'false' },
+        })
+        .json()
     );
   }
 
-  public async deleteMoviesKeepFiles(movieIds: number[]): Promise<void> {
-    await Promise.all(
-      movieIds.map((id) =>
-        this.client
-          .delete(`movie/${id}`, {
-            notFoundIsAnswer: true,
-            searchParams: {
-              ...this.apiParams,
-              deleteFiles: 'false',
-              addImportExclusion: 'false',
-            },
-          })
-          .json()
-      )
+  public async deleteMoviesKeepFiles(movieIds: number[]): Promise<TaskReport> {
+    return actOnEach(movieIds, (id) =>
+      this.client
+        .delete(`movie/${id}`, {
+          notFoundIsAnswer: true,
+          searchParams: {
+            ...this.apiParams,
+            deleteFiles: 'false',
+            addImportExclusion: 'false',
+          },
+        })
+        .json()
     );
   }
 
   public async refreshMovies(movieIds: number[]): Promise<void> {
     if (movieIds.length === 0) return;
-    await this.client
-      .post('command', {
-        searchParams: this.apiParams,
-        json: { name: 'RefreshMovie', movieIds },
-      })
-      .json();
+    await this.sendCommand({ name: 'RefreshMovie', movieIds });
   }
 
-  public async rescanMovies(movieIds: number[]): Promise<void> {
-    if (movieIds.length === 0) return;
-    await this.client
-      .post('command', {
-        searchParams: this.apiParams,
-        json: { name: 'RescanMovie', movieIds },
-      })
-      .json();
+  /** One command per movie: Radarr reads one `movieId`, and without it scans the whole library. */
+  public async rescanMovies(movieIds: number[]): Promise<TaskReport> {
+    return actOnEach(movieIds, (id) => this.sendCommand({ name: 'RescanMovie', movieId: id }));
   }
 
   public async renameMovies(movieIds: number[]): Promise<void> {
     if (movieIds.length === 0) return;
-    await this.client
-      .post('command', {
-        searchParams: this.apiParams,
-        json: { name: 'RenameMovies', movieIds },
-      })
-      .json();
+    await this.sendCommand({ name: 'RenameMovie', movieIds });
   }
 
   /** RefreshCollectionsCommand is instance-wide, not per-movie — no `movieIds` in its payload. */
   public async refreshCollections(): Promise<void> {
-    await this.client
-      .post('command', {
-        searchParams: this.apiParams,
-        json: { name: 'RefreshCollections' },
-      })
-      .json();
+    await this.sendCommand({ name: 'RefreshCollections' });
   }
 }

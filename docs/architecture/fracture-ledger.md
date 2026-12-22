@@ -40,6 +40,17 @@ is graphed, dated, and verified against code, not inferred from a plan.
   are stated once in [`contract/schemas.ts`](ref:path:contract/schemas.ts) (`RequestStatuses`). The
   fact, the filter and the rule's choices all use them.
 
+### Media-server links — two ways to pick a title's id (recorded and healed 2026-12-22)
+
+- **Fracture:** north-star belief 8, "Two ways of answering one question is a defect". Plex linked an item
+  by every id it listed, and Jellyfin by its TMDB id, or its TVDB id only when there was no TMDB id. The two
+  servers disagreed about which title an item is, and a series could be linked to two titles, so an action
+  on one reached the other.
+- **Healed by:** one rule in `stampIdentity`, shared by both servers. Every id the item lists is tried, the
+  ids of the primary kind of the content type first (read from `PRIMARY_ID`, which `resolveGroup` also
+  reads), in the order listed, then the other kind; the search stops at the first id that names a title. Code: [`catalogRefreshJob.ts`](ref:path:server/modules/providers/catalogRefreshJob.ts),
+  [`groupResolver.ts`](ref:path:server/modules/providers/groupResolver.ts).
+
 ### The Runs page — its own way to its address (recorded and healed 2026-12-14, #280)
 
 - **Fracture:** north-star belief 8, "Each idea has one name and one way of working". The Runs page
@@ -489,9 +500,8 @@ Earlier entries in this ledger use the names that were current when they healed 
   mapping (`RuleControl`), the active-condition chips, the option builders and the range helpers
   (`readRangeBound`, `rangePatch`), and change dispatch.
   `MultiSelectDropdown`, `StringMultiSelectDropdown` and the bar's CSV helpers are deleted. Filter
-  state still holds a multi-value selection as one comma-separated string; `multiValueFilter` in
-  `src/lib` is the only client code that reads or writes it, shared by the bar and `toFilters`. The
-  server's `ruleRegistry.ts` keeps its own parser for the same value (tracked in #158).
+  state is a list of names, declared once by [`TextListSchema`](ref:label:TextListSchema), so no
+  client or server code splits or joins it; `multiValueFilter` is deleted.
 
 ### Request manager — two type names for one implementation (recorded and healed 2026-10-11, MVP slice D3)
 
@@ -1036,7 +1046,7 @@ Earlier entries in this ledger use the names that were current when they healed 
   [`MediaFilterBar/index.tsx`](ref:path:src/components/MediaFilterBar/index.tsx), and
   [formatValue](ref:label:formatValue()) in
   [`filterSummary.ts`](ref:path:src/lib/utils/filterSummary.ts). Both read the same choice helpers
-  (`choiceText`, `optionChoices`, `parseStrings`).
+  (`choiceText`, `optionChoices`).
 - **Heals by:** one function that words a filter's value from its rule, which the filter bar's chips and
   the saved-query summary both call.
 
@@ -1120,6 +1130,16 @@ Earlier entries in this ledger use the names that were current when they healed 
   match), so a media-server run acts on one of a title's items when the server holds several editions
   of it. Only one Plex instance's items are linked (`runForPlex` reads a single Plex source).
 - **Heals by:** the link model holding every id a media server has for a title.
+
+### Two series with one TMDB id — an item whose TVDB id names neither links both (recorded 2026-12-22)
+
+- **Departure:** north-star belief 3 says "an exclusion protects all of it". When two series hold the same
+  TMDB id and a media-server item's TVDB id names neither, the refresh falls back to the TMDB id and links
+  the item to both series ([`catalogRefreshJob.ts`](ref:path:server/modules/providers/catalogRefreshJob.ts),
+  `stampIdentity`). A delete aimed at one then removes the other, even when the other is excluded.
+- **Why it stays:** nothing in the item's ids says which series it is. Linking neither would drop the
+  protection that favourites and watch history give both.
+- **Open:** the owner decides how such an item is matched. Until then the link goes to both.
 
 ### Media-server run history joins a source copy's state (recorded 2026-11-16, MVP slice C12)
 

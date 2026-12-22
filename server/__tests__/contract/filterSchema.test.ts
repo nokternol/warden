@@ -26,6 +26,23 @@ describe('a filter', () => {
     expect(parsed.success).toBe(true);
   });
 
+  it('accepts chosen names as a list, keeping each exactly as written', () => {
+    const names = ['Crouching Tiger, Hidden Dragon Collection', ' Padded '];
+    const result = FilterSchema.safeParse({ ruleKey: RuleKeys.collectionName, value: names });
+    assert(result.success);
+    expect(result.data.value).toEqual(names);
+  });
+
+  it.each([
+    ['joined text', 'Drama,Horror'],
+    ['an empty list', []],
+    ['an empty name', ['Drama', '']],
+    ['one name twice', ['Drama', 'Drama']],
+  ])('refuses chosen names sent as %s', (_label, value) => {
+    const result = FilterSchema.safeParse({ ruleKey: RuleKeys.collectionName, value });
+    expect(result.success).toBe(false);
+  });
+
   it('is refused when a request-status value is a number', () => {
     const result = FilterSchema.safeParse({ ruleKey: RuleKeys.requestStatus, value: 2 });
     expect(result.success).toBe(false);

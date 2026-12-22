@@ -123,17 +123,21 @@ departure until the poster change lands, recorded in the fracture ledger.
 
 A filter's parameter is its rule's key. It is prefixed with the content type (`movieTagIds`) only when
 rules of both content types use the key. A range rule writes `Min` and `Max`; a tags or profiles rule
-writes its minted ids as `<providerId>:<id>` pairs in its one parameter (`movieTagIds=2:5,1:3`). Because the offered rules do not depend on what is
+writes its minted ids as `<providerId>:<id>` pairs in its one parameter (`movieTagIds=2:5,1:3`). A rule that
+picks names writes each name as its own parameter (`genres=Drama&genres=Horror`), or as plain text when
+one name is chosen, and never splits a name on a comma, so a name holding a comma is written whole. Because the offered rules do not depend on what is
 connected, the names are stable. A test pins every offered rule's parameter name
 ([`mediaUrlParameters.ts`](ref:path:tests/fixtures/mediaUrlParameters.ts)), so a rule added later
 cannot rename an existing parameter without failing the build.
 
 Reading drops, where the parameter enters, one that names no offered rule for its content type and a
-value its rule cannot take. The app both writes and reads the address, so each data type has one
+value its rule cannot take. A repeated parameter is read only by a rule that picks names; for any other rule it is
+dropped. The app both writes and reads the address, so each data type has one
 two-way codec (`URL_TEXT` in [`mediaUrl.ts`](ref:path:src/lib/mediaUrl.ts)), keyed so a data type
 without one fails to compile: a number or range bound is non-empty numeric text, a yes/no is `true` or
 `false`, and minted ids are comma-separated `<providerId>:<id>` pairs of positive whole numbers (at
-least one, none repeated). Reading decodes each parameter with its rule's codec, then parses the filter through the
+least one, none repeated); names are a list of text, at least one, none empty or repeated
+([`TextListSchema`](ref:label:TextListSchema) declares them). Reading decodes each parameter with its rule's codec, then parses the filter through the
 contract's `FilterSchema`, the same check browsing and saving use, which fills in its data type.
 Writing encodes with the same codecs. Writing drops the same parameters,
 so the address always holds what the page shows. Until the rules have loaded nothing can be read, so

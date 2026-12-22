@@ -335,7 +335,10 @@ describe('a non-source actuator whose query names a source instance', () => {
     );
     const deleteFromLibrary = vi
       .spyOn(plexInstance, 'deleteFromLibrary')
-      .mockResolvedValue(undefined);
+      .mockImplementation(
+        async (ids) =>
+          new Map<string, { outcome: 'done' }>(ids.map((key) => [key, { outcome: 'done' }]))
+      );
     const executor = new AutomationExecutor({
       ...executorCollaborators(),
       automationService,

@@ -182,7 +182,9 @@ describe('PlexProvider — deleting an item already gone', () => {
       )
     );
 
-    await expect(provider.deleteFromLibrary(['101'])).resolves.toBeUndefined();
+    await expect(provider.deleteFromLibrary(['101'])).resolves.toEqual(
+      new Map([['101', { outcome: 'done' }]])
+    );
   });
 
   it('logs no failure for a delete answered 404', async () => {
@@ -204,8 +206,16 @@ describe('PlexProvider — an action answered with something that is not its API
   it('fails as "<provider> answered with something that isn\'t its API"', async () => {
     server.use(http.get(/\/:\/scrobble/, () => HttpResponse.html('<!DOCTYPE html><p>Sign in</p>')));
 
-    await expect(new PlexProvider(mockConfig, logger).markPlayed(['101'])).rejects.toThrow(
-      /answered with something that isn't its API$/
+    await expect(new PlexProvider(mockConfig, logger).markPlayed(['101'])).resolves.toEqual(
+      new Map([
+        [
+          '101',
+          {
+            outcome: 'unconfirmed',
+            reason: expect.stringMatching(/answered with something that isn't its API$/),
+          },
+        ],
+      ])
     );
   });
 });
@@ -278,5 +288,75 @@ describe('PlexProvider — reported facts', () => {
     ]);
 
     expect(facts.get('plex-101')).toEqual({ playCount: 0 });
+  });
+});
+
+describe('PlexProvider — each task reports its outcome per title through tasks()', () => {
+  const provider = new PlexProvider(mockConfig, logger);
+  const task = (id: string) => provider.tasks().find((t) => t.id === id)!;
+
+  /** Answers by the rating key: key 2 is refused, key 3 gets a sign-in page, the rest succeed. */
+  function answerFor(key: string) {
+    if (key === '2') return HttpResponse.json({}, { status: 400 });
+    if (key === '3') {
+      return new HttpResponse('<html>sign in</html>', {
+        status: 200,
+        headers: { 'Content-Type': 'text/html' },
+      });
+    }
+    return HttpResponse.json({});
+  }
+
+  const routes = {
+    deleteFromLibrary: () =>
+      http.delete(`${PLEX_URL}/library/metadata/:key`, ({ params }) =>
+        answerFor(String(params.key))
+      ),
+    refreshMetadata: () =>
+      http.put(`${PLEX_URL}/library/metadata/:key/refresh`, ({ params }) =>
+        answerFor(String(params.key))
+      ),
+    markPlayed: () =>
+      http.get(`${PLEX_URL}/*`, ({ request }) =>
+        answerFor(new URL(request.url).searchParams.get('key') ?? '')
+      ),
+    markUnplayed: () =>
+      http.get(`${PLEX_URL}/*`, ({ request }) =>
+        answerFor(new URL(request.url).searchParams.get('key') ?? '')
+      ),
+  };
+
+  it.each(['deleteFromLibrary', 'refreshMetadata', 'markPlayed', 'markUnplayed'] as const)(
+    '%s reports each title by its own answer',
+    async (id) => {
+      server.use(routes[id]());
+
+      expect(await task(id).run(['1', '2', '3'])).toEqual(
+        new Map([
+          ['1', { outcome: 'done' }],
+          ['2', { outcome: 'notDone', reason: 'Test Plex answered with an error (400)' }],
+          [
+            '3',
+            {
+              outcome: 'unconfirmed',
+              reason: "Test Plex answered with something that isn't its API",
+            },
+          ],
+        ])
+      );
+    }
+  );
+
+  it('deleteFromLibrary counts a title already gone as done', async () => {
+    server.use(
+      http.delete(
+        `${PLEX_URL}/library/metadata/:key`,
+        () => new HttpResponse(null, { status: 404 })
+      )
+    );
+
+    expect(await task('deleteFromLibrary').run(['1'])).toEqual(
+      new Map([['1', { outcome: 'done' }]])
+    );
   });
 });

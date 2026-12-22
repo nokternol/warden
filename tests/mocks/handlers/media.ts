@@ -149,7 +149,7 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     group: 'Movies',
     contentTypes: ['movie'],
     suppliedFor: ['movie'],
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     options: ['Action', 'Comedy', 'Crime', 'Drama', 'Horror', 'Sci-Fi', 'Thriller'].map(asOption),
   },
   {
@@ -209,7 +209,7 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     group: 'Series',
     contentTypes: ['series'],
     suppliedFor: ['series'],
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     options: ['Animation', 'Comedy', 'Crime', 'Drama', 'Reality', 'Sci-Fi'].map(asOption),
   },
   {
@@ -232,7 +232,7 @@ export const MOCK_RULES: MediaRuleDescriptor[] = [
     group: 'Series',
     contentTypes: ['series'],
     suppliedFor: ['series'],
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     options: ['HBO', 'Netflix', 'Apple TV+', 'Disney+', 'AMC'].map(asOption),
   },
   {

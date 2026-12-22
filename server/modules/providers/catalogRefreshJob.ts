@@ -1,22 +1,64 @@
 import type { ContentType } from '@contract/schemas';
 import { mediaIdentity, mediaItemPayload, mediaItems } from '@server/database/schema';
 import type { DrizzleDb } from '@server/kernel/db';
-import { and, eq, isNotNull, isNull, ne, notInArray, or } from 'drizzle-orm';
+import { and, eq, isNull, notInArray } from 'drizzle-orm';
 import { yieldToEventLoop } from '../../kernel/yieldToEventLoop';
-import { resolveGroup } from './groupResolver';
+import { PRIMARY_ID, resolveGroup } from './groupResolver';
 import { type ProviderListsData, storeProviderLists } from './providerLists';
 import { failureMessage, recordRefreshed, recordRefreshFailed } from './providerRefresh';
 import type {
+  AddressColumn,
   JellyfinLinks,
-  MediaSource,
   MovieSource,
   PlexLinks,
   SeriesSource,
+  SetupLists,
   TitleLookup,
 } from './roles';
 
 const PLEX_CONTENT_TYPE: Record<string, ContentType> = { movie: 'movie', show: 'series' };
 const JELLYFIN_CONTENT_TYPE: Record<string, ContentType> = { Movie: 'movie', Series: 'series' };
+
+/** One item a media server lists, with the title ids the refresh matches it by. */
+interface ListedItem {
+  itemId: string;
+  /** Undefined when the server's type is neither a film nor a series: matched in both. */
+  contentType: ContentType | undefined;
+  titleIds: ReadonlyArray<{ column: 'tmdbId' | 'tvdbId'; id: number }>;
+}
+
+/**
+ * The ids an item names, in the order the refresh tries them: the primary id of its content type
+ * first (see PRIMARY_ID), and TMDB first when the content type is unknown.
+ */
+function titleIdsOf(
+  contentType: ContentType | undefined,
+  ids: { tmdbIds: number[]; tvdbIds: number[] }
+): ListedItem['titleIds'] {
+  const primary = contentType ? PRIMARY_ID[contentType] : 'tmdbId';
+  const columns: Array<'tmdbId' | 'tvdbId'> = [primary, primary === 'tmdbId' ? 'tvdbId' : 'tmdbId'];
+  const listed = { tmdbId: ids.tmdbIds, tvdbId: ids.tvdbIds };
+  return columns.flatMap((column) => listed[column].map((id) => ({ column, id })));
+}
+
+/**
+ * The titles an item names: the titles `holding` returns for the first of its ids that names any.
+ * An item is one title, so a second id never adds another.
+ */
+function titlesNamedBy<T>(
+  item: ListedItem,
+  holding: (
+    contentType: ContentType | undefined,
+    column: 'tmdbId' | 'tvdbId',
+    id: number
+  ) => readonly T[]
+): readonly T[] {
+  for (const titleId of item.titleIds) {
+    const named = holding(item.contentType, titleId.column, titleId.id);
+    if (named.length > 0) return named;
+  }
+  return [];
+}
 
 /** The pause between TVmaze lookups, unless the job is given another. */
 const defaultDelay = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -47,7 +89,7 @@ interface Deps {
   /** Waits between TVmaze lookups. */
   delay: (ms: number) => Promise<void>;
   /** One entry per active Radarr or Sonarr instance whose setup lists are kept. */
-  listSources: Array<{ providerId: number; name: string; provider: MediaSource }>;
+  listSources: Array<{ providerId: number; name: string; provider: SetupLists }>;
 }
 
 /** What a caller passes: every run dependency, and the TVmaze delay if not the real pause. */
@@ -118,81 +160,96 @@ export class CatalogRefreshJob {
       () => source.provider.getAllItems()
     );
     if (!items) return 0;
-    let changed = 0;
+    const listed: ListedItem[] = [];
     for (const item of items) {
       await yieldToEventLoop();
       const contentType = item.type ? PLEX_CONTENT_TYPE[item.type] : undefined;
+      const tmdbIds: number[] = [];
+      const tvdbIds: number[] = [];
       for (const guid of item.Guid ?? []) {
         const tmdbMatch = guid.id.match(/^tmdb:\/\/(\d+)$/);
         const tvdbMatch = guid.id.match(/^tvdb:\/\/(\d+)$/);
-        if (tmdbMatch) {
-          changed += await this.stampIdentity(
-            { plexRatingKey: item.ratingKey },
-            mediaIdentity.tmdbId,
-            Number.parseInt(tmdbMatch[1], 10),
-            contentType
-          );
-        } else if (tvdbMatch) {
-          changed += await this.stampIdentity(
-            { plexRatingKey: item.ratingKey },
-            mediaIdentity.tvdbId,
-            Number.parseInt(tvdbMatch[1], 10),
-            contentType
-          );
-        }
+        if (tmdbMatch) tmdbIds.push(Number.parseInt(tmdbMatch[1], 10));
+        if (tvdbMatch) tvdbIds.push(Number.parseInt(tvdbMatch[1], 10));
       }
+      listed.push({
+        itemId: item.ratingKey,
+        contentType,
+        titleIds: titleIdsOf(contentType, { tmdbIds, tvdbIds }),
+      });
     }
-    await this.clearLinksNotListed(
-      'plexRatingKey',
-      items.map((item) => item.ratingKey)
-    );
+    const changed = await this.stampIdentity('plexRatingKey', listed);
     await recordRefreshed(this.deps.db, source.providerId, 'links');
     return changed;
   }
 
   /**
-   * Clears a media server's id from every title whose item that server no longer lists: a
-   * successful answer is the server's truth, so an id it does not list addresses nothing.
-   */
-  private async clearLinksNotListed(
-    field: 'plexRatingKey' | 'jellyfinItemId',
-    listed: string[]
-  ): Promise<void> {
-    const column = mediaIdentity[field];
-    await this.deps.db
-      .update(mediaIdentity)
-      .set({ [field]: null })
-      .where(and(isNotNull(column), notInArray(column, listed)));
-  }
-
-  /**
-   * Stamp an actuator-addressing id (`plexRatingKey` / `jellyfinItemId`) onto identities
-   * matching `column = id`, scoped by `contentType` when known (an unscoped match could otherwise
-   * cross the movie/tv id namespaces — a TMDB movie id and a TMDB tv id with the same
-   * number are different titles). Only rows whose id is new or different are written. Returns rows
-   * actually changed.
+   * Makes `column` hold exactly what `items` say: each item links to the title its ids name, and
+   * every other title's link is cleared, since a successful answer is the server's truth. The last
+   * item listed that names a title is the one it links to. Only links that differ are written, all
+   * in one batch, so a refused write leaves every link as it was.
+   * Returns how many titles gained an id they did not hold.
    */
   private async stampIdentity(
-    set: { plexRatingKey: string } | { jellyfinItemId: string },
-    column: typeof mediaIdentity.tmdbId | typeof mediaIdentity.tvdbId,
-    id: number,
-    contentType: ContentType | undefined
+    column: AddressColumn,
+    items: readonly ListedItem[]
   ): Promise<number> {
-    const [target, value] =
-      'plexRatingKey' in set
-        ? [mediaIdentity.plexRatingKey, set.plexRatingKey]
-        : [mediaIdentity.jellyfinItemId, set.jellyfinItemId];
-    const result = await this.deps.db
-      .update(mediaIdentity)
-      .set(set)
-      .where(
-        and(
-          eq(column, id),
-          contentType ? eq(mediaIdentity.contentType, contentType) : undefined,
-          or(isNull(target), ne(target, value))
-        )
+    const titles = await this.deps.db
+      .select({
+        id: mediaIdentity.id,
+        contentType: mediaIdentity.contentType,
+        tmdbId: mediaIdentity.tmdbId,
+        tvdbId: mediaIdentity.tvdbId,
+        plexRatingKey: mediaIdentity.plexRatingKey,
+        jellyfinItemId: mediaIdentity.jellyfinItemId,
+      })
+      .from(mediaIdentity);
+    const holders = new Map<string, Array<(typeof titles)[number]>>();
+    for (const title of titles) {
+      for (const column of ['tmdbId', 'tvdbId'] as const) {
+        const id = title[column];
+        if (id === null) continue;
+        const key = `${column}:${id}`;
+        holders.set(key, [...(holders.get(key) ?? []), title]);
+      }
+    }
+    const holding = (
+      contentType: ContentType | undefined,
+      column: 'tmdbId' | 'tvdbId',
+      id: number
+    ) =>
+      (holders.get(`${column}:${id}`) ?? []).filter(
+        (title) => contentType === undefined || title.contentType === contentType
       );
-    return result.rowsAffected;
+    const itemOf = new Map<number, string>();
+    for (const item of items) {
+      await yieldToEventLoop();
+      for (const title of titlesNamedBy(item, holding)) itemOf.set(title.id, item.itemId);
+    }
+    const writes: Array<{
+      id: number;
+      link: { plexRatingKey: string | null } | { jellyfinItemId: string | null };
+    }> = [];
+    let gained = 0;
+    for (const title of titles) {
+      await yieldToEventLoop();
+      const current = column === 'plexRatingKey' ? title.plexRatingKey : title.jellyfinItemId;
+      const next = itemOf.get(title.id) ?? null;
+      if (next === current) continue;
+      const link = column === 'plexRatingKey' ? { plexRatingKey: next } : { jellyfinItemId: next };
+      writes.push({ id: title.id, link });
+      if (next !== null) gained++;
+    }
+    const statements = [];
+    for (const write of writes) {
+      await yieldToEventLoop();
+      statements.push(
+        this.deps.db.update(mediaIdentity).set(write.link).where(eq(mediaIdentity.id, write.id))
+      );
+    }
+    const [first, ...rest] = statements;
+    if (first) await this.deps.db.batch([first, ...rest]);
+    return gained;
   }
 
   async runForJellyfin(): Promise<number> {
@@ -202,32 +259,22 @@ export class CatalogRefreshJob {
       source.provider.getAllItems()
     );
     if (!items) return 0;
-    let changed = 0;
+    const listed: ListedItem[] = [];
     for (const item of items) {
       await yieldToEventLoop();
       const contentType = item.Type ? JELLYFIN_CONTENT_TYPE[item.Type] : undefined;
       const tmdbId = Number.parseInt(item.ProviderIds?.Tmdb ?? '', 10);
       const tvdbId = Number.parseInt(item.ProviderIds?.Tvdb ?? '', 10);
-      if (!Number.isNaN(tmdbId)) {
-        changed += await this.stampIdentity(
-          { jellyfinItemId: item.Id },
-          mediaIdentity.tmdbId,
-          tmdbId,
-          contentType
-        );
-      } else if (!Number.isNaN(tvdbId)) {
-        changed += await this.stampIdentity(
-          { jellyfinItemId: item.Id },
-          mediaIdentity.tvdbId,
-          tvdbId,
-          contentType
-        );
-      }
+      listed.push({
+        itemId: item.Id,
+        contentType,
+        titleIds: titleIdsOf(contentType, {
+          tmdbIds: Number.isNaN(tmdbId) ? [] : [tmdbId],
+          tvdbIds: Number.isNaN(tvdbId) ? [] : [tvdbId],
+        }),
+      });
     }
-    await this.clearLinksNotListed(
-      'jellyfinItemId',
-      items.map((item) => item.Id)
-    );
+    const changed = await this.stampIdentity('jellyfinItemId', listed);
     await recordRefreshed(this.deps.db, source.providerId, 'links');
     return changed;
   }
@@ -239,27 +286,29 @@ export class CatalogRefreshJob {
   async runForLists(): Promise<number> {
     const sources = this.deps.listSources;
     for (const { providerId, name, provider } of sources) {
-      const named = (rows: Array<{ id: number; name: string }>) =>
+      const named = (rows: Array<{ id: number | string; name: string }>) =>
         rows.map(({ id, name }) => ({ id, name }));
-      const reads: Array<[keyof ProviderListsData, (() => Promise<unknown>) | undefined]> = [
-        ['tags', async () => (await provider.getTags()).map(({ id, label }) => ({ id, label }))],
-        ['qualityProfiles', async () => named(await provider.getProfiles())],
+      const reads: Array<[keyof ProviderListsData, () => Promise<unknown> | undefined]> = [
+        [
+          'tags',
+          () => provider.getTags?.().then((rows) => rows.map(({ id, label }) => ({ id, label }))),
+        ],
+        ['qualityProfiles', () => provider.getProfiles?.().then(named)],
         [
           'rootFolders',
-          async () => (await provider.getRootFolders()).map(({ id, path }) => ({ id, path })),
+          () =>
+            provider.getRootFolders?.().then((rows) => rows.map(({ id, path }) => ({ id, path }))),
         ],
-        [
-          'languageProfiles',
-          provider.getLanguageProfiles &&
-            (async () => named((await provider.getLanguageProfiles?.()) ?? [])),
-        ],
+        ['languageProfiles', () => provider.getLanguageProfiles?.().then(named)],
+        ['collections', () => provider.getCollections?.().then(named)],
       ];
       const parts: Record<string, unknown> = {};
       const errors: string[] = [];
       for (const [part, read] of reads) {
-        if (!read) continue;
         try {
-          parts[part] = await read();
+          const pending = read();
+          if (!pending) continue;
+          parts[part] = await pending;
         } catch (err) {
           errors.push(failureMessage(err));
         }

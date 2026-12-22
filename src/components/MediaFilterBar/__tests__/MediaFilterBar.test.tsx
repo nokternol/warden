@@ -102,7 +102,7 @@ const ALL_RULES: GatedRule[] = [
     group: 'Movies',
     contentTypes: ['movie'],
     suppliedFor: ['movie'],
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     options: [],
     providers: ['RADARR'],
   },
@@ -121,7 +121,7 @@ const ALL_RULES: GatedRule[] = [
     group: 'Movies',
     contentTypes: ['movie'],
     suppliedFor: ['movie'],
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     options: [],
     providers: ['PLEX'],
   },
@@ -175,7 +175,7 @@ const ALL_RULES: GatedRule[] = [
     group: 'Series',
     contentTypes: ['series'],
     suppliedFor: ['series'],
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     options: [],
     providers: ['SONARR'],
   },
@@ -200,7 +200,7 @@ const ALL_RULES: GatedRule[] = [
     group: 'Series',
     contentTypes: ['series'],
     suppliedFor: ['series'],
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     options: [],
     providers: ['SONARR'],
   },
@@ -210,7 +210,7 @@ const ALL_RULES: GatedRule[] = [
     group: 'Series',
     contentTypes: ['series'],
     suppliedFor: ['series'],
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     options: [],
     providers: ['PLEX'],
   },
@@ -310,7 +310,7 @@ const ALL_RULES: GatedRule[] = [
     group: 'Media server',
     contentTypes: ['movie', 'series'],
     suppliedFor: ['movie', 'series'],
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     options: [],
     providers: ['PLEX'],
   },
@@ -320,7 +320,7 @@ const ALL_RULES: GatedRule[] = [
     group: 'Media server',
     contentTypes: ['movie', 'series'],
     suppliedFor: ['movie', 'series'],
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     options: [],
     providers: ['PLEX'],
   },
@@ -330,7 +330,7 @@ const ALL_RULES: GatedRule[] = [
     group: 'Media server',
     contentTypes: ['movie', 'series'],
     suppliedFor: ['movie', 'series'],
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     options: [],
     providers: ['PLEX'],
   },
@@ -340,7 +340,7 @@ const ALL_RULES: GatedRule[] = [
     group: 'Media server',
     contentTypes: ['movie', 'series'],
     suppliedFor: ['movie', 'series'],
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     options: [],
     providers: ['PLEX'],
   },
@@ -350,7 +350,7 @@ const ALL_RULES: GatedRule[] = [
     group: 'Media server',
     contentTypes: ['movie', 'series'],
     suppliedFor: ['movie', 'series'],
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     options: [],
     providers: ['PLEX', 'JELLYFIN'],
   },
@@ -396,7 +396,7 @@ const ALL_RULES: GatedRule[] = [
     group: 'Movies',
     contentTypes: ['movie'],
     suppliedFor: ['movie'],
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     options: [],
     providers: ['RADARR'],
   },
@@ -433,7 +433,7 @@ const ALL_RULES: GatedRule[] = [
     group: 'Movies',
     contentTypes: ['movie'],
     suppliedFor: ['movie'],
-    dataType: 'csv-strings',
+    dataType: 'string-list',
     options: [],
     providers: ['RADARR'],
   },
@@ -1167,9 +1167,9 @@ describe('MediaFilterBar — multi-value rules across several instances', () => 
     render(
       <MediaFilterBar
         {...makeProps({
-          options: { movie: { genres: textOptions(['Drama', 'Comedy']) } },
+          options: { movie: { genres: textOptions(['Drama, Romance', 'Comedy']) } },
           onFilterChange,
-          filters: filtersWith({ movie: { [RuleKeys.genres]: 'Drama,Western' } }),
+          filters: filtersWith({ movie: { [RuleKeys.genres]: ['Drama, Romance', 'Western'] } }),
         })}
       />
     );
@@ -1179,22 +1179,39 @@ describe('MediaFilterBar — multi-value rules across several instances', () => 
     });
     expect(western).toBeChecked();
     await user.click(western);
-    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('genres'), 'Drama');
+    expect(onFilterChange).toHaveBeenCalledWith(ruleKeyed('genres'), ['Drama, Romance']);
   });
 
-  it('emits comma-separated strings for a string multi-value rule and undefined when emptied', async () => {
+  it('counts a chosen name holding a comma as one on its chip', () => {
+    render(
+      <MediaFilterBar
+        {...makeProps({
+          isActive: true,
+          filters: filtersWith({
+            movie: {
+              [RuleKeys.collectionName]: ['Crouching Tiger, Hidden Dragon Collection'],
+            },
+          }),
+        })}
+      />
+    );
+    const chips = within(screen.getByRole('list', { name: /active filters/i }));
+    expect(chips.getByRole('button', { name: /^Remove filter: .* · 1$/ })).toBeInTheDocument();
+  });
+
+  it('hands on the chosen names as a list, and undefined when emptied', async () => {
     const onFilterChange = vi.fn();
     const user = setupUser();
     const { rerender } = render(<MediaFilterBar {...twoRadarrProps({ onFilterChange })} />);
     await addFilter(user, /movie genres/i);
     await user.click(screen.getByRole('button', { name: /movie genres/i }));
     await user.click(screen.getByRole('menuitemcheckbox', { name: /comedy/i }));
-    expect(onFilterChange).toHaveBeenLastCalledWith(ruleKeyed('genres'), 'Comedy');
+    expect(onFilterChange).toHaveBeenLastCalledWith(ruleKeyed('genres'), ['Comedy']);
     rerender(
       <MediaFilterBar
         {...twoRadarrProps({
           onFilterChange,
-          filters: filtersWith({ movie: { [RuleKeys.genres]: 'Comedy' } }),
+          filters: filtersWith({ movie: { [RuleKeys.genres]: ['Comedy'] } }),
         })}
       />
     );
@@ -1816,7 +1833,7 @@ describe('MediaFilterBar — renders a rule it has never seen', () => {
       group: 'Movies',
       contentTypes: ['movie'],
       suppliedFor: ['movie'],
-      dataType: 'csv-strings',
+      dataType: 'string-list',
       options: [
         { value: 'h264', label: 'h264' },
         { value: 'hevc', label: 'hevc' },

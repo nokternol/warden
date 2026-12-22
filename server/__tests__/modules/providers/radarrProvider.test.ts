@@ -1,9 +1,11 @@
 import { getChildLogger } from '@server/kernel/logger';
 import type { ProviderConfig } from '@server/modules/providers/connections/baseProviderConnection';
 import { RadarrProvider } from '@server/modules/providers/connections/radarrProvider';
+import { radarrCommandQueue } from '@tests/mocks/arrCommands';
 import { server } from '@tests/mocks/server';
 import { HttpResponse, http } from 'msw';
 import { afterEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 const mockLogger = getChildLogger('TestRadarrProvider');
 
@@ -50,20 +52,6 @@ describe('RadarrProvider', () => {
 describe('RadarrProvider — task methods', () => {
   const provider = new RadarrProvider(mockConfig, mockLogger);
 
-  it('triggerMoviesSearch posts MoviesSearch command with given IDs', async () => {
-    let commandBody: unknown = null;
-    server.use(
-      http.post(`${RADARR_BASE}/command`, async ({ request }) => {
-        commandBody = await request.json();
-        return HttpResponse.json({ id: 99 });
-      })
-    );
-
-    await provider.triggerMoviesSearch([1, 2, 3]);
-
-    expect(commandBody).toEqual({ name: 'MoviesSearch', movieIds: [1, 2, 3] });
-  });
-
   it('deleteMovies sends DELETE /movie/{id} with deleteFiles=true for each ID', async () => {
     const deleted: Array<{ id: number; deleteFiles: string | null }> = [];
     server.use(
@@ -94,62 +82,6 @@ describe('RadarrProvider — task methods', () => {
 
     expect(deleted.map((d) => d.id)).toEqual(expect.arrayContaining([6, 7]));
     expect(deleted.every((d) => d.deleteFiles === 'false')).toBe(true);
-  });
-
-  it('refreshMovies posts RefreshMovie command with given IDs', async () => {
-    let commandBody: unknown = null;
-    server.use(
-      http.post(`${RADARR_BASE}/command`, async ({ request }) => {
-        commandBody = await request.json();
-        return HttpResponse.json({ id: 1 });
-      })
-    );
-
-    await provider.refreshMovies([1, 2]);
-
-    expect(commandBody).toEqual({ name: 'RefreshMovie', movieIds: [1, 2] });
-  });
-
-  it('rescanMovies posts RescanMovie command with given IDs', async () => {
-    let commandBody: unknown = null;
-    server.use(
-      http.post(`${RADARR_BASE}/command`, async ({ request }) => {
-        commandBody = await request.json();
-        return HttpResponse.json({ id: 1 });
-      })
-    );
-
-    await provider.rescanMovies([3]);
-
-    expect(commandBody).toEqual({ name: 'RescanMovie', movieIds: [3] });
-  });
-
-  it('renameMovies posts RenameMovies command with given IDs', async () => {
-    let commandBody: unknown = null;
-    server.use(
-      http.post(`${RADARR_BASE}/command`, async ({ request }) => {
-        commandBody = await request.json();
-        return HttpResponse.json({ id: 1 });
-      })
-    );
-
-    await provider.renameMovies([4, 5]);
-
-    expect(commandBody).toEqual({ name: 'RenameMovies', movieIds: [4, 5] });
-  });
-
-  it('refreshCollections posts RefreshCollections command with no item scope', async () => {
-    let commandBody: unknown = null;
-    server.use(
-      http.post(`${RADARR_BASE}/command`, async ({ request }) => {
-        commandBody = await request.json();
-        return HttpResponse.json({ id: 1 });
-      })
-    );
-
-    await provider.refreshCollections();
-
-    expect(commandBody).toEqual({ name: 'RefreshCollections' });
   });
 
   it('unmonitorMovies sends one editor request with monitored:false, reading no library', async () => {
@@ -245,7 +177,169 @@ describe('RadarrProvider — deleting a movie already gone', () => {
       http.delete(`${RADARR_BASE}/movie/:id`, () => new HttpResponse(null, { status: 404 }))
     );
 
-    await expect(provider.deleteMovies([4])).resolves.toBeUndefined();
-    await expect(provider.deleteMoviesKeepFiles([4])).resolves.toBeUndefined();
+    await expect(provider.deleteMovies([4])).resolves.toEqual(new Map([[4, { outcome: 'done' }]]));
+    await expect(provider.deleteMoviesKeepFiles([4])).resolves.toEqual(
+      new Map([[4, { outcome: 'done' }]])
+    );
+  });
+});
+
+describe('RadarrProvider — each task reports its outcome through tasks()', () => {
+  const provider = new RadarrProvider(mockConfig, mockLogger);
+  const task = (id: string) => provider.tasks().find((t) => t.id === id)!;
+
+  it.each(['deleteMovieWithFiles', 'deleteMovieKeepFiles'])(
+    '%s reports each title by its own answer',
+    async (id) => {
+      server.use(
+        http.delete(`${RADARR_BASE}/movie/:id`, ({ params }) => {
+          if (params.id === '2') return HttpResponse.json({}, { status: 400 });
+          if (params.id === '3') {
+            return new HttpResponse('<html>sign in</html>', {
+              status: 200,
+              headers: { 'Content-Type': 'text/html' },
+            });
+          }
+          return HttpResponse.json({});
+        })
+      );
+
+      expect(await task(id).run([1, 2, 3])).toEqual(
+        new Map([
+          [1, { outcome: 'done' }],
+          [2, { outcome: 'notDone', reason: 'Test Radarr answered with an error (400)' }],
+          [
+            3,
+            {
+              outcome: 'unconfirmed',
+              reason: "Test Radarr answered with something that isn't its API",
+            },
+          ],
+        ])
+      );
+    }
+  );
+
+  it('rescanMovie rescans each chosen movie and no other', async () => {
+    const queue = radarrCommandQueue([1, 2, 3]);
+    server.use(queue.handler);
+
+    expect(await task('rescanMovie').run([1, 3])).toEqual(
+      new Map([
+        [1, { outcome: 'done' }],
+        [3, { outcome: 'done' }],
+      ])
+    );
+    expect(queue.accepted).toHaveLength(2);
+    expect(queue.accepted).toEqual(
+      expect.arrayContaining([
+        { command: 'RescanMovie', titles: [1] },
+        { command: 'RescanMovie', titles: [3] },
+      ])
+    );
+  });
+
+  it('rescanMovie reports each movie by its own answer', async () => {
+    server.use(
+      http.post(`${RADARR_BASE}/command`, async ({ request }) => {
+        const { movieId } = z.object({ movieId: z.number().nullish() }).parse(await request.json());
+        if (movieId === 2) return HttpResponse.json({}, { status: 400 });
+        if (movieId === 3) {
+          return new HttpResponse('<html>sign in</html>', {
+            status: 200,
+            headers: { 'Content-Type': 'text/html' },
+          });
+        }
+        return HttpResponse.json({});
+      })
+    );
+
+    expect(await task('rescanMovie').run([1, 2, 3])).toEqual(
+      new Map([
+        [1, { outcome: 'done' }],
+        [2, { outcome: 'notDone', reason: 'Test Radarr answered with an error (400)' }],
+        [
+          3,
+          {
+            outcome: 'unconfirmed',
+            reason: "Test Radarr answered with something that isn't its API",
+          },
+        ],
+      ])
+    );
+  });
+
+  it.each(['triggerSearch', 'refreshMovie', 'renameMovies'] as const)(
+    '%s asks Radarr to act on the chosen movies',
+    async (id) => {
+      const queue = radarrCommandQueue([1, 2, 3]);
+      server.use(queue.handler);
+      const command = {
+        triggerSearch: 'MoviesSearch',
+        refreshMovie: 'RefreshMovie',
+        renameMovies: 'RenameMovie',
+      }[id];
+
+      expect(await task(id).run([1, 3])).toEqual(
+        new Map([
+          [1, { outcome: 'done' }],
+          [3, { outcome: 'done' }],
+        ])
+      );
+      expect(queue.accepted).toEqual([{ command, titles: [1, 3] }]);
+    }
+  );
+
+  it('refreshCollection refreshes every collection once', async () => {
+    const queue = radarrCommandQueue([1, 2, 3]);
+    server.use(queue.handler);
+
+    expect(await task('refreshCollection').run([1, 3])).toEqual(
+      new Map([
+        [1, { outcome: 'done' }],
+        [3, { outcome: 'done' }],
+      ])
+    );
+    expect(queue.accepted).toEqual([{ command: 'RefreshCollections', titles: [1, 2, 3] }]);
+  });
+
+  it.each(['triggerSearch', 'refreshMovie', 'rescanMovie', 'renameMovies'])(
+    '%s sends nothing for an empty selection',
+    async (id) => {
+      const queue = radarrCommandQueue([1, 2, 3]);
+      server.use(queue.handler);
+
+      expect(await task(id).run([])).toEqual(new Map());
+      expect(queue.accepted).toEqual([]);
+    }
+  );
+
+  it.each(['unmonitorMovie', 'triggerSearch', 'refreshMovie', 'renameMovies', 'refreshCollection'])(
+    '%s reports the one answer for every title',
+    async (id) => {
+      server.use(http.all(`${RADARR_BASE}/*`, () => HttpResponse.json({})));
+      expect(await task(id).run([1, 2])).toEqual(
+        new Map([
+          [1, { outcome: 'done' }],
+          [2, { outcome: 'done' }],
+        ])
+      );
+
+      server.use(http.all(`${RADARR_BASE}/*`, () => new HttpResponse(null, { status: 400 })));
+      expect(await task(id).run([1, 2])).toEqual(
+        new Map([
+          [1, { outcome: 'notDone', reason: 'Test Radarr answered with an error (400)' }],
+          [2, { outcome: 'notDone', reason: 'Test Radarr answered with an error (400)' }],
+        ])
+      );
+    }
+  );
+
+  it('fails the refresh of the whole instance when it names no titles and the call fails', async () => {
+    server.use(http.all(`${RADARR_BASE}/*`, () => new HttpResponse(null, { status: 400 })));
+
+    await expect(task('refreshCollection').run([])).rejects.toThrow(
+      'Radarr answered with an error (400)'
+    );
   });
 });

@@ -1,3 +1,4 @@
+import type { RefreshRecord } from '@contract/media';
 import type { ProviderListsData } from './providerLists';
 
 /**
@@ -6,5 +7,8 @@ import type { ProviderListsData } from './providerLists';
  * so they never read a provider live.
  */
 export interface ProviderListsReader {
-  listsOf(providerId: number): Promise<ProviderListsData | undefined>;
+  listsOf(provider: { id: number; name: string }): Promise<{
+    lists: ProviderListsData;
+    record: RefreshRecord;
+  }>;
 }

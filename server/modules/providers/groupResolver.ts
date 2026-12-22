@@ -12,13 +12,11 @@ export interface GroupIds {
   year?: number;
 }
 
-const PRIMARY_COLUMN: Record<
+/** The id that identifies a title of each content type. */
+export const PRIMARY_ID = { movie: 'tmdbId', series: 'tvdbId' } as const satisfies Record<
   ContentType,
-  typeof mediaIdentity.tmdbId | typeof mediaIdentity.tvdbId
-> = {
-  movie: mediaIdentity.tmdbId,
-  series: mediaIdentity.tvdbId,
-};
+  'tmdbId' | 'tvdbId'
+>;
 
 /** An id a provider reports as 0 or below means it has none (Sonarr's `tvdbId: 0`). */
 function positive(id: number | undefined): number | undefined {
@@ -38,14 +36,16 @@ export async function resolveGroup(
   reported: GroupIds
 ): Promise<number> {
   const ids = { ...reported, tmdbId: positive(reported.tmdbId), tvdbId: positive(reported.tvdbId) };
-  const primaryId = contentType === 'movie' ? ids.tmdbId : ids.tvdbId;
-  const primaryColumn = PRIMARY_COLUMN[contentType];
+  const primaryKey = PRIMARY_ID[contentType];
+  const primaryId = ids[primaryKey];
 
   if (primaryId !== undefined) {
     const [existing] = await db
       .select()
       .from(mediaIdentity)
-      .where(and(eq(mediaIdentity.contentType, contentType), eq(primaryColumn, primaryId)));
+      .where(
+        and(eq(mediaIdentity.contentType, contentType), eq(mediaIdentity[primaryKey], primaryId))
+      );
     if (existing) {
       await fillMissingIdentifiers(db, existing, ids);
       return existing.id;

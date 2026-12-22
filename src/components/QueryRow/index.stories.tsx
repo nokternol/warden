@@ -69,7 +69,7 @@ export const FilterNoLongerOffered: Story = () => (
       query={{
         ...query(),
         filters: [
-          { ruleKey: RuleKeys.certification, dataType: DataTypes['csv-strings'], value: 'PG' },
+          { ruleKey: RuleKeys.certification, dataType: DataTypes['string-list'], value: ['PG'] },
         ],
       }}
       onLoad={noop}
@@ -77,3 +77,23 @@ export const FilterNoLongerOffered: Story = () => (
     />
   </Panel>
 );
+
+export const NamesHoldingCommas: Story = () => (
+  <Panel>
+    <QueryRow
+      query={{
+        ...query(),
+        filters: [
+          {
+            ruleKey: RuleKeys.collectionName,
+            dataType: DataTypes['string-list'],
+            value: ['Crouching Tiger, Hidden Dragon Collection', 'Star Wars Collection'],
+          },
+        ],
+      }}
+      onLoad={noop}
+      onDelete={noop}
+    />
+  </Panel>
+);
+NamesHoldingCommas.meta = { mocks: 'collectionRules' };

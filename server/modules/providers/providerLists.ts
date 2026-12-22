@@ -8,6 +8,7 @@ export interface ProviderListsData {
   qualityProfiles?: Array<{ id: number; name: string }>;
   rootFolders?: Array<{ id: number; path: string }>;
   languageProfiles?: Array<{ id: number; name: string }>;
+  collections?: Array<{ id: string; name: string }>;
 }
 
 /** Every provider's stored lists, by provider id. */

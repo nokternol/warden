@@ -103,7 +103,10 @@ describe('exclude protection', () => {
     );
     const deleteFromLibrary = vi
       .spyOn(plexInstance, 'deleteFromLibrary')
-      .mockResolvedValue(undefined);
+      .mockImplementation(
+        async (ids) =>
+          new Map<string, { outcome: 'done' }>(ids.map((key) => [key, { outcome: 'done' }]))
+      );
     const executor = new AutomationExecutor({
       ...executorCollaborators(),
       automationService,
@@ -230,7 +233,12 @@ describe('exclude protection', () => {
       { name: 'Radarr A', url: 'http://localhost:7878/api/v3', apiKey: 'k', settings: {} },
       getChildLogger('excludeProtection')
     );
-    const deleteMovies = vi.spyOn(radarrA, 'deleteMovies').mockResolvedValue(undefined);
+    const deleteMovies = vi
+      .spyOn(radarrA, 'deleteMovies')
+      .mockImplementation(
+        async (ids) =>
+          new Map<number, { outcome: 'done' }>(ids.map((id) => [id, { outcome: 'done' }]))
+      );
     const executor = new AutomationExecutor({
       ...executorCollaborators(),
       automationService,
@@ -285,6 +293,80 @@ describe('exclude protection', () => {
     expect(deleteMovies).toHaveBeenCalledWith([2]);
   });
 
+  it('protects every film of an excluded collection, whether or not its name holds a comma', async () => {
+    const db = getDb();
+    const a = await providerSettingsService.create({
+      type: MetadataProviderType.RADARR,
+      name: 'Radarr',
+      ...serviceAt('http://localhost:7878'),
+      apiKey: 'k',
+      settings: { enabledTasks: ['deleteMovieWithFiles'] },
+    });
+    const radarrA = new RadarrProvider(
+      { name: 'Radarr', url: 'http://localhost:7878/api/v3', apiKey: 'k', settings: {} },
+      getChildLogger('excludeProtection')
+    );
+    const executor = new AutomationExecutor({
+      ...executorCollaborators(),
+      automationService,
+      automationRunService,
+      providerSettingsService,
+      mediaQueryService,
+      filterReadiness: filterReadinessOver(db),
+      providerFactory: { create: () => radarrA },
+      libraryCache: libraryCacheHolding([
+        {
+          providerId: a.id,
+          rows: [
+            radarrMovie({
+              id: 1,
+              tmdbId: 146,
+              title: 'Crouching Tiger, Hidden Dragon',
+              collection: { name: 'Crouching Tiger, Hidden Dragon Collection', tmdbId: 1 },
+            }),
+            radarrMovie({
+              id: 2,
+              tmdbId: 11,
+              title: 'Star Wars',
+              collection: { name: 'Star Wars Collection', tmdbId: 2 },
+            }),
+            radarrMovie({ id: 3, tmdbId: 9, title: 'Unwanted' }),
+          ],
+        },
+      ]),
+    });
+    const everything = await mediaQueryService.create({
+      name: 'Everything',
+      contentType: 'movie',
+      filters: [],
+    });
+    const twoCollections = await mediaQueryService.create({
+      name: 'Two collections',
+      contentType: 'movie',
+      filters: [
+        {
+          ruleKey: RuleKeys.collectionName,
+          dataType: DataTypes['string-list'],
+          value: ['Crouching Tiger, Hidden Dragon Collection', 'Star Wars Collection'],
+        },
+      ],
+    });
+    const automation = await automationService.create({
+      name: 'Clean Radarr',
+      queries: [
+        { queryId: everything.id, role: 'include' },
+        { queryId: twoCollections.id, role: 'exclude' },
+      ],
+      providerId: a.id,
+      taskId: 'deleteMovieWithFiles',
+      schedule: '0 2 * * *',
+    });
+
+    const matches = await executor.matches(automation.id, {});
+
+    expect(matches.data.map((match) => match.title)).toEqual(['Unwanted']);
+  });
+
   it('protects a film from a Radarr run when its copies meet different filters of the exclude', async () => {
     const db = getDb();
     const a = await providerSettingsService.create({
@@ -299,7 +381,12 @@ describe('exclude protection', () => {
       { name: 'Radarr A', url: 'http://localhost:7878/api/v3', apiKey: 'k', settings: {} },
       getChildLogger('excludeProtection')
     );
-    const deleteMovies = vi.spyOn(radarrA, 'deleteMovies').mockResolvedValue(undefined);
+    const deleteMovies = vi
+      .spyOn(radarrA, 'deleteMovies')
+      .mockImplementation(
+        async (ids) =>
+          new Map<number, { outcome: 'done' }>(ids.map((id) => [id, { outcome: 'done' }]))
+      );
     const executor = new AutomationExecutor({
       ...executorCollaborators(),
       automationService,

@@ -8,7 +8,6 @@ import {
   stringChoices,
 } from '@app/lib/choiceList';
 import { type ContentScope, scopeOf } from '@app/lib/mediaUrl';
-import { parseStrings, toCsv } from '@app/lib/multiValueFilter';
 import { cn } from '@app/lib/utils/cn';
 import type { MediaRuleDescriptor } from '@contract/media';
 import {
@@ -213,11 +212,12 @@ function conditionLabel(rule: MediaRuleDescriptor, filter: Filter): string | nul
       return chosen ? choiceText(chosen) : null;
     }
     case 'instance-ids':
-    case 'csv-strings': {
+    case 'string-list': {
       const count =
-        filter.dataType === DataTypes['instance-ids']
+        filter.dataType === DataTypes['instance-ids'] ||
+        filter.dataType === DataTypes['string-list']
           ? filter.value.length
-          : parseStrings(String(value)).length;
+          : 0;
       return count > 0 ? `${rule.label} · ${count}` : null;
     }
     default:
@@ -430,9 +430,8 @@ function RuleControl({
       );
     }
 
-    case 'csv-strings': {
-      const chosen =
-        filter?.dataType === DataTypes['csv-strings'] ? parseStrings(filter.value) : [];
+    case 'string-list': {
+      const chosen = filter?.dataType === DataTypes['string-list'] ? filter.value : [];
       const items = stringChoices(rule.options, chosen);
       return (
         <MultiSelectFilter
@@ -443,7 +442,7 @@ function RuleControl({
             unlisted: item.kind === 'unlisted',
           }))}
           selected={items.filter((item) => item.chosen).map((item) => item.key)}
-          onChange={(next) => onChange(toCsv(chosenValue(items, next) ?? []))}
+          onChange={(next) => onChange(chosenValue(items, next))}
         />
       );
     }

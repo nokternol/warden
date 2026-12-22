@@ -13,6 +13,7 @@ import {
   providerTaskAvailability,
   providerTaskOption,
   providerTaskOptionsAvailability,
+  refreshRecord,
 } from '@tests/factories/anyProgram';
 import React from 'react';
 import { SWRConfig } from 'swr';
@@ -288,5 +289,97 @@ describe('AutomationBuilder', () => {
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({ taskId: 'deleteMovieWithFiles' })
     );
+  });
+
+  describe('collection choices', () => {
+    const ADD_TO_COLLECTION = providerTask({
+      id: 'addToCollection',
+      label: 'Add to collection',
+      parameter: { type: 'select', label: 'Collection', optionsRoute: 'collections' },
+    });
+
+    async function chooseCollectionTask(answer: ProviderTaskOptionsAvailability[]) {
+      mockApi(
+        [makeProvider({ id: 1, type: 'JELLYFIN', name: 'My Jellyfin' })],
+        [providerTaskAvailability({ providerId: 1, type: 'JELLYFIN', tasks: [ADD_TO_COLLECTION] })],
+        { collections: answer }
+      );
+      renderBuilder();
+      const user = userEvent.setup();
+      await user.type(screen.getByLabelText('Name'), 'My Automation');
+      await user.click(await screen.findByRole('radio', { name: /add to collection/i }));
+      return screen.findByLabelText('Collection');
+    }
+
+    function answerFor(
+      options: Array<{ id: string; label: string }>,
+      record: ReturnType<typeof refreshRecord>
+    ): ProviderTaskOptionsAvailability[] {
+      return [
+        providerTaskOptionsAvailability({
+          providerId: 1,
+          type: 'JELLYFIN',
+          options: options.map((option) => providerTaskOption(option)),
+          record,
+        }),
+      ];
+    }
+
+    const LISTS = { providerId: 1, provider: 'My Jellyfin', kind: 'lists' } as const;
+
+    it('says the provider has none to choose when its list is read and empty', async () => {
+      const select = await chooseCollectionTask(
+        answerFor([], refreshRecord({ ...LISTS, refreshedAt: 1_794_816_000 }))
+      );
+
+      expect(select).toHaveAccessibleDescription(
+        "My Jellyfin has no collection to choose. Add one there, and it's offered here after the next Catalog refresh."
+      );
+    });
+
+    it('says the choices are not read yet, not that there are none', async () => {
+      const select = await chooseCollectionTask(
+        answerFor([], refreshRecord({ ...LISTS, refreshedAt: null }))
+      );
+
+      expect(
+        await screen.findByText("Not refreshed yet · My Jellyfin's lists not refreshed yet")
+      ).toBeInTheDocument();
+      expect(select).not.toHaveAccessibleDescription();
+    });
+
+    it('says the choices could not be read, not that there are none', async () => {
+      const select = await chooseCollectionTask(
+        answerFor([], refreshRecord({ ...LISTS, refreshedAt: null, failedAt: 1_794_816_001 }))
+      );
+
+      expect(
+        await screen.findByText("Not refreshed yet · My Jellyfin's lists failed to refresh")
+      ).toBeInTheDocument();
+      expect(select).not.toHaveAccessibleDescription();
+    });
+
+    it('offers the last choices read when the latest read failed', async () => {
+      const select = await chooseCollectionTask(
+        answerFor(
+          [{ id: 'c1', label: 'Marvel' }],
+          refreshRecord({ ...LISTS, refreshedAt: 1_794_816_000, failedAt: 1_794_816_001 })
+        )
+      );
+
+      expect(await screen.findByRole('option', { name: 'Marvel' })).toBeInTheDocument();
+      expect(
+        screen.getByText(/^As of .* · My Jellyfin's lists failed to refresh$/)
+      ).toBeInTheDocument();
+      expect(select).not.toHaveAccessibleDescription();
+    });
+
+    it('says nothing about the choices before they are known', async () => {
+      const select = await chooseCollectionTask([]);
+
+      expect(select).toBeInTheDocument();
+      expect(select).not.toHaveAccessibleDescription();
+      expect(screen.queryByText(/My Jellyfin's lists/)).not.toBeInTheDocument();
+    });
   });
 });

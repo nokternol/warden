@@ -538,7 +538,7 @@ names, so nothing is renamed twice.
   discriminated union on `dataType`:
   - a `boolean` may carry `valueLabels` (absent means Yes / No);
   - a `string` may carry `options` (without them it is free text, rendered as a text input);
-  - `csv-strings` must name a string lookup;
+  - `string-list` must name a string lookup;
   - `instance-ids` (renamed from `csv-ids`) must name an id lookup.
 
   `toDescriptor` projects a rule through the schema and returns nothing for a rule that cannot satisfy
@@ -592,19 +592,16 @@ names, so nothing is renamed twice.
   chips and change dispatch, plus `readRangeBound` and `rangePatch`, which it needs to turn a control's
   bound into a range value.
 
-  `MultiSelectFilter` serves every `instance-ids` and `csv-strings` rule. It is generic over string or
+  `MultiSelectFilter` serves every `instance-ids` and `string-list` rule. It is generic over string or
   numeric values and takes and emits arrays. Options may carry a `group` (the bar passes the instance name
   when a content type has several instances), `spanNote` explains a selection that crosses groups, the
   whole control is keyboard operable, and a "Clear selection" item empties the selection. The note and the
   clear item sit in a footer outside the scrolling option list, so they stay visible however long it is.
   Which instance a grouped selection qualifies to stays in `MediaFilterBar` (`qualifyingProviderId`),
-  because that is change dispatch rather than presentation. Filter state still holds a multi-value
-  selection as a comma-separated string, so `src/lib/multiValueFilter.ts` is the one codec between that
-  string and the control's arrays, used by the bar and by `toFilters`.
-- **Deletes:** `MultiSelectDropdown` and `StringMultiSelectDropdown` are deleted. The CSV parse helpers
-  are consolidated into the one codec rather than deleted, because C3 changed the wire encoding but not
-  the filter state's shape; removing the codec means holding arrays in `FilterValue`, `useMediaFilters`
-  and its URL encoding, which is left to a follow-up.
+  because that is change dispatch rather than presentation. A filter that picks several names
+  holds them as a list, declared once by `TextListSchema` in the contract.
+- **Deletes:** `MultiSelectDropdown` and `StringMultiSelectDropdown` are deleted, and so are the
+  helpers that joined and split a selection as comma-separated text.
 
 **C5 · The server decides exposure** (after C2, B3; decisions 9, 10)
 - **Model:** Opus 5.5 (one exposure mechanism across three authorities).

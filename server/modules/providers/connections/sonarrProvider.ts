@@ -5,8 +5,14 @@ import {
   type ProviderTypeEntry,
   requireParameter,
 } from '../roles';
+import { actOnAll, actOnEach, type TaskReport } from '../taskReport';
 import type { SonarrProfile, SonarrRootFolder, SonarrSeries, SonarrTag } from './answers/sonarr';
 import { BaseProviderConnection } from './baseProviderConnection';
+
+/** A command takes only the id field its name reads. Sonarr ignores any other field without an error. */
+type SonarrCommand =
+  | { name: 'SeriesSearch' | 'RescanSeries'; seriesId: number }
+  | { name: 'RefreshSeries' | 'RenameSeries'; seriesIds: number[] };
 
 export class SonarrProvider extends BaseProviderConnection implements MediaActuator {
   /** How this provider type is presented, reached and what it can do. */
@@ -15,7 +21,7 @@ export class SonarrProvider extends BaseProviderConnection implements MediaActua
     apiKeyRequired: true,
     defaultPort: 8989,
     apiPath: '/api/v3',
-    capabilities: { source: 'series' },
+    capabilities: { source: 'series', setupLists: true },
   } as const satisfies ProviderTypeEntry;
 
   /** One call that needs the key, so a wrong key fails the test. */
@@ -29,6 +35,11 @@ export class SonarrProvider extends BaseProviderConnection implements MediaActua
     return { apikey: this.provider.apiKey || '' };
   }
 
+  /** The one place a command is sent: Sonarr queues it and answers 201 before it runs. */
+  private sendCommand(command: SonarrCommand) {
+    return this.client.post('command', { searchParams: this.apiParams, json: command }).json();
+  }
+
   public tasks(): ActuatorTask[] {
     return [
       {
@@ -36,7 +47,7 @@ export class SonarrProvider extends BaseProviderConnection implements MediaActua
         label: 'Unmonitor series',
         destructive: false,
         affects: 'media',
-        run: async (ids) => this.unmonitorSeries(ids.map(Number)),
+        run: async (ids) => actOnAll(ids, () => this.unmonitorSeries(ids.map(Number))),
       },
       {
         id: 'triggerSearch',
@@ -62,7 +73,7 @@ export class SonarrProvider extends BaseProviderConnection implements MediaActua
         id: 'refreshSeries',
         label: 'Refresh metadata',
         destructive: false,
-        run: async (ids) => this.refreshSeries(ids.map(Number)),
+        run: async (ids) => actOnAll(ids, () => this.refreshSeries(ids.map(Number))),
       },
       {
         id: 'rescanSeries',
@@ -75,7 +86,7 @@ export class SonarrProvider extends BaseProviderConnection implements MediaActua
         label: 'Rename files',
         destructive: false,
         affects: 'media',
-        run: async (ids) => this.renameSeries(ids.map(Number)),
+        run: async (ids) => actOnAll(ids, () => this.renameSeries(ids.map(Number))),
       },
       {
         id: 'changeQualityProfile',
@@ -83,11 +94,10 @@ export class SonarrProvider extends BaseProviderConnection implements MediaActua
         destructive: false,
         affects: 'media',
         parameter: { type: 'select', label: 'Quality profile', optionsRoute: 'quality-profiles' },
-        run: async (ids, parameterValue) =>
-          this.changeQualityProfile(
-            ids.map(Number),
-            Number(requireParameter('changeQualityProfile', parameterValue))
-          ),
+        run: async (ids, parameterValue) => {
+          const profile = Number(requireParameter('changeQualityProfile', parameterValue));
+          return actOnAll(ids, () => this.changeQualityProfile(ids.map(Number), profile));
+        },
       },
       {
         id: 'addTag',
@@ -95,8 +105,10 @@ export class SonarrProvider extends BaseProviderConnection implements MediaActua
         destructive: false,
         affects: 'media',
         parameter: { type: 'select', label: 'Tag', optionsRoute: 'tags' },
-        run: async (ids, parameterValue) =>
-          this.applyTag(ids.map(Number), Number(requireParameter('addTag', parameterValue)), 'add'),
+        run: async (ids, parameterValue) => {
+          const tag = Number(requireParameter('addTag', parameterValue));
+          return actOnAll(ids, () => this.applyTag(ids.map(Number), tag, 'add'));
+        },
       },
       {
         id: 'removeTag',
@@ -104,12 +116,10 @@ export class SonarrProvider extends BaseProviderConnection implements MediaActua
         destructive: false,
         affects: 'media',
         parameter: { type: 'select', label: 'Tag', optionsRoute: 'tags' },
-        run: async (ids, parameterValue) =>
-          this.applyTag(
-            ids.map(Number),
-            Number(requireParameter('removeTag', parameterValue)),
-            'remove'
-          ),
+        run: async (ids, parameterValue) => {
+          const tag = Number(requireParameter('removeTag', parameterValue));
+          return actOnAll(ids, () => this.applyTag(ids.map(Number), tag, 'remove'));
+        },
       },
     ];
   }
@@ -151,17 +161,8 @@ export class SonarrProvider extends BaseProviderConnection implements MediaActua
       .json();
   }
 
-  public async triggerSeriesSearch(seriesIds: number[]): Promise<void> {
-    await Promise.all(
-      seriesIds.map((id) =>
-        this.client
-          .post('command', {
-            searchParams: this.apiParams,
-            json: { name: 'SeriesSearch', seriesId: id },
-          })
-          .json()
-      )
-    );
+  public async triggerSeriesSearch(seriesIds: number[]): Promise<TaskReport> {
+    return actOnEach(seriesIds, (id) => this.sendCommand({ name: 'SeriesSearch', seriesId: id }));
   }
 
   public async changeQualityProfile(seriesIds: number[], qualityProfileId: number): Promise<void> {
@@ -182,67 +183,48 @@ export class SonarrProvider extends BaseProviderConnection implements MediaActua
       .json();
   }
 
-  public async deleteSeries(seriesIds: number[]): Promise<void> {
-    await Promise.all(
-      seriesIds.map((id) =>
-        this.client
-          .delete(`series/${id}`, {
-            notFoundIsAnswer: true,
-            searchParams: {
-              ...this.apiParams,
-              deleteFiles: 'true',
-              addImportListExclusion: 'false',
-            },
-          })
-          .json()
-      )
+  public async deleteSeries(seriesIds: number[]): Promise<TaskReport> {
+    return actOnEach(seriesIds, (id) =>
+      this.client
+        .delete(`series/${id}`, {
+          notFoundIsAnswer: true,
+          searchParams: {
+            ...this.apiParams,
+            deleteFiles: 'true',
+            addImportListExclusion: 'false',
+          },
+        })
+        .json()
     );
   }
 
-  public async deleteSeriesKeepFiles(seriesIds: number[]): Promise<void> {
-    await Promise.all(
-      seriesIds.map((id) =>
-        this.client
-          .delete(`series/${id}`, {
-            notFoundIsAnswer: true,
-            searchParams: {
-              ...this.apiParams,
-              deleteFiles: 'false',
-              addImportListExclusion: 'false',
-            },
-          })
-          .json()
-      )
+  public async deleteSeriesKeepFiles(seriesIds: number[]): Promise<TaskReport> {
+    return actOnEach(seriesIds, (id) =>
+      this.client
+        .delete(`series/${id}`, {
+          notFoundIsAnswer: true,
+          searchParams: {
+            ...this.apiParams,
+            deleteFiles: 'false',
+            addImportListExclusion: 'false',
+          },
+        })
+        .json()
     );
   }
 
   public async refreshSeries(seriesIds: number[]): Promise<void> {
     if (seriesIds.length === 0) return;
-    await this.client
-      .post('command', {
-        searchParams: this.apiParams,
-        json: { name: 'RefreshSeries', seriesIds },
-      })
-      .json();
+    await this.sendCommand({ name: 'RefreshSeries', seriesIds });
   }
 
-  public async rescanSeries(seriesIds: number[]): Promise<void> {
-    if (seriesIds.length === 0) return;
-    await this.client
-      .post('command', {
-        searchParams: this.apiParams,
-        json: { name: 'RescanSeries', seriesIds },
-      })
-      .json();
+  /** One command per series: Sonarr reads one `seriesId`, and without it scans the whole library. */
+  public async rescanSeries(seriesIds: number[]): Promise<TaskReport> {
+    return actOnEach(seriesIds, (id) => this.sendCommand({ name: 'RescanSeries', seriesId: id }));
   }
 
   public async renameSeries(seriesIds: number[]): Promise<void> {
     if (seriesIds.length === 0) return;
-    await this.client
-      .post('command', {
-        searchParams: this.apiParams,
-        json: { name: 'RenameSeries', seriesIds },
-      })
-      .json();
+    await this.sendCommand({ name: 'RenameSeries', seriesIds });
   }
 }

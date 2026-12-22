@@ -166,6 +166,7 @@ describe('GET /api/automations/runs', () => {
         title: 'Heat',
         year: 1990,
         deleted: false,
+        outcome: 'unconfirmed',
       },
       {
         id: expect.any(Number),
@@ -173,6 +174,7 @@ describe('GET /api/automations/runs', () => {
         title: 'Ronin',
         year: 1992,
         deleted: false,
+        outcome: 'unconfirmed',
       },
     ]);
   });

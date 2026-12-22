@@ -9,11 +9,14 @@ import {
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { getChildLogger } from '@server/kernel/logger';
 import { CatalogRefreshJob } from '@server/modules/providers/catalogRefreshJob';
+import type { JellyfinItem } from '@server/modules/providers/connections/answers/jellyfin';
+import type { PlexMediaItem } from '@server/modules/providers/connections/answers/plex';
 import type { RadarrMovie } from '@server/modules/providers/connections/answers/radarr';
 import type { SonarrSeries } from '@server/modules/providers/connections/answers/sonarr';
 import { PlexProvider } from '@server/modules/providers/connections/plexProvider';
 import { readProviderLists } from '@server/modules/providers/providerLists';
 import { readRefreshRecords } from '@server/modules/providers/providerRefresh';
+import type { AddressColumn } from '@server/modules/providers/roles';
 import {
   jellyfinItem,
   plexMediaItem,
@@ -260,6 +263,121 @@ describe('CatalogRefreshJob', () => {
         error: 'tags timed out',
       }),
     ]);
+  });
+
+  describe("collections among a provider's lists", () => {
+    const collectionsSource = (getCollections: ReturnType<typeof vi.fn>) => [
+      { providerId: jellyfinProviderId, name: 'Jellyfin', provider: { getCollections } },
+    ];
+
+    it('stores the collections of a provider that answers no other list', async () => {
+      const db = getDb();
+      const getCollections = vi.fn().mockResolvedValue([{ id: 'c1', name: 'Marvel' }]);
+      const job = new CatalogRefreshJob({
+        ...emptyCatalogRun(),
+        db,
+        listSources: collectionsSource(getCollections),
+      });
+
+      await job.runForLists();
+
+      expect((await readProviderLists(db)).get(jellyfinProviderId)).toEqual({
+        collections: [{ id: 'c1', name: 'Marvel' }],
+      });
+      expect(job.failedProviders()).toEqual([]);
+      expect(await readRefreshRecords(db)).toEqual([
+        expect.objectContaining({ providerId: jellyfinProviderId, kind: 'lists', failedAt: null }),
+      ]);
+    });
+
+    it('keeps the collections it held when the next read fails', async () => {
+      const db = getDb();
+      const getCollections = vi.fn().mockResolvedValue([{ id: 'c1', name: 'Marvel' }]);
+      const listSources = collectionsSource(getCollections);
+      await new CatalogRefreshJob({ ...emptyCatalogRun(), db, listSources }).runForLists();
+
+      getCollections.mockRejectedValue(new Error('Jellyfin is down'));
+      const job = new CatalogRefreshJob({ ...emptyCatalogRun(), db, listSources });
+      await job.runForLists();
+
+      expect((await readProviderLists(db)).get(jellyfinProviderId)).toEqual({
+        collections: [{ id: 'c1', name: 'Marvel' }],
+      });
+      expect(job.failedProviders()).toEqual(['Jellyfin']);
+      expect(await readRefreshRecords(db)).toEqual([
+        expect.objectContaining({ kind: 'lists', error: 'Jellyfin is down' }),
+      ]);
+    });
+
+    it('drops a collection Jellyfin no longer lists', async () => {
+      const db = getDb();
+      const getCollections = vi
+        .fn()
+        .mockResolvedValueOnce([
+          { id: 'c1', name: 'Marvel' },
+          { id: 'c2', name: 'Oscars' },
+        ])
+        .mockResolvedValueOnce([{ id: 'c2', name: 'Oscars' }]);
+      const listSources = collectionsSource(getCollections);
+      await new CatalogRefreshJob({ ...emptyCatalogRun(), db, listSources }).runForLists();
+      await new CatalogRefreshJob({ ...emptyCatalogRun(), db, listSources }).runForLists();
+
+      expect((await readProviderLists(db)).get(jellyfinProviderId)).toEqual({
+        collections: [{ id: 'c2', name: 'Oscars' }],
+      });
+    });
+
+    it('believes an answer of no collections', async () => {
+      const db = getDb();
+      const getCollections = vi
+        .fn()
+        .mockResolvedValueOnce([{ id: 'c1', name: 'Marvel' }])
+        .mockResolvedValueOnce([]);
+      const listSources = collectionsSource(getCollections);
+      await new CatalogRefreshJob({ ...emptyCatalogRun(), db, listSources }).runForLists();
+      await new CatalogRefreshJob({ ...emptyCatalogRun(), db, listSources }).runForLists();
+
+      expect((await readProviderLists(db)).get(jellyfinProviderId)).toEqual({ collections: [] });
+    });
+    it('keeps a list read that throws on its call, and still refreshes the next provider', async () => {
+      const db = getDb();
+      const jellyfin: {
+        getTags: ReturnType<typeof vi.fn>;
+        getCollections: () => unknown;
+      } = {
+        getTags: vi.fn().mockResolvedValue([{ id: 1, label: 'keep' }]),
+        getCollections: vi.fn().mockResolvedValue([{ id: 'c1', name: 'Marvel' }]),
+      };
+      const radarr = { getTags: vi.fn().mockResolvedValue([{ id: 2, label: 'other' }]) };
+      const listSources = [
+        { providerId: jellyfinProviderId, name: 'Jellyfin', provider: jellyfin },
+        { providerId: radarrProviderId, name: 'Radarr', provider: radarr },
+      ];
+      await new CatalogRefreshJob({ ...emptyCatalogRun(), db, listSources }).runForLists();
+
+      jellyfin.getCollections = () => {
+        throw new Error('collections broke');
+      };
+      const job = new CatalogRefreshJob({ ...emptyCatalogRun(), db, listSources });
+      await job.runForLists();
+
+      const stored = await readProviderLists(db);
+      expect(stored.get(jellyfinProviderId)).toEqual({
+        tags: [{ id: 1, label: 'keep' }],
+        collections: [{ id: 'c1', name: 'Marvel' }],
+      });
+      expect(stored.get(radarrProviderId)).toEqual({ tags: [{ id: 2, label: 'other' }] });
+      expect(job.failedProviders()).toEqual(['Jellyfin']);
+      expect(await readRefreshRecords(db)).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            providerId: jellyfinProviderId,
+            kind: 'lists',
+            error: 'collections broke',
+          }),
+        ])
+      );
+    });
   });
 
   it('runForJellyfin sets jellyfinItemId where a Jellyfin ProviderIds.Tmdb matches, content-type-scoped', async () => {
@@ -972,6 +1090,252 @@ describe('CatalogRefreshJob', () => {
     expect(items).toHaveLength(1);
   });
 
+  describe('which title a media server item links to', () => {
+    it('links a Jellyfin series by TVDB id when Sonarr gave no TMDB id', async () => {
+      const db = getDb();
+      await db.insert(mediaIdentity).values({ contentType: 'series', tvdbId: 501, tmdbId: null });
+      const jellyfinProvider = {
+        getAllItems: vi.fn().mockResolvedValue([
+          jellyfinItem({
+            Id: 'item-1',
+            Type: 'Series',
+            ProviderIds: { Tmdb: '777', Tvdb: '501' },
+          }),
+        ]),
+      };
+
+      const changed = await new CatalogRefreshJob({
+        ...emptyCatalogRun(),
+        db,
+        jellyfinSource: {
+          providerId: jellyfinProviderId,
+          name: 'Jellyfin',
+          provider: jellyfinProvider,
+        },
+      }).runForJellyfin();
+
+      const [series] = await db.select().from(mediaIdentity);
+      expect(changed).toBe(1);
+      expect(series.jellyfinItemId).toBe('item-1');
+    });
+
+    it('links a Jellyfin series by TVDB id when Sonarr gave another TMDB id', async () => {
+      const db = getDb();
+      await db.insert(mediaIdentity).values({ contentType: 'series', tvdbId: 501, tmdbId: 300 });
+      const jellyfinProvider = {
+        getAllItems: vi.fn().mockResolvedValue([
+          jellyfinItem({
+            Id: 'item-1',
+            Type: 'Series',
+            ProviderIds: { Tmdb: '777', Tvdb: '501' },
+          }),
+        ]),
+      };
+
+      const changed = await new CatalogRefreshJob({
+        ...emptyCatalogRun(),
+        db,
+        jellyfinSource: {
+          providerId: jellyfinProviderId,
+          name: 'Jellyfin',
+          provider: jellyfinProvider,
+        },
+      }).runForJellyfin();
+
+      const [series] = await db.select().from(mediaIdentity);
+      expect(changed).toBe(1);
+      expect(series.jellyfinItemId).toBe('item-1');
+    });
+
+    it('never links a Jellyfin film to a series holding the same TVDB number', async () => {
+      const db = getDb();
+      await db.insert(mediaIdentity).values({ contentType: 'series', tvdbId: 501 });
+      const jellyfinProvider = {
+        getAllItems: vi.fn().mockResolvedValue([
+          jellyfinItem({
+            Id: 'film-1',
+            Type: 'Movie',
+            ProviderIds: { Tmdb: '999', Tvdb: '501' },
+          }),
+        ]),
+      };
+
+      const changed = await new CatalogRefreshJob({
+        ...emptyCatalogRun(),
+        db,
+        jellyfinSource: {
+          providerId: jellyfinProviderId,
+          name: 'Jellyfin',
+          provider: jellyfinProvider,
+        },
+      }).runForJellyfin();
+
+      const [series] = await db.select().from(mediaIdentity);
+      expect(changed).toBe(0);
+      expect(series.jellyfinItemId).toBeNull();
+    });
+
+    describe.each(['Jellyfin', 'Plex'] as const)('on %s', (server) => {
+      /** Runs one refresh of a server that lists one series item, named by the given TMDB and TVDB ids. */
+      const refresh = (ids: { tmdb: number; tvdb: number }): Promise<number> => {
+        const db = getDb();
+        if (server === 'Jellyfin') {
+          return new CatalogRefreshJob({
+            ...emptyCatalogRun(),
+            db,
+            jellyfinSource: {
+              providerId: jellyfinProviderId,
+              name: 'Jellyfin',
+              provider: {
+                getAllItems: vi.fn().mockResolvedValue([
+                  jellyfinItem({
+                    Id: 'item-1',
+                    Type: 'Series',
+                    ProviderIds: { Tmdb: String(ids.tmdb), Tvdb: String(ids.tvdb) },
+                  }),
+                ]),
+              },
+            },
+          }).runForJellyfin();
+        }
+        return new CatalogRefreshJob({
+          ...emptyCatalogRun(),
+          db,
+          plexSource: {
+            providerId: plexProviderId,
+            name: 'Plex',
+            provider: {
+              getAllItems: vi.fn().mockResolvedValue([
+                plexMediaItem({
+                  ratingKey: 'item-1',
+                  type: 'show',
+                  Guid: [{ id: `tmdb://${ids.tmdb}` }, { id: `tvdb://${ids.tvdb}` }],
+                }),
+              ]),
+            },
+          },
+        }).runForPlex();
+      };
+
+      /** The media server's link on each title, keyed by title name. */
+      const linksByTitle = async (): Promise<Record<string, string | null>> => {
+        const rows = await getDb().select().from(mediaIdentity);
+        return Object.fromEntries(
+          rows.map((row) => [
+            row.title ?? '',
+            server === 'Jellyfin' ? row.jellyfinItemId : row.plexRatingKey,
+          ])
+        );
+      };
+
+      it('links only the series its TVDB id names when its TMDB id names another, on every refresh', async () => {
+        await getDb()
+          .insert(mediaIdentity)
+          .values([
+            { contentType: 'series', title: 'Named by TMDB', tmdbId: 777, tvdbId: 502 },
+            { contentType: 'series', title: 'Named by TVDB', tvdbId: 501 },
+          ]);
+
+        expect(await refresh({ tmdb: 777, tvdb: 501 })).toBe(1);
+        expect(await linksByTitle()).toEqual({ 'Named by TMDB': null, 'Named by TVDB': 'item-1' });
+
+        expect(await refresh({ tmdb: 777, tvdb: 501 })).toBe(0);
+        expect(await linksByTitle()).toEqual({ 'Named by TMDB': null, 'Named by TVDB': 'item-1' });
+      });
+
+      it('links a series by TMDB id when its TVDB id names no title', async () => {
+        const db = getDb();
+        await db.insert(mediaIdentity).values({ contentType: 'series', tmdbId: 777, tvdbId: 501 });
+
+        expect(await refresh({ tmdb: 777, tvdb: 999 })).toBe(1);
+        const [series] = await db.select().from(mediaIdentity);
+        expect(server === 'Jellyfin' ? series.jellyfinItemId : series.plexRatingKey).toBe('item-1');
+      });
+    });
+
+    it('links a Plex series by its second TVDB id when the first names no title', async () => {
+      const db = getDb();
+      await db.insert(mediaIdentity).values({ contentType: 'series', tvdbId: 501 });
+      const plexProvider = {
+        getAllItems: vi.fn().mockResolvedValue([
+          plexMediaItem({
+            ratingKey: 'item-1',
+            type: 'show',
+            Guid: [{ id: 'tvdb://999' }, { id: 'tvdb://501' }],
+          }),
+        ]),
+      };
+
+      const changed = await new CatalogRefreshJob({
+        ...emptyCatalogRun(),
+        db,
+        plexSource: { providerId: plexProviderId, name: 'Plex', provider: plexProvider },
+      }).runForPlex();
+
+      const [series] = await db.select().from(mediaIdentity);
+      expect(changed).toBe(1);
+      expect(series.plexRatingKey).toBe('item-1');
+    });
+
+    it('links a Plex film by its second TMDB id when the first names no title', async () => {
+      const db = getDb();
+      await db.insert(mediaIdentity).values({ contentType: 'movie', tmdbId: 584 });
+      const plexProvider = {
+        getAllItems: vi.fn().mockResolvedValue([
+          plexMediaItem({
+            ratingKey: 'item-1',
+            type: 'movie',
+            Guid: [{ id: 'tmdb://999' }, { id: 'tmdb://584' }],
+          }),
+        ]),
+      };
+
+      const changed = await new CatalogRefreshJob({
+        ...emptyCatalogRun(),
+        db,
+        plexSource: { providerId: plexProviderId, name: 'Plex', provider: plexProvider },
+      }).runForPlex();
+
+      const [movie] = await db.select().from(mediaIdentity);
+      expect(changed).toBe(1);
+      expect(movie.plexRatingKey).toBe('item-1');
+    });
+
+    it('tries every TVDB id of a Plex series before any TMDB id', async () => {
+      const db = getDb();
+      await db.insert(mediaIdentity).values([
+        { contentType: 'series', title: 'Named by TMDB', tmdbId: 777, tvdbId: 502 },
+        { contentType: 'series', title: 'Named by TVDB', tvdbId: 501 },
+      ]);
+      const plexProvider = {
+        getAllItems: vi.fn().mockResolvedValue([
+          plexMediaItem({
+            ratingKey: 'item-1',
+            type: 'show',
+            Guid: [{ id: 'tmdb://777' }, { id: 'tvdb://999' }, { id: 'tvdb://501' }],
+          }),
+        ]),
+      };
+      const job = new CatalogRefreshJob({
+        ...emptyCatalogRun(),
+        db,
+        plexSource: { providerId: plexProviderId, name: 'Plex', provider: plexProvider },
+      });
+
+      expect(await job.runForPlex()).toBe(1);
+      const linksAfterFirst = await db.select().from(mediaIdentity);
+      expect(
+        Object.fromEntries(linksAfterFirst.map((row) => [row.title, row.plexRatingKey]))
+      ).toEqual({ 'Named by TMDB': null, 'Named by TVDB': 'item-1' });
+
+      expect(await job.runForPlex()).toBe(0);
+      const linksAfterSecond = await db.select().from(mediaIdentity);
+      expect(
+        Object.fromEntries(linksAfterSecond.map((row) => [row.title, row.plexRatingKey]))
+      ).toEqual({ 'Named by TMDB': null, 'Named by TVDB': 'item-1' });
+    });
+  });
+
   describe("against a real Plex server's responses", () => {
     const PLEX_URL = 'http://plex.fixture:32400';
     const fixture = (name: string) =>
@@ -1062,4 +1426,388 @@ describe('CatalogRefreshJob', () => {
       expect(changed).toBe(0);
     });
   });
+
+  describe('which title a Plex link stays on', () => {
+    it('links one Plex item to both series that share its TMDB id', async () => {
+      const db = getDb();
+      await db.insert(mediaIdentity).values([
+        { contentType: 'series', title: 'A', tvdbId: 201, tmdbId: 300 },
+        { contentType: 'series', title: 'B', tvdbId: 202, tmdbId: 300 },
+      ]);
+      const plexProvider = {
+        getAllItems: vi
+          .fn()
+          .mockResolvedValue([
+            plexMediaItem({ ratingKey: 'rk-1', type: 'show', Guid: [{ id: 'tmdb://300' }] }),
+          ]),
+      };
+
+      const changed = await new CatalogRefreshJob({
+        ...emptyCatalogRun(),
+        db,
+        plexSource: { providerId: plexProviderId, name: 'Plex', provider: plexProvider },
+      }).runForPlex();
+
+      const rows = await db.select().from(mediaIdentity).orderBy(mediaIdentity.title);
+      expect(rows.map((r) => r.plexRatingKey)).toEqual(['rk-1', 'rk-1']);
+      expect(changed).toBe(2);
+    });
+
+    it('links a title to the last Plex item that names it', async () => {
+      const db = getDb();
+      await db
+        .insert(mediaIdentity)
+        .values({ contentType: 'movie', title: 'Unwanted', tmdbId: 101 });
+      const plexProvider = {
+        getAllItems: vi
+          .fn()
+          .mockResolvedValue([
+            plexMediaItem({ ratingKey: 'rk-1', Guid: [{ id: 'tmdb://101' }] }),
+            plexMediaItem({ ratingKey: 'rk-2', Guid: [{ id: 'tmdb://101' }] }),
+          ]),
+      };
+
+      await new CatalogRefreshJob({
+        ...emptyCatalogRun(),
+        db,
+        plexSource: { providerId: plexProviderId, name: 'Plex', provider: plexProvider },
+      }).runForPlex();
+
+      const [unwanted] = await db.select().from(mediaIdentity);
+      expect(unwanted.plexRatingKey).toBe('rk-2');
+    });
+
+    it('keeps a series linked by TMDB id while the item TVDB id names no title', async () => {
+      const db = getDb();
+      await db.insert(mediaIdentity).values({
+        contentType: 'series',
+        title: 'A',
+        tvdbId: 201,
+        tmdbId: 300,
+        plexRatingKey: 'rk-1',
+      });
+      const plexProvider = {
+        getAllItems: vi.fn().mockResolvedValue([
+          plexMediaItem({
+            ratingKey: 'rk-1',
+            type: 'show',
+            Guid: [{ id: 'tmdb://300' }, { id: 'tvdb://999' }],
+          }),
+        ]),
+      };
+
+      const changed = await new CatalogRefreshJob({
+        ...emptyCatalogRun(),
+        db,
+        plexSource: { providerId: plexProviderId, name: 'Plex', provider: plexProvider },
+      }).runForPlex();
+
+      const [series] = await db.select().from(mediaIdentity);
+      expect(series.plexRatingKey).toBe('rk-1');
+      expect(changed).toBe(0);
+    });
+  });
+
+  describe('a server answer decides every title link', () => {
+    /** Inserts films Unwanted (TMDB 101) and Treasured (TMDB 102), holding the given links. */
+    async function holdTitles(
+      column: AddressColumn,
+      links: { Unwanted: string | null; Treasured: string | null }
+    ) {
+      await getDb()
+        .insert(mediaIdentity)
+        .values([
+          {
+            contentType: 'movie',
+            title: 'Unwanted',
+            tmdbId: 101,
+            ...linkOf(column, links.Unwanted),
+          },
+          {
+            contentType: 'movie',
+            title: 'Treasured',
+            tmdbId: 102,
+            ...linkOf(column, links.Treasured),
+          },
+        ]);
+    }
+
+    /** Every title's link in `column`, by title name. */
+    async function linksIn(column: AddressColumn): Promise<Record<string, string | null>> {
+      const rows = await getDb()
+        .select({
+          title: mediaIdentity.title,
+          plexRatingKey: mediaIdentity.plexRatingKey,
+          jellyfinItemId: mediaIdentity.jellyfinItemId,
+        })
+        .from(mediaIdentity);
+      return Object.fromEntries(
+        rows.map((row) => [
+          row.title ?? '',
+          column === 'plexRatingKey' ? row.plexRatingKey : row.jellyfinItemId,
+        ])
+      );
+    }
+
+    /** Runs one Plex refresh in which the server lists exactly `items`. */
+    function refreshPlex(items: PlexMediaItem[]): Promise<number> {
+      return new CatalogRefreshJob({
+        ...emptyCatalogRun(),
+        db: getDb(),
+        plexSource: {
+          providerId: plexProviderId,
+          name: 'Plex',
+          provider: { getAllItems: vi.fn().mockResolvedValue(items) },
+        },
+      }).runForPlex();
+    }
+
+    /** Each Plex item of the cases: its rating key and the TMDB ids it lists. */
+    const plexItem = (ratingKey: string, tmdb: number[]) =>
+      plexMediaItem({ ratingKey, Guid: tmdb.map((id) => ({ id: `tmdb://${id}` })) });
+
+    it.each([
+      {
+        case: 'match corrected',
+        before: ['10', null],
+        items: [plexItem('10', [102])],
+        after: [null, '10'],
+        changed: 1,
+      },
+      {
+        case: 'server replaced',
+        before: ['10', '20'],
+        items: [plexItem('10', [102])],
+        after: [null, '10'],
+        changed: 1,
+      },
+      {
+        case: 'match removed',
+        before: ['10', '20'],
+        items: [plexItem('10', []), plexItem('20', [102])],
+        after: [null, '20'],
+        changed: 0,
+      },
+      {
+        case: 'now a film Warden does not hold',
+        before: ['10', '20'],
+        items: [plexItem('10', [999]), plexItem('20', [102])],
+        after: [null, '20'],
+        changed: 0,
+      },
+      {
+        case: 'two items swapped',
+        before: ['10', '20'],
+        items: [plexItem('10', [102]), plexItem('20', [101])],
+        after: ['20', '10'],
+        changed: 2,
+      },
+      {
+        case: 'nothing listed',
+        before: ['10', '20'],
+        items: [],
+        after: [null, null],
+        changed: 0,
+      },
+    ])('gives a Plex item only to the title it now names: $case', async (c) => {
+      await holdTitles('plexRatingKey', { Unwanted: c.before[0], Treasured: c.before[1] });
+
+      const changed = await refreshPlex(c.items);
+
+      expect(await linksIn('plexRatingKey')).toEqual({
+        Unwanted: c.after[0],
+        Treasured: c.after[1],
+      });
+      expect(changed).toBe(c.changed);
+    });
+
+    it("clears a Plex link the item's other id once gave to the wrong series", async () => {
+      const db = getDb();
+      await db.insert(mediaIdentity).values([
+        {
+          contentType: 'series',
+          title: 'Unwanted',
+          tvdbId: 502,
+          tmdbId: 777,
+          plexRatingKey: '9',
+        },
+        { contentType: 'series', title: 'Kept', tvdbId: 501, plexRatingKey: '9' },
+      ]);
+      const item = plexMediaItem({
+        ratingKey: '9',
+        type: 'show',
+        Guid: [{ id: 'tmdb://777' }, { id: 'tvdb://501' }],
+      });
+
+      expect(await refreshPlex([item])).toBe(0);
+      expect(await linksIn('plexRatingKey')).toEqual({ Unwanted: null, Kept: '9' });
+      expect(await refreshPlex([item])).toBe(0);
+    });
+
+    it('leaves Jellyfin links alone when Plex is refreshed', async () => {
+      await getDb().insert(mediaIdentity).values({
+        contentType: 'movie',
+        title: 'Unwanted',
+        tmdbId: 101,
+        plexRatingKey: '10',
+        jellyfinItemId: 'jf-10',
+      });
+
+      await refreshPlex([plexItem('10', [102])]);
+
+      expect(await linksIn('jellyfinItemId')).toEqual({ Unwanted: 'jf-10' });
+    });
+
+    /** Runs one Jellyfin refresh in which the server lists exactly `items`. */
+    function refreshJellyfin(items: JellyfinItem[]): Promise<number> {
+      return new CatalogRefreshJob({
+        ...emptyCatalogRun(),
+        db: getDb(),
+        jellyfinSource: {
+          providerId: jellyfinProviderId,
+          name: 'Jellyfin',
+          provider: { getAllItems: vi.fn().mockResolvedValue(items) },
+        },
+      }).runForJellyfin();
+    }
+
+    /** A Jellyfin film listed as `Id`, naming the TMDB id `tmdb`, or none when null. */
+    const jellyfinListing = (Id: string, tmdb: string | null) =>
+      jellyfinItem({ Id, Type: 'Movie', ProviderIds: tmdb === null ? {} : { Tmdb: tmdb } });
+
+    it.each([
+      {
+        case: 'match corrected',
+        before: ['jf-10', null],
+        items: [jellyfinListing('jf-10', '102')],
+        after: [null, 'jf-10'],
+        changed: 1,
+      },
+      {
+        case: 'server replaced',
+        before: ['jf-10', 'jf-20'],
+        items: [jellyfinListing('jf-10', '102')],
+        after: [null, 'jf-10'],
+        changed: 1,
+      },
+      {
+        case: 'match removed',
+        before: ['jf-10', 'jf-20'],
+        items: [jellyfinListing('jf-10', null), jellyfinListing('jf-20', '102')],
+        after: [null, 'jf-20'],
+        changed: 0,
+      },
+      {
+        case: 'now a film Warden does not hold',
+        before: ['jf-10', 'jf-20'],
+        items: [jellyfinListing('jf-10', '999'), jellyfinListing('jf-20', '102')],
+        after: [null, 'jf-20'],
+        changed: 0,
+      },
+      {
+        case: 'two items swapped',
+        before: ['jf-10', 'jf-20'],
+        items: [jellyfinListing('jf-10', '102'), jellyfinListing('jf-20', '101')],
+        after: ['jf-20', 'jf-10'],
+        changed: 2,
+      },
+      {
+        case: 'nothing listed',
+        before: ['jf-10', 'jf-20'],
+        items: [],
+        after: [null, null],
+        changed: 0,
+      },
+    ])('gives a Jellyfin item only to the title it now names: $case', async (c) => {
+      await holdTitles('jellyfinItemId', { Unwanted: c.before[0], Treasured: c.before[1] });
+
+      const changed = await refreshJellyfin(c.items);
+
+      expect(await linksIn('jellyfinItemId')).toEqual({
+        Unwanted: c.after[0],
+        Treasured: c.after[1],
+      });
+      expect(changed).toBe(c.changed);
+    });
+
+    it("clears a Jellyfin link the item's TMDB id once gave to the wrong series", async () => {
+      await getDb()
+        .insert(mediaIdentity)
+        .values([
+          {
+            contentType: 'series',
+            title: 'Unwanted',
+            tvdbId: 502,
+            tmdbId: 777,
+            jellyfinItemId: 'jf-9',
+          },
+          { contentType: 'series', title: 'Kept', tvdbId: 501 },
+        ]);
+      const item = jellyfinItem({
+        Id: 'jf-9',
+        Type: 'Series',
+        ProviderIds: { Tmdb: '777', Tvdb: '501' },
+      });
+
+      expect(await refreshJellyfin([item])).toBe(1);
+      expect(await linksIn('jellyfinItemId')).toEqual({ Unwanted: null, Kept: 'jf-9' });
+      expect(await refreshJellyfin([item])).toBe(0);
+    });
+
+    it('leaves Plex links alone when Jellyfin is refreshed', async () => {
+      const db = getDb();
+      await db.insert(mediaIdentity).values([
+        {
+          contentType: 'movie',
+          title: 'Unwanted',
+          tmdbId: 101,
+          plexRatingKey: '10',
+          jellyfinItemId: 'jf-10',
+        },
+        { contentType: 'movie', title: 'Treasured', tmdbId: 102 },
+      ]);
+
+      await refreshJellyfin([jellyfinListing('jf-10', '102')]);
+
+      expect(await linksIn('plexRatingKey')).toEqual({ Unwanted: '10', Treasured: null });
+    });
+
+    it('keeps every Jellyfin link when Jellyfin fails', async () => {
+      await holdTitles('jellyfinItemId', { Unwanted: 'jf-10', Treasured: 'jf-20' });
+      const job = new CatalogRefreshJob({
+        ...emptyCatalogRun(),
+        db: getDb(),
+        jellyfinSource: {
+          providerId: jellyfinProviderId,
+          name: 'Jellyfin',
+          provider: { getAllItems: vi.fn().mockRejectedValue(new Error('Jellyfin is down')) },
+        },
+      });
+
+      await job.runForJellyfin();
+
+      expect(await linksIn('jellyfinItemId')).toEqual({ Unwanted: 'jf-10', Treasured: 'jf-20' });
+      expect(job.failedProviders()).toEqual(['Jellyfin']);
+    });
+
+    it.each([
+      { case: 'link the new title', refused: 'NEW.tmdbId = 102' },
+      { case: 'clear the old title', refused: 'NEW.plexRatingKey IS NULL' },
+    ])('changes no link when the database refuses to $case', async (c) => {
+      await holdTitles('plexRatingKey', { Unwanted: '10', Treasured: null });
+      await getDb().$client.execute(
+        `CREATE TRIGGER refuse BEFORE UPDATE OF plexRatingKey ON media_identity WHEN ${c.refused} BEGIN SELECT RAISE(ABORT, 'refused'); END`
+      );
+
+      await expect(refreshPlex([plexItem('10', [102])])).rejects.toThrow();
+
+      expect(await linksIn('plexRatingKey')).toEqual({ Unwanted: '10', Treasured: null });
+      expect(await readRefreshRecords(getDb())).toEqual([]);
+    });
+  });
 });
+
+/** The link fields of one title, with `value` in the column the refresh writes. */
+function linkOf(column: AddressColumn, value: string | null) {
+  return column === 'plexRatingKey' ? { plexRatingKey: value } : { jellyfinItemId: value };
+}

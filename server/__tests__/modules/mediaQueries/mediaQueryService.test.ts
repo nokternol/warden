@@ -206,7 +206,7 @@ describe('MediaQueryService', () => {
     await service.create({
       name: 'Series genres',
       contentType: 'series',
-      filters: [{ ruleKey: RuleKeys.genres, dataType: DataTypes['csv-strings'], value: 'Drama' }],
+      filters: [{ ruleKey: RuleKeys.genres, dataType: DataTypes['string-list'], value: ['Drama'] }],
     });
     const [dto] = await service.list();
     expect(dto.health.findings).toEqual([]);
@@ -323,6 +323,52 @@ describe('MediaQueryService', () => {
     const fetched = await service.getById(created.id);
     expect(fetched.filters).toEqual([filter]);
   });
+
+  it('chosen names holding commas and quotes read back exactly', async () => {
+    const filter: Filter = {
+      ruleKey: RuleKeys.collectionName,
+      dataType: DataTypes['string-list'],
+      value: ['Crouching Tiger, Hidden Dragon Collection', 'The "Best" Collection'],
+    };
+
+    const created = await service.create({
+      name: 'Collections',
+      contentType: 'movie',
+      filters: [filter],
+    });
+    expect(created.filters).toEqual([filter]);
+
+    const [listed] = await service.list();
+    expect(listed.filters).toEqual([filter]);
+
+    const fetched = await service.getById(created.id);
+    expect(fetched.filters).toEqual([filter]);
+  });
+
+  it.each([
+    ['one name', 'Drama'],
+    ['two names joined', 'Drama,Horror'],
+    ['a number', '1080'],
+    ['two numbers joined', '1080,720'],
+    ['an empty text', ''],
+  ])(
+    'a stored list of names in the old joined form is an error when read back: %s',
+    async (_label, text) => {
+      const saved = await service.create({
+        name: 'Movie Q',
+        contentType: 'movie',
+        filters: [
+          { ruleKey: RuleKeys.fileResolution, dataType: DataTypes['string-list'], value: ['1080'] },
+        ],
+      });
+      await getDb()
+        .update(mediaQueryFilterValues)
+        .set({ value: text })
+        .where(eq(mediaQueryFilterValues.mediaQueryId, saved.id));
+
+      await expect(service.list()).rejects.toThrow();
+    }
+  );
 
   it('inserts and returns a DTO with correct fields', async () => {
     const dto = await service.create({

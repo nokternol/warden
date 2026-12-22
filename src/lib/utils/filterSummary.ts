@@ -6,7 +6,6 @@ import {
   UNLISTED,
 } from '@app/lib/choiceList';
 import { ruleFor } from '@app/lib/mediaUrl';
-import { parseStrings } from '@app/lib/multiValueFilter';
 import type { MediaRuleDescriptor } from '@contract/media';
 import {
   type ContentType,
@@ -26,7 +25,7 @@ function formatRange({ min, max }: RangeValue): string {
  *  instance's name when its instance still lists others. Without its rule, what is listed is not
  *  known, so each id is named by itself, unmarked. */
 function namesOf(rule: MediaRuleDescriptor | undefined, chosen: readonly MintedId[]): string {
-  if (rule?.dataType !== 'instance-ids') return chosen.map(({ id }) => String(id)).join(', ');
+  if (rule?.dataType !== 'instance-ids') return chosen.map(({ id }) => String(id)).join('; ');
   const instanceNames = new Map(
     rule.options.map((option) => [option.providerId, option.providerName])
   );
@@ -40,7 +39,7 @@ function namesOf(rule: MediaRuleDescriptor | undefined, chosen: readonly MintedI
         ? `${item.label} (${instance})`
         : `${item.label} (${UNLISTED}, ${instance})`;
     })
-    .join(', ');
+    .join('; ');
 }
 
 function formatValue(rule: MediaRuleDescriptor | undefined, filter: Filter): string {
@@ -51,15 +50,16 @@ function formatValue(rule: MediaRuleDescriptor | undefined, filter: Filter): str
     const labels = rule?.dataType === 'boolean' ? rule.valueLabels : undefined;
     return labels ? labels[value ? 'true' : 'false'] : value ? 'Yes' : 'No';
   }
-  if (rule?.dataType === 'string' && rule.options) {
+  if (rule?.dataType === 'string' && rule.options && typeof value === 'string') {
     const chosen = optionChoices(rule.options, value).find((item) => item.chosen);
     if (chosen) return choiceText(chosen);
   }
-  if (rule?.dataType === 'csv-strings') {
-    return stringChoices(rule.options, parseStrings(String(value)))
+  if (filter.dataType === DataTypes['string-list']) {
+    if (rule?.dataType !== 'string-list') return filter.value.join('; ');
+    return stringChoices(rule.options, filter.value)
       .filter((item) => item.chosen)
       .map(choiceText)
-      .join(', ');
+      .join('; ');
   }
   return String(value);
 }

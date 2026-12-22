@@ -31,6 +31,7 @@ import {
   AutomationStatusSchema,
   ContentTypeSchema,
   FreshnessSchema,
+  ItemOutcomeSchema,
   MediaQueryRecordSchema,
   ProviderAddressSchema,
   ProviderSchema,
@@ -194,6 +195,7 @@ export const providerTaskOptionsAvailability = factoryOf(
     providerId: nextId(),
     type: ProviderTypeSchema.enum.RADARR,
     options: [],
+    record: refreshRecord({ kind: 'lists' }),
   })
 );
 
@@ -228,6 +230,7 @@ export const runItem = factoryOf(RunItemSchema, () => ({
   mediaItemId: nextId(),
   year: 1999,
   deleted: false,
+  outcome: ItemOutcomeSchema.enum.done,
 }));
 
 export const mediaQueryRecord = factoryOf(MediaQueryRecordSchema, () => ({
