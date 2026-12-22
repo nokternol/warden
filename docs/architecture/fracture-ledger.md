@@ -479,9 +479,8 @@ Earlier entries in this ledger use the names that were current when they healed 
   mapping (`RuleControl`), the active-condition chips, the option builders and the range helpers
   (`readRangeBound`, `rangePatch`), and change dispatch.
   `MultiSelectDropdown`, `StringMultiSelectDropdown` and the bar's CSV helpers are deleted. Filter
-  state still holds a multi-value selection as one comma-separated string; `multiValueFilter` in
-  `src/lib` is the only client code that reads or writes it, shared by the bar and `toFilters`. The
-  server's `ruleRegistry.ts` keeps its own parser for the same value (tracked in #158).
+  state is a list of names, declared once by [`TextListSchema`](ref:label:TextListSchema), so no
+  client or server code splits or joins it; `multiValueFilter` is deleted.
 
 ### Request manager — two type names for one implementation (recorded and healed 2026-10-11, MVP slice D3)
 
@@ -1026,7 +1025,7 @@ Earlier entries in this ledger use the names that were current when they healed 
   [`MediaFilterBar/index.tsx`](ref:path:src/components/MediaFilterBar/index.tsx), and
   [formatValue](ref:label:formatValue()) in
   [`filterSummary.ts`](ref:path:src/lib/utils/filterSummary.ts). Both read the same choice helpers
-  (`choiceText`, `optionChoices`, `parseStrings`).
+  (`choiceText`, `optionChoices`).
 - **Heals by:** one function that words a filter's value from its rule, which the filter bar's chips and
   the saved-query summary both call.
 
