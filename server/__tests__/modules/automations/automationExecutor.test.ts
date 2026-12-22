@@ -1487,7 +1487,12 @@ describe('AutomationExecutor', () => {
     it('never runs the task and records no run', async () => {
       const db = getDb();
       const radarr = radarrSource([radarrMovie({ id: 1, title: 'Alien', hasFile: true })]);
-      const deleteMovies = vi.spyOn(radarr, 'deleteMovies').mockResolvedValue(undefined);
+      const deleteMovies = vi
+        .spyOn(radarr, 'deleteMovies')
+        .mockImplementation(
+          async (ids) =>
+            new Map<number, { outcome: 'done' }>(ids.map((id) => [id, { outcome: 'done' }]))
+        );
       const provider = await seedRadarrProvider(providerSettingsService);
       const query = await seedMediaQuery(mediaQueryService);
       const automation = await seedAutomation(automationService, {
