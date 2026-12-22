@@ -9,6 +9,7 @@ import {
   type AutomationRunStatus,
   type ContentType,
   DataTypes,
+  type ItemOutcome,
   type RunTask,
 } from '@contract/schemas';
 import type { Scope } from '@contract/scope';
@@ -44,6 +45,8 @@ import {
   runnableTask,
   SOURCE_OWNER,
 } from '../providers';
+import type { ActuatorTargetId } from '../providers/roles';
+import type { TargetResult, TaskReport } from '../providers/taskReport';
 import type { AutomationRunService, RunTargets } from './automationRunService';
 import type { AutomationQueryDto, AutomationService } from './automationService';
 
@@ -88,6 +91,8 @@ interface RunPlan {
   /** Each target's title, named as its run item will record it. */
   titles: AutomationMatch[];
   actuatorIds: Parameters<ActuatorTask['run']>[0];
+  /** Each targeted title with the id the actuator addresses it by. */
+  titleActuators: TitleActuators[];
   /**
    * What the actuator could act on, and what it acts on: its own copies for a catalog-owning
    * actuator, the titles linked to its media server for any other.
@@ -98,6 +103,53 @@ interface RunPlan {
   unrefreshed: string[];
   /** The refresh records of the copy the plan was made from. */
   records: RefreshRecord[];
+}
+
+/** One targeted title and the id the actuator addresses it by. */
+interface TitleActuators {
+  mediaItemId: number;
+  actuatorId: ActuatorTargetId;
+}
+
+/** What a task reported for one targeted title. */
+interface TitleResult {
+  mediaItemId: number;
+  outcome: ItemOutcome;
+  reason?: string;
+}
+
+/**
+ * Each title's outcome from the task's report. A task that returns no report reads every title as
+ * done; a title none of whose ids the report holds is not confirmed.
+ */
+function titleResults(titles: TitleActuators[], report: TaskReport | undefined): TitleResult[] {
+  return titles.map(({ mediaItemId, actuatorId }) => {
+    if (report === undefined) return { mediaItemId, outcome: 'done' };
+    const result: TargetResult | undefined = report.get(actuatorId);
+    if (result === undefined) return { mediaItemId, outcome: 'unconfirmed' };
+    return { mediaItemId, ...result };
+  });
+}
+
+/**
+ * The run's status and error from its titles' outcomes: an error names how many titles were not
+ * done and how many not confirmed, then each reason once.
+ */
+function summarize(results: TitleResult[]): { status: 'success' | 'error'; error?: string } {
+  const open = results.filter((r) => r.outcome !== 'done');
+  if (open.length === 0) return { status: 'success' };
+  const total = results.length;
+  const notDone = open.filter((r) => r.outcome === 'notDone').length;
+  const notConfirmed = open.length - notDone;
+  const counts = [
+    ...(notDone > 0 ? [`${notDone} of ${total} not done`] : []),
+    ...(notConfirmed > 0 ? [`${notConfirmed} of ${total} not confirmed`] : []),
+  ].join(', ');
+  const reasons = [...new Set(open.flatMap((r) => (r.reason === undefined ? [] : [r.reason])))];
+  return {
+    status: 'error',
+    error: reasons.length > 0 ? `${counts}: ${reasons.join('; ')}` : counts,
+  };
 }
 
 /** Below this many titles a destructive run is never a large share. */
@@ -340,11 +392,23 @@ export class AutomationExecutor {
           targets,
         });
         runId = run.id;
-        await plan.task.run(plan.actuatorIds, current.taskParameter);
+        const answer = await plan.task.run(plan.actuatorIds, current.taskParameter);
+        const results = titleResults(
+          plan.titleActuators,
+          answer instanceof Map ? answer : undefined
+        );
+        const { status, error } = summarize(results);
         await this.recordResult(
           automationId,
           taskId,
-          { itemCount, status: 'success', kind, targets },
+          {
+            itemCount,
+            status,
+            error,
+            kind,
+            targets,
+            outcomes: new Map(results.map((r) => [r.mediaItemId, r.outcome])),
+          },
           runId
         );
       });
@@ -568,6 +632,7 @@ export class AutomationExecutor {
     const planOf = (
       targets: LibraryCopy[],
       actuatorIds: RunPlan['actuatorIds'],
+      titleActuators: TitleActuators[],
       poolSize: number,
       matchedCount: number
     ): RunPlan => ({
@@ -575,6 +640,7 @@ export class AutomationExecutor {
       targets: { contentType, mediaItemIds: targets.map((c) => c.mediaItemId), freshness },
       titles: targets.map((c) => ({ mediaItemId: c.mediaItemId, ...c.identity })),
       actuatorIds,
+      titleActuators,
       poolSize,
       matchedCount,
       unrefreshed,
@@ -590,6 +656,7 @@ export class AutomationExecutor {
       return planOf(
         targets,
         targets.map((c) => c.record.id),
+        targets.map((c) => ({ mediaItemId: c.mediaItemId, actuatorId: c.record.id })),
         own.length,
         targets.length
       );
@@ -618,6 +685,13 @@ export class AutomationExecutor {
     return planOf(
       acted.map((title) => title.copies[0]),
       [...new Set(acted.flatMap((title) => linkedIds(title.copies)))],
+      acted.flatMap((title) => {
+        // A title's copies share its media server id, so its first copy holds it.
+        const actuatorId = actuatorIdOf(title.copies[0], providerSettings.type);
+        return actuatorId === undefined
+          ? []
+          : [{ mediaItemId: title.copies[0].mediaItemId, actuatorId }];
+      }),
       linkedTitles.size,
       acted.length
     );
@@ -708,6 +782,8 @@ export class AutomationExecutor {
       kind: 'user' | 'system';
       task?: RunTask;
       targets?: RunTargets;
+      /** Each targeted title's outcome, keyed by media item id. */
+      outcomes?: ReadonlyMap<number, ItemOutcome>;
     },
     runId?: number
   ): Promise<void> {

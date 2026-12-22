@@ -4,6 +4,7 @@ import type { MetadataProviderType } from '@server/database/schema';
 import type { RadarrMovie } from './connections/answers/radarr';
 import type { SonarrSeries } from './connections/answers/sonarr';
 import type { ProviderKind, ReportedFactKey, ReportedFacts } from './facts';
+import type { TaskReport } from './taskReport';
 
 /** A title's media-server id columns, as the catalog refresh links them. */
 export type AddressColumn = 'plexRatingKey' | 'jellyfinItemId';
@@ -171,7 +172,11 @@ export type ActuatorTargetId = number | string;
  * descriptor it extends — projecting one from the other is lossless.
  */
 export interface ActuatorTask extends ActuatorTaskDescriptor {
-  run(ids: ActuatorTargetId[], parameterValue?: string): Promise<void>;
+  /**
+   * Acts on the ids. A task that reports each id's outcome returns a report; one that does not
+   * returns nothing, and its ids read as done.
+   */
+  run(ids: ActuatorTargetId[], parameterValue?: string): Promise<TaskReport> | Promise<void>;
 }
 
 /**

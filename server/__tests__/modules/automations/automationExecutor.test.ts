@@ -26,7 +26,9 @@ import {
   TautulliProvider,
 } from '@server/modules/providers';
 import type { ProviderConfig } from '@server/modules/providers/connections/baseProviderConnection';
-import { automation, mediaQueryRecord } from '@tests/factories/anyProgram';
+import type { ActuatorTask } from '@server/modules/providers/roles';
+import type { TargetResult, TaskReport } from '@server/modules/providers/taskReport';
+import { automation, mediaQueryRecord, providerTask } from '@tests/factories/anyProgram';
 import { appConfig, metadataProvider } from '@tests/factories/serverOnly';
 import {
   automationServiceCollaborators,
@@ -1861,6 +1863,119 @@ describe('AutomationExecutor', () => {
 
       expect(executedId).toBe(42);
     });
+  });
+});
+
+describe('run outcomes — each title records what its task reported', () => {
+  let automationService: AutomationService;
+  let providerSettingsService: ProviderSettingsService;
+  let mediaQueryService: MediaQueryService;
+  let runService: AutomationRunService;
+
+  beforeEach(async () => {
+    await initializeDatabase(testConfig);
+    const db = getDb();
+    automationService = new AutomationService({ ...automationServiceCollaborators(db), db });
+    providerSettingsService = new ProviderSettingsService({
+      ...providerSettingsCollaborators(),
+      db,
+    });
+    mediaQueryService = new MediaQueryService({ db, filterReadiness: filterReadinessOver(db) });
+    runService = new AutomationRunService({ db });
+  });
+
+  afterEach(async () => {
+    await _resetDatabase();
+    server.resetHandlers();
+  });
+
+  const done: TargetResult = { outcome: 'done' };
+  const notDone = (reason: string): TargetResult => ({ outcome: 'notDone', reason });
+  const unconfirmed = (reason: string): TargetResult => ({ outcome: 'unconfirmed', reason });
+  const report = (entries: Record<number, TargetResult>): TaskReport =>
+    new Map(Object.entries(entries).map(([id, result]) => [Number(id), result]));
+  const REFUSED = 'Radarr answered with an error (400)';
+  const SILENT = 'Radarr took too long to answer';
+
+  /**
+   * Runs an unmonitor against Radarr holding Alien (1), Brazil (2) and Collateral (3), with the
+   * task answering as `task` says. Returns the run and its items' outcomes by title.
+   */
+  async function runWith(task: ActuatorTask['run']) {
+    const radarrProv = await seedRadarrProvider(providerSettingsService);
+    const libraryCache = libraryCacheHolding([
+      {
+        providerId: radarrProv.id,
+        rows: ['Alien', 'Brazil', 'Collateral'].map((title, i) =>
+          radarrMovie({ id: i + 1, tmdbId: (i + 1) * 100, title })
+        ),
+      },
+    ]);
+    const radarr = new RadarrProvider(mockRadarrConfig, mockConnectionLogger);
+    vi.spyOn(radarr, 'tasks').mockReturnValue([
+      { ...providerTask({ id: 'unmonitorMovie', destructive: true }), run: task },
+    ]);
+    const executor = new AutomationExecutor({
+      ...executorCollaborators(),
+      automationService,
+      automationRunService: runService,
+      providerSettingsService,
+      mediaQueryService,
+      filterReadiness: filterReadinessOver(getDb()),
+      providerFactory: { create: () => radarr },
+      libraryCache,
+    });
+    const query = await seedMediaQuery(mediaQueryService);
+    const automation = await seedAutomation(automationService, {
+      queryId: query.id,
+      providerId: radarrProv.id,
+      taskId: 'unmonitorMovie',
+    });
+
+    await executor.execute(automation.id);
+
+    const [run] = await runService.listRuns({ limit: 1 });
+    const { data } = await runService.listRunItems(run.id, { limit: 10 });
+    return { run, items: Object.fromEntries(data.map((item) => [item.title, item.outcome])) };
+  }
+
+  it('records which titles went when some did not', async () => {
+    const { run, items } = await runWith(() =>
+      Promise.resolve(report({ 1: done, 2: notDone(REFUSED), 3: unconfirmed(SILENT) }))
+    );
+
+    expect(items).toEqual({ Alien: 'done', Brazil: 'notDone', Collateral: 'unconfirmed' });
+    expect(run.status).toBe('error');
+    expect(run.itemCount).toBe(3);
+    expect(run.error).toBe(`1 of 3 not done, 1 of 3 not confirmed: ${REFUSED}; ${SILENT}`);
+  });
+
+  it.each([
+    ['every title went', { 1: done, 2: done, 3: done }, 'success', null],
+    [
+      'two titles were refused for one reason',
+      { 1: notDone(REFUSED), 2: notDone(REFUSED), 3: done },
+      'error',
+      `2 of 3 not done: ${REFUSED}`,
+    ],
+    ['one title was not reported', { 1: done, 2: done }, 'error', '1 of 3 not confirmed'],
+  ])('says %s', async (_name, entries, status, error) => {
+    const { run } = await runWith(() => Promise.resolve<TaskReport>(report(entries)));
+
+    expect(run.status).toBe(status);
+    expect(run.error).toBe(error);
+  });
+
+  it('confirms nothing when the task throws', async () => {
+    const { run, items } = await runWith(() => Promise.reject<TaskReport>(new Error('boom')));
+
+    expect(items).toEqual({
+      Alien: 'unconfirmed',
+      Brazil: 'unconfirmed',
+      Collateral: 'unconfirmed',
+    });
+    expect(run.status).toBe('error');
+    expect(run.error).toBe('boom');
   });
 });
 
