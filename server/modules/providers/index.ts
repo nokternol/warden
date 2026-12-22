@@ -44,6 +44,7 @@ export {
   contentTypeOfSourceType,
   isMediaServerType,
   isMediaSourceType,
+  keepsSetupLists,
   mediaServerOfColumn,
   providerKindOf,
   providerTypeLabel,

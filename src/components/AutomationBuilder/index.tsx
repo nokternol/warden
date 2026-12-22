@@ -1,3 +1,4 @@
+import AsOfLine from '@app/components/AsOfLine';
 import type { AutomationQueryItem } from '@app/components/AutomationQueryList';
 import AutomationQueryList from '@app/components/AutomationQueryList';
 import Badge from '@app/components/Badge';
@@ -6,7 +7,11 @@ import EmptyState from '@app/components/EmptyState';
 import type { CreateAutomationInput } from '@app/hooks/useAutomations';
 import type { MediaQueryRecord } from '@app/hooks/useMediaQueries';
 import { useProviderSettings } from '@app/hooks/useProviderSettings';
-import { optionsForProvider, useProviderTaskOptions } from '@app/hooks/useProviderTaskOptions';
+import {
+  optionsForProvider,
+  recordForProvider,
+  useProviderTaskOptions,
+} from '@app/hooks/useProviderTaskOptions';
 import type { ProviderTaskParameter } from '@app/hooks/useProviderTasks';
 import { useProviderTasks } from '@app/hooks/useProviderTasks';
 import { descriptorFor, useProviderTypes } from '@app/hooks/useProviderTypes';
@@ -159,6 +164,16 @@ export default function AutomationBuilder({
   const taskParameterOptions = selectedTask
     ? optionsForProvider(taskOptionsAvailability, selectedTask.providerId)
     : [];
+  const taskParameterRecord = selectedTask
+    ? recordForProvider(taskOptionsAvailability, selectedTask.providerId)
+    : undefined;
+  // Nothing to choose from a list that was read and came back empty: say so, rather than leave the
+  // box blank as if its list were unknown.
+  const noneToChoose =
+    taskParameterRecord !== undefined &&
+    taskParameterRecord.refreshedAt !== null &&
+    taskParameterRecord.failedAt === null &&
+    taskParameterOptions.length === 0;
   const [schedulePreset, setSchedulePreset] = useState(SCHEDULE_PRESETS[1].value);
   const [customSchedule, setCustomSchedule] = useState('');
   const [isCustom, setIsCustom] = useState(false);
@@ -340,6 +355,7 @@ export default function AutomationBuilder({
             </label>
             <select
               id="task-parameter"
+              aria-describedby={noneToChoose ? 'task-parameter-none' : undefined}
               value={taskParameterValue}
               onChange={(e) => {
                 const parameterValue = e.target.value;
@@ -357,6 +373,17 @@ export default function AutomationBuilder({
                 </option>
               ))}
             </select>
+            {taskParameterRecord && (
+              <div className="mt-1.5">
+                {noneToChoose && (
+                  <p id="task-parameter-none" className="text-xs text-text-muted">
+                    {taskParameterRecord.provider} has no {selectParameter.label.toLowerCase()} to
+                    choose. Add one there, and it's offered here after the next Catalog refresh.
+                  </p>
+                )}
+                <AsOfLine records={[taskParameterRecord]} />
+              </div>
+            )}
           </div>
         )}
 

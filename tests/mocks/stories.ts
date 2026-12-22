@@ -8,6 +8,8 @@ import {
   provider,
   providerTask,
   providerTaskAvailability,
+  providerTaskOption,
+  providerTaskOptionsAvailability,
   refreshRecord,
   runItem,
 } from '@tests/factories/anyProgram';
@@ -58,6 +60,26 @@ const destructiveRadarrTask = mockProcedure(contract.providers.tasks, () => [
   }),
 ]);
 
+/** The answers an automation builder story needs: its providers, their tasks and, where it has choices, those by route. */
+function builderSet(
+  providers: Array<ReturnType<typeof provider>>,
+  availability: Array<ReturnType<typeof providerTaskAvailability>>,
+  taskOptions: Record<string, Array<ReturnType<typeof providerTaskOptionsAvailability>>> = {}
+): RequestHandler[] {
+  return [
+    mockProcedure(contract.providers.list, () => providers),
+    mockProcedure(contract.providers.tasks, () => availability),
+    ...(Object.keys(taskOptions).length > 0
+      ? [
+          mockProcedure(
+            contract.providers.taskOptions,
+            ({ params }) => taskOptions[String(params.route)] ?? []
+          ),
+        ]
+      : []),
+  ];
+}
+
 /**
  * API answers a Ladle story needs beyond the shared handlers, by name. A story asks for a set by
  * setting `meta = { mocks: '<name>' }`; Ladle's global provider (`.ladle/components.tsx`) applies it
@@ -99,6 +121,129 @@ const storyMocks: Record<string, RequestHandler[]> = {
       countError: 'Provider instance 1 does not declare task "deleteMovieWithFiles"',
     })),
   ],
+  /** Two instances: Radarr with two tasks and Sonarr with one. */
+  builderPopulated: builderSet(
+    [
+      provider({ id: 1, type: 'RADARR', name: 'Radarr Main' }),
+      provider({ id: 2, type: 'SONARR', name: 'Sonarr Main' }),
+    ],
+    [
+      providerTaskAvailability({
+        providerId: 1,
+        type: 'RADARR',
+        tasks: [
+          providerTask({ id: 'unmonitorMovie', label: 'Unmonitor movie' }),
+          providerTask({ id: 'triggerSearch', label: 'Trigger download search' }),
+          providerTask({
+            id: 'deleteMovieWithFiles',
+            label: 'Delete movie + files',
+            destructive: true,
+          }),
+        ],
+      }),
+      providerTaskAvailability({
+        providerId: 2,
+        type: 'SONARR',
+        tasks: [providerTask({ id: 'unmonitorSeries', label: 'Unmonitor series' })],
+      }),
+    ]
+  ),
+  /** Two Radarr instances, one offering a non-destructive task and the other a destructive one. */
+  builderMultipleInstances: builderSet(
+    [
+      provider({ id: 1, type: 'RADARR', name: 'Radarr 4K' }),
+      provider({ id: 2, type: 'RADARR', name: 'Radarr 1080p' }),
+    ],
+    [
+      providerTaskAvailability({
+        providerId: 1,
+        type: 'RADARR',
+        tasks: [providerTask({ id: 'unmonitorMovie', label: 'Unmonitor movie' })],
+      }),
+      providerTaskAvailability({
+        providerId: 2,
+        type: 'RADARR',
+        tasks: [
+          providerTask({
+            id: 'deleteMovieWithFiles',
+            label: 'Delete movie + files',
+            destructive: true,
+          }),
+        ],
+      }),
+    ]
+  ),
+  /** Radarr offers a task that takes a quality profile, and the profiles it last refreshed. */
+  builderParameterizedTask: builderSet(
+    [provider({ id: 1, type: 'RADARR', name: 'Radarr Main' })],
+    [
+      providerTaskAvailability({
+        providerId: 1,
+        type: 'RADARR',
+        tasks: [
+          providerTask({
+            id: 'changeQualityProfile',
+            label: 'Change quality profile',
+            parameter: {
+              type: 'select',
+              label: 'Quality profile',
+              optionsRoute: 'quality-profiles',
+            },
+          }),
+        ],
+      }),
+    ],
+    {
+      'quality-profiles': [
+        providerTaskOptionsAvailability({
+          providerId: 1,
+          type: 'RADARR',
+          options: [
+            providerTaskOption({ id: '1', label: 'HD-1080p' }),
+            providerTaskOption({ id: '2', label: 'Any' }),
+          ],
+          record: refreshRecord({
+            providerId: 1,
+            provider: 'Radarr Main',
+            kind: 'lists',
+            refreshedAt: 1_794_816_000,
+          }),
+        }),
+      ],
+    }
+  ),
+  /** Radarr offers only a disabled destructive task, so the builder has nothing to offer. */
+  builderEmpty: builderSet(
+    [provider({ id: 1, type: 'RADARR', name: 'Radarr Main' })],
+    [
+      providerTaskAvailability({
+        providerId: 1,
+        type: 'RADARR',
+        tasks: [
+          providerTask({
+            id: 'deleteMovieWithFiles',
+            label: 'Delete movie + files',
+            destructive: true,
+            enabled: false,
+          }),
+        ],
+      }),
+    ]
+  ),
+  /** A Jellyfin instance offers the collection task, with the collection choices its record says how current. */
+  builderCollectionTask: collectionSet([{ id: 'c1', label: 'Marvel' }], {
+    refreshedAt: 1_794_816_000,
+  }),
+  /** A Jellyfin instance whose collections were read and none exist. */
+  builderNoCollections: collectionSet([], { refreshedAt: 1_794_816_000 }),
+  /** A Jellyfin instance whose collections have never been read. */
+  builderCollectionsNotReadYet: collectionSet([], { refreshedAt: null }),
+  /** A Jellyfin instance whose latest read failed after its last good one. */
+  builderCollectionsFailedToRefresh: collectionSet([{ id: 'c1', label: 'Marvel' }], {
+    refreshedAt: 1_794_816_000,
+    failedAt: 1_794_816_001,
+    error: 'My Jellyfin answered with an error (500)',
+  }),
   /** One Radarr instance offering a non-destructive task and a destructive one. */
   /** A failed run of three titles: one done, one not done, one not confirmed. */
   failedRunOutcomes: [
@@ -143,6 +288,44 @@ const storyMocks: Record<string, RequestHandler[]> = {
     ]),
   ],
 };
+
+/** A Jellyfin instance offering the collection task, with the choices and the record for them. */
+function collectionSet(
+  options: Array<{ id: string; label: string }>,
+  record: { refreshedAt: number | null; failedAt?: number | null; error?: string | null }
+): RequestHandler[] {
+  return builderSet(
+    [provider({ id: 1, type: 'JELLYFIN', name: 'My Jellyfin' })],
+    [
+      providerTaskAvailability({
+        providerId: 1,
+        type: 'JELLYFIN',
+        tasks: [
+          providerTask({
+            id: 'addToCollection',
+            label: 'Add to collection',
+            parameter: { type: 'select', label: 'Collection', optionsRoute: 'collections' },
+          }),
+        ],
+      }),
+    ],
+    {
+      collections: [
+        providerTaskOptionsAvailability({
+          providerId: 1,
+          type: 'JELLYFIN',
+          options: options.map((option) => providerTaskOption(option)),
+          record: refreshRecord({
+            providerId: 1,
+            provider: 'My Jellyfin',
+            kind: 'lists',
+            ...record,
+          }),
+        }),
+      ],
+    }
+  );
+}
 
 function readiness(count: number): AutomationReadiness {
   return automationReadiness({

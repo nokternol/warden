@@ -80,6 +80,7 @@ export class JellyfinProvider
     apiPath: '',
     capabilities: {
       mediaServer: 'jellyfinItemId',
+      setupLists: true,
       facts: {
         reports: [
           'playCount',
@@ -188,6 +189,12 @@ export class JellyfinProvider
         'ProviderIds,Genres,OfficialRating,Studios,RunTimeTicks,MediaSources,PremiereDate,DateCreated,Tags',
       includeItemTypes: 'Movie,Series',
     });
+  }
+
+  /** Every collection the configured user can see, by id and name. */
+  public async getCollections(): Promise<Array<{ id: string; name: string }>> {
+    const items = await this.readItems({ recursive: 'true', includeItemTypes: 'BoxSet' });
+    return items.map((item) => ({ id: item.Id, name: item.Name }));
   }
 
   /** Every item the query matches, oldest first, page by page. */
