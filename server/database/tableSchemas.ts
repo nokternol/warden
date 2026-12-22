@@ -4,6 +4,7 @@ import {
   AutomationRunStatusSchema,
   AutomationStatusSchema,
   ContentTypeSchema,
+  ItemOutcomeSchema,
   ProviderTypeSchema,
   QueryRoleSchema,
   RefreshKindSchema,
@@ -67,7 +68,9 @@ export const mediaIdentityRowSchema = createSelectSchema(tables.mediaIdentity, {
 
 export const mediaItemsRowSchema = createSelectSchema(tables.mediaItems);
 
-export const automationRunItemsRowSchema = createSelectSchema(tables.automationRunItems);
+export const automationRunItemsRowSchema = createSelectSchema(tables.automationRunItems, {
+  outcome: ItemOutcomeSchema,
+});
 
 export const enrichmentFieldRowSchema = createSelectSchema(tables.enrichmentField);
 

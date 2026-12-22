@@ -31,6 +31,7 @@ import {
   AutomationStatusSchema,
   ContentTypeSchema,
   FreshnessSchema,
+  ItemOutcomeSchema,
   MediaQueryRecordSchema,
   ProviderAddressSchema,
   ProviderSchema,
@@ -228,6 +229,7 @@ export const runItem = factoryOf(RunItemSchema, () => ({
   mediaItemId: nextId(),
   year: 1999,
   deleted: false,
+  outcome: ItemOutcomeSchema.enum.unconfirmed,
 }));
 
 export const mediaQueryRecord = factoryOf(MediaQueryRecordSchema, () => ({

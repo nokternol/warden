@@ -384,6 +384,29 @@ describe('AutomationRunService', () => {
 
   // ─── listRunItems ─────────────────────────────────────────────────────────
 
+  describe('an interrupted run', () => {
+    it('leaves every title of an interrupted run not confirmed', async () => {
+      const { automation, provider } = await seedFixtures();
+      const run = await service.beginRun({
+        automationId: automation.id,
+        kind: 'user',
+        targets: await movies(
+          catalogMovie(provider.id, 1, 'Alien'),
+          catalogMovie(provider.id, 2, 'Brazil')
+        ),
+      });
+
+      await service.closeInterruptedRuns();
+
+      const { data } = await service.listRunItems(run.id);
+      expect(Object.fromEntries(data.map((item) => [item.title, item.outcome]))).toEqual({
+        Alien: 'unconfirmed',
+        Brazil: 'unconfirmed',
+      });
+      expect((await service.listRuns())[0].status).toBe('error');
+    });
+  });
+
   describe('listRunItems', () => {
     it("pages a run's items by title, with the total across all pages", async () => {
       const { automation, provider } = await seedFixtures();

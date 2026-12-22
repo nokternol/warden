@@ -3,6 +3,7 @@ import type {
   AutomationRunStatus,
   ContentType,
   Freshness,
+  ItemOutcome,
   RunItemDto,
   RunTask,
 } from '@contract/schemas';
@@ -289,6 +290,7 @@ export class AutomationRunService {
           mediaItemId: mediaItems.id,
           title: mediaIdentity.title,
           year: mediaIdentity.year,
+          outcome: sql<ItemOutcome>`'unconfirmed'`.as('outcome'),
         })
         .from(mediaItems)
         .innerJoin(mediaIdentity, eq(mediaItems.mediaIdentityId, mediaIdentity.id))
@@ -304,6 +306,7 @@ export class AutomationRunService {
         title: automationRunItems.title,
         year: automationRunItems.year,
         deleted: mediaItems.deleted,
+        outcome: automationRunItems.outcome,
       })
       .from(automationRunItems)
       .leftJoin(mediaItems, eq(automationRunItems.mediaItemId, mediaItems.id))
