@@ -208,10 +208,10 @@ describe('movie predicates', () => {
     expect(rule.predicate(baseMovie, [5, 6])).toBe(false);
   });
 
-  it('genres — passes when item has any of the csv genres', () => {
+  it('genres — passes when item has any of the chosen genres', () => {
     const rule = getRule('genres', 'movie')!;
-    expect(rule.predicate(baseMovie, 'Sci-Fi,Horror')).toBe(true);
-    expect(rule.predicate(baseMovie, 'Romance')).toBe(false);
+    expect(rule.predicate(baseMovie, ['Sci-Fi', 'Horror'])).toBe(true);
+    expect(rule.predicate(baseMovie, ['Romance'])).toBe(false);
   });
 
   it('addedDaysAgo — passes within min/max bounds', () => {
@@ -244,11 +244,11 @@ describe('movie predicates', () => {
     expect(rule.predicate({ ...baseMovie, sizeOnDiskBytes: undefined }, { min: 4 })).toBe(false);
   });
 
-  it('certification — matches case-insensitively against csv list', () => {
+  it('certification — matches case-insensitively against chosen list', () => {
     const rule = getRule('certification', 'movie')!;
-    expect(rule.predicate(baseMovie, 'PG-13,R')).toBe(true);
-    expect(rule.predicate(baseMovie, 'pg-13')).toBe(true);
-    expect(rule.predicate(baseMovie, 'G')).toBe(false);
+    expect(rule.predicate(baseMovie, ['PG-13', 'R'])).toBe(true);
+    expect(rule.predicate(baseMovie, ['pg-13'])).toBe(true);
+    expect(rule.predicate(baseMovie, ['G'])).toBe(false);
   });
 
   it('imdbRating — passes within min/max bounds', () => {
@@ -289,13 +289,13 @@ describe('Radarr movie-only predicates', () => {
     expect(rule.predicate(baseMovie, { min: 0 })).toBe(false); // undefined movieFileCount
   });
 
-  it('releaseGroups — passes when item has any of the csv release groups', () => {
+  it('releaseGroups — passes when item has any of the chosen release groups', () => {
     const rule = getRule('releaseGroups', 'movie')!;
-    expect(rule.predicate({ ...baseMovie, releaseGroups: ['SPARKS', 'RARBG'] }, 'RARBG')).toBe(
+    expect(rule.predicate({ ...baseMovie, releaseGroups: ['SPARKS', 'RARBG'] }, ['RARBG'])).toBe(
       true
     );
-    expect(rule.predicate({ ...baseMovie, releaseGroups: ['SPARKS'] }, 'RARBG')).toBe(false);
-    expect(rule.predicate(baseMovie, 'RARBG')).toBe(false);
+    expect(rule.predicate({ ...baseMovie, releaseGroups: ['SPARKS'] }, ['RARBG'])).toBe(false);
+    expect(rule.predicate(baseMovie, ['RARBG'])).toBe(false);
   });
 
   it('inCinemasDaysAgo — passes within min/max bounds', () => {
@@ -333,15 +333,16 @@ describe('Radarr movie-only predicates', () => {
   it('collectionName — passes when item collection is in the ids', () => {
     const rule = getRule('collectionName', 'movie')!;
     expect(
-      rule.predicate(
-        { ...baseMovie, collectionName: 'The Matrix Collection' },
-        'The Matrix Collection'
-      )
+      rule.predicate({ ...baseMovie, collectionName: 'The Matrix Collection' }, [
+        'The Matrix Collection',
+      ])
     ).toBe(true);
     expect(
-      rule.predicate({ ...baseMovie, collectionName: 'The Matrix Collection' }, 'Rocky Collection')
+      rule.predicate({ ...baseMovie, collectionName: 'The Matrix Collection' }, [
+        'Rocky Collection',
+      ])
     ).toBe(false);
-    expect(rule.predicate(baseMovie, 'The Matrix Collection')).toBe(false);
+    expect(rule.predicate(baseMovie, ['The Matrix Collection'])).toBe(false);
   });
 
   it('isAvailable — true only when isAvailable matches value', () => {
@@ -382,18 +383,18 @@ describe('studio predicates', () => {
   it('movie — passes when item studio is in the ids', () => {
     const rule = getRule('studio', 'movie')!;
     expect(
-      rule.predicate({ ...baseMovie, studio: 'Legendary Pictures' }, 'Legendary Pictures')
+      rule.predicate({ ...baseMovie, studio: 'Legendary Pictures' }, ['Legendary Pictures'])
     ).toBe(true);
-    expect(rule.predicate({ ...baseMovie, studio: 'Legendary Pictures' }, 'Warner Bros')).toBe(
+    expect(rule.predicate({ ...baseMovie, studio: 'Legendary Pictures' }, ['Warner Bros'])).toBe(
       false
     );
-    expect(rule.predicate(baseMovie, 'Legendary Pictures')).toBe(false);
+    expect(rule.predicate(baseMovie, ['Legendary Pictures'])).toBe(false);
   });
 
   it('series — passes when item studio is in the ids', () => {
     const rule = getRule('studio', 'series')!;
-    expect(rule.predicate({ ...baseSeries, studio: 'AMC Studios' }, 'AMC Studios')).toBe(true);
-    expect(rule.predicate({ ...baseSeries, studio: 'AMC Studios' }, 'HBO')).toBe(false);
+    expect(rule.predicate({ ...baseSeries, studio: 'AMC Studios' }, ['AMC Studios'])).toBe(true);
+    expect(rule.predicate({ ...baseSeries, studio: 'AMC Studios' }, ['HBO'])).toBe(false);
   });
 });
 
@@ -431,8 +432,8 @@ describe('series predicates', () => {
 
   it('genres — series', () => {
     const rule = getRule('genres', 'series')!;
-    expect(rule.predicate(baseSeries, 'Drama,Comedy')).toBe(true);
-    expect(rule.predicate(baseSeries, 'Horror')).toBe(false);
+    expect(rule.predicate(baseSeries, ['Drama', 'Comedy'])).toBe(true);
+    expect(rule.predicate(baseSeries, ['Horror'])).toBe(false);
   });
 
   it('monitored — series', () => {
@@ -460,10 +461,10 @@ describe('series predicates', () => {
     expect(rule.predicate(baseSeries, 'anime')).toBe(false);
   });
 
-  it('network — series, csv list', () => {
+  it('network — series, chosen list', () => {
     const rule = getRule('network', 'series')!;
-    expect(rule.predicate(baseSeries, 'AMC,HBO')).toBe(true);
-    expect(rule.predicate(baseSeries, 'HBO')).toBe(false);
+    expect(rule.predicate(baseSeries, ['AMC', 'HBO'])).toBe(true);
+    expect(rule.predicate(baseSeries, ['HBO'])).toBe(false);
   });
 
   it('addedDaysAgo — series', () => {
@@ -484,8 +485,8 @@ describe('series predicates', () => {
 
   it('certification — series', () => {
     const rule = getRule('certification', 'series')!;
-    expect(rule.predicate(baseSeries, 'TV-MA')).toBe(true);
-    expect(rule.predicate(baseSeries, 'TV-PG')).toBe(false);
+    expect(rule.predicate(baseSeries, ['TV-MA'])).toBe(true);
+    expect(rule.predicate(baseSeries, ['TV-PG'])).toBe(false);
   });
 
   it('communityRating — series', () => {
@@ -610,40 +611,42 @@ describe('file-tech and release-date predicates', () => {
 
   it('fileContainer — movie: passes when item container is in the ids', () => {
     const rule = getRule('fileContainer', 'movie')!;
-    expect(rule.predicate({ ...baseMovie, fileContainer: 'mkv' }, 'mkv,mp4')).toBe(true);
-    expect(rule.predicate({ ...baseMovie, fileContainer: 'avi' }, 'mkv,mp4')).toBe(false);
-    expect(rule.predicate(baseMovie, 'mkv')).toBe(false);
+    expect(rule.predicate({ ...baseMovie, fileContainer: 'mkv' }, ['mkv', 'mp4'])).toBe(true);
+    expect(rule.predicate({ ...baseMovie, fileContainer: 'avi' }, ['mkv', 'mp4'])).toBe(false);
+    expect(rule.predicate(baseMovie, ['mkv'])).toBe(false);
   });
 
   it('videoCodec — movie: passes when item codec is in the ids', () => {
     const rule = getRule('videoCodec', 'movie')!;
-    expect(rule.predicate({ ...baseMovie, videoCodec: 'h264' }, 'h264,hevc')).toBe(true);
-    expect(rule.predicate({ ...baseMovie, videoCodec: 'mpeg2video' }, 'h264,hevc')).toBe(false);
+    expect(rule.predicate({ ...baseMovie, videoCodec: 'h264' }, ['h264', 'hevc'])).toBe(true);
+    expect(rule.predicate({ ...baseMovie, videoCodec: 'mpeg2video' }, ['h264', 'hevc'])).toBe(
+      false
+    );
   });
 
   it('audioCodec — movie: passes when item codec is in the ids', () => {
     const rule = getRule('audioCodec', 'movie')!;
-    expect(rule.predicate({ ...baseMovie, audioCodec: 'aac' }, 'aac,dts')).toBe(true);
-    expect(rule.predicate({ ...baseMovie, audioCodec: 'mp3' }, 'aac,dts')).toBe(false);
+    expect(rule.predicate({ ...baseMovie, audioCodec: 'aac' }, ['aac', 'dts'])).toBe(true);
+    expect(rule.predicate({ ...baseMovie, audioCodec: 'mp3' }, ['aac', 'dts'])).toBe(false);
   });
 
   it('fileResolution — movie: passes when item resolution is in the ids', () => {
     const rule = getRule('fileResolution', 'movie')!;
-    expect(rule.predicate({ ...baseMovie, fileResolution: '1080' }, '1080,4k')).toBe(true);
-    expect(rule.predicate({ ...baseMovie, fileResolution: '720' }, '1080,4k')).toBe(false);
+    expect(rule.predicate({ ...baseMovie, fileResolution: '1080' }, ['1080', '4k'])).toBe(true);
+    expect(rule.predicate({ ...baseMovie, fileResolution: '720' }, ['1080', '4k'])).toBe(false);
   });
 
-  it('labels — movie: passes when item has any of the csv labels', () => {
+  it('labels — movie: passes when item has any of the chosen labels', () => {
     const rule = getRule('labels', 'movie')!;
-    expect(rule.predicate({ ...baseMovie, labels: ['4K', 'Favorites'] }, '4K,HDR')).toBe(true);
-    expect(rule.predicate({ ...baseMovie, labels: ['Favorites'] }, '4K,HDR')).toBe(false);
-    expect(rule.predicate(baseMovie, '4K')).toBe(false);
+    expect(rule.predicate({ ...baseMovie, labels: ['4K', 'Favorites'] }, ['4K', 'HDR'])).toBe(true);
+    expect(rule.predicate({ ...baseMovie, labels: ['Favorites'] }, ['4K', 'HDR'])).toBe(false);
+    expect(rule.predicate(baseMovie, ['4K'])).toBe(false);
   });
 
-  it('labels — series: passes when item has any of the csv labels', () => {
+  it('labels — series: passes when item has any of the chosen labels', () => {
     const rule = getRule('labels', 'series')!;
-    expect(rule.predicate({ ...baseSeries, labels: ['Anime'] }, 'Anime,Kids')).toBe(true);
-    expect(rule.predicate(baseSeries, 'Anime')).toBe(false);
+    expect(rule.predicate({ ...baseSeries, labels: ['Anime'] }, ['Anime', 'Kids'])).toBe(true);
+    expect(rule.predicate(baseSeries, ['Anime'])).toBe(false);
   });
 });
 
@@ -767,5 +770,109 @@ describe('describeRule', () => {
     expect(describeRule(MEDIA_RULES.year, large, scope)[0]).toMatchObject({
       heldRange: { min: 1950, max: 2024 },
     });
+  });
+});
+
+// ─── Chosen names match whole ─────────────────────────────────────────────────
+
+const WHOLE_NAME_CASES: { holds: string; chosen: string[]; matches: boolean }[] = [
+  { holds: 'Smith, Jones', chosen: ['Drama', 'Smith, Jones'], matches: true },
+  { holds: 'Smith', chosen: ['Smith, Jones'], matches: false },
+  { holds: 'Jones', chosen: ['Smith, Jones'], matches: false },
+  { holds: 'Smith, Jones', chosen: ['Smith', 'Jones'], matches: false },
+  { holds: ' Smith ', chosen: [' Smith '], matches: true },
+];
+
+describe('a rule that picks names', () => {
+  const WHOLE_NAME_RULES: [string, (held: string, chosen: string[]) => boolean][] = [
+    [
+      'certification on a movie',
+      (held, chosen) =>
+        getRule('certification', 'movie')!.predicate(
+          normalizedMovie({ certification: held }),
+          chosen
+        ),
+    ],
+    [
+      'fileContainer on a movie',
+      (held, chosen) =>
+        getRule('fileContainer', 'movie')!.predicate(
+          normalizedMovie({ fileContainer: held }),
+          chosen
+        ),
+    ],
+    [
+      'videoCodec on a movie',
+      (held, chosen) =>
+        getRule('videoCodec', 'movie')!.predicate(normalizedMovie({ videoCodec: held }), chosen),
+    ],
+    [
+      'audioCodec on a movie',
+      (held, chosen) =>
+        getRule('audioCodec', 'movie')!.predicate(normalizedMovie({ audioCodec: held }), chosen),
+    ],
+    [
+      'fileResolution on a movie',
+      (held, chosen) =>
+        getRule('fileResolution', 'movie')!.predicate(
+          normalizedMovie({ fileResolution: held }),
+          chosen
+        ),
+    ],
+    [
+      'studio on a movie',
+      (held, chosen) =>
+        getRule('studio', 'movie')!.predicate(normalizedMovie({ studio: held }), chosen),
+    ],
+    [
+      'collectionName on a movie',
+      (held, chosen) =>
+        getRule('collectionName', 'movie')!.predicate(
+          normalizedMovie({ collectionName: held }),
+          chosen
+        ),
+    ],
+    [
+      'labels on a movie',
+      (held, chosen) =>
+        getRule('labels', 'movie')!.predicate(normalizedMovie({ labels: ['Other', held] }), chosen),
+    ],
+    [
+      'genres on a movie',
+      (held, chosen) =>
+        getRule('genres', 'movie')!.predicate(normalizedMovie({ genres: ['Other', held] }), chosen),
+    ],
+    [
+      'releaseGroups on a movie',
+      (held, chosen) =>
+        getRule('releaseGroups', 'movie')!.predicate(
+          normalizedMovie({ releaseGroups: ['Other', held] }),
+          chosen
+        ),
+    ],
+    [
+      'studio on a series',
+      (held, chosen) =>
+        getRule('studio', 'series')!.predicate(normalizedSeries({ studio: held }), chosen),
+    ],
+    [
+      'network on a series',
+      (held, chosen) =>
+        getRule('network', 'series')!.predicate(normalizedSeries({ network: held }), chosen),
+    ],
+    [
+      'genres on a series',
+      (held, chosen) =>
+        getRule('genres', 'series')!.predicate(
+          normalizedSeries({ genres: ['Other', held] }),
+          chosen
+        ),
+    ],
+  ];
+
+  it.each(WHOLE_NAME_RULES)('matches a chosen name whole, comma and all: %s', (_label, run) => {
+    for (const c of WHOLE_NAME_CASES) {
+      expect(run(c.holds, c.chosen), `holds ${c.holds}, chosen ${c.chosen}`).toBe(c.matches);
+    }
   });
 });

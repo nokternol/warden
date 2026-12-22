@@ -67,6 +67,14 @@ export const MintedIdListSchema = z
     error: 'the same minted id is chosen twice',
   });
 
+/** Chosen names: at least one, none empty, none repeated. Names are kept exactly as written. */
+export const TextListSchema = z
+  .array(z.string().min(1))
+  .min(1)
+  .refine((names) => new Set(names).size === names.length, {
+    error: 'the same name is chosen twice',
+  });
+
 /** The data types a filter's value can take. */
 export const DataTypes = {
   string: 'string',
@@ -131,7 +139,7 @@ const STRING = { dataType: DataTypes.string, value: z.string() } as const;
 const NUMBER = { dataType: DataTypes.number, value: z.number() } as const;
 const BOOLEAN = { dataType: DataTypes.boolean, value: z.boolean() } as const;
 const RANGE = { dataType: DataTypes.range, value: RangeValueSchema } as const;
-const CSV_STRINGS = { dataType: DataTypes['csv-strings'], value: z.string() } as const;
+const CSV_STRINGS = { dataType: DataTypes['csv-strings'], value: TextListSchema } as const;
 const INSTANCE_IDS = {
   dataType: DataTypes['instance-ids'],
   value: MintedIdListSchema,

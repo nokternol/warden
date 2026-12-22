@@ -168,7 +168,7 @@ describe('Media browse — Phase 2 pinning net', () => {
       const res = await client.get(
         browsePath(
           'movie',
-          [{ ruleKey: RuleKeys.genres, dataType: DataTypes['csv-strings'], value: 'Action' }],
+          [{ ruleKey: RuleKeys.genres, dataType: DataTypes['csv-strings'], value: ['Action'] }],
           { pageSize: 100 }
         )
       );
@@ -183,7 +183,7 @@ describe('Media browse — Phase 2 pinning net', () => {
       const res = await client.get(
         browsePath(
           'movie',
-          [{ ruleKey: RuleKeys.genres, dataType: DataTypes['csv-strings'], value: 'Drama' }],
+          [{ ruleKey: RuleKeys.genres, dataType: DataTypes['csv-strings'], value: ['Drama'] }],
           { pageSize: 100 }
         )
       );
@@ -197,7 +197,7 @@ describe('Media browse — Phase 2 pinning net', () => {
       const res = await client.get(
         browsePath(
           'series',
-          [{ ruleKey: RuleKeys.genres, dataType: DataTypes['csv-strings'], value: 'Drama' }],
+          [{ ruleKey: RuleKeys.genres, dataType: DataTypes['csv-strings'], value: ['Drama'] }],
           { pageSize: 100 }
         )
       );
@@ -230,7 +230,7 @@ describe('Media browse — Phase 2 pinning net', () => {
       const res = await client.get(
         browsePath(
           'series',
-          [{ ruleKey: RuleKeys.network, dataType: DataTypes['csv-strings'], value: 'HBO' }],
+          [{ ruleKey: RuleKeys.network, dataType: DataTypes['csv-strings'], value: ['HBO'] }],
           { pageSize: 100 }
         )
       );

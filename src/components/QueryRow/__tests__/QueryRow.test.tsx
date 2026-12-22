@@ -38,7 +38,7 @@ describe('QueryRow', () => {
     const query = {
       ...mockQuery,
       filters: [
-        { ruleKey: RuleKeys.certification, dataType: DataTypes['csv-strings'], value: 'PG' },
+        { ruleKey: RuleKeys.certification, dataType: DataTypes['csv-strings'], value: ['PG'] },
       ],
     };
     render(<QueryRow query={query} onLoad={vi.fn()} onDelete={vi.fn()} />);

@@ -126,7 +126,7 @@ describe('summarizeFilters', () => {
       rules,
       'movie'
     );
-    expect(summary).toBe('Tags: Kids, 99 (unlisted)');
+    expect(summary).toBe('Tags: Kids; 99 (unlisted)');
     expect(summary).toContain('Kids');
     expect(summary).toMatch(/99\s*\(unlisted\)/i);
     expect(summary).not.toContain('selected');
@@ -159,11 +159,17 @@ describe('summarizeFilters', () => {
       },
     ];
     const [summary] = summarizeFilters(
-      [{ ruleKey: RuleKeys.genres, dataType: DataTypes['csv-strings'], value: 'Horror,Noir' }],
+      [
+        {
+          ruleKey: RuleKeys.genres,
+          dataType: DataTypes['csv-strings'],
+          value: ['Horror', 'Noir'],
+        },
+      ],
       rules,
       'movie'
     );
-    expect(summary).toBe('Genres: Horror, Noir (unlisted)');
+    expect(summary).toBe('Genres: Horror; Noir (unlisted)');
   });
 
   it('marks a chosen option its rule no longer lists', () => {
@@ -199,7 +205,7 @@ describe('summarizeFilters', () => {
       rules,
       'movie'
     );
-    expect(summary).toBe('Tags: 5 (unlisted, Radarr A), 5 (unlisted, Radarr B)');
+    expect(summary).toBe('Tags: 5 (unlisted, Radarr A); 5 (unlisted, Radarr B)');
   });
 
   it('tells apart same-named profiles of two instances', () => {
@@ -263,10 +269,47 @@ describe('summarizeFilters', () => {
     ).toEqual(['Request status: Approved']);
   });
 
-  it('spaces a multi-value list', () => {
+  it('separates a multi-value list with semicolons', () => {
     expect(
-      one({ ruleKey: RuleKeys.genres, dataType: DataTypes['csv-strings'], value: 'Drama,Comedy' })
-    ).toBe('Genres: Drama, Comedy');
+      one({
+        ruleKey: RuleKeys.genres,
+        dataType: DataTypes['csv-strings'],
+        value: ['Drama', 'Comedy'],
+      })
+    ).toBe('Genres: Drama; Comedy');
+  });
+
+  it('separates chosen names so that a comma inside one is not read as the end of it', () => {
+    const crouching = 'Crouching Tiger, Hidden Dragon Collection';
+    const collectionRule: MediaRuleDescriptor = {
+      ...base,
+      key: 'collectionName',
+      label: 'Collection',
+      dataType: 'csv-strings',
+      options: [
+        { value: crouching, label: crouching },
+        { value: 'Star Wars Collection', label: 'Star Wars Collection' },
+      ],
+    };
+    const collection = (value: string[]): Filter => ({
+      ruleKey: RuleKeys.collectionName,
+      dataType: DataTypes['csv-strings'],
+      value,
+    });
+
+    expect(
+      summarizeFilters(
+        [collection([crouching, 'Star Wars Collection'])],
+        [collectionRule],
+        'movie'
+      )[0]
+    ).toBe(`Collection: ${crouching}; Star Wars Collection`);
+    expect(summarizeFilters([collection([crouching, 'Noir'])], [collectionRule], 'movie')[0]).toBe(
+      `Collection: ${crouching}; Noir (unlisted)`
+    );
+    expect(
+      summarizeFilters([collection([crouching, 'Star Wars Collection'])], [], 'movie')[0]
+    ).toBe(`Collection name: ${crouching}; Star Wars Collection`);
   });
 
   it('shows no chip for a filter saved with an empty text value', () => {

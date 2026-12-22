@@ -586,7 +586,10 @@ function FilterBarWrapper({
 
   const activeQualifier = filters.movie
     .map(({ value }) =>
-      Array.isArray(value) && value.length > 0 && 'providerId' in value[0]
+      Array.isArray(value) &&
+      value.length > 0 &&
+      typeof value[0] === 'object' &&
+      'providerId' in value[0]
         ? value[0].providerId
         : undefined
     )
@@ -787,7 +790,7 @@ export const DescriptorOnlyRules: Story = () => {
       shared: [{ ruleKey: RuleKeys.isFavorite, dataType: DataTypes.boolean, value: true }],
       movie: [
         { ruleKey: RuleKeys.radarrStatus, dataType: DataTypes.string, value: 'dolbyVision' },
-        { ruleKey: RuleKeys.videoCodec, dataType: DataTypes['csv-strings'], value: 'hevc' },
+        { ruleKey: RuleKeys.videoCodec, dataType: DataTypes['csv-strings'], value: ['hevc'] },
         { ruleKey: RuleKeys.productionStatus, dataType: DataTypes.string, value: "Director's Cut" },
       ],
     })
@@ -797,6 +800,46 @@ export const DescriptorOnlyRules: Story = () => {
     <div className="bg-surface-bg min-h-screen">
       <MediaFilterBar
         rules={DESCRIPTOR_ONLY_RULES}
+        filters={filters}
+        askedFilters={filters}
+        onFilterChange={onFilterChange}
+        onFilterType={onFilterChange}
+        clearAll={clear}
+        isActive={true}
+        mobileOpen={false}
+        onMobileClose={() => {}}
+      />
+    </div>
+  );
+};
+
+const COLLECTION_RULE: MediaRuleDescriptor = {
+  key: RuleKeys.collectionName,
+  label: 'Collection',
+  group: 'Movies',
+  contentTypes: ['movie'],
+  suppliedFor: ['movie'],
+  dataType: 'csv-strings',
+  options: textOptions(['Crouching Tiger, Hidden Dragon Collection', 'Star Wars Collection']),
+};
+
+export const NameHoldingAComma: Story = () => {
+  const { filters, onFilterChange, clear } = useStoryFilters(
+    storyFilters({
+      movie: [
+        {
+          ruleKey: RuleKeys.collectionName,
+          dataType: DataTypes['csv-strings'],
+          value: ['Crouching Tiger, Hidden Dragon Collection'],
+        },
+      ],
+    })
+  );
+
+  return (
+    <div className="bg-surface-bg min-h-screen">
+      <MediaFilterBar
+        rules={[COLLECTION_RULE]}
         filters={filters}
         askedFilters={filters}
         onFilterChange={onFilterChange}

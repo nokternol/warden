@@ -112,7 +112,13 @@ describe('Media browse — registry-delegated predicates', () => {
       const res = await client.get(
         browsePath(
           'movie',
-          [{ ruleKey: RuleKeys.certification, dataType: DataTypes['csv-strings'], value: 'PG-13' }],
+          [
+            {
+              ruleKey: RuleKeys.certification,
+              dataType: DataTypes['csv-strings'],
+              value: ['PG-13'],
+            },
+          ],
           { pageSize: 100 }
         )
       );
