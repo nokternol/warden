@@ -253,7 +253,67 @@ describe('SonarrProvider — deleting a series already gone', () => {
       http.delete(`${SONARR_BASE}/series/:id`, () => new HttpResponse(null, { status: 404 }))
     );
 
-    await expect(provider.deleteSeries([4])).resolves.toBeUndefined();
-    await expect(provider.deleteSeriesKeepFiles([4])).resolves.toBeUndefined();
+    await expect(provider.deleteSeries([4])).resolves.toEqual(new Map([[4, { outcome: 'done' }]]));
+    await expect(provider.deleteSeriesKeepFiles([4])).resolves.toEqual(
+      new Map([[4, { outcome: 'done' }]])
+    );
   });
+});
+
+describe('SonarrProvider — each task reports its outcome through tasks()', () => {
+  const provider = new SonarrProvider(mockConfig, logger);
+  const task = (id: string) => provider.tasks().find((t) => t.id === id)!;
+
+  it.each(['deleteSeriesWithFiles', 'deleteSeriesKeepFiles'])(
+    '%s reports each title by its own answer',
+    async (id) => {
+      server.use(
+        http.delete(`${SONARR_BASE}/series/:id`, ({ params }) => {
+          if (params.id === '2') return HttpResponse.json({}, { status: 400 });
+          if (params.id === '3') {
+            return new HttpResponse('<html>sign in</html>', {
+              status: 200,
+              headers: { 'Content-Type': 'text/html' },
+            });
+          }
+          return HttpResponse.json({});
+        })
+      );
+
+      expect(await task(id).run([1, 2, 3])).toEqual(
+        new Map([
+          [1, { outcome: 'done' }],
+          [2, { outcome: 'notDone', reason: 'Test Sonarr answered with an error (400)' }],
+          [
+            3,
+            {
+              outcome: 'unconfirmed',
+              reason: "Test Sonarr answered with something that isn't its API",
+            },
+          ],
+        ])
+      );
+    }
+  );
+
+  it.each(['unmonitorSeries', 'triggerSearch', 'refreshSeries', 'rescanSeries', 'renameSeries'])(
+    '%s reports the one answer for every title',
+    async (id) => {
+      server.use(http.all(`${SONARR_BASE}/*`, () => HttpResponse.json({})));
+      expect(await task(id).run([1, 2])).toEqual(
+        new Map([
+          [1, { outcome: 'done' }],
+          [2, { outcome: 'done' }],
+        ])
+      );
+
+      server.use(http.all(`${SONARR_BASE}/*`, () => new HttpResponse(null, { status: 400 })));
+      expect(await task(id).run([1, 2])).toEqual(
+        new Map([
+          [1, { outcome: 'notDone', reason: 'Test Sonarr answered with an error (400)' }],
+          [2, { outcome: 'notDone', reason: 'Test Sonarr answered with an error (400)' }],
+        ])
+      );
+    }
+  );
 });

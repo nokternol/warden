@@ -5,6 +5,7 @@ import {
   type ProviderTypeEntry,
   requireParameter,
 } from '../roles';
+import { actOnAll, actOnEach, type TaskReport } from '../taskReport';
 import type { SonarrProfile, SonarrRootFolder, SonarrSeries, SonarrTag } from './answers/sonarr';
 import { BaseProviderConnection } from './baseProviderConnection';
 
@@ -36,13 +37,13 @@ export class SonarrProvider extends BaseProviderConnection implements MediaActua
         label: 'Unmonitor series',
         destructive: false,
         affects: 'media',
-        run: async (ids) => this.unmonitorSeries(ids.map(Number)),
+        run: async (ids) => actOnAll(ids, () => this.unmonitorSeries(ids.map(Number))),
       },
       {
         id: 'triggerSearch',
         label: 'Trigger episode search',
         destructive: false,
-        run: async (ids) => this.triggerSeriesSearch(ids.map(Number)),
+        run: async (ids) => actOnAll(ids, () => this.triggerSeriesSearch(ids.map(Number))),
       },
       {
         id: 'deleteSeriesWithFiles',
@@ -62,20 +63,20 @@ export class SonarrProvider extends BaseProviderConnection implements MediaActua
         id: 'refreshSeries',
         label: 'Refresh metadata',
         destructive: false,
-        run: async (ids) => this.refreshSeries(ids.map(Number)),
+        run: async (ids) => actOnAll(ids, () => this.refreshSeries(ids.map(Number))),
       },
       {
         id: 'rescanSeries',
         label: 'Rescan folder',
         destructive: false,
-        run: async (ids) => this.rescanSeries(ids.map(Number)),
+        run: async (ids) => actOnAll(ids, () => this.rescanSeries(ids.map(Number))),
       },
       {
         id: 'renameSeries',
         label: 'Rename files',
         destructive: false,
         affects: 'media',
-        run: async (ids) => this.renameSeries(ids.map(Number)),
+        run: async (ids) => actOnAll(ids, () => this.renameSeries(ids.map(Number))),
       },
       {
         id: 'changeQualityProfile',
@@ -83,11 +84,10 @@ export class SonarrProvider extends BaseProviderConnection implements MediaActua
         destructive: false,
         affects: 'media',
         parameter: { type: 'select', label: 'Quality profile', optionsRoute: 'quality-profiles' },
-        run: async (ids, parameterValue) =>
-          this.changeQualityProfile(
-            ids.map(Number),
-            Number(requireParameter('changeQualityProfile', parameterValue))
-          ),
+        run: async (ids, parameterValue) => {
+          const profile = Number(requireParameter('changeQualityProfile', parameterValue));
+          return actOnAll(ids, () => this.changeQualityProfile(ids.map(Number), profile));
+        },
       },
       {
         id: 'addTag',
@@ -95,8 +95,10 @@ export class SonarrProvider extends BaseProviderConnection implements MediaActua
         destructive: false,
         affects: 'media',
         parameter: { type: 'select', label: 'Tag', optionsRoute: 'tags' },
-        run: async (ids, parameterValue) =>
-          this.applyTag(ids.map(Number), Number(requireParameter('addTag', parameterValue)), 'add'),
+        run: async (ids, parameterValue) => {
+          const tag = Number(requireParameter('addTag', parameterValue));
+          return actOnAll(ids, () => this.applyTag(ids.map(Number), tag, 'add'));
+        },
       },
       {
         id: 'removeTag',
@@ -104,12 +106,10 @@ export class SonarrProvider extends BaseProviderConnection implements MediaActua
         destructive: false,
         affects: 'media',
         parameter: { type: 'select', label: 'Tag', optionsRoute: 'tags' },
-        run: async (ids, parameterValue) =>
-          this.applyTag(
-            ids.map(Number),
-            Number(requireParameter('removeTag', parameterValue)),
-            'remove'
-          ),
+        run: async (ids, parameterValue) => {
+          const tag = Number(requireParameter('removeTag', parameterValue));
+          return actOnAll(ids, () => this.applyTag(ids.map(Number), tag, 'remove'));
+        },
       },
     ];
   }
@@ -182,37 +182,33 @@ export class SonarrProvider extends BaseProviderConnection implements MediaActua
       .json();
   }
 
-  public async deleteSeries(seriesIds: number[]): Promise<void> {
-    await Promise.all(
-      seriesIds.map((id) =>
-        this.client
-          .delete(`series/${id}`, {
-            notFoundIsAnswer: true,
-            searchParams: {
-              ...this.apiParams,
-              deleteFiles: 'true',
-              addImportListExclusion: 'false',
-            },
-          })
-          .json()
-      )
+  public async deleteSeries(seriesIds: number[]): Promise<TaskReport> {
+    return actOnEach(seriesIds, (id) =>
+      this.client
+        .delete(`series/${id}`, {
+          notFoundIsAnswer: true,
+          searchParams: {
+            ...this.apiParams,
+            deleteFiles: 'true',
+            addImportListExclusion: 'false',
+          },
+        })
+        .json()
     );
   }
 
-  public async deleteSeriesKeepFiles(seriesIds: number[]): Promise<void> {
-    await Promise.all(
-      seriesIds.map((id) =>
-        this.client
-          .delete(`series/${id}`, {
-            notFoundIsAnswer: true,
-            searchParams: {
-              ...this.apiParams,
-              deleteFiles: 'false',
-              addImportListExclusion: 'false',
-            },
-          })
-          .json()
-      )
+  public async deleteSeriesKeepFiles(seriesIds: number[]): Promise<TaskReport> {
+    return actOnEach(seriesIds, (id) =>
+      this.client
+        .delete(`series/${id}`, {
+          notFoundIsAnswer: true,
+          searchParams: {
+            ...this.apiParams,
+            deleteFiles: 'false',
+            addImportListExclusion: 'false',
+          },
+        })
+        .json()
     );
   }
 
