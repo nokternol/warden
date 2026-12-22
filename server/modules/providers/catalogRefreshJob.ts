@@ -42,18 +42,19 @@ function titleIdsOf(
 }
 
 /**
- * The titles an item names: the titles holding the first of its ids that names any, of its content
- * type when known. An item is one title, so a second id never adds another.
+ * The titles an item names: the titles `holding` returns for the first of its ids that names any.
+ * An item is one title, so a second id never adds another.
  */
-function titlesNamedBy<
-  T extends { id: number; contentType: ContentType; tmdbId: number | null; tvdbId: number | null },
->(item: ListedItem, titles: readonly T[]): T[] {
+function titlesNamedBy<T>(
+  item: ListedItem,
+  holding: (
+    contentType: ContentType | undefined,
+    column: 'tmdbId' | 'tvdbId',
+    id: number
+  ) => readonly T[]
+): readonly T[] {
   for (const titleId of item.titleIds) {
-    const named = titles.filter(
-      (title) =>
-        title[titleId.column] === titleId.id &&
-        (item.contentType === undefined || title.contentType === item.contentType)
-    );
+    const named = holding(item.contentType, titleId.column, titleId.id);
     if (named.length > 0) return named;
   }
   return [];
@@ -203,9 +204,27 @@ export class CatalogRefreshJob {
         jellyfinItemId: mediaIdentity.jellyfinItemId,
       })
       .from(mediaIdentity);
+    const holders = new Map<string, Array<(typeof titles)[number]>>();
+    for (const title of titles) {
+      for (const column of ['tmdbId', 'tvdbId'] as const) {
+        const id = title[column];
+        if (id === null) continue;
+        const key = `${column}:${id}`;
+        holders.set(key, [...(holders.get(key) ?? []), title]);
+      }
+    }
+    const holding = (
+      contentType: ContentType | undefined,
+      column: 'tmdbId' | 'tvdbId',
+      id: number
+    ) =>
+      (holders.get(`${column}:${id}`) ?? []).filter(
+        (title) => contentType === undefined || title.contentType === contentType
+      );
     const itemOf = new Map<number, string>();
     for (const item of items) {
-      for (const title of titlesNamedBy(item, titles)) itemOf.set(title.id, item.itemId);
+      await yieldToEventLoop();
+      for (const title of titlesNamedBy(item, holding)) itemOf.set(title.id, item.itemId);
     }
     const writes: Array<{
       id: number;
@@ -213,6 +232,7 @@ export class CatalogRefreshJob {
     }> = [];
     let gained = 0;
     for (const title of titles) {
+      await yieldToEventLoop();
       const current = column === 'plexRatingKey' ? title.plexRatingKey : title.jellyfinItemId;
       const next = itemOf.get(title.id) ?? null;
       if (next === current) continue;
@@ -220,9 +240,14 @@ export class CatalogRefreshJob {
       writes.push({ id: title.id, link });
       if (next !== null) gained++;
     }
-    const [first, ...rest] = writes.map((write) =>
-      this.deps.db.update(mediaIdentity).set(write.link).where(eq(mediaIdentity.id, write.id))
-    );
+    const statements = [];
+    for (const write of writes) {
+      await yieldToEventLoop();
+      statements.push(
+        this.deps.db.update(mediaIdentity).set(write.link).where(eq(mediaIdentity.id, write.id))
+      );
+    }
+    const [first, ...rest] = statements;
     if (first) await this.deps.db.batch([first, ...rest]);
     return gained;
   }
