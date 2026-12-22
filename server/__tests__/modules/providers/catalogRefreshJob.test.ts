@@ -1308,4 +1308,85 @@ describe('CatalogRefreshJob', () => {
       expect(changed).toBe(0);
     });
   });
+
+  describe('which title a Plex link stays on', () => {
+    it('links one Plex item to both series that share its TMDB id', async () => {
+      const db = getDb();
+      await db.insert(mediaIdentity).values([
+        { contentType: 'series', title: 'A', tvdbId: 201, tmdbId: 300 },
+        { contentType: 'series', title: 'B', tvdbId: 202, tmdbId: 300 },
+      ]);
+      const plexProvider = {
+        getAllItems: vi
+          .fn()
+          .mockResolvedValue([
+            plexMediaItem({ ratingKey: 'rk-1', type: 'show', Guid: [{ id: 'tmdb://300' }] }),
+          ]),
+      };
+
+      const changed = await new CatalogRefreshJob({
+        ...emptyCatalogRun(),
+        db,
+        plexSource: { providerId: plexProviderId, name: 'Plex', provider: plexProvider },
+      }).runForPlex();
+
+      const rows = await db.select().from(mediaIdentity).orderBy(mediaIdentity.title);
+      expect(rows.map((r) => r.plexRatingKey)).toEqual(['rk-1', 'rk-1']);
+      expect(changed).toBe(2);
+    });
+
+    it('links a title to the last Plex item that names it', async () => {
+      const db = getDb();
+      await db
+        .insert(mediaIdentity)
+        .values({ contentType: 'movie', title: 'Unwanted', tmdbId: 101 });
+      const plexProvider = {
+        getAllItems: vi
+          .fn()
+          .mockResolvedValue([
+            plexMediaItem({ ratingKey: 'rk-1', Guid: [{ id: 'tmdb://101' }] }),
+            plexMediaItem({ ratingKey: 'rk-2', Guid: [{ id: 'tmdb://101' }] }),
+          ]),
+      };
+
+      await new CatalogRefreshJob({
+        ...emptyCatalogRun(),
+        db,
+        plexSource: { providerId: plexProviderId, name: 'Plex', provider: plexProvider },
+      }).runForPlex();
+
+      const [unwanted] = await db.select().from(mediaIdentity);
+      expect(unwanted.plexRatingKey).toBe('rk-2');
+    });
+
+    it('keeps a series linked by TMDB id while the item TVDB id names no title', async () => {
+      const db = getDb();
+      await db.insert(mediaIdentity).values({
+        contentType: 'series',
+        title: 'A',
+        tvdbId: 201,
+        tmdbId: 300,
+        plexRatingKey: 'rk-1',
+      });
+      const plexProvider = {
+        getAllItems: vi.fn().mockResolvedValue([
+          plexMediaItem({
+            ratingKey: 'rk-1',
+            type: 'show',
+            Guid: [{ id: 'tmdb://300' }, { id: 'tvdb://999' }],
+          }),
+        ]),
+      };
+
+      const changed = await new CatalogRefreshJob({
+        ...emptyCatalogRun(),
+        db,
+        plexSource: { providerId: plexProviderId, name: 'Plex', provider: plexProvider },
+      }).runForPlex();
+
+      const [series] = await db.select().from(mediaIdentity);
+      expect(series.plexRatingKey).toBe('rk-1');
+      expect(changed).toBe(0);
+    });
+  });
 });
