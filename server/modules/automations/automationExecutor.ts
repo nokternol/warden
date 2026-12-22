@@ -92,7 +92,7 @@ interface RunPlan {
   titles: AutomationMatch[];
   actuatorIds: Parameters<ActuatorTask['run']>[0];
   /** Each targeted title with the id the actuator addresses it by. */
-  titleActuators: TitleActuators[];
+  titleActuators: TitleActuator[];
   /**
    * What the actuator could act on, and what it acts on: its own copies for a catalog-owning
    * actuator, the titles linked to its media server for any other.
@@ -106,7 +106,7 @@ interface RunPlan {
 }
 
 /** One targeted title and the id the actuator addresses it by. */
-interface TitleActuators {
+interface TitleActuator {
   mediaItemId: number;
   actuatorId: ActuatorTargetId;
 }
@@ -119,12 +119,11 @@ interface TitleResult {
 }
 
 /**
- * Each title's outcome from the task's report. A task that returns no report reads every title as
- * done; a title none of whose ids the report holds is not confirmed.
+ * Each title's outcome from the task's report, read by the id the title is addressed by. A title
+ * whose id the report does not hold is not confirmed.
  */
-function titleResults(titles: TitleActuators[], report: TaskReport | undefined): TitleResult[] {
+function titleResults(titles: TitleActuator[], report: TaskReport): TitleResult[] {
   return titles.map(({ mediaItemId, actuatorId }) => {
-    if (report === undefined) return { mediaItemId, outcome: 'done' };
     const result: TargetResult | undefined = report.get(actuatorId);
     if (result === undefined) return { mediaItemId, outcome: 'unconfirmed' };
     return { mediaItemId, ...result };
@@ -392,11 +391,8 @@ export class AutomationExecutor {
           targets,
         });
         runId = run.id;
-        const answer = await plan.task.run(plan.actuatorIds, current.taskParameter);
-        const results = titleResults(
-          plan.titleActuators,
-          answer instanceof Map ? answer : undefined
-        );
+        const report = await plan.task.run(plan.actuatorIds, current.taskParameter);
+        const results = titleResults(plan.titleActuators, report);
         const { status, error } = summarize(results);
         await this.recordResult(
           automationId,
@@ -632,7 +628,7 @@ export class AutomationExecutor {
     const planOf = (
       targets: LibraryCopy[],
       actuatorIds: RunPlan['actuatorIds'],
-      titleActuators: TitleActuators[],
+      titleActuators: TitleActuator[],
       poolSize: number,
       matchedCount: number
     ): RunPlan => ({

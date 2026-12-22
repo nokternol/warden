@@ -2066,26 +2066,26 @@ describe('run outcomes — each title records what its task reported', () => {
     vi.spyOn(radarrOne, 'tasks').mockReturnValue([
       {
         ...providerTask({ id: 'unmonitorMovie', destructive: true }),
-        run: (): Promise<void> => {
+        run: async (): Promise<TaskReport> => {
           runsInOne += 1;
           if (runsInOne === 1) {
             log.push('A starts');
             aStarted.resolve();
-            return releaseA.promise.then(() => {
-              log.push('A reports');
-            });
+            await releaseA.promise;
+            log.push('A reports');
+            return new Map();
           }
           log.push('B starts');
-          return Promise.resolve();
+          return new Map();
         },
       },
     ]);
     vi.spyOn(radarrTwo, 'tasks').mockReturnValue([
       {
         ...providerTask({ id: 'unmonitorMovie', destructive: true }),
-        run: (): Promise<void> => {
+        run: async (): Promise<TaskReport> => {
           log.push('C starts');
-          return Promise.resolve();
+          return new Map();
         },
       },
     ]);

@@ -146,6 +146,30 @@ describe('TautulliProvider — actuator tasks', () => {
     expect(deleteCalls).toEqual(['1,2,3,8']);
   });
 
+  it('deleteWatchHistory reports the one answer for every title', async () => {
+    stubHistoryApi({ 'rating:101': [{ row_id: 1 }], 'rating:202': [{ row_id: 2 }] });
+    expect(await task('deleteWatchHistory').run(['101', '202'])).toEqual(
+      new Map([
+        ['101', { outcome: 'done' }],
+        ['202', { outcome: 'done' }],
+      ])
+    );
+
+    server.use(
+      http.get(`${TAUTULLI_URL}/api/v2`, ({ request }) =>
+        new URL(request.url).searchParams.get('cmd') === 'delete_history'
+          ? new HttpResponse(null, { status: 400 })
+          : undefined
+      )
+    );
+    expect(await task('deleteWatchHistory').run(['101', '202'])).toEqual(
+      new Map([
+        ['101', { outcome: 'notDone', reason: 'Test Tautulli answered with an error (400)' }],
+        ['202', { outcome: 'notDone', reason: 'Test Tautulli answered with an error (400)' }],
+      ])
+    );
+  });
+
   it('deleteWatchHistory dedupes row ids seen under both lookup keys', async () => {
     const deleteCalls = stubHistoryApi({
       'rating:101': [{ row_id: 1 }, { row_id: 2 }],

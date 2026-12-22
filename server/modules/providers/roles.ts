@@ -172,11 +172,8 @@ export type ActuatorTargetId = number | string;
  * descriptor it extends — projecting one from the other is lossless.
  */
 export interface ActuatorTask extends ActuatorTaskDescriptor {
-  /**
-   * Acts on the ids. A task that reports each id's outcome returns a report; one that does not
-   * returns nothing, and its ids read as done.
-   */
-  run(ids: ActuatorTargetId[], parameterValue?: string): Promise<TaskReport> | Promise<void>;
+  /** Acts on the ids and reports each one's outcome. */
+  run(ids: ActuatorTargetId[], parameterValue?: string): Promise<TaskReport>;
 }
 
 /**
