@@ -2237,7 +2237,10 @@ describe('non-source actuators — id translation through the identity graph', (
     );
     const deleteFromLibrary = vi
       .spyOn(plexInstance, 'deleteFromLibrary')
-      .mockResolvedValue(undefined);
+      .mockImplementation(
+        async (ids) =>
+          new Map<string, { outcome: 'done' }>(ids.map((key) => [key, { outcome: 'done' }]))
+      );
 
     const executor = new AutomationExecutor({
       ...executorCollaborators(),
@@ -2277,7 +2280,10 @@ describe('non-source actuators — id translation through the identity graph', (
       { name: 'Test Plex', url: 'http://localhost:32400', apiKey: 'plex-token', settings: {} },
       mockConnectionLogger
     );
-    vi.spyOn(plexInstance, 'deleteFromLibrary').mockResolvedValue(undefined);
+    vi.spyOn(plexInstance, 'deleteFromLibrary').mockImplementation(
+      async (ids) =>
+        new Map<string, { outcome: 'done' }>(ids.map((key) => [key, { outcome: 'done' }]))
+    );
     const automationRunService = new AutomationRunService({ db });
     const executor = new AutomationExecutor({
       ...executorCollaborators(),
@@ -2325,7 +2331,10 @@ describe('non-source actuators — id translation through the identity graph', (
     );
     const deleteFromLibrary = vi
       .spyOn(plexInstance, 'deleteFromLibrary')
-      .mockResolvedValue(undefined);
+      .mockImplementation(
+        async (ids) =>
+          new Map<string, { outcome: 'done' }>(ids.map((key) => [key, { outcome: 'done' }]))
+      );
     const automationRunService = new AutomationRunService({ db });
     const executor = new AutomationExecutor({
       ...executorCollaborators(),
@@ -2530,7 +2539,10 @@ describe('non-source actuators — id translation through the identity graph', (
       { name: 'Test Plex', url: 'http://localhost:32400', apiKey: 'plex-token', settings: {} },
       mockConnectionLogger
     );
-    vi.spyOn(plexInstance, 'deleteFromLibrary').mockResolvedValue(undefined);
+    vi.spyOn(plexInstance, 'deleteFromLibrary').mockImplementation(
+      async (ids) =>
+        new Map<string, { outcome: 'done' }>(ids.map((key) => [key, { outcome: 'done' }]))
+    );
     const automationRunService = new AutomationRunService({ db });
     const executor = new AutomationExecutor({
       ...executorCollaborators(),

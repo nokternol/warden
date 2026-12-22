@@ -103,7 +103,10 @@ describe('exclude protection', () => {
     );
     const deleteFromLibrary = vi
       .spyOn(plexInstance, 'deleteFromLibrary')
-      .mockResolvedValue(undefined);
+      .mockImplementation(
+        async (ids) =>
+          new Map<string, { outcome: 'done' }>(ids.map((key) => [key, { outcome: 'done' }]))
+      );
     const executor = new AutomationExecutor({
       ...executorCollaborators(),
       automationService,

@@ -293,7 +293,12 @@ describe('runs and the refresh records they depend on', () => {
       { name: 'Plex', url: 'http://localhost:32400', apiKey: 'token', settings: {} },
       log
     );
-    const deleteFromLibrary = vi.spyOn(connection, 'deleteFromLibrary').mockResolvedValue();
+    const deleteFromLibrary = vi
+      .spyOn(connection, 'deleteFromLibrary')
+      .mockImplementation(
+        async (ids) =>
+          new Map<string, { outcome: 'done' }>(ids.map((key) => [key, { outcome: 'done' }]))
+      );
 
     const { run, acted } = await runOnce({
       providerId: plexId,

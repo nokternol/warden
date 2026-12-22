@@ -1,6 +1,7 @@
 import { MetadataProviderType } from '@server/database/schema';
 import type { ReportedFacts } from '../facts';
 import type { ActuatorTask, FactReporter, MediaActuator, ProviderTypeEntry } from '../roles';
+import { actOnEach, type TaskReport } from '../taskReport';
 import type {
   PlexLibrary,
   PlexMediaItem,
@@ -158,31 +159,27 @@ export class PlexProvider extends BaseProviderConnection implements MediaActuato
   }
 
   /** Deletes each item and its files; the server must allow media deletion. */
-  public async deleteFromLibrary(ratingKeys: string[]): Promise<void> {
-    await Promise.all(
-      ratingKeys.map((key) =>
-        this.client.delete(`library/metadata/${key}`, {
-          notFoundIsAnswer: true,
-          headers: this.authHeader,
-        })
-      )
+  public async deleteFromLibrary(ratingKeys: string[]): Promise<TaskReport> {
+    return actOnEach(ratingKeys, (key) =>
+      this.client.delete(`library/metadata/${key}`, {
+        notFoundIsAnswer: true,
+        headers: this.authHeader,
+      })
     );
   }
 
-  public async refreshMetadata(ratingKeys: string[]): Promise<void> {
-    await Promise.all(
-      ratingKeys.map((key) =>
-        this.client.put(`library/metadata/${key}/refresh`, { headers: this.authHeader })
-      )
+  public async refreshMetadata(ratingKeys: string[]): Promise<TaskReport> {
+    return actOnEach(ratingKeys, (key) =>
+      this.client.put(`library/metadata/${key}/refresh`, { headers: this.authHeader })
     );
   }
 
-  public async markPlayed(ratingKeys: string[]): Promise<void> {
-    await Promise.all(ratingKeys.map((key) => this.scrobble(':/scrobble', key)));
+  public async markPlayed(ratingKeys: string[]): Promise<TaskReport> {
+    return actOnEach(ratingKeys, (key) => this.scrobble(':/scrobble', key));
   }
 
-  public async markUnplayed(ratingKeys: string[]): Promise<void> {
-    await Promise.all(ratingKeys.map((key) => this.scrobble(':/unscrobble', key)));
+  public async markUnplayed(ratingKeys: string[]): Promise<TaskReport> {
+    return actOnEach(ratingKeys, (key) => this.scrobble(':/unscrobble', key));
   }
 
   private async scrobble(path: ':/scrobble' | ':/unscrobble', ratingKey: string): Promise<void> {
