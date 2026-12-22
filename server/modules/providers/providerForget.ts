@@ -1,4 +1,12 @@
-import type { MetadataProvider } from '@server/database/schema';
+import {
+  type MetadataProvider,
+  mediaEnrichment,
+  mediaItems,
+  providerLists,
+  providerRefresh,
+} from '@server/database/schema';
+import type { DrizzleDb } from '@server/kernel/db';
+import { eq } from 'drizzle-orm';
 import { ENABLED_TASKS_KEY } from './taskEnablement';
 
 /** The saved connection a call is made with: the address, the key and the settings. */
@@ -29,4 +37,18 @@ export function isAnotherServer(saved: SavedConnection, next: SavedConnection): 
   const after = callSettings(next.settings);
   const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
   return [...keys].some((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]));
+}
+
+/**
+ * The statements, for the caller's batch, after which Warden holds nothing it read from the provider:
+ * its copies are marked removed, as when a service stops listing them, so run history keeps them;
+ * its facts, setup lists and refresh records are deleted.
+ */
+export function forgetProvider(db: DrizzleDb, providerId: number) {
+  return [
+    db.update(mediaItems).set({ deleted: true }).where(eq(mediaItems.providerId, providerId)),
+    db.delete(mediaEnrichment).where(eq(mediaEnrichment.providerId, providerId)),
+    db.delete(providerLists).where(eq(providerLists.providerId, providerId)),
+    db.delete(providerRefresh).where(eq(providerRefresh.providerId, providerId)),
+  ];
 }

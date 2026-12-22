@@ -1,4 +1,9 @@
-import { MetadataProviderType, metadataProviders } from '@server/database/schema';
+import {
+  MetadataProviderType,
+  mediaIdentity,
+  metadataProviders,
+  providerLists,
+} from '@server/database/schema';
 /**
  * ProviderSettingsService tests — behaviour-only, real in-memory SQLite.
  *
@@ -11,9 +16,18 @@ import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { ValidationError } from '@server/kernel/errors';
 import { DomainEventBus } from '@server/kernel/eventBus';
 import { getChildLogger, keepOutOfLogs } from '@server/kernel/logger';
+import { EnrichmentQueries } from '@server/modules/media/enrichment/enrichment.queries';
+import { LibraryCache } from '@server/modules/media/libraryCache';
+import {
+  type ProviderSummary,
+  readRefreshRecords,
+  recordRefreshed,
+} from '@server/modules/providers';
 import { ProviderSettingsService } from '@server/modules/providers/providerSettingsService';
+import { radarrMovie, sonarrSeries } from '@tests/factories/anyProgram';
 import { appConfig } from '@tests/factories/serverOnly';
 import { providerSettingsCollaborators } from '@tests/helpers/collaborators';
+import { refreshCopies, seedFacts } from '@tests/helpers/library';
 import { linesWritten } from '@tests/helpers/logLines';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -505,6 +519,198 @@ describe('ProviderSettingsService', () => {
 
       const lines = await linesWritten(() => log.error('GET /api/v2?apikey=key-from-last-run'));
       expect(lines.join('\n')).not.toContain('key-from-last-run');
+    });
+  });
+
+  describe('a provider pointed at another server', () => {
+    let eventBus: DomainEventBus;
+    let cache: LibraryCache;
+    let radarr: ProviderSummary;
+    let other: ProviderSummary;
+
+    /** The provider ids of the copies, the setup lists' keys and the refresh records, each sorted. */
+    async function held() {
+      const library = await cache.read();
+      return {
+        copies: library.copies.movie.map((copy) => copy.providerId).sort((a, b) => a - b),
+        lists: [...library.lists.keys()].sort((a, b) => a - b),
+        records: library.records.map((r) => `${r.providerId}:${r.kind}`).sort(),
+      };
+    }
+
+    /** Stores a Heat copy from each Radarr, with its setup lists and their refresh records. */
+    async function refreshCopiesAndLists(): Promise<void> {
+      const db = getDb();
+      await refreshCopies(db, [
+        { providerId: radarr.id, rows: [radarrMovie({ id: 1, tmdbId: 101, title: 'Heat' })] },
+        { providerId: other.id, rows: [radarrMovie({ id: 1, tmdbId: 101, title: 'Heat' })] },
+      ]);
+      for (const { id } of [radarr, other]) {
+        await db
+          .insert(providerLists)
+          .values({ providerId: id, data: JSON.stringify({ tags: [{ id: 1, label: 'keep' }] }) });
+        await recordRefreshed(db, id, 'lists');
+      }
+    }
+
+    beforeEach(async () => {
+      eventBus = new DomainEventBus();
+      service = new ProviderSettingsService({ db: getDb(), eventBus });
+      cache = new LibraryCache({ db: getDb(), eventBus });
+      radarr = await service.create({
+        type: MetadataProviderType.RADARR,
+        name: 'Radarr',
+        ...serviceAt('http://old:7878'),
+        apiKey: 'k1',
+        settings: { enabledTasks: ['triggerSearch'] },
+      });
+      other = await service.create({
+        type: MetadataProviderType.RADARR,
+        name: 'Other',
+        ...serviceAt('http://four:7878'),
+        apiKey: 'k2',
+      });
+      await refreshCopiesAndLists();
+    });
+
+    it.each([
+      ['port', { address: { scheme: 'http', machine: 'old', port: 7879 } }],
+      ['scheme', { address: { scheme: 'https', machine: 'old', port: 7878 } }],
+      ['URL base', { address: { scheme: 'http', machine: 'old', port: 7878, urlBase: '/radarr' } }],
+      ['key', { apiKey: 'k9' }],
+      ['user', { settings: { enabledTasks: ['triggerSearch'], userId: 'u' } }],
+    ] as const)('forgets what it read when the owner changes the %s', async (_, patch) => {
+      await service.recordTest(radarr.id, { ok: true });
+
+      await service.update(radarr.id, patch);
+
+      expect(await held()).toEqual({
+        copies: [other.id],
+        lists: [other.id],
+        records: [`${other.id}:catalog`, `${other.id}:lists`],
+      });
+      const row = (await service.list()).find((p) => p.id === radarr.id);
+      expect(row?.lastTest).toBeNull();
+    });
+
+    it.each([
+      ['a rename', { name: 'Renamed' }],
+      ['a change of enabled tasks', { settings: { enabledTasks: [] } }],
+    ] as const)('keeps everything on %s', async (_, patch) => {
+      await service.recordTest(radarr.id, { ok: true });
+
+      await service.update(radarr.id, {
+        ...patch,
+        ...serviceAt('http://old:7878'),
+        apiKey: 'k1',
+      });
+      await service.update(radarr.id, { isActive: false });
+      await service.update(radarr.id, { isActive: true });
+
+      expect(await held()).toEqual({
+        copies: [other.id, radarr.id].sort((a, b) => a - b),
+        lists: [other.id, radarr.id].sort((a, b) => a - b),
+        records: [
+          `${other.id}:catalog`,
+          `${other.id}:lists`,
+          `${radarr.id}:catalog`,
+          `${radarr.id}:lists`,
+        ].sort(),
+      });
+      const row = (await service.list()).find((p) => p.id === radarr.id);
+      expect(row?.lastTest?.ok).toBe(true);
+    });
+
+    it('forgets an inactive provider too', async () => {
+      await service.update(radarr.id, { isActive: false });
+      await service.update(radarr.id, serviceAt('http://new:7878'));
+      await service.update(radarr.id, { isActive: true });
+
+      expect((await held()).copies).toEqual([other.id]);
+    });
+
+    it("forgets the facts it reported, and no one else's", async () => {
+      const db = getDb();
+      const seerr = await service.create({
+        type: MetadataProviderType.SEERR,
+        name: 'Seerr',
+        ...serviceAt('http://seerr:5055'),
+        apiKey: 's1',
+      });
+      const plex = await service.create({
+        type: MetadataProviderType.PLEX,
+        name: 'Plex',
+        ...serviceAt('http://plex:32400'),
+        apiKey: 'p1',
+      });
+      const [heat] = await db.select().from(mediaIdentity);
+      await seedFacts(db, heat.id, { hasIssue: true }, seerr.id);
+      await seedFacts(db, heat.id, { playCount: 5 }, plex.id);
+      await recordRefreshed(db, seerr.id, 'facts');
+      await recordRefreshed(db, plex.id, 'facts');
+
+      await service.update(seerr.id, serviceAt('http://seerr-new:5055'));
+
+      const facts = await new EnrichmentQueries({ db }).allFacts();
+      expect(facts.map((f) => [f.providerId, f.field])).toEqual([[plex.id, 'playCount']]);
+      const records = await readRefreshRecords(db);
+      expect(records.filter((r) => r.kind === 'facts').map((r) => r.providerId)).toEqual([plex.id]);
+    });
+
+    it('keeps what other services said about its titles through the next refresh', async () => {
+      const db = getDb();
+      const seerr = await service.create({
+        type: MetadataProviderType.SEERR,
+        name: 'Seerr',
+        ...serviceAt('http://seerr:5055'),
+        apiKey: 's1',
+      });
+      const sonarr = await service.create({
+        type: MetadataProviderType.SONARR,
+        name: 'Sonarr',
+        ...serviceAt('http://sonarr:8989'),
+        apiKey: 'n1',
+      });
+      const series = sonarrSeries({ id: 9, tvdbId: 9, title: 'Lost' });
+      await refreshCopies(db, [{ providerId: sonarr.id, contentType: 'series', rows: [series] }]);
+      const [lost] = await db.select().from(mediaIdentity);
+      await seedFacts(db, lost.id, { hasIssue: true }, seerr.id);
+
+      await service.update(sonarr.id, serviceAt('http://sonarr-new:8989'));
+      await refreshCopies(db, [{ providerId: sonarr.id, contentType: 'series', rows: [series] }]);
+
+      const facts = await new EnrichmentQueries({ db }).allFacts();
+      expect(facts).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ mediaIdentityId: lost.id, field: 'hasIssue' }),
+        ])
+      );
+    });
+
+    it('saves nothing when forgetting fails', async () => {
+      const db = getDb();
+      await db.$client.execute(
+        "CREATE TRIGGER refuse BEFORE DELETE ON provider_refresh BEGIN SELECT RAISE(ABORT, 'refused'); END"
+      );
+
+      await expect(service.update(radarr.id, serviceAt('http://new:7878'))).rejects.toThrow();
+
+      const row = (await service.list()).find((p) => p.id === radarr.id);
+      expect(row?.url).toBe('http://old:7878/api/v3');
+      cache.clear();
+      expect((await held()).copies).toEqual([other.id, radarr.id].sort((a, b) => a - b));
+    });
+
+    it('clears the library before it does anything else', async () => {
+      const seen: number[][] = [];
+      await cache.read();
+      vi.spyOn(service, 'keepSavedKeysOutOfLogs').mockImplementation(async () => {
+        seen.push((await held()).copies);
+      });
+
+      await service.update(radarr.id, { ...serviceAt('http://new:7878'), apiKey: 'k9' });
+
+      expect(seen).toEqual([[other.id]]);
     });
   });
 });

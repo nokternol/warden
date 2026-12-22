@@ -12,6 +12,7 @@ import type { DomainEventBus } from '@server/kernel/eventBus';
 import { getChildLogger, keepOutOfLogs } from '@server/kernel/logger';
 import { and, eq, inArray } from 'drizzle-orm';
 import { isMediaSourceType } from './providerCatalogue';
+import { forgetProvider, isAnotherServer } from './providerForget';
 import { addressOf, checkKey, partsOf } from './providerInput';
 
 const log = getChildLogger('ProviderSettingsService');
@@ -148,24 +149,25 @@ export class ProviderSettingsService {
   }
 
   async update(id: number, patch: Partial<ProviderSettingsDraft>): Promise<ProviderSummary> {
-    const url =
-      patch.address === undefined
-        ? undefined
-        : addressOf((await this.findById(id)).type, patch.address);
-    if (patch.apiKey !== undefined) {
-      checkKey(patch.name ?? (await this.findById(id)).name, patch.apiKey);
-    }
+    const current = await this.findById(id);
+    const url = patch.address === undefined ? undefined : addressOf(current.type, patch.address);
+    if (patch.apiKey !== undefined) checkKey(patch.name ?? current.name, patch.apiKey);
     if (patch.isActive === true) {
-      const current = await this.findById(id);
       await this.assertNoActiveConflict(current.type, id);
     }
+
+    const anotherServer = isAnotherServer(current, {
+      url: url ?? current.url,
+      apiKey: patch.apiKey ?? current.apiKey,
+      settings: patch.settings === undefined ? current.settings : patch.settings,
+    });
 
     const updateValues: Partial<NewMetadataProvider> = {};
 
     if (patch.name !== undefined) updateValues.name = patch.name;
     if (url !== undefined) updateValues.url = url;
     if (patch.apiKey !== undefined) updateValues.apiKey = patch.apiKey;
-    if (patch.address !== undefined || patch.apiKey !== undefined) {
+    if (anotherServer) {
       updateValues.lastTestOk = null;
       updateValues.lastTestAt = null;
       updateValues.lastTestError = null;
@@ -174,19 +176,20 @@ export class ProviderSettingsService {
       updateValues.settings = patch.settings ? JSON.stringify(patch.settings) : null;
     if (patch.isActive !== undefined) updateValues.isActive = patch.isActive;
 
-    const [raw] = await this.db
+    const write = this.db
       .update(metadataProviders)
       .set(updateValues)
-      .where(eq(metadataProviders.id, id))
-      .returning();
+      .where(eq(metadataProviders.id, id));
+    const [first, ...rest] = [write, ...(anotherServer ? forgetProvider(this.db, id) : [])];
+    await this.db.batch([first, ...rest]);
 
-    if (!raw) {
-      throw new NotFoundError(`Provider with id ${id} not found`);
-    }
-
-    if (patch.apiKey !== undefined) await this.keepSavedKeysOutOfLogs();
     this.eventBus.emit('provider:changed', {});
+    if (patch.apiKey !== undefined) await this.keepSavedKeysOutOfLogs();
     log.debug('Provider updated', { id });
+    const [raw] = await this.db
+      .select()
+      .from(metadataProviders)
+      .where(eq(metadataProviders.id, id));
     return summarize(raw);
   }
 
