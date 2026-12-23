@@ -388,4 +388,81 @@ describe('an automation acts only on titles whose facts it knows', () => {
     expect(run.status).toBe('skipped');
     expect(run.error).toContain('no provider supplying Watched has refreshed');
   });
+
+  describe('a run records what it left out', () => {
+    /** The run the automation recorded last, with the titles it acted on. */
+    async function recordedRun(automationId: number) {
+      const runs = new AutomationRunService({ db: getDb() });
+      const [listed] = await runs.listRuns({ automationId });
+      const items = await runs.listRunItems(listed.id);
+      return { run: listed, titles: items.data.map((item) => item.title) };
+    }
+
+    it('records what a run left out, beside the titles it acted on', async () => {
+      const conns = connections();
+      await catalogRefresh(['Alien', 'Brazil']);
+      await enrichment();
+      await catalogRefresh(['Alien', 'Brazil', 'Collateral']);
+      const automationId = await automationOn(radarrId, 'deleteMovieWithFiles', {
+        exclude: [WATCHED],
+      });
+
+      await executorFor(conns).execute(automationId);
+      const { run, titles } = await recordedRun(automationId);
+
+      expect(titles).toEqual(['Brazil']);
+      expect(run).toMatchObject({
+        status: 'success',
+        itemCount: 1,
+        error: null,
+        leftOut: { count: 1, facts: ['Watched'] },
+      });
+    });
+
+    it('records a run that left out every title as a success with no items', async () => {
+      const conns = connections();
+      await enrichment();
+      await catalogRefresh(['Alien', 'Brazil']);
+      const automationId = await automationOn(radarrId, 'deleteMovieWithFiles', {
+        exclude: [WATCHED],
+      });
+
+      await executorFor(conns).execute(automationId);
+      const { run } = await recordedRun(automationId);
+
+      expect(run).toMatchObject({ status: 'success', itemCount: 0, leftOut: { count: 2 } });
+    });
+
+    it('keeps the note when the task fails', async () => {
+      const conns = connections();
+      await catalogRefresh(['Alien', 'Brazil']);
+      await enrichment();
+      await catalogRefresh(['Alien', 'Brazil', 'Collateral']);
+      conns.deleteMovies.mockRejectedValueOnce(new Error('boom'));
+      const automationId = await automationOn(radarrId, 'deleteMovieWithFiles', {
+        exclude: [WATCHED],
+      });
+
+      await executorFor(conns).execute(automationId);
+      const { run } = await recordedRun(automationId);
+
+      expect(run).toMatchObject({ status: 'error', error: 'boom', leftOut: { count: 1 } });
+    });
+
+    it('says nothing about left-out titles on a skipped run', async () => {
+      const conns = connections();
+      await catalogRefresh(['Alien', 'Brazil']);
+      await enrichment();
+      await resetMediaData(getDb());
+      await catalogRefresh(['Alien', 'Brazil']);
+      const automationId = await automationOn(radarrId, 'deleteMovieWithFiles', {
+        exclude: [WATCHED],
+      });
+
+      await executorFor(conns).execute(automationId);
+      const { run } = await recordedRun(automationId);
+
+      expect(run).toMatchObject({ status: 'skipped', leftOut: null });
+    });
+  });
 });

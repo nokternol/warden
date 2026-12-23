@@ -397,8 +397,9 @@ export class AutomationExecutor {
         itemCount = targets.mediaItemIds.length;
         if (plan.unrefreshed.length > 0) {
           await this.recordSkip(automationId, taskId, task, plan.unrefreshed.join('; '), {
-            ...targets,
+            contentType: targets.contentType,
             mediaItemIds: [],
+            freshness: targets.freshness,
           });
           return;
         }
@@ -664,7 +665,12 @@ export class AutomationExecutor {
       matchedCount: number
     ): RunPlan => ({
       task,
-      targets: { contentType, mediaItemIds: targets.map((c) => c.mediaItemId), freshness },
+      targets: {
+        contentType,
+        mediaItemIds: targets.map((c) => c.mediaItemId),
+        freshness,
+        leftOut,
+      },
       titles: targets.map((c) => ({ mediaItemId: c.mediaItemId, ...c.identity })),
       actuatorIds,
       titleActuators,
