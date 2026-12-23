@@ -9,6 +9,7 @@ import {
   ContentTypeSchema,
   emptyToUndefined,
   IdSchema,
+  LeftOutSchema,
   QueryIntSchema,
   QueryRoleSchema,
   RefreshRecordSchema,
@@ -70,6 +71,8 @@ export const AutomationReadinessSchema = z.object({
   count: z.number().int().nonnegative().nullable(),
   /** Why the count failed, when it did; the automation's row shows it in place of the count. */
   countError: z.string().optional(),
+  /** The titles the run would leave out for an unknown fact; absent when it leaves none out. */
+  leftOut: LeftOutSchema.optional(),
   /** Set when a destructive run would act on a large share of the `of` titles its provider can act on. */
   largeShare: z.object({ of: z.number().int().positive() }).optional(),
   contentType: ContentTypeSchema,

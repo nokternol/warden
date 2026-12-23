@@ -10,6 +10,7 @@ import {
   type ContentType,
   DataTypes,
   type ItemOutcome,
+  type LeftOut,
   type RunTask,
 } from '@contract/schemas';
 import type { Scope } from '@contract/scope';
@@ -18,6 +19,7 @@ import type { DomainEventBus } from '../../kernel/eventBus';
 import { getChildLogger } from '../../kernel/logger';
 import type {
   FilterReadiness,
+  LeftOutTitle,
   Library,
   LibraryCache,
   LibraryCopy,
@@ -104,6 +106,8 @@ interface RunPlan {
   unrefreshed: string[];
   /** The refresh records of the copy the plan was made from. */
   records: RefreshRecord[];
+  /** The titles the acting service could reach that the run leaves out; absent when none. */
+  leftOut?: LeftOut;
 }
 
 /** One targeted title and the id the actuator addresses it by. */
@@ -160,6 +164,19 @@ const LARGE_SHARE_MIN_TITLES = 20;
  * 20 titles and more than half. It answers what the share is of, for the owner to review; it never
  * stops a run, since how much a run affects is the owner's decision.
  */
+/**
+ * The count and fact labels of the titles a run leaves out, or undefined when it leaves none out.
+ * Each fact is named once, by its rule's label, in the order the titles name them.
+ */
+function leftOutOf(titles: LeftOutTitle[], contentType: ContentType): LeftOut | undefined {
+  if (titles.length === 0) return undefined;
+  const labels = [...new Set(titles.flatMap((title) => title.unknown))].map(
+    (key) => getRule(key, contentType)?.label ?? key
+  );
+  const [first, ...rest] = labels;
+  return { count: titles.length, facts: [first, ...rest] };
+}
+
 export function largeShare({
   task,
   matchedCount,
@@ -537,7 +554,12 @@ export class AutomationExecutor {
       (plan) => {
         // A run skipped after planning says why here too, so the check gives every reason.
         problems.push(...plan.unrefreshed);
-        return { count: plan.matchedCount, largeShare: largeShare(plan), records: plan.records };
+        return {
+          count: plan.matchedCount,
+          largeShare: largeShare(plan),
+          records: plan.records,
+          leftOut: plan.leftOut,
+        };
       },
       async (err: unknown) => ({
         count: null,
@@ -620,12 +642,20 @@ export class AutomationExecutor {
 
     const filtersOf = (role: TargetingQuery['role']) =>
       automationQueries.filter((q) => q.role === role).map((q) => q.record.filters);
-    const selected = this.mediaQueryEngine.select(copies, {
+    const conditions = {
       contentType,
       include: filtersOf('include'),
       exclude: filtersOf('exclude'),
-    });
+    };
+    const selected = this.mediaQueryEngine.select(copies, conditions);
     const freshness = freshnessOf(records);
+    const reaches = isMediaSourceType(providerSettings.type)
+      ? (copy: LibraryCopy) => copy.providerId === providerSettings.id
+      : (copy: LibraryCopy) => actuatorIdOf(copy, providerSettings.type) !== undefined;
+    const reachable = this.mediaQueryEngine
+      .leftOut(copies, conditions)
+      .filter((title) => title.copies.some(reaches));
+    const leftOut = leftOutOf(reachable, contentType);
     const planOf = (
       targets: LibraryCopy[],
       actuatorIds: RunPlan['actuatorIds'],
@@ -642,6 +672,7 @@ export class AutomationExecutor {
       matchedCount,
       unrefreshed,
       records,
+      leftOut,
     });
 
     if (isMediaSourceType(providerSettings.type)) {

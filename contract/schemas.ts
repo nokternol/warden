@@ -523,6 +523,13 @@ export function freshnessOf(all: readonly RefreshRecord[]): Freshness {
 /** A run's task and the provider it ran in, by their names when the run was recorded. */
 export const RunTaskSchema = z.object({ label: z.string(), provider: z.string() }).strict();
 
+/** The titles a run left out because a fact its conditions use is unknown for them: how many, and
+ *  the facts they lack, by their labels. */
+export const LeftOutSchema = z
+  .object({ count: z.number().int().positive(), facts: z.array(z.string()).nonempty() })
+  .strict();
+export type LeftOut = z.infer<typeof LeftOutSchema>;
+
 export const AutomationRunSchema = z
   .object({
     id: z.number(),
