@@ -1,7 +1,7 @@
 # Warden MVP path
 
 **Status:** approved when this file merges to `main`. Execution is tracked in GitHub Issues (see
-[Tracking and sign-off](#tracking-and-sign-off)). Each slice below is one PR, built test-first (`tdd`). Wider provider coverage is sequenced after this MVP (see [Post-MVP](#post-mvp-parked-in-order)).
+[Tracking and sign-off](#tracking-and-sign-off)). Each slice below is one PR, built with `pm-loop`. Wider provider coverage is sequenced after this MVP (see [Post-MVP](#post-mvp-parked-in-order)).
 
 ## Definition of done
 

@@ -8,7 +8,7 @@ The current goal is the MVP: its definition of done, scope and slice protocol ar
 1. Diagnose every proposed change first (`design-diagnosis`). An over-scoped change splits here into the separate roots it hides.
 2. Design the change and agree it with the owner (`code-design`): one home for every fact and decision the roots and the outcome touch.
 3. Write one spec per root on that design and harden it (`spec-loop`), so its flaws show before anything is built.
-4. Build every code change test-first from the spec (`tdd`). A flaw in the design found later goes back to step 2.
+4. Build every code change with `pm-loop`, which decides who implements each step and which gates must pass. A flaw in the design found later goes back to step 2.
 5. Follow every UI change with `impeccable`.
 6. Review every PR (`/code-review`): did the build walk the path it planned, and did each step have enough rigour. Every finding the PR introduced, or that blocks the problem it fixes, is resolved before merge.
 
