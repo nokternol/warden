@@ -12,7 +12,11 @@ import type { DomainEventBus } from '@server/kernel/eventBus';
 import { getChildLogger, keepOutOfLogs } from '@server/kernel/logger';
 import { and, eq, inArray } from 'drizzle-orm';
 import { isMediaSourceType } from './providerCatalogue';
+import { forgetProvider, isAnotherServer } from './providerForget';
 import { addressOf, checkKey, partsOf } from './providerInput';
+
+/** Whether a provider is still the server it was when the asker began. */
+export type SameServer = (providerId: number) => boolean;
 
 const log = getChildLogger('ProviderSettingsService');
 
@@ -80,11 +84,15 @@ function summarize(raw: RawMetadataProvider): ProviderSummary {
  * Stored provider configuration. An address or key entered to be saved is checked first
  * (`providerInput`); one that is refused saves nothing. Every mutation that can change which providers are
  * active or what they serve sends `provider:changed`, which clears the caches built from
- * provider data; a new such mutation sends it too.
+ * provider data; a new such mutation sends it too. A save that points a provider at another server
+ * forgets what was read from it in the same batch, and `watchServers` tells refreshes that it happened.
  */
 export class ProviderSettingsService {
   private readonly db: DrizzleDb;
   private readonly eventBus: DomainEventBus;
+  /** Counts the changes of a provider to another server; each one takes the next number. */
+  private serverChanges = 0;
+  private readonly serverChangedAt = new Map<number, number>();
 
   constructor({ db, eventBus }: { db: DrizzleDb; eventBus: DomainEventBus }) {
     this.db = db;
@@ -99,6 +107,15 @@ export class ProviderSettingsService {
   async keepSavedKeysOutOfLogs(): Promise<void> {
     const rows = await this.db.select({ apiKey: metadataProviders.apiKey }).from(metadataProviders);
     keepOutOfLogs(rows.flatMap(({ apiKey }) => (apiKey === null ? [] : [apiKey])));
+  }
+
+  /**
+   * Starts watching for servers changing: the answer for a provider is false once it has been
+   * pointed at another server since this call, as `providerForget` judges it.
+   */
+  watchServers(): SameServer {
+    const since = this.serverChanges;
+    return (providerId) => (this.serverChangedAt.get(providerId) ?? 0) <= since;
   }
 
   async list(): Promise<ProviderSummary[]> {
@@ -148,16 +165,22 @@ export class ProviderSettingsService {
   }
 
   async update(id: number, patch: Partial<ProviderSettingsDraft>): Promise<ProviderSummary> {
-    const url =
-      patch.address === undefined
-        ? undefined
-        : addressOf((await this.findById(id)).type, patch.address);
-    if (patch.apiKey !== undefined) {
-      checkKey(patch.name ?? (await this.findById(id)).name, patch.apiKey);
-    }
+    const current = await this.findById(id);
+    const url = patch.address === undefined ? undefined : addressOf(current.type, patch.address);
+    if (patch.apiKey !== undefined) checkKey(patch.name ?? current.name, patch.apiKey);
     if (patch.isActive === true) {
-      const current = await this.findById(id);
       await this.assertNoActiveConflict(current.type, id);
+    }
+
+    const anotherServer = isAnotherServer(current, {
+      url: url ?? current.url,
+      apiKey: patch.apiKey ?? current.apiKey,
+      settings: patch.settings === undefined ? current.settings : patch.settings,
+    });
+
+    if (anotherServer) {
+      this.serverChanges += 1;
+      this.serverChangedAt.set(id, this.serverChanges);
     }
 
     const updateValues: Partial<NewMetadataProvider> = {};
@@ -165,7 +188,7 @@ export class ProviderSettingsService {
     if (patch.name !== undefined) updateValues.name = patch.name;
     if (url !== undefined) updateValues.url = url;
     if (patch.apiKey !== undefined) updateValues.apiKey = patch.apiKey;
-    if (patch.address !== undefined || patch.apiKey !== undefined) {
+    if (anotherServer) {
       updateValues.lastTestOk = null;
       updateValues.lastTestAt = null;
       updateValues.lastTestError = null;
@@ -174,19 +197,20 @@ export class ProviderSettingsService {
       updateValues.settings = patch.settings ? JSON.stringify(patch.settings) : null;
     if (patch.isActive !== undefined) updateValues.isActive = patch.isActive;
 
-    const [raw] = await this.db
+    const write = this.db
       .update(metadataProviders)
       .set(updateValues)
-      .where(eq(metadataProviders.id, id))
-      .returning();
+      .where(eq(metadataProviders.id, id));
+    const [first, ...rest] = [write, ...(anotherServer ? forgetProvider(this.db, id) : [])];
+    await this.db.batch([first, ...rest]);
 
-    if (!raw) {
-      throw new NotFoundError(`Provider with id ${id} not found`);
-    }
-
-    if (patch.apiKey !== undefined) await this.keepSavedKeysOutOfLogs();
     this.eventBus.emit('provider:changed', {});
+    if (patch.apiKey !== undefined) await this.keepSavedKeysOutOfLogs();
     log.debug('Provider updated', { id });
+    const [raw] = await this.db
+      .select()
+      .from(metadataProviders)
+      .where(eq(metadataProviders.id, id));
     return summarize(raw);
   }
 

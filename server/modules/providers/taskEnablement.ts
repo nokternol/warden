@@ -17,11 +17,14 @@ type ProviderOfInstance = Pick<MetadataProvider, 'id' | 'type' | 'settings'>;
 /** A declared, offered task as configuration lists it. */
 export type OfferedTask = ActuatorTaskDescriptor & { enabled: boolean };
 
+/** The settings key that holds the task ids an instance has enabled. */
+export const ENABLED_TASKS_KEY = 'enabledTasks';
+
 /**
  * The task ids an instance's settings enable. Absent or malformed settings enable nothing.
  */
 export function readEnabledTaskIds(settings: Record<string, unknown> | null | undefined): string[] {
-  const raw = settings?.enabledTasks;
+  const raw = settings?.[ENABLED_TASKS_KEY];
   return Array.isArray(raw) ? raw.filter((id): id is string => typeof id === 'string') : [];
 }
 

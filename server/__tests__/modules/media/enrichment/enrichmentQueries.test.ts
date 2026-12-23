@@ -42,7 +42,8 @@ describe('EnrichmentQueries', () => {
 
     await queries.replaceProviderFacts(
       tautulliId,
-      new Map([[id, { playCount: 3, productionStatus: 'In "Production"' }]])
+      new Map([[id, { playCount: 3, productionStatus: 'In "Production"' }]]),
+      () => true
     );
 
     expect(await queries.allFacts()).toEqual([
@@ -65,11 +66,12 @@ describe('EnrichmentQueries', () => {
       new Map([
         [a, { playCount: 1 }],
         [b, { playCount: 2 }],
-      ])
+      ]),
+      () => true
     );
-    await queries.replaceProviderFacts(plexId, new Map([[a, { playCount: 7 }]]));
+    await queries.replaceProviderFacts(plexId, new Map([[a, { playCount: 7 }]]), () => true);
 
-    await queries.replaceProviderFacts(tautulliId, new Map([[b, { playCount: 4 }]]));
+    await queries.replaceProviderFacts(tautulliId, new Map([[b, { playCount: 4 }]]), () => true);
 
     expect(await queries.allFacts()).toEqual(
       expect.arrayContaining([
@@ -87,7 +89,11 @@ describe('EnrichmentQueries', () => {
     await getDb().delete(enrichmentField).where(eq(enrichmentField.key, 'productionStatus'));
 
     await expect(
-      queries.replaceProviderFacts(tautulliId, new Map([[id, { productionStatus: 'Released' }]]))
+      queries.replaceProviderFacts(
+        tautulliId,
+        new Map([[id, { productionStatus: 'Released' }]]),
+        () => true
+      )
     ).rejects.toThrow(/productionStatus/);
   });
 });

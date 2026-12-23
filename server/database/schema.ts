@@ -90,7 +90,7 @@ export const metadataProviders = sqliteTable(
     settings: text('settings'),
     isActive: integer('isActive', { mode: 'boolean' }).notNull().default(true),
     // The last connection test of the saved address and key; all null until one runs, and
-    // cleared when the address or key changes, since the result no longer describes them.
+    // cleared when the provider is pointed at another server, since the result no longer describes it.
     lastTestOk: integer('lastTestOk', { mode: 'boolean' }),
     lastTestAt: integer('lastTestAt'),
     lastTestError: text('lastTestError'),
@@ -316,8 +316,8 @@ export const mediaItems = sqliteTable(
       .notNull()
       .references(() => mediaIdentity.id, { onDelete: 'cascade' }),
     resolvedAt: integer('resolvedAt'),
-    /** Soft delete: the copy left its source. Kept so run history still resolves
-     *  its title; cleared when the source lists the item again. */
+    /** Soft delete: the copy left its source, or its provider was pointed at another server. Kept
+     *  so run history still resolves its title; cleared when the source lists the item again. */
     deleted: integer('deleted', { mode: 'boolean' }).notNull().default(false),
   },
   (table) => [
@@ -372,7 +372,8 @@ export type NewEnrichmentField = typeof enrichmentField.$inferInsert;
 // that provider reported it. A field's existence is a data fact (a row), not a
 // schema fact (a column) — sparse by construction for an attribute set whose
 // membership varies by configured provider. Where several providers report a
-// field, precedence picks one value when the library cache loads.
+// field, precedence picks one value when the library cache loads. A provider's rows are deleted
+// when it is pointed at another server, and each run replaces them.
 // ---------------------------------------------------------------------------
 export const mediaEnrichment = sqliteTable(
   'media_enrichment',

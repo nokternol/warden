@@ -32,6 +32,7 @@ export class CatalogRefreshJobFactory implements CatalogRefreshJobFactoryLike {
   }
 
   async create(): Promise<CatalogRefreshJob> {
+    const isSameServer = this.providerSettingsService.watchServers();
     const rows = await this.providerSettingsService.findActiveByTypes(REFRESHED_TYPES);
     const movieSources = this.providerFactory.movieSourcesOf(rows, log);
     const seriesSources = this.providerFactory.seriesSourcesOf(rows, log);
@@ -43,6 +44,7 @@ export class CatalogRefreshJobFactory implements CatalogRefreshJobFactoryLike {
       plexSource: this.providerFactory.plexServerOf(rows, log),
       jellyfinSource: this.providerFactory.jellyfinServerOf(rows, log),
       tvMazeLookup: this.providerFactory.tvMazeLookup(log),
+      isSameServer,
     });
   }
 }

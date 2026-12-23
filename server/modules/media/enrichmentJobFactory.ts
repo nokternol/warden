@@ -30,6 +30,7 @@ export class EnrichmentJobFactory implements EnrichmentJobFactoryLike {
   }
 
   async create(): Promise<EnrichmentJob> {
+    const isSameServer = this.providerSettingsService.watchServers();
     const rows = await this.providerSettingsService.findActiveByTypes(
       Object.values(MetadataProviderType)
     );
@@ -37,6 +38,7 @@ export class EnrichmentJobFactory implements EnrichmentJobFactoryLike {
       db: this.db,
       enrichmentQueries: this.enrichmentQueries,
       reporters: this.providerFactory.factReportersOf(rows, log),
+      isSameServer,
     });
   }
 }

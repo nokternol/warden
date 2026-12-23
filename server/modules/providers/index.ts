@@ -68,7 +68,11 @@ export {
   recordRefreshed,
   recordRefreshFailed,
 } from './providerRefresh';
-export type { ProviderSettingsDraft, ProviderSummary } from './providerSettingsService';
+export type {
+  ProviderSettingsDraft,
+  ProviderSummary,
+  SameServer,
+} from './providerSettingsService';
 // Provider settings — persistence and projection of configured providers.
 export { ProviderSettingsService } from './providerSettingsService';
 // HTTP surface — this module's procedures of the API contract.

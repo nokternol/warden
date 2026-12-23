@@ -88,7 +88,7 @@ already awaiting that load still receives it; the library version each load carr
 
 ### When something sends `provider:changed`
 
-Every provider-settings mutation that can change which providers are active or what they serve.
+Every provider-settings mutation that can change which providers are active or what they serve. Saving a change to another server also changes the copy itself, since it forgets what was read from that provider, so a cache built from the copy clears on it.
 
 ### Listener rules
 
