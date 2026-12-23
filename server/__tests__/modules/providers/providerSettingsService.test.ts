@@ -744,4 +744,170 @@ describe('ProviderSettingsService', () => {
       expect(seen).toEqual([false]);
     });
   });
+
+  describe('links into a media server', () => {
+    let plex: ProviderSummary;
+    let jellyfin: ProviderSummary;
+
+    /** Heat's links into Plex and Jellyfin, as they are stored. */
+    async function linksOfHeat() {
+      const [heat] = await getDb().select().from(mediaIdentity);
+      return { plex: heat.plexRatingKey, jellyfin: heat.jellyfinItemId };
+    }
+
+    beforeEach(async () => {
+      const db = getDb();
+      plex = await service.create({
+        type: MetadataProviderType.PLEX,
+        name: 'Plex',
+        ...serviceAt('http://plex:32400'),
+        apiKey: 'p1',
+      });
+      jellyfin = await service.create({
+        type: MetadataProviderType.JELLYFIN,
+        name: 'Jellyfin',
+        ...serviceAt('http://jellyfin:8096'),
+        apiKey: 'j1',
+        settings: { userId: 'u1' },
+      });
+      await db.insert(mediaIdentity).values({
+        contentType: 'movie',
+        tmdbId: 101,
+        title: 'Heat',
+        plexRatingKey: '10',
+        jellyfinItemId: 'jf',
+      });
+      await recordRefreshed(db, plex.id, 'links');
+      await recordRefreshed(db, plex.id, 'facts');
+    });
+
+    it.each([
+      [
+        "clears links when Plex's address changes",
+        () => service.update(plex.id, serviceAt('http://plex-new:32400')),
+        { plex: null, jellyfin: 'jf' },
+      ],
+      [
+        'clears links when a new Plex is added after the old one is deleted',
+        async () => {
+          await service.delete(plex.id);
+          await service.create({
+            type: MetadataProviderType.PLEX,
+            name: 'Plex 2',
+            ...serviceAt('http://plex-2:32400'),
+            apiKey: 'p2',
+          });
+        },
+        { plex: null, jellyfin: 'jf' },
+      ],
+      [
+        'clears links when another Plex is made active after the old one is made inactive',
+        async () => {
+          await service.update(plex.id, { isActive: false });
+          const next = await service.create({
+            type: MetadataProviderType.PLEX,
+            name: 'Plex 2',
+            ...serviceAt('http://plex-2:32400'),
+            apiKey: 'p2',
+            isActive: false,
+          });
+          await service.update(next.id, { isActive: true });
+        },
+        { plex: null, jellyfin: 'jf' },
+      ],
+      [
+        'keeps links when Plex is renamed',
+        () => service.update(plex.id, { name: 'Renamed' }),
+        { plex: '10', jellyfin: 'jf' },
+      ],
+      [
+        'keeps links when Plex is deleted',
+        () => service.delete(plex.id),
+        { plex: '10', jellyfin: 'jf' },
+      ],
+      [
+        'keeps links when Plex is made inactive',
+        () => service.update(plex.id, { isActive: false }),
+        { plex: '10', jellyfin: 'jf' },
+      ],
+      [
+        'keeps links when an inactive Plex is added, and when its address changes',
+        async () => {
+          const next = await service.create({
+            type: MetadataProviderType.PLEX,
+            name: 'Plex 2',
+            ...serviceAt('http://plex-2:32400'),
+            apiKey: 'p2',
+            isActive: false,
+          });
+          await service.update(next.id, serviceAt('http://plex-3:32400'));
+        },
+        { plex: '10', jellyfin: 'jf' },
+      ],
+      [
+        "keeps links when Radarr's address changes",
+        async () => {
+          const radarr = await service.create({
+            type: MetadataProviderType.RADARR,
+            name: 'Radarr',
+            ...serviceAt('http://radarr:7878'),
+            apiKey: 'r1',
+          });
+          await service.update(radarr.id, serviceAt('http://radarr-new:7878'));
+        },
+        { plex: '10', jellyfin: 'jf' },
+      ],
+      [
+        "clears only Jellyfin links when a Jellyfin's user changes",
+        () => service.update(jellyfin.id, { settings: { userId: 'u2' } }),
+        { plex: '10', jellyfin: null },
+      ],
+    ])('%s', async (_name, change, expected) => {
+      await change();
+
+      expect(await linksOfHeat()).toEqual(expected);
+    });
+
+    it('treats a media server made active again as unread', async () => {
+      await service.update(plex.id, { isActive: false });
+      await service.update(plex.id, { isActive: true });
+
+      const kinds = (await readRefreshRecords(getDb()))
+        .filter((r) => r.providerId === plex.id)
+        .map((r) => r.kind);
+      expect(kinds).not.toContain('links');
+    });
+
+    it("keeps what Tautulli said when Plex's address changes", async () => {
+      const db = getDb();
+      const tautulli = await service.create({
+        type: MetadataProviderType.TAUTULLI,
+        name: 'Tautulli',
+        ...serviceAt('http://tautulli:8181'),
+        apiKey: 't1',
+      });
+      const [heat] = await db.select().from(mediaIdentity);
+      await seedFacts(db, heat.id, { playCount: 5 }, tautulli.id);
+      await recordRefreshed(db, tautulli.id, 'facts');
+
+      await service.update(plex.id, serviceAt('http://plex-new:32400'));
+
+      const facts = await new EnrichmentQueries({ db }).allFacts();
+      expect(facts.map((f) => [f.providerId, f.field])).toEqual([[tautulli.id, 'playCount']]);
+      const records = await readRefreshRecords(db);
+      expect(records.filter((r) => r.kind === 'facts').map((r) => r.providerId)).toEqual([
+        tautulli.id,
+      ]);
+    });
+
+    it('says a media server changed when it is deleted or made inactive', async () => {
+      const beforeDeactivation = service.watchServers();
+      await service.update(plex.id, { isActive: false });
+      expect(beforeDeactivation(plex.id)).toBe(false);
+
+      const beforeDelete = service.watchServers();
+      await service.delete(plex.id);
+      expect(beforeDelete(plex.id)).toBe(false);
+    });
+  });
 });

@@ -1,5 +1,5 @@
 import { DataTypes, type Filter, RequestStatuses, RuleKeys } from '@contract/schemas';
-import { MetadataProviderType } from '@server/database/schema';
+import { MetadataProviderType, mediaIdentity } from '@server/database/schema';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { DomainEventBus } from '@server/kernel/eventBus';
 import { AutomationExecutor } from '@server/modules/automations/automationExecutor';
@@ -18,6 +18,7 @@ import { filterReadinessOver } from '@tests/helpers/filterReadiness';
 import { refreshCopies } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
+import { eq } from 'drizzle-orm';
 import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -201,5 +202,110 @@ describe('runs around a changed server', () => {
     eventBus.emit('media:changed', {});
     const { data: after } = await runs.listRunItems(run.id);
     expect(after).toEqual([expect.objectContaining({ deleted: false })]);
+  });
+
+  describe('a media server that changed', () => {
+    const PLEX_OLD = 'http://plex-old:32400';
+    const PLEX_NEW = 'http://plex-new:32400';
+    const TAUTULLI = 'http://tautulli:8181';
+
+    /** Records each request a host receives, as `METHOD url`. */
+    function recordRequestsTo(host: string): void {
+      server.use(
+        http.all(`${host}/*`, ({ request }) => {
+          requests.push(`${request.method} ${pathOf(request.url)}`);
+          return HttpResponse.json({}, { status: 200 });
+        })
+      );
+    }
+
+    async function createPlex(host: string) {
+      return providerSettingsService.create({
+        type: MetadataProviderType.PLEX,
+        name: 'Plex',
+        ...serviceAt(host),
+        apiKey: 'p1',
+        settings: { enabledTasks: ['markPlayed'] },
+      });
+    }
+
+    /** Links the title of Unwanted to Plex's key 10, as a Plex refresh would. */
+    async function linkUnwanted(): Promise<void> {
+      await getDb()
+        .update(mediaIdentity)
+        .set({ plexRatingKey: '10' })
+        .where(eq(mediaIdentity.tmdbId, 101));
+    }
+
+    /** An automation over every movie, run by `taskId` on the provider `providerId`. */
+    async function automationOn(providerId: number, taskId: string) {
+      const query = await mediaQueryService.create({
+        name: `Everything for ${taskId}`,
+        contentType: 'movie',
+        filters: [],
+      });
+      return automationService.create({
+        name: `Under test ${taskId}`,
+        queries: [{ queryId: query.id, role: 'include' }],
+        providerId,
+        taskId,
+        schedule: '0 2 * * *',
+      });
+    }
+
+    it.each([
+      [
+        'moved',
+        async (plexId: number) => {
+          await providerSettingsService.update(plexId, serviceAt(PLEX_NEW));
+          return plexId;
+        },
+      ],
+      [
+        'replaced',
+        async (plexId: number) => {
+          await providerSettingsService.delete(plexId);
+          const next = await createPlex(PLEX_NEW);
+          return next.id;
+        },
+      ],
+    ])('marks nothing as played before the new Plex is read: %s', async (_, change) => {
+      recordRequestsTo(PLEX_OLD);
+      recordRequestsTo(PLEX_NEW);
+      const plex = await createPlex(PLEX_OLD);
+      await linkUnwanted();
+      await recordRefreshed(getDb(), plex.id, 'links');
+      const onPlex = await change(plex.id);
+      const automation = await automationOn(onPlex, 'markPlayed');
+
+      await executor.execute(automation.id);
+      const [run] = await runs.listRuns({ automationId: automation.id });
+      expect(requests).toEqual([]);
+      expect(run.status).toBe('success');
+      expect(run.itemCount).toBe(0);
+      expect((await runs.listRunItems(run.id)).data).toEqual([]);
+    });
+
+    it('skips a Tautulli delete until the new Plex is read', async () => {
+      recordRequestsTo(TAUTULLI);
+      const plex = await createPlex(PLEX_OLD);
+      await linkUnwanted();
+      await recordRefreshed(getDb(), plex.id, 'links');
+      const tautulli = await providerSettingsService.create({
+        type: MetadataProviderType.TAUTULLI,
+        name: 'Tautulli',
+        ...serviceAt(TAUTULLI),
+        apiKey: 't1',
+        settings: { enabledTasks: ['deleteWatchHistory'] },
+      });
+      await providerSettingsService.update(plex.id, serviceAt(PLEX_NEW));
+      const automation = await automationOn(tautulli.id, 'deleteWatchHistory');
+
+      await executor.execute(automation.id);
+      const [run] = await runs.listRuns({ automationId: automation.id });
+      expect(run.status).toBe('skipped');
+      expect(run.error).toContain("Plex's links has not refreshed yet");
+      expect(requests).toEqual([]);
+    });
   });
 });

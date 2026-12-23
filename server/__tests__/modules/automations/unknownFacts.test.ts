@@ -466,4 +466,28 @@ describe('an automation acts only on titles whose facts it knows', () => {
       expect(run).toMatchObject({ status: 'skipped', leftOut: null });
     });
   });
+
+  it('leaves out watched films when Enrichment runs before the moved Plex is linked', async () => {
+    const conns = connections();
+    await catalogRefresh(['Alien', 'Brazil']);
+    await enrichment({ Alien: 5, Brazil: 0 });
+    await providerSettingsService.update(plexId, serviceAt('http://plex-new:32400'));
+    await enrichment({ Alien: 5, Brazil: 0 });
+    await catalogRefresh(['Alien', 'Brazil']);
+    const automationId = await automationOn(radarrId, 'deleteMovieWithFiles', {
+      exclude: [WATCHED],
+    });
+
+    const first = executorFor(conns);
+    await first.execute(automationId);
+    expect(handedTo(conns.deleteMovies)).toEqual([]);
+    expect((await first.readiness(automationId)).leftOut).toEqual({
+      count: 2,
+      facts: ['Watched'],
+    });
+
+    await enrichment({ Alien: 5, Brazil: 0 });
+    await executorFor(conns).execute(automationId);
+    expect(handedTo(conns.deleteMovies)).toEqual([RADARR_ID.Brazil]);
+  });
 });

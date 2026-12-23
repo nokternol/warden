@@ -1,12 +1,17 @@
 import {
   type MetadataProvider,
+  type MetadataProviderType,
   mediaEnrichment,
+  mediaIdentity,
   mediaItems,
+  metadataProviders,
   providerLists,
   providerRefresh,
 } from '@server/database/schema';
 import type { DrizzleDb } from '@server/kernel/db';
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
+import { ADDRESS_COLUMN_BY_TYPE, isMediaServerType } from './providerCatalogue';
+import type { AddressColumn } from './roles';
 import { ENABLED_TASKS_KEY } from './taskEnablement';
 
 /** The saved connection a call is made with: the address, the key and the settings. */
@@ -50,5 +55,34 @@ export function forgetProvider(db: DrizzleDb, providerId: number) {
     db.delete(mediaEnrichment).where(eq(mediaEnrichment.providerId, providerId)),
     db.delete(providerLists).where(eq(providerLists.providerId, providerId)),
     db.delete(providerRefresh).where(eq(providerRefresh.providerId, providerId)),
+  ];
+}
+
+/** The links column each address column is, cleared on its own. */
+const CLEARED_LINK: Record<AddressColumn, Partial<typeof mediaIdentity.$inferInsert>> = {
+  plexRatingKey: { plexRatingKey: null },
+  jellyfinItemId: { jellyfinItemId: null },
+};
+
+/**
+ * The statements, for the caller's batch, after which no title links into a media server of `type`
+ * and no provider of that type holds a `links` record. A link belongs to the active server of its
+ * type, so this covers all of them; other types' links and records stay. Empty for a type that is
+ * not a media server.
+ */
+export function forgetLinks(db: DrizzleDb, type: MetadataProviderType) {
+  const column = isMediaServerType(type) ? ADDRESS_COLUMN_BY_TYPE[type] : undefined;
+  if (column === undefined) return [];
+  const providersOfType = db
+    .select({ id: metadataProviders.id })
+    .from(metadataProviders)
+    .where(eq(metadataProviders.type, type));
+  return [
+    db.update(mediaIdentity).set(CLEARED_LINK[column]),
+    db
+      .delete(providerRefresh)
+      .where(
+        and(eq(providerRefresh.kind, 'links'), inArray(providerRefresh.providerId, providersOfType))
+      ),
   ];
 }

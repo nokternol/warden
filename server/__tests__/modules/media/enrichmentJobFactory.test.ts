@@ -228,6 +228,8 @@ describe('a tracker that changed before it answered', () => {
         settings: { userId: 'test-user-id' },
       })
     ).id;
+    // Linked after the Jellyfin exists: a new active Jellyfin clears the links it did not make.
+    await db.update(mediaIdentity).set({ jellyfinItemId: 'jf-1' });
     tautulliChangesThen(completedPlay);
     server.use(
       http.get(`${JELLYFIN_URL}/Users/:userId/Items`, () =>
