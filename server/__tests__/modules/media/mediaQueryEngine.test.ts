@@ -50,6 +50,7 @@ const UNMONITORED: Filter = {
   dataType: DataTypes.boolean,
   value: false,
 };
+const HAS_ISSUE: Filter = { ruleKey: RuleKeys.hasIssue, dataType: DataTypes.boolean, value: true };
 const NO_ISSUE: Filter = { ruleKey: RuleKeys.hasIssue, dataType: DataTypes.boolean, value: false };
 const NO_FILE: Filter = { ruleKey: RuleKeys.hasFile, dataType: DataTypes.boolean, value: false };
 const APPROVED: Filter = {
@@ -301,5 +302,97 @@ describe('MediaQueryEngine.select — a fact nobody has answered about', () => {
     const unanswered = copyOf(2, 1, { monitored: true, hasFile: true });
 
     expect(selectedIds([answered, unanswered], [[]], [[WATCHED]])).toEqual([1]);
+  });
+});
+
+describe('MediaQueryEngine.leftOut — which titles conditions leave out for an unknown fact', () => {
+  const engine = new MediaQueryEngine();
+  const PLEX_NEVER_WATCHED = { answeredBy: [MetadataProviderType.PLEX], facts: { playCount: 0 } };
+  const SEERR_NO_ISSUE = { answeredBy: [MetadataProviderType.SEERR], facts: { hasIssue: false } };
+  const SEERR_ISSUE = { answeredBy: [MetadataProviderType.SEERR], facts: { hasIssue: true } };
+
+  const LEFT_OUT_CASES = [
+    {
+      name: 'would be deleted if unwatched',
+      copy: film(),
+      include: [[MONITORED]],
+      exclude: [[WATCHED]],
+      unknown: ['watched'],
+    },
+    {
+      name: 'would be chosen if unwatched',
+      copy: film(),
+      include: [[UNWATCHED]],
+      exclude: [],
+      unknown: ['watched'],
+    },
+    {
+      name: 'two unknown facts',
+      copy: film(),
+      include: [[MONITORED]],
+      exclude: [[WATCHED], [HAS_ISSUE]],
+      unknown: ['watched', 'hasIssue'],
+    },
+    {
+      name: 'one of two unknown',
+      copy: film(SEERR_NO_ISSUE),
+      include: [[MONITORED]],
+      exclude: [[WATCHED], [HAS_ISSUE]],
+      unknown: ['watched'],
+    },
+    {
+      name: 'never wanted (film unmonitored)',
+      copy: copyOf(1, 1, { monitored: false, hasFile: true }),
+      include: [[MONITORED]],
+      exclude: [[WATCHED]],
+      unknown: [],
+    },
+    {
+      name: 'excluded anyway (film has no file)',
+      copy: copyOf(1, 1, { monitored: true, hasFile: false }),
+      include: [[MONITORED]],
+      exclude: [[WATCHED], [NO_FILE]],
+      unknown: [],
+    },
+    {
+      name: 'excluded anyway by a known issue',
+      copy: film(SEERR_ISSUE),
+      include: [[MONITORED]],
+      exclude: [[WATCHED], [HAS_ISSUE]],
+      unknown: [],
+    },
+    {
+      name: 'everything known',
+      copy: film(PLEX_NEVER_WATCHED),
+      include: [[MONITORED]],
+      exclude: [[WATCHED]],
+      unknown: [],
+    },
+  ];
+
+  it.each(LEFT_OUT_CASES)('left out: $name', ({ copy, include, exclude, unknown }) => {
+    const left = engine.leftOut([copy], { contentType: 'movie', include, exclude });
+
+    expect(left.map((l) => l.unknown)).toEqual(unknown.length > 0 ? [unknown] : []);
+  });
+
+  it('never both selects a title and leaves it out', () => {
+    for (const { copy, include, exclude } of LEFT_OUT_CASES) {
+      const conditions = { contentType: 'movie' as const, include, exclude };
+      const selected = engine.select([copy], conditions).map((s) => s.mediaIdentityId);
+      const left = engine.leftOut([copy], conditions).map((l) => l.mediaIdentityId);
+
+      expect(selected.filter((id) => left.includes(id))).toEqual([]);
+    }
+  });
+
+  it('names a rule used by two queries once', () => {
+    const left = engine.leftOut([film()], {
+      contentType: 'movie',
+      include: [[UNWATCHED]],
+      exclude: [[WATCHED, NO_FILE]],
+    });
+
+    expect(left.map((l) => l.unknown)).toEqual([['watched']]);
   });
 });
