@@ -122,3 +122,9 @@ Feedback is split into two independent pieces, neither of which involves the dom
 What this does *not* provide: a live "still running" state for the job's actual duration, or any
 signal that distinguishes "slow" from "hung." Neither trigger confirmation nor polling involves the
 domain event bus — a push-based run-status stream remains unbuilt.
+
+## What the row lists under the automation
+
+Under the row's name, the check lists what the automation would act on and, when it leaves titles out
+for an unknown fact, the sentence saying how many and which facts are missing. The run's own record
+shows the same sentence as it was when the run started.

@@ -195,7 +195,7 @@ stands; no run reads a provider's library live.
 
 Both start from one evaluation: `MediaQueryEngine.select` over every active source instance's copies
 with the automation's included and excluded queries, answering the titles selected (north-star
-belief 3: a title meets a condition when any copy of it does, and an exclusion protects all of it). An
+belief 3: a title meets a condition when any copy of it does, and an exclusion protects all of it; a title whose excluded fact is unknown is left out, not acted on). An
 automation acts only in its own service, so the actuator decides what of those titles it acts on:
 
 - **Source actuator (Radarr/Sonarr):** its own instance's copies of the selected titles, including a
@@ -248,3 +248,10 @@ instance name from settings; [`ProviderCard`](ref:path:src/components/ProviderCa
 toggle (default off — the old client default-on heuristic is gone). The hand-maintained catalogue is
 retired: `src/lib/tasks.ts` is deleted, so nothing client-side declares what tasks exist. The JSON-honest descriptor carries no `description`, so
 the UI does not show one.
+
+### Left-out titles
+
+Matches, the check and a run record hold the same left-out titles. The matches list only the titles a run
+would act on. The check counts them, and counts the titles it leaves out for an unknown fact that the
+acting service could reach, with the facts they lack. A run stores that note with its targets, so it
+outlives the library copy the run was planned from; a run skipped before planning stores none.
