@@ -6,7 +6,12 @@ import { AutomationExecutor } from '@server/modules/automations/automationExecut
 import { AutomationRunService } from '@server/modules/automations/automationRunService';
 import { AutomationService } from '@server/modules/automations/automationService';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
-import { PlexProvider, ProviderSettingsService, RadarrProvider } from '@server/modules/providers';
+import {
+  PlexProvider,
+  ProviderSettingsService,
+  type ProviderSummary,
+  RadarrProvider,
+} from '@server/modules/providers';
 import { radarrMovie } from '@tests/factories/anyProgram';
 import { appConfig } from '@tests/factories/serverOnly';
 /**
@@ -41,6 +46,7 @@ describe('exclude protection', () => {
   let automationService: AutomationService;
   let mediaQueryService: MediaQueryService;
   let automationRunService: AutomationRunService;
+  let plex: ProviderSummary;
 
   beforeEach(async () => {
     await initializeDatabase(testConfig);
@@ -52,6 +58,14 @@ describe('exclude protection', () => {
     automationService = new AutomationService({ ...automationServiceCollaborators(db), db });
     mediaQueryService = new MediaQueryService({ db, filterReadiness: filterReadinessOver(db) });
     automationRunService = new AutomationRunService({ db });
+    // Created before any title is given a link, as a Plex's own answers would have been.
+    plex = await providerSettingsService.create({
+      type: MetadataProviderType.PLEX,
+      name: 'Plex',
+      ...serviceAt('http://localhost:32400'),
+      apiKey: 'plex-token',
+      settings: { enabledTasks: ['deleteFromLibrary'] },
+    });
   });
 
   afterEach(async () => {
@@ -90,13 +104,6 @@ describe('exclude protection', () => {
    */
   async function deleteAllButKept(copies: Copy[], keepInstance: number) {
     const db = getDb();
-    const plex = await providerSettingsService.create({
-      type: MetadataProviderType.PLEX,
-      name: 'Plex',
-      ...serviceAt('http://localhost:32400'),
-      apiKey: 'plex-token',
-      settings: { enabledTasks: ['deleteFromLibrary'] },
-    });
     const plexInstance = new PlexProvider(
       { name: 'Plex', url: 'http://localhost:32400', apiKey: 'plex-token', settings: {} },
       getChildLogger('excludeProtection')

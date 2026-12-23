@@ -1,7 +1,7 @@
 import type { ProviderAddress } from '@contract/providers';
 import {
   type MetadataProvider,
-  type MetadataProviderType,
+  MetadataProviderType,
   metadataProviders,
   type NewMetadataProvider,
   type RawMetadataProvider,
@@ -11,8 +11,9 @@ import { NotFoundError, ValidationError } from '@server/kernel/errors';
 import type { DomainEventBus } from '@server/kernel/eventBus';
 import { getChildLogger, keepOutOfLogs } from '@server/kernel/logger';
 import { and, eq, inArray } from 'drizzle-orm';
-import { isMediaSourceType } from './providerCatalogue';
-import { forgetProvider, isAnotherServer } from './providerForget';
+import { z } from 'zod';
+import { isMediaServerType, isMediaSourceType } from './providerCatalogue';
+import { forgetLinks, forgetProvider, isAnotherServer } from './providerForget';
 import { addressOf, checkKey, partsOf } from './providerInput';
 
 /** Whether a provider is still the server it was when the asker began. */
@@ -53,14 +54,23 @@ export interface ProviderLastTest {
   error: string | null;
 }
 
+/** The stored type, narrowed to the enum; a stored type the enum does not hold is a fault, not data. */
+function typeOf(stored: string): MetadataProviderType {
+  const type = Object.values(MetadataProviderType).find((known) => known === stored);
+  if (type === undefined) throw new Error(`Unknown provider type ${stored}`);
+  return type;
+}
+
+const StoredSettingsSchema = z.record(z.string(), z.unknown());
+
 function parseRaw(raw: RawMetadataProvider): MetadataProvider {
   return {
     id: raw.id,
-    type: raw.type as MetadataProviderType,
+    type: typeOf(raw.type),
     name: raw.name,
     url: raw.url,
     apiKey: raw.apiKey ?? null,
-    settings: raw.settings ? (JSON.parse(raw.settings) as Record<string, unknown>) : null,
+    settings: raw.settings ? StoredSettingsSchema.parse(JSON.parse(raw.settings)) : null,
     isActive: raw.isActive,
     createdAt: raw.createdAt,
     updatedAt: raw.updatedAt,
@@ -118,6 +128,12 @@ export class ProviderSettingsService {
     return (providerId) => (this.serverChangedAt.get(providerId) ?? 0) <= since;
   }
 
+  /** Records that a provider now reaches another server, or has stopped serving, for `watchServers`. */
+  private markServerChanged(providerId: number): void {
+    this.serverChanges += 1;
+    this.serverChangedAt.set(providerId, this.serverChanges);
+  }
+
   async list(): Promise<ProviderSummary[]> {
     const rows = await this.db.select().from(metadataProviders);
     return rows.map((r) => summarize(r));
@@ -144,7 +160,8 @@ export class ProviderSettingsService {
   async create(draft: ProviderSettingsDraft): Promise<ProviderSummary> {
     const url = addressOf(draft.type, draft.address);
     if (draft.apiKey !== undefined) checkKey(draft.name, draft.apiKey);
-    if (draft.isActive ?? true) {
+    const active = draft.isActive ?? true;
+    if (active) {
       await this.assertNoActiveConflict(draft.type);
     }
 
@@ -154,10 +171,16 @@ export class ProviderSettingsService {
       url,
       apiKey: draft.apiKey ?? null,
       settings: draft.settings ? JSON.stringify(draft.settings) : null,
-      isActive: draft.isActive ?? true,
+      isActive: active,
     };
 
-    const [raw] = await this.db.insert(metadataProviders).values(insert).returning();
+    // A media server that becomes the active one of its type takes over its links in the same batch.
+    const linksForget = active ? forgetLinks(this.db, draft.type) : [];
+    const [inserted, ...rest] = [
+      this.db.insert(metadataProviders).values(insert).returning(),
+      ...linksForget,
+    ];
+    const [[raw]] = await this.db.batch([inserted, ...rest]);
     await this.keepSavedKeysOutOfLogs();
     this.eventBus.emit('provider:changed', {});
     log.debug('Provider created', { id: raw.id, type: raw.type });
@@ -177,11 +200,14 @@ export class ProviderSettingsService {
       apiKey: patch.apiKey ?? current.apiKey,
       settings: patch.settings === undefined ? current.settings : patch.settings,
     });
+    const isMediaServer = isMediaServerType(current.type);
+    const stopsServing = isMediaServer && current.isActive && patch.isActive === false;
+    // Links belong to the active media server of their type: they go when that server points
+    // elsewhere, and when another server of the type becomes the active one.
+    const becomesActive = patch.isActive === true && !current.isActive;
+    const linksChange = isMediaServer && (becomesActive || (current.isActive && anotherServer));
 
-    if (anotherServer) {
-      this.serverChanges += 1;
-      this.serverChangedAt.set(id, this.serverChanges);
-    }
+    if (anotherServer || stopsServing) this.markServerChanged(id);
 
     const updateValues: Partial<NewMetadataProvider> = {};
 
@@ -201,7 +227,11 @@ export class ProviderSettingsService {
       .update(metadataProviders)
       .set(updateValues)
       .where(eq(metadataProviders.id, id));
-    const [first, ...rest] = [write, ...(anotherServer ? forgetProvider(this.db, id) : [])];
+    const forgets = [
+      ...(anotherServer ? forgetProvider(this.db, id) : []),
+      ...(linksChange ? forgetLinks(this.db, current.type) : []),
+    ];
+    const [first, ...rest] = [write, ...forgets];
     await this.db.batch([first, ...rest]);
 
     this.eventBus.emit('provider:changed', {});
@@ -227,6 +257,11 @@ export class ProviderSettingsService {
   }
 
   async delete(id: number): Promise<void> {
+    const [raw] = await this.db
+      .select()
+      .from(metadataProviders)
+      .where(eq(metadataProviders.id, id));
+    if (raw && isMediaServerType(parseRaw(raw).type)) this.markServerChanged(id);
     await this.db.delete(metadataProviders).where(eq(metadataProviders.id, id));
     this.eventBus.emit('provider:changed', {});
     log.debug('Provider deleted', { id });
