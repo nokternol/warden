@@ -12,7 +12,7 @@ export function isAddressedActuator(type: MetadataProviderType): boolean {
  * refresh linked; undefined while the title is not linked to that server.
  */
 export function actuatorIdOf(
-  copy: LibraryCopy,
+  copy: Pick<LibraryCopy, 'links'>,
   actuatorType: MetadataProviderType
 ): string | undefined {
   const column = ADDRESS_COLUMN_BY_TYPE[actuatorType];
