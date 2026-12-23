@@ -10,7 +10,7 @@ import { type DrizzleDb, getDb } from '@server/kernel/db';
 import { DomainEventBus } from '@server/kernel/eventBus';
 import { getChildLogger } from '@server/kernel/logger';
 import { LibraryCache } from '@server/modules/media/libraryCache';
-import type { ReportedFacts } from '@server/modules/providers';
+import type { ReportedFactKey, ReportedFacts } from '@server/modules/providers';
 import {
   type IProviderFactory,
   isMediaServerType,
@@ -20,6 +20,7 @@ import {
   type RefreshKind,
   readRefreshRecords,
   recordRefreshed,
+  reportersOf,
   reportsFacts,
   type SonarrProvider,
   type SonarrSeries,
@@ -27,7 +28,7 @@ import {
 import { CatalogRefreshJob } from '@server/modules/providers/catalogRefreshJob';
 import { ProviderFactory } from '@server/modules/providers/providerFactory';
 import { emptyCatalogRun } from '@tests/helpers/collaborators';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 
 const log = getChildLogger('TestLibrary');
 
@@ -42,10 +43,44 @@ export async function refreshCatalog(
   cradle.eventBus.emit('media:changed', {});
 }
 
+/** The address each fact-reporting service type answers at in the MSW handlers. */
+const HANDLER_ADDRESS: Record<MetadataProviderType, string> = {
+  [MetadataProviderType.PLEX]: 'http://localhost:32400',
+  [MetadataProviderType.JELLYFIN]: 'http://localhost:8096',
+  [MetadataProviderType.TAUTULLI]: 'http://localhost:8181',
+  [MetadataProviderType.SEERR]: 'http://localhost:5055',
+  [MetadataProviderType.TMDB]: 'https://api.themoviedb.org',
+  [MetadataProviderType.RADARR]: 'http://localhost:7878',
+  [MetadataProviderType.SONARR]: 'http://localhost:8989',
+  [MetadataProviderType.OMDB]: 'https://www.omdbapi.com',
+  [MetadataProviderType.TVMAZE]: 'https://api.tvmaze.com',
+};
+
+/**
+ * The provider a fact is credited to when a test names none: the first configured provider whose
+ * type reports it, or a new one at that type's handler address when none is configured.
+ */
+async function reporterOf(db: DrizzleDb, fact: ReportedFactKey): Promise<number> {
+  const types = reportersOf(fact);
+  const [configured] = await db
+    .select({ id: metadataProviders.id })
+    .from(metadataProviders)
+    .where(inArray(metadataProviders.type, types))
+    .orderBy(metadataProviders.id)
+    .limit(1);
+  if (configured) return configured.id;
+  const [type] = types;
+  const [created] = await db
+    .insert(metadataProviders)
+    .values({ type, name: type, url: HANDLER_ADDRESS[type] })
+    .returning({ id: metadataProviders.id });
+  return created.id;
+}
+
 /**
  * Stores reported facts about one title as `providerId` reported them, as Enrichment would, for
- * tests that need facts without running Enrichment. Without `providerId` the facts are credited
- * to the first configured provider. Other titles' facts are left alone.
+ * tests that need facts without running Enrichment. Without `providerId` each fact is credited to
+ * the first configured provider that reports it. Other titles' facts are left alone.
  */
 export async function seedFacts(
   db: DrizzleDb,
@@ -54,29 +89,29 @@ export async function seedFacts(
   providerId?: number
 ): Promise<void> {
   const fields = new Map((await db.select().from(enrichmentField)).map((f) => [f.key, f.id]));
-  const [firstProvider] = await db
-    .select({ id: metadataProviders.id })
-    .from(metadataProviders)
-    .orderBy(metadataProviders.id)
-    .limit(1);
-  const credited = providerId ?? firstProvider.id;
-  await db
-    .delete(mediaEnrichment)
-    .where(
-      and(
-        eq(mediaEnrichment.mediaIdentityId, mediaIdentityId),
-        eq(mediaEnrichment.providerId, credited)
-      )
-    );
-  const rows = Object.entries(facts)
-    .filter(([, value]) => value !== undefined && value !== null)
-    .map(([key, value]) => ({
-      mediaIdentityId,
-      providerId: credited,
-      fieldId: fields.get(key)!,
-      value: JSON.stringify(value),
-    }));
-  if (rows.length > 0) await db.insert(mediaEnrichment).values(rows);
+  const entries = Object.entries(facts).filter(
+    ([, value]) => value !== undefined && value !== null
+  );
+  const byProvider = new Map<number, { fieldId: number; value: string }[]>();
+  for (const [key, value] of entries) {
+    const credited = providerId ?? (await reporterOf(db, key as ReportedFactKey));
+    const rows = byProvider.get(credited) ?? [];
+    rows.push({ fieldId: fields.get(key)!, value: JSON.stringify(value) });
+    byProvider.set(credited, rows);
+  }
+  for (const [credited, rows] of byProvider) {
+    await db
+      .delete(mediaEnrichment)
+      .where(
+        and(
+          eq(mediaEnrichment.mediaIdentityId, mediaIdentityId),
+          eq(mediaEnrichment.providerId, credited)
+        )
+      );
+    await db
+      .insert(mediaEnrichment)
+      .values(rows.map((row) => ({ ...row, mediaIdentityId, providerId: credited })));
+  }
 }
 
 /** What one active Radarr/Sonarr instance holds, for a catalog refresh to store. */
