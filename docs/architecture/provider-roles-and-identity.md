@@ -165,7 +165,12 @@ instance per type, never collapsed to one, and refreshes each provider on its ow
   A title counts as named when it holds the id even if its link is already right, so a repeat refresh
   changes nothing. Plex and Jellyfin share this rule. A title keeps a link only while the server's answer
   names it: every other title's link is cleared, even when its item is still listed. The links one answer
-  changes are saved together or not at all, in one batch. Plex ids come from each item's `Guid` list,
+  changes are saved together or not at all, in one batch. Links also change outside a refresh: they are
+  cleared, in the same batch as the settings change, when the active Plex or Jellyfin is pointed at another
+  address, key or user, and when a server of that type becomes the active one. The type's `links` refresh
+  records go with them. Renaming, deleting or deactivating a server, and editing an inactive one, leave links
+  as they are. The rule lives in [`providerForget.ts`](ref:path:server/modules/providers/providerForget.ts).
+  Plex ids come from each item's `Guid` list,
   which a listing includes only with `includeGuids=1`; a section whose answer omits `Metadata` is empty.
   `tests/fixtures/plex/` holds a real server's responses for
   [`catalogRefreshJob.test.ts`](ref:path:server/__tests__/modules/providers/catalogRefreshJob.test.ts).

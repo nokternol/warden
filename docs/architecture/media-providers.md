@@ -213,7 +213,9 @@ its show (`grandparent_rating_key`), which is what a series is matched by.
 **Role:** fact reporter (a media server) + `MediaActuator`. Explicitly *not* `MediaSource` today —
 "media servers cannot own" is a documented limitation in `provider-roles-and-identity.md`; Plex only
 reports facts about Radarr/Sonarr-owned titles, matched by `plexRatingKey`. It declares `mediaServer: 'plexRatingKey'` and
-implements `PlexLinks`, the item list the catalog refresh links titles from.
+implements `PlexLinks`, the item list the catalog refresh links titles from. Its links belong to the active
+Plex: they clear when that Plex is pointed at another server or another Plex becomes the active one, and
+they are not used until the next refresh reads them again.
 
 **Auth:** access token (`X-Plex-Token` header). Separate token validation against `plex.tv` lives in
 `PlexService`, not this connection class.
@@ -239,7 +241,8 @@ title. Also stamped onto `media_identity` groups by the catalog refresh (`runFor
 servers cannot own" limitation as Plex — Jellyfin only reports facts about Radarr/Sonarr-owned titles,
 matched by `jellyfinItemId` (stamped by the catalog refresh's `runForJellyfin` pass, by the rule in the
 "Links" bullet of [provider roles and identity](provider-roles-and-identity.md)). It declares
-`mediaServer: 'jellyfinItemId'` and implements `JellyfinLinks`.
+`mediaServer: 'jellyfinItemId'` and implements `JellyfinLinks`. Its links belong to the active Jellyfin and
+clear when that Jellyfin is pointed at another server or user, or another Jellyfin becomes the active one.
 
 **Auth:** access token (`X-Emby-Authorization` header) plus a configured `userId` setting (today's model —
 one Jellyfin user per configured instance, not full multi-user).

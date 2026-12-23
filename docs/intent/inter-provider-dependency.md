@@ -14,6 +14,10 @@ represents "this provider requires that provider to be configured." If a user co
 Plex, its enrichment (and, per `docs/architecture/actuator-task-ownership.md`, its `deleteWatchHistory` actuator task)
 silently resolves nothing, every time, with no error surfaced anywhere.
 
+The same gap applies in the other direction once Plex changes. When Plex is pointed at another server or
+replaced, Warden clears the links into it, but Tautulli may still be pointed at the old server, and nothing
+checks that the two agree.
+
 This is the same *class* of fracture as the original MediaSource-privileging discovery documented in
 `docs/architecture/fracture-ledger.md`'s Healed entries (a provider silently needing something it wasn't
 modeled as depending on) — a generic providers-can-depend-on-providers gap, not Tautulli-specific.
