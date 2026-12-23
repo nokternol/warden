@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ContentType } from './schemas';
+import type { ContentType, LeftOut } from './schemas';
 
 /**
  * Every reason a filter list cannot be trusted to select the titles it describes. Filter
@@ -132,4 +132,17 @@ export function describeFinding(description: FindingDescription): {
         clears: 'Clears when that provider next refreshes successfully.',
       };
   }
+}
+
+/** The facts' labels as a list: `A`, `A or B`, `A, B or C`. */
+function orList(labels: readonly string[]): string {
+  const last = labels[labels.length - 1];
+  return labels.length === 1 ? last : `${labels.slice(0, -1).join(', ')} or ${last}`;
+}
+
+/** The sentence an automation's row and its run show for titles a run left out. */
+export function describeLeftOut({ count, facts }: LeftOut): string {
+  const titles = count === 1 ? '1 title left out' : `${count} titles left out`;
+  const pronoun = count === 1 ? 'it' : 'them';
+  return `${titles}: no connected service has reported ${orList(facts)} for ${pronoun}`;
 }
