@@ -104,3 +104,52 @@ describe('RunRow details', () => {
     expect(marks[0].closest('li')).toHaveTextContent('Brazil');
   });
 });
+
+describe('RunRow details — titles left out', () => {
+  const sentence = '2 titles left out: no connected service has reported Watched for them';
+  const left = { count: 2, facts: ['Watched'] };
+
+  it('shows what a successful run left out, with no dash', () => {
+    render(
+      <table>
+        <tbody>
+          <RunRow
+            run={automationRun({ status: 'success', itemCount: 0, error: null, leftOut: left })}
+          />
+        </tbody>
+      </table>
+    );
+
+    expect(screen.getByText(sentence)).toBeInTheDocument();
+    expect(screen.queryByText('—')).not.toBeInTheDocument();
+  });
+
+  it('shows both the error and what was left out', () => {
+    render(
+      <table>
+        <tbody>
+          <RunRow
+            run={automationRun({ status: 'error', error: 'Connection refused', leftOut: left })}
+          />
+        </tbody>
+      </table>
+    );
+
+    expect(screen.getByText('Connection refused')).toBeInTheDocument();
+    expect(screen.getByText(sentence)).toBeInTheDocument();
+  });
+
+  it('says nothing about titles left out when none were', () => {
+    render(
+      <table>
+        <tbody>
+          <RunRow
+            run={automationRun({ status: 'success', itemCount: 0, error: null, leftOut: null })}
+          />
+        </tbody>
+      </table>
+    );
+
+    expect(screen.queryByText(/left out/)).not.toBeInTheDocument();
+  });
+});

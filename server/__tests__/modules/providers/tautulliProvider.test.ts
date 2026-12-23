@@ -1,4 +1,5 @@
 import { getChildLogger } from '@server/kernel/logger';
+import type { FactReporter } from '@server/modules/providers';
 import type { ProviderConfig } from '@server/modules/providers/connections/baseProviderConnection';
 import {
   HISTORY_PAGE_SIZE,
@@ -370,6 +371,19 @@ describe('TautulliProvider — reported facts', () => {
     expect(facts).toEqual(
       new Map([['abc123', { playCount: 1, lastWatchedAt: new Date(1000 * 1000).toISOString() }]])
     );
+  });
+
+  it('leaves out a title it was asked about and holds no completed play of', async () => {
+    const provider = new TautulliProvider(mockConfig, logger);
+    vi.spyOn(provider, 'getHistory').mockResolvedValue([
+      view('seen'),
+      { ...view('started'), watched_status: 0.5 },
+    ]);
+    const reporter: FactReporter = provider;
+
+    const answer = await reporter.readReportedFacts(['seen', 'started', 'never']);
+
+    expect([...answer.keys()]).toEqual(['seen']);
   });
 
   it('counts a view of an episode as a view of its show, which a series is matched by', async () => {

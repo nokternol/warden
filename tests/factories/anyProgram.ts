@@ -221,6 +221,7 @@ export const automationRun = factoryOf(AutomationRunSchema, () => ({
   itemCount: 0,
   error: null,
   freshness: null,
+  leftOut: null,
   ranAt: SOME_TIME,
   createdAt: SOME_TIME,
 }));

@@ -104,7 +104,11 @@ export interface JellyfinLinks {
   >;
 }
 
-/** A connection that reports facts about titles, by the title id its declaration names. */
+/**
+ * A connection that reports facts about titles, by the title id its declaration names. The answer
+ * names every title the service answered about, each with at least one fact; a title it leaves
+ * out is unknown to it.
+ */
 export interface FactReporter {
   readReportedFacts(
     titleIds: readonly (string | number)[]

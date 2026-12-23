@@ -1,9 +1,10 @@
 import { MetadataProviderType } from '@server/database/schema';
 import { actuatorIdOf } from '@server/modules/media/actuatorIdResolver';
-import type { LibraryCopy } from '@server/modules/media/libraryCache';
 import { describe, expect, it } from 'vitest';
 
-const copy = (links: LibraryCopy['links']) => ({ links }) as LibraryCopy;
+const copy = (links: { plexRatingKey: string | null; jellyfinItemId: string | null }) => ({
+  links,
+});
 
 describe('actuatorIdOf', () => {
   it('addresses Plex and Tautulli by the title’s Plex rating key', () => {

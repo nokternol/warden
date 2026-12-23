@@ -6,6 +6,7 @@ import type { AutomationRunDto } from '@app/hooks/useAutomationRuns';
 import { useRunItems } from '@app/hooks/useRunItems';
 import { RUN_STATUS } from '@app/lib/runStatus';
 import { cn } from '@app/lib/utils/cn';
+import { describeLeftOut } from '@contract/readiness';
 import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import styles from './RunRow.module.css';
@@ -68,9 +69,14 @@ function Root({ run, defaultExpanded = false }: RunRowProps) {
           {run.itemCount !== null ? run.itemCount : '—'}
         </td>
         <td className={table.blockCell}>
-          <span className={run.status === 'error' ? styles.error : undefined}>
-            {run.error ?? <span className="max-lg:hidden">—</span>}
-          </span>
+          {run.error !== null || run.leftOut === null ? (
+            <span className={run.status === 'error' ? styles.error : undefined}>
+              {run.error ?? <span className="max-lg:hidden">—</span>}
+            </span>
+          ) : null}
+          {run.leftOut && (
+            <p className="mt-1 text-text-secondary break-words">{describeLeftOut(run.leftOut)}</p>
+          )}
         </td>
       </tr>
       {open && <TargetedItems runId={run.id} />}

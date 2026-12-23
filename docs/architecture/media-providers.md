@@ -169,6 +169,10 @@ the not-yet-built `changeLanguageProfile` task.
 
 ## Tautulli
 
+Tautulli names only the titles it holds a completed play of. Its silence about a title is not an answer
+of zero plays: a title it does not name is unknown to it, so a 0 from here cannot hide the plays Plex
+counts, since Tautulli outranks Plex for play count.
+
 **What it is:** Plex watch-history/statistics tracker.
 
 **Role:** fact reporter (`providerKind: 'watchHistory'`) + `MediaActuator`. It declares
@@ -257,6 +261,11 @@ Plex and Jellyfin the first connected wins per title. `genres`/`certification` a
 source and are not reported by Jellyfin.
 
 ## Seerr
+
+Seerr answers for every title it was asked about: its issue list gives "has issue" or "no issue", and a
+title with a request also has that request's status. A title with neither, asked about, is "no issue",
+so an automation that uses request or issue conditions is not left with almost the whole library unknown.
+A failed read of either list answers nothing.
 
 **What it is:** media request/discovery front-end that sits in front of Radarr/Sonarr. Seerr is
 Overseerr's API-compatible successor, so one provider type (`SEERR`) and one connection class serve a

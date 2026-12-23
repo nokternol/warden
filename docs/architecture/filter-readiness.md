@@ -107,3 +107,11 @@ The answer is one place, not a complete one. These are known and not checked:
   the readiness check's problems, so Run Now says the run will be skipped; a task that may not run
   shows as a failed count and as the run's outcome.
 - **Findings are refetched with the screen**, not pushed when a refresh completes.
+
+## What the automation row shows
+
+The automation's check counts the titles a run would act on, and beside the count it says how many titles
+it leaves out for an unknown fact and which facts they lack, in the sentence `describeLeftOut` words
+([`readiness.ts`](ref:path:contract/readiness.ts)). An empty answer from a service is a known fact; a
+service that has not answered about a title leaves its facts unknown for that title. When every title
+is left out the row says so and opens no list.

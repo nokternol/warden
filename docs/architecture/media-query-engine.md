@@ -19,7 +19,7 @@ Callers build them from saved queries by role (an automation's included and excl
 the Media page's URL filters (`include: [filters]`, `exclude: []`). A `Filter` is `{ ruleKey, value }`,
 the encoding a saved query stores.
 
-## Answer: `SelectedTitle[]`
+## Answer: `SelectedTitle[]` and `LeftOutTitle[]`
 
 One `SelectedTitle` per selected title, in the order its first copy appears in the given copies:
 
@@ -43,11 +43,27 @@ judged on the title as a whole. It is the same for included and excluded queries
   and whose A copy has no file.
 - A title is selected when it meets at least one included query and no excluded query.
   `include: []` selects nothing; a query with no filters (`[[]]`) is met by every title.
+- A title is selected only when every fact the conditions use is known for it (see below).
 
 Belief 3 names the problem this rule leaves unsolved, on purpose: when a title's editions are in
 different states (one has a file, another has none), the title can meet conditions that contradict
 each other, and an automation cannot reliably act on one edition's state. Treating editions
 separately is a later requirement; `select` does not attempt it.
+
+## Unknown facts
+
+A fact is known for a title when a service that supplies its rule has answered about the title: the
+service holds a stored fact about it, and so is one of the `answeredBy` types of the title's copies
+(see [`library-cache`](ref:path:docs/architecture/library-cache.md)). A rule that reads the catalog is
+always known, since the title's own copy holds it. The rule covers every condition, including one that
+could not change the result, and every task: a title with an unknown fact is never selected, so an
+unknown fact never reads as "no".
+
+`leftOut(copies, conditions)` answers the titles the unknown facts are what stops. Each `LeftOutTitle`
+names its `unknown` rules, in the order the conditions use them, each once. A title is left out when
+an included query could still be met once its unknown facts are known, and no excluded query is met on
+the facts that are known. A title that would be excluded anyway, or never wanted (unmonitored), is not
+left out. A title is never both selected and left out.
 
 ## Rules resolved once
 
@@ -66,7 +82,7 @@ normalised record and its title's facts from the library cache.
 |---|---|---|
 | Media page (`browse` in [`media.procedures.ts`](ref:path:server/modules/media/media.procedures.ts)) | the URL filters as one included query | one row per selected title, placed and shown by its first `met` copy in the requested sort, or its first copy in that sort when `met` is empty; `sourceCount`/`sourceProviderIds` from all `copies` |
 | Query preview ([`mediaQueries.procedures.ts`](ref:path:server/modules/mediaQueries/mediaQueries.procedures.ts)) | the saved query's filters as one included query | the number of selected titles |
-| Run planning ([`automationExecutor.ts`](ref:path:server/modules/automations/automationExecutor.ts)) | the automation's included and excluded queries, over every active instance's copies | what the actuator acts on (below); the automation's check counts the same titles, and its matches list them |
+| Run planning ([`automationExecutor.ts`](ref:path:server/modules/automations/automationExecutor.ts)) | the automation's included and excluded queries, over every active instance's copies | what the actuator acts on (below); the automation's check counts the same titles, and its matches list them. The titles it left out, that the acting service could reach, are counted from `leftOut` |
 
 Each caller keeps the `records` of the `contentOf` read it evaluated, so every answer says how current
 the copy was (belief 6). The read also carries the library version of its load, which every browse

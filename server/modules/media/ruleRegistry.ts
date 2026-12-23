@@ -831,7 +831,8 @@ export const MEDIA_RULES = {
       group: 'Requests',
       reads: 'hasIssue',
       valueLabels: { true: 'Has Issue', false: 'No Issue' },
-      // Truthy/falsy: "has issue" treats unknown (null/undefined) and false alike as "no issue".
+      // Truthy/falsy: a title reaches this rule only once a service has answered about it, so an
+      // unknown fact (no answer) is never read here, and only the answer's own truth is.
       predicate: (item, value) => Boolean(item.hasIssue) === value,
     },
   },

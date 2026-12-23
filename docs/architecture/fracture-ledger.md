@@ -30,6 +30,20 @@ is graphed, dated, and verified against code, not inferred from a plan.
 
 ## Healed
 
+### Titles an automation acted on before any service had answered about them (recorded and healed 2026-12-22)
+
+- **Fracture:** north-star belief 7, "Warden does not run a destructive action when a service it depends
+  on failed to answer, or has never been read". The query engine read a fact no service had reported as
+  "no", so a title nobody had checked could be selected by an include or let through an exclude: a film
+  Plex never showed could be deleted as unwatched.
+- **Healed by:** a title is selected only when every fact its conditions use is known for it, judged per
+  title by the services that answered about it
+  ([`mediaQueryEngine.ts`](ref:path:server/modules/media/mediaQueryEngine.ts),
+  [`libraryCache.ts`](ref:path:server/modules/media/libraryCache.ts)). The titles left out are counted on
+  the automation's check and kept on its run record.
+- **Left open, each its own issue:** the order of Catalog refresh and Enrichment, and facts read through a
+  link that was since corrected.
+
 ### The request-status rule — Seerr's numbers as Warden's vocabulary (recorded and healed 2026-12-22)
 
 - **Fracture:** north-star belief 8, "Each idea has one name and one way of working". The request-status

@@ -25,9 +25,7 @@ import { getChildLogger } from '@server/kernel/logger';
 import { AutomationExecutor } from '@server/modules/automations/automationExecutor';
 import { AutomationRunService } from '@server/modules/automations/automationRunService';
 import { AutomationService } from '@server/modules/automations/automationService';
-import type { LibraryCopy } from '@server/modules/media/libraryCache';
 import { MediaQueryEngine } from '@server/modules/media/mediaQueryEngine';
-import type { NormalizedMovie } from '@server/modules/media/ruleRegistry';
 import { MediaQueryService } from '@server/modules/mediaQueries/mediaQueryService';
 import { PlexProvider, ProviderSettingsService } from '@server/modules/providers';
 import { appConfig } from '@tests/factories/serverOnly';
@@ -339,6 +337,14 @@ describe('a non-source actuator whose query names a source instance', () => {
         async (ids) =>
           new Map<string, { outcome: 'done' }>(ids.map((key) => [key, { outcome: 'done' }]))
       );
+    const libraryCache = libraryCacheHolding([
+      {
+        providerId: radarr.id,
+        rows: [1, 2].map((n) =>
+          radarrMovie({ id: n, tmdbId: n * 100, title: `Movie ${n}`, tags: [7] })
+        ),
+      },
+    ]);
     const executor = new AutomationExecutor({
       ...executorCollaborators(),
       automationService,
@@ -347,17 +353,11 @@ describe('a non-source actuator whose query names a source instance', () => {
       mediaQueryService,
       filterReadiness: filterReadinessOver(db),
       providerFactory: { create: () => plexInstance },
-      libraryCache: libraryCacheHolding([
-        {
-          providerId: radarr.id,
-          rows: [1, 2].map((n) =>
-            radarrMovie({ id: n, tmdbId: n * 100, title: `Movie ${n}`, tags: [7] })
-          ),
-        },
-      ]),
+      libraryCache,
     });
     return {
       db,
+      libraryCache,
       radarr,
       plex,
       items,
@@ -374,9 +374,9 @@ describe('a non-source actuator whose query names a source instance', () => {
     // only name an active source instance, never the automation's own provider.
     const {
       db,
+      libraryCache,
       radarr,
       plex,
-      items,
       executor,
       mediaQueryService,
       automationService,
@@ -400,15 +400,7 @@ describe('a non-source actuator whose query names a source instance', () => {
       schedule: '0 2 * * *',
     });
 
-    const copies = items.map(
-      (item, i) =>
-        ({
-          mediaItemId: i + 1,
-          mediaIdentityId: i + 1,
-          providerId: radarr.id,
-          item: item as unknown as NormalizedMovie,
-        }) as LibraryCopy
-    );
+    const { copies } = await libraryCache.contentOf('movie');
     expect(
       new MediaQueryEngine().select(copies, {
         contentType: 'movie',

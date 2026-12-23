@@ -49,17 +49,26 @@ export class SeerrProvider extends BaseProviderConnection implements FactReporte
     return { 'X-Api-Key': this.provider.apiKey ?? '' };
   }
 
-  /** Each requested title's request status, and whether Seerr holds an issue about it, by TMDB id. */
-  async readReportedFacts(): Promise<Map<number, Partial<ReportedFacts>>> {
+  /**
+   * Each title's request status and whether Seerr holds an issue about it, by TMDB id. Seerr lists
+   * only requests and issues, so every title asked about, and every title with a request, is
+   * answered: with no issue unless one is listed.
+   */
+  async readReportedFacts(
+    titleIds: readonly number[]
+  ): Promise<Map<number, Partial<ReportedFacts>>> {
     const [requests, issues] = await Promise.all([this.getRequests(), this.getIssues()]);
     const facts = new Map<number, Partial<ReportedFacts>>();
     const of = (tmdbId: number) => facts.get(tmdbId) ?? facts.set(tmdbId, {}).get(tmdbId)!;
+    for (const tmdbId of titleIds) of(tmdbId).hasIssue = false;
     // Read order is Seerr's to choose, so the newest request by creation time sets a title's status.
     const oldestFirst = [...requests].sort(
       (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)
     );
     for (const request of oldestFirst) {
-      of(request.media.tmdbId).requestStatus = requestStatusWord(request.status);
+      const fact = of(request.media.tmdbId);
+      fact.requestStatus = requestStatusWord(request.status);
+      fact.hasIssue = false;
     }
     for (const issue of issues) of(issue.media.tmdbId).hasIssue = true;
     return facts;

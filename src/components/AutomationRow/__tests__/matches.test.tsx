@@ -134,4 +134,58 @@ describe('What an automation would act on now, on its row', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Would act on/ })).not.toBeInTheDocument();
   });
+
+  it('says how many titles are left out, beside what it would act on', async () => {
+    server.use(
+      mockProcedure(contract.automations.readiness, () =>
+        readiness({ count: 3, leftOut: { count: 2, facts: ['Watched'] } })
+      )
+    );
+    row(707);
+
+    expect(
+      await screen.findByRole('button', { name: 'Would act on 3 titles' })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('2 titles left out: no connected service has reported Watched for them')
+    ).toBeInTheDocument();
+  });
+
+  it('says why when every title is left out, with nothing to open', async () => {
+    server.use(
+      mockProcedure(contract.automations.readiness, () =>
+        readiness({ count: 0, leftOut: { count: 2, facts: ['Watched'] } })
+      )
+    );
+    row(708);
+
+    expect(await screen.findByText('Would act on no titles')).toBeInTheDocument();
+    expect(
+      screen.getByText('2 titles left out: no connected service has reported Watched for them')
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Would act on/ })).not.toBeInTheDocument();
+  });
+
+  it('keeps the sentence beside a flagged large share', async () => {
+    server.use(
+      mockProcedure(contract.automations.readiness, () =>
+        readiness({ count: 30, largeShare: { of: 40 }, leftOut: { count: 2, facts: ['Watched'] } })
+      )
+    );
+    row(709);
+
+    await screen.findByRole('region', { name: 'Flagged for review' });
+    expect(screen.getAllByText(/left out/)).toHaveLength(1);
+    expect(screen.getAllByText(/Would act on 30/)).toHaveLength(1);
+  });
+
+  it('says nothing about titles left out when none were', async () => {
+    server.use(mockProcedure(contract.automations.readiness, () => readiness({ count: 3 })));
+    row(710);
+
+    expect(
+      await screen.findByRole('button', { name: 'Would act on 3 titles' })
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/left out/)).not.toBeInTheDocument();
+  });
 });

@@ -8,7 +8,7 @@ import { CatalogRefreshJob } from '@server/modules/providers/catalogRefreshJob';
 import { radarrMovie } from '@tests/factories/anyProgram';
 import { appConfig } from '@tests/factories/serverOnly';
 import { emptyCatalogRun } from '@tests/helpers/collaborators';
-import { seedFacts } from '@tests/helpers/library';
+import { refreshCopies, seedFacts } from '@tests/helpers/library';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 const testConfig = appConfig();
@@ -43,6 +43,15 @@ describe('LibraryCache', () => {
         },
       ],
     }).runForMovies();
+  }
+
+  /** The copies of the titled film, read from a fresh load of the library. */
+  async function copiesTitled(title: string) {
+    const { copies } = await new LibraryCache({
+      db: getDb(),
+      eventBus: new DomainEventBus(),
+    }).read();
+    return copies.movie.filter((c) => c.identity.title === title);
   }
 
   it('answers the next read from the new copy when a refresh lands during a load', async () => {
@@ -153,6 +162,62 @@ describe('LibraryCache', () => {
       studio: 'Legendary',
       videoCodec: 'hevc',
     });
+  });
+
+  it('names the services that answered about each title', async () => {
+    const [{ id: plexId }, { id: seerrId }] = await getDb()
+      .insert(metadataProviders)
+      .values([
+        { type: MetadataProviderType.PLEX, name: 'Plex', url: 'http://p' },
+        { type: MetadataProviderType.SEERR, name: 'Seerr', url: 'http://s' },
+      ])
+      .returning({ id: metadataProviders.id });
+    await refresh(['Heat', 'Ronin']);
+    const [heat] = await copiesTitled('Heat');
+    await seedFacts(getDb(), heat.mediaIdentityId, { playCount: 0 }, plexId);
+    await seedFacts(getDb(), heat.mediaIdentityId, { hasIssue: false }, seerrId);
+
+    const [heatAgain] = await copiesTitled('Heat');
+    const [ronin] = await copiesTitled('Ronin');
+    expect(heatAgain.answeredBy).toEqual(
+      new Set([MetadataProviderType.PLEX, MetadataProviderType.SEERR])
+    );
+    expect(ronin.answeredBy).toEqual(new Set());
+  });
+
+  it('does not name a service that is not active', async () => {
+    const [{ id: plexId }] = await getDb()
+      .insert(metadataProviders)
+      .values([{ type: MetadataProviderType.PLEX, name: 'Plex', url: 'http://p', isActive: false }])
+      .returning({ id: metadataProviders.id });
+    await refresh(['Heat']);
+    const [heat] = await copiesTitled('Heat');
+    await seedFacts(getDb(), heat.mediaIdentityId, { playCount: 0 }, plexId);
+
+    const [heatAgain] = await copiesTitled('Heat');
+    expect(heatAgain.answeredBy).toEqual(new Set());
+  });
+
+  it('gives every copy of a title the same answer', async () => {
+    const [{ id: secondRadarrId }, { id: plexId }] = await getDb()
+      .insert(metadataProviders)
+      .values([
+        { type: MetadataProviderType.RADARR, name: 'Radarr 4K', url: 'http://radarr-4k' },
+        { type: MetadataProviderType.PLEX, name: 'Plex', url: 'http://p' },
+      ])
+      .returning({ id: metadataProviders.id });
+    await refreshCopies(getDb(), [
+      { providerId: radarrId, rows: [radarrMovie({ id: 1, title: 'Heat', tmdbId: 100 })] },
+      { providerId: secondRadarrId, rows: [radarrMovie({ id: 2, title: 'Heat', tmdbId: 100 })] },
+    ]);
+    const [copy] = await copiesTitled('Heat');
+    await seedFacts(getDb(), copy.mediaIdentityId, { playCount: 0 }, plexId);
+
+    const copies = await copiesTitled('Heat');
+    expect(copies).toHaveLength(2);
+    for (const each of copies) {
+      expect(each.answeredBy).toEqual(new Set([MetadataProviderType.PLEX]));
+    }
   });
 
   it('names the lists refresh of every provider that keeps setup lists', async () => {

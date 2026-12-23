@@ -1,11 +1,13 @@
-import type {
-  AutomationLastRun,
-  AutomationRunStatus,
-  ContentType,
-  Freshness,
-  ItemOutcome,
-  RunItemDto,
-  RunTask,
+import {
+  type AutomationLastRun,
+  type AutomationRunStatus,
+  type ContentType,
+  type Freshness,
+  type ItemOutcome,
+  type LeftOut,
+  LeftOutSchema,
+  type RunItemDto,
+  type RunTask,
 } from '@contract/schemas';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
@@ -28,6 +30,7 @@ export interface AutomationRunDto {
   itemCount: number | null;
   error: string | null;
   freshness: Freshness | null;
+  leftOut: LeftOut | null;
   createdAt: Date;
 }
 
@@ -42,6 +45,8 @@ export interface RunTargets {
   mediaItemIds: number[];
   /** How current the copy those ids come from was. */
   freshness?: Freshness;
+  /** The titles the run left out for an unknown fact; absent when it left none out. */
+  leftOut?: LeftOut;
 }
 
 export interface CreateRunData {
@@ -89,6 +94,7 @@ function rowToDto(row: {
   error: string | null;
   freshnessAsOf?: number | null;
   freshnessStale?: string | null;
+  leftOut?: string | null;
   createdAt: unknown;
 }): AutomationRunDto {
   return {
@@ -107,6 +113,7 @@ function rowToDto(row: {
       row.freshnessStale == null
         ? null
         : { asOf: row.freshnessAsOf ?? null, stale: JSON.parse(row.freshnessStale) },
+    leftOut: row.leftOut == null ? null : LeftOutSchema.parse(JSON.parse(row.leftOut)),
     createdAt: toDate(row.createdAt),
   };
 }
@@ -124,6 +131,7 @@ const RUN_COLUMNS = {
   error: automationRuns.error,
   freshnessAsOf: automationRuns.freshnessAsOf,
   freshnessStale: automationRuns.freshnessStale,
+  leftOut: automationRuns.leftOut,
   createdAt: automationRuns.createdAt,
 };
 
@@ -167,6 +175,7 @@ export class AutomationRunService {
         freshnessStale: data.targets?.freshness
           ? JSON.stringify(data.targets.freshness.stale)
           : null,
+        leftOut: data.targets?.leftOut ? JSON.stringify(data.targets.leftOut) : null,
       })
       .returning();
     const [[row]] =

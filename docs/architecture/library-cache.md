@@ -43,7 +43,10 @@ A load reads, for active providers only:
   instance, the provider's record, the title's media-server links, the normalised item the query
   engine reads, and the title and year its title group holds (the name a run item records, which
   the provider's record may have changed since). The item carries its title group (`_sourceIds.identity`), its Plex/Jellyfin ids and
-  its facts, so evaluation reads nothing else.
+  its facts, so evaluation reads nothing else. Each copy also carries `answeredBy`: the types of the
+  active services that hold a stored fact about its title. A fact is unknown for a title when no service
+  that supplies it is in that set, and a fact no service reports is never read as "no". Every copy of a
+  title holds the same set.
 - **Facts, one value each.** Facts are stored per provider. The load resolves them with
   [`resolveFacts`](ref:path:server/modules/media/enrichmentMerge.ts): where more than one active
   provider reported a fact about a title, the kind ranked first in `REPORTED_FACT_PRECEDENCE` wins and,
@@ -69,7 +72,7 @@ Everything that shows or uses library data:
   the same copy.
 - **Runs, matches and the automation's check**
   ([`automationExecutor.ts`](ref:path:server/modules/automations/automationExecutor.ts)) plan on the
-  copy as it stands, from one `select` over every active instance's copies, and address titles by their
+  copy as it stands, from one `select` and `leftOut` over every active instance's copies, and address titles by their
   linked ids. A run records the `media_item` ids it
   targeted, and the copy's freshness.
 

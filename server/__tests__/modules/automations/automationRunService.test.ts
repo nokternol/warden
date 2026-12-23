@@ -550,4 +550,38 @@ describe('AutomationRunService', () => {
       expect(page1.total).toBe(5);
     });
   });
+
+  describe('a run keeps what it left out', () => {
+    it('keeps what a run left out after it finishes and after the library is reset', async () => {
+      const { automation, provider } = await seedFixtures();
+      const run = await service.beginRun({
+        automationId: automation.id,
+        kind: 'user',
+        targets: {
+          ...(await movies(catalogMovie(provider.id, 1, 'Heat'))),
+          leftOut: { count: 2, facts: ['Watched'] },
+        },
+      });
+      await service.finishRun(run.id, { status: 'success', itemCount: 1 });
+      await resetMediaData(getDb());
+
+      const [listed] = await service.listRuns({ automationId: automation.id });
+
+      expect(listed.leftOut).toEqual({ count: 2, facts: ['Watched'] });
+    });
+
+    it('says nothing was left out when nothing was', async () => {
+      const { automation, provider } = await seedFixtures();
+      const run = await service.beginRun({
+        automationId: automation.id,
+        kind: 'user',
+        targets: await movies(catalogMovie(provider.id, 1, 'Heat')),
+      });
+      await service.finishRun(run.id, { status: 'success', itemCount: 1 });
+
+      const [listed] = await service.listRuns({ automationId: automation.id });
+
+      expect(listed.leftOut).toBeNull();
+    });
+  });
 });

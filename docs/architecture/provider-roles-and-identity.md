@@ -315,6 +315,15 @@ and each condition is judged on the title as a whole, for included and excluded 
   refresh linked to it, recording the title once; a title not linked drops out. The link model holds one
   id per title, a departure from belief 3 recorded in the fracture ledger.
 
+### What a reporter's answer names
+
+A reporter's answer (`FactReporter.readReportedFacts`) names every title it answered about, each with at
+least one fact. A title it leaves out is unknown to it. The query engine reads a fact as known for a
+title only when a service that supplies it has named the title, so an empty answer is known and no
+answer is not. Each title is judged on its own answers: a title no reporter of a fact its conditions
+use has named is left out, whatever the refresh records say. Radarr and Sonarr facts are always known,
+since their answer is what put the title in the library.
+
 ### Destructive runs and the records they depend on
 
 A destructive run checks the refresh records of what it reads before acting (north-star belief 7: a

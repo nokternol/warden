@@ -128,3 +128,11 @@ compile-time exhaustive. A future fact added to `ReportedFacts` without a seed m
 catch, not a compile-time one. Deliberately accepted rather than engineered
 around — the mitigation is documenting the "add a reported fact" procedure clearly, not a stronger
 gate.
+
+## Answers about a title
+
+A stored fact also says which service answered about its title: the service that holds at least one
+fact about a title has answered about it, and that is what makes the title's facts known. A successful
+read replaces everything the service said, so the stored facts are the record of whom it answered about.
+A library load gathers that per title into each copy's `answeredBy`
+([`libraryCache.ts`](ref:path:server/modules/media/libraryCache.ts)).

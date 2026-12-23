@@ -3,7 +3,7 @@
  *
  * Run: vitest run --project server
  */
-import { describeFinding, type FindingDescription } from '@contract/readiness';
+import { describeFinding, describeLeftOut, type FindingDescription } from '@contract/readiness';
 import { describe, expect, it } from 'vitest';
 
 describe('describeFinding', () => {
@@ -73,5 +73,30 @@ describe('describeFinding', () => {
     const worded = describeFinding(description);
     expect(worded.message).toBe(message);
     expect(worded.clears).toMatch(clears);
+  });
+});
+
+describe('describeLeftOut', () => {
+  it.each([
+    {
+      leftOut: { count: 1, facts: ['Watched'] },
+      sentence: '1 title left out: no connected service has reported Watched for it',
+    },
+    {
+      leftOut: { count: 2, facts: ['Watched'] },
+      sentence: '2 titles left out: no connected service has reported Watched for them',
+    },
+    {
+      leftOut: { count: 3, facts: ['Watched', 'Has issue'] },
+      sentence:
+        '3 titles left out: no connected service has reported Watched or Has issue for them',
+    },
+    {
+      leftOut: { count: 3, facts: ['Watched', 'Has issue', 'Labels'] },
+      sentence:
+        '3 titles left out: no connected service has reported Watched, Has issue or Labels for them',
+    },
+  ])('says $sentence', ({ leftOut, sentence }) => {
+    expect(describeLeftOut(leftOut)).toBe(sentence);
   });
 });

@@ -40,7 +40,7 @@ export { createRulesProcedures } from './media.rules.procedures';
 // The canonical item shape a library copy carries: its catalog record and reported facts.
 export type { MediaItem } from './mediaItem';
 // The one evaluation of the catalog: which titles a set of conditions selects among copies.
-export type { MediaQueryEngine } from './mediaQueryEngine';
+export type { LeftOutTitle, MediaQueryEngine } from './mediaQueryEngine';
 export type { MediaSourceDescriptor } from './mediaSourceFactory';
 // Owner-type policy: which provider type owns each content type, and its
 // active instances.
