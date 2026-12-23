@@ -160,11 +160,6 @@ function summarize(results: TitleResult[]): { status: 'success' | 'error'; error
 const LARGE_SHARE_MIN_TITLES = 20;
 
 /**
- * Whether a destructive run would act on a large share of what its actuator can act on: at least
- * 20 titles and more than half. It answers what the share is of, for the owner to review; it never
- * stops a run, since how much a run affects is the owner's decision.
- */
-/**
  * The count and fact labels of the titles a run leaves out, or undefined when it leaves none out.
  * Each fact is named once, by its rule's label, in the order the titles name them.
  */
@@ -177,6 +172,11 @@ function leftOutOf(titles: LeftOutTitle[], contentType: ContentType): LeftOut | 
   return { count: titles.length, facts: [first, ...rest] };
 }
 
+/**
+ * Whether a destructive run would act on a large share of what its actuator can act on: at least
+ * 20 titles and more than half. It answers what the share is of, for the owner to review; it never
+ * stops a run, since how much a run affects is the owner's decision.
+ */
 export function largeShare({
   task,
   matchedCount,
