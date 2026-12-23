@@ -81,6 +81,39 @@ function RunsTable({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** A run that completed and left titles out for an unknown fact: the sentence shows in Details. */
+const leftOutRun = (): AutomationRunDto =>
+  automationRun({
+    ...succeeded(),
+    id: 3,
+    ranAt: '2026-06-02T02:00:00.000Z',
+    itemCount: 0,
+    error: null,
+    leftOut: { count: 2, facts: ['Watched'] },
+  });
+
+/** A run that failed after leaving titles out: its error and the sentence both show. */
+const failedWithLeftOut = (): AutomationRunDto => ({
+  ...failed(),
+  id: 4,
+  ranAt: '2026-06-01T02:00:00.000Z',
+  leftOut: { count: 1, facts: ['Watched', 'Has issue'] },
+});
+
+export const LeftOutTitles: Story = () => (
+  <RunsTable>
+    <RunRow run={leftOutRun()} />
+  </RunsTable>
+);
+LeftOutTitles.storyName = 'Run that left titles out';
+
+export const FailedWithLeftOutTitles: Story = () => (
+  <RunsTable>
+    <RunRow run={failedWithLeftOut()} />
+  </RunsTable>
+);
+FailedWithLeftOutTitles.storyName = 'Failed run that left titles out';
+
 export const WithTargetedItems: Story = () => (
   <RunsTable>
     <RunRow run={succeeded()} />
