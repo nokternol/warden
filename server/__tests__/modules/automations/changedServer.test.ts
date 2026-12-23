@@ -272,8 +272,8 @@ describe('runs around a changed server', () => {
     ])('marks nothing as played before the new Plex is read: %s', async (_, change) => {
       recordRequestsTo(PLEX_OLD);
       recordRequestsTo(PLEX_NEW);
-      await linkUnwanted();
       const plex = await createPlex(PLEX_OLD);
+      await linkUnwanted();
       await recordRefreshed(getDb(), plex.id, 'links');
       const onPlex = await change(plex.id);
       const automation = await automationOn(onPlex, 'markPlayed');
@@ -288,8 +288,8 @@ describe('runs around a changed server', () => {
 
     it('skips a Tautulli delete until the new Plex is read', async () => {
       recordRequestsTo(TAUTULLI);
-      await linkUnwanted();
       const plex = await createPlex(PLEX_OLD);
+      await linkUnwanted();
       await recordRefreshed(getDb(), plex.id, 'links');
       const tautulli = await providerSettingsService.create({
         type: MetadataProviderType.TAUTULLI,
