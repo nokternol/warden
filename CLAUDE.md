@@ -8,7 +8,7 @@ The current goal is the MVP: its definition of done, scope and slice protocol ar
 1. Diagnose every proposed change first (`design-diagnosis`). An over-scoped change splits here into the separate roots it hides.
 2. Design the change and agree it with the owner (`code-design`): one home for every fact and decision the roots and the outcome touch.
 3. Write one spec per root on that design and harden it (`spec-loop`), so its flaws show before anything is built.
-4. Build every code change test-first from the spec (`tdd`). A flaw in the design found later goes back to step 2.
+4. Build every code change with `pm-loop`, which decides who implements each step and which gates must pass. A flaw in the design found later goes back to step 2.
 5. Follow every UI change with `impeccable`.
 6. Review every PR (`/code-review`): did the build walk the path it planned, and did each step have enough rigour. Every finding the PR introduced, or that blocks the problem it fixes, is resolved before merge.
 
@@ -64,7 +64,7 @@ Ladle story first, then in-place. (1) Create/update the component's `.stories.ts
 - **Never edit a north-star doc as part of a change**, a review, a plan or a docs update, including to match the code. Only the owner changes it, by an explicit decision about the target. If a change seems to need one edited, stop and ask.
 - **Code that contradicts the north star is a departure, not the design.** Record it in the fracture ledger's Open section, citing the north-star statement it departs from, and fix it toward the north star. An architecture doc describing a departure says it is one; it never presents it as the design.
 - **A fracture closes only toward the north star.** A fix, review finding or diagnosis whose remedy moves the code away from it is rejected, however clean it looks locally. Review findings and earlier agents' proposed fixes are symptoms to check against the north star, never conclusions.
-- **Where the north star is silent, ask the owner** before building on the answer. The decision is written into `docs/north-star/` by the owner first.
+- **It holds the why, never the rule.** A north-star statement says what Warden values in the way it operates, and steers decisions nobody has met yet. A rule about one provider, field or feature goes in the plan, then in `docs/architecture/`.
 
 **When work meets the north star: sort it, then ask in plain English.** Every skill that plans, diagnoses, specs, reviews or builds uses this one procedure. First sort what you found:
 1. **The work departs from a clear statement.** Not a question: the work changes, the target doesn't. Say which statement and what the work does instead.
@@ -72,12 +72,19 @@ Ladle story first, then in-place. (1) Create/update the component's `.stories.ts
 3. **The north star is ambiguous:** two readings both fit, and they lead to different work.
 4. **The north star looks wrong:** following it would cause a real problem you can show.
 
-For 2–4, stop that part of the work and ask the owner, one question at a time, in everyday words with no code names:
+For 2, work through the silence before asking:
+1. **What could Warden do?** List the real options, as the owner would see them.
+2. **What should it do?** Pick one.
+3. **Why?** Keep asking until the answer names no provider, field or feature, only the value Warden holds in the way it operates.
+
+If an existing belief already holds that why, the north star is not silent: do what it steers to, record the decision in the plan and carry on. If none does, the why is what's missing. Check that it would also steer other decisions; if it settles only this one, it is still a feature rule, so keep asking why.
+
+For a missing why, and for 3 and 4, stop that part of the work and ask the owner, one question at a time, in everyday words with no code names:
 - **The situation:** what the work needs to decide, as the owner would see it in the product.
 - **What the north star says now:** quoted, or "nothing".
 - **Why it doesn't settle it:** for ambiguity, both readings and what each would mean for this work; for "looks wrong", the evidence.
 - **Options, each with what it would change,** and your recommendation with its reason.
-- **The exact sentence(s) you propose** to add to or change in the north star.
+- **The why** the north star is missing or has wrong, in one plain sentence, and two other decisions it would steer. Never the rule for the work at hand.
 
 The owner's answer is written into `docs/north-star/` in the wording they approved, before anything builds on it. Never apply it only to the work at hand, since the next piece of work would meet the same gap.
 
