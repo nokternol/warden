@@ -60,6 +60,26 @@ export const LargeShareFlagged: Story = () => (
   </Frame>
 );
 
+/** Some titles are left out for an unknown fact: the count and the sentence show side by side. */
+export const WouldActOnSomeLeftOut: Story = () => (
+  <Frame>
+    <WouldActOn
+      automationId={1}
+      readiness={readiness({ count: 3, leftOut: { count: 2, facts: ['Watched'] } })}
+    />
+  </Frame>
+);
+
+/** Every title is left out for an unknown fact: nothing to open, and the sentence says why. */
+export const WouldActOnAllLeftOut: Story = () => (
+  <Frame>
+    <WouldActOn
+      automationId={1}
+      readiness={readiness({ count: 0, leftOut: { count: 2, facts: ['Watched'] } })}
+    />
+  </Frame>
+);
+
 /**
  * The row's check already says the run will be skipped: the confirmation lists why, with how
  * current that check is.
