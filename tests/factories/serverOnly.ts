@@ -127,6 +127,7 @@ export const automationRunsRow = factoryOf(tables.automationRunsRowSchema, () =>
   id: nextId(),
   automationId: nextId(),
   freshnessStale: null,
+  leftOut: null,
 }));
 
 export const mediaIdentityRow = factoryOf(tables.mediaIdentityRowSchema, () => ({

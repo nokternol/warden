@@ -544,6 +544,8 @@ export const AutomationRunSchema = z
     error: z.string().nullable(),
     /** How current the library copy the run acted on was; null for a run that acted on none. */
     freshness: FreshnessSchema.nullable(),
+    /** The titles the run left out for an unknown fact, as the run was planned; null when none. */
+    leftOut: LeftOutSchema.nullable(),
     createdAt: IsoDateSchema,
   })
   .strict();

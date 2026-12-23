@@ -254,6 +254,8 @@ export const automationRuns = sqliteTable(
     freshnessAsOf: integer('freshnessAsOf'),
     /** JSON `{ provider, kind, failed }[]`: the copy's records that failed or never refreshed. */
     freshnessStale: text('freshnessStale'),
+    /** JSON `{ count, facts }`: the titles the run left out for an unknown fact; null when none. */
+    leftOut: text('leftOut'),
     createdAt: createdAt('createdAt'),
   },
   (table) => [index('IDX_automation_runs_automationId').on(table.automationId)]
