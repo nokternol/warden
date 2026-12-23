@@ -170,6 +170,7 @@ describe('an automation acts only on titles whose facts it knows', () => {
   async function enrichment(plays: Record<string, number> = { Alien: 5, Brazil: 0 }) {
     const db = getDb();
     await new EnrichmentJob({
+      isSameServer: () => true,
       db,
       enrichmentQueries: new EnrichmentQueries({ db }),
       reporters: [plexReporter(plexId, plays)],

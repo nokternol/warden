@@ -66,5 +66,6 @@ export function emptyCatalogRun() {
     jellyfinSource: undefined,
     tvMazeLookup: { lookupByTvdbId: async (_tvdbId: number) => null },
     delay: async (_ms: number) => {},
+    isSameServer: (_providerId: number) => true,
   };
 }

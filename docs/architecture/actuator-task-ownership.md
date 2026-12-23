@@ -176,7 +176,7 @@ blocking checks, and acts on that read; nothing is carried from the confirmation
 
 **Run safety.** A run is written as `running`, with its targets, before its task acts, and finished in place, so a restart mid-task leaves a record: startup closes any run still `running` as failed, stating some items may have changed, and leaves its items not confirmed. Every task answers with a report of each title as done, not done or not confirmed, with the reason when there is one. For a task the service queues, `done` means the service accepted the command for that title, not that it finished. A run
 is an error when any title is not done or not confirmed; its message counts each of the two and gives each reason once, and
-each run item stores its outcome. A title is not confirmed from the moment its run starts, and stays so when the provider may
+each run item stores its outcome. A run already under way when its provider is pointed at another server finishes on the server it started with and records its outcomes there; the next run reads the new server only once it has been read. A title is not confirmed from the moment its run starts, and stays so when the provider may
 have acted but gave no clear answer (a timeout, a 5xx, a dropped connection). Only a refusal that proves nothing was done (a
 4xx answer, or the key refused) makes a title not done. The outcomes are saved once, when the run ends, so a run cut off by a
 restart leaves every title not confirmed. A run ends only once every request it sent has been answered or given up on, and at

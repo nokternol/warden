@@ -5,6 +5,7 @@ import { EnrichmentJob } from '@server/modules/media/enrichmentJob';
 import type { ReportedFactKey, ReportedFacts, TitleIdColumn } from '@server/modules/providers';
 import { readRefreshRecords } from '@server/modules/providers';
 import { appConfig } from '@tests/factories/serverOnly';
+import { changingAfterReads } from '@tests/helpers/changingDb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const testConfig = appConfig();
@@ -51,7 +52,12 @@ describe('EnrichmentJob', () => {
   }
 
   function job(reporters: ReturnType<typeof fakeReporter>[]) {
-    return new EnrichmentJob({ db: getDb(), enrichmentQueries: queries, reporters });
+    return new EnrichmentJob({
+      db: getDb(),
+      enrichmentQueries: queries,
+      reporters,
+      isSameServer: () => true,
+    });
   }
 
   it("stores each reporter's facts under its own provider and records the refresh", async () => {
@@ -233,10 +239,12 @@ describe('EnrichmentJob', () => {
       () => new Map([['k', { studio: 'Legendary' }]])
     );
     const store = queries.replaceProviderFacts.bind(queries);
-    vi.spyOn(queries, 'replaceProviderFacts').mockImplementation(async (providerId, facts) => {
-      if (providerId === tautulliId) throw new Error('disk full');
-      return store(providerId, facts);
-    });
+    vi.spyOn(queries, 'replaceProviderFacts').mockImplementation(
+      async (providerId, facts, isSameServer) => {
+        if (providerId === tautulliId) throw new Error('disk full');
+        return store(providerId, facts, isSameServer);
+      }
+    );
 
     const run = job([tautulli, plex]);
     await run.run();
@@ -247,5 +255,37 @@ describe('EnrichmentJob', () => {
     ]);
     const records = await readRefreshRecords(getDb());
     expect(records.find((r) => r.providerId === tautulliId)?.error).toBe('disk full');
+  });
+
+  it('stores and records nothing from a reporter whose server changes during its own store read', async () => {
+    const id = await title();
+    let changed = false;
+    let armed = false;
+    const tautulli = fakeReporter(tautulliId, 'Tautulli', 'plexRatingKey', ['playCount'], () => {
+      armed = true;
+      return new Map([['k', { playCount: 5 }]]);
+    });
+    const db = getDb();
+    const run = new EnrichmentJob({
+      db,
+      enrichmentQueries: new EnrichmentQueries({
+        db: changingAfterReads(
+          db,
+          () => {
+            changed = true;
+          },
+          () => armed
+        ),
+      }),
+      reporters: [tautulli],
+      isSameServer: (providerId) => providerId !== tautulliId || !changed,
+    });
+
+    await run.run();
+
+    expect(id).toBeGreaterThan(0);
+    expect(await queries.allFacts()).toEqual([]);
+    expect(await readRefreshRecords(db)).toEqual([]);
+    expect(run.failedProviders()).toEqual([]);
   });
 });

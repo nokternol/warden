@@ -45,11 +45,14 @@ export class EnrichmentQueries {
   /**
    * Replaces every fact one provider reported with `factsByTitle`, in one batch so a reader never
    * sees the provider's facts half gone. A title or field the provider no longer reports loses its
-   * fact from that provider; other providers' facts are untouched.
+   * fact from that provider; other providers' facts are untouched. `isSameServer` answers whether the
+   * provider still is the server the facts came from. It is asked after the reads and immediately
+   * before the batch, and nothing is written when it answers false.
    */
   async replaceProviderFacts(
     providerId: number,
-    factsByTitle: Map<number, Partial<ReportedFacts>>
+    factsByTitle: Map<number, Partial<ReportedFacts>>,
+    isSameServer: () => boolean
   ): Promise<void> {
     const fieldRows = await this.deps.db.select().from(enrichmentField);
     const fieldIdByKey = new Map(fieldRows.map((f) => [f.key, f.id]));
@@ -76,6 +79,7 @@ export class EnrichmentQueries {
     for (let i = 0; i < rows.length; i += 500) {
       batches.push(this.deps.db.insert(mediaEnrichment).values(rows.slice(i, i + 500)));
     }
+    if (!isSameServer()) return;
     await this.deps.db.batch([removeExisting, ...batches]);
   }
 }

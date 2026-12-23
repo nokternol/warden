@@ -316,6 +316,11 @@ export default function ProviderCard({
 
             {editing ? (
               <form onSubmit={handleSave} className="space-y-3">
+                <p className="text-sm text-text-muted">
+                  {
+                    "If you change how Warden connects, it forgets what it read here until the next refresh. Check any conditions and tasks that name this service's tags or profiles."
+                  }
+                </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label

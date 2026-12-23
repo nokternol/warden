@@ -201,6 +201,26 @@ describe('ProviderCard', () => {
       expect(screen.queryByLabelText(/host url/i)).not.toBeInTheDocument();
     });
 
+    it('says what changing the connection does', async () => {
+      await edit(mockProvider, radarrType);
+
+      expect(
+        screen.getByText(
+          "If you change how Warden connects, it forgets what it read here until the next refresh. Check any conditions and tasks that name this service's tags or profiles."
+        )
+      ).toBeInTheDocument();
+    });
+
+    it('does not say so outside the form', async () => {
+      const user = userEvent.setup();
+      render(
+        <ProviderCard provider={mockProvider} tasks={[]} onUpdate={vi.fn()} onDelete={vi.fn()} />
+      );
+      await user.click(screen.getByRole('button', { name: /radarr main/i }));
+
+      expect(screen.queryByText(/If you change how Warden connects/)).not.toBeInTheDocument();
+    });
+
     it('sends the parts as they stand after the owner changes one', async () => {
       const { user, onUpdate } = await edit(
         {

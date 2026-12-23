@@ -28,6 +28,7 @@ providers/
   catalogRefreshJob.ts        # System job reading the providers' library data into the copy
   catalogRefreshJobFactory.ts # Builds the catalog refresh from configured providers
   providerRefresh.ts          # Refresh records: when each kind of a provider's data last refreshed
+  providerForget.ts           # What counts as another server, and the rows saving one forgets
   providerLists.ts            # Each provider's stored setup lists (tags, profiles, root folders, collections)
   providerListsReader.ts      # Type-only port the library cache implements for task choices
 ```

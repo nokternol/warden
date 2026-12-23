@@ -187,7 +187,8 @@ function refreshRecordOf(
  * what the database holds except the library version that names each load. It is loaded on the first read after a clear, and clears on
  * `media:changed` (a refresh or a media reset changed the copy) and `provider:changed` (a provider
  * joined, changed or left). It has no time-based expiry: the copy changes only when the catalog
- * refresh or the enrichment job writes it.
+ * refresh or the enrichment job writes it, or a saved provider is pointed at another server and
+ * forgets what it read.
  */
 export class LibraryCache implements ProviderListsReader {
   private loading: Promise<Library> | null = null;

@@ -175,6 +175,8 @@ instance per type, never collapsed to one, and refreshes each provider on its ow
   own, and a failed part keeps its last successful value. A part the connection does not answer is skipped. The lists are part of the disposable copy, so
   they live apart from `metadata_provider`, which is the owner's configuration.
 
+Each write that belongs to a provider is made only while that provider still is the server its run began with. A provider pointed at another server during a run is not stored from, and gets neither a success nor a failure record for it; the other providers still refresh.
+
 ### Believing what a provider answers
 
 A successful answer, empty or not, is that provider's truth: copies it no longer lists are marked
@@ -182,13 +184,15 @@ removed, and links to titles its answer no longer names are cleared. An error, t
 answer is a failure: the refresh keeps everything it held from that provider, records the failure and
 moves on to the next provider. A run in which any provider failed ends in error naming them, each once.
 
+A provider pointed at another server is unread until a refresh reads the new server. Saving the change forgets what Warden read from it (see Removed copies and run history) in the same save. `providerForget.ts` decides what counts as another server: its address, its key or any other setting, but not the tasks it has enabled.
+
 ### Refresh records
 
 [`providerRefresh.ts`](ref:path:server/modules/providers/providerRefresh.ts) owns `provider_refresh`:
 one row per provider and kind, holding `refreshedAt` (last success) and `failedAt`/`error` (latest
 failure, cleared on success). Each kind has one writer: `catalog`, `links` and `lists` the catalog
 refresh, `facts` Enrichment. The records are how every view says how current it is, and what a
-destructive run checks before acting (see below).
+destructive run checks before acting (see below). Saving a change to another server deletes that provider's records, and the next refresh writes them again once it has read the new server.
 
 ## Removed copies and run history
 
@@ -196,7 +200,7 @@ destructive run checks before acting (see below).
 instance no longer lists. A removed copy is usually the result of a destructive run, which is exactly the
 item that run's history must still name, so the row stays and is marked. The library cache leaves removed
 copies out, so no feature shows or acts on them. `resolveGroup` reads only `media_identity`, so a title that
-returns reuses its retained group, and the upsert clears the mark on the same row.
+returns reuses its retained group, and the upsert clears the mark on the same row. Saving a change to another server marks that provider's copies removed in the same save; run history keeps them, as it keeps any removed copy.
 
 `automation_run_items(runId, mediaItemId, title, year, outcome)` links a run to every copy it targeted. `outcome` is what the run's task did to that copy: `done`, `notDone` or `unconfirmed`; it starts `unconfirmed` and is set when the run ends
 (`AutomationRunService.listRunItems` / `listItemRuns`,
