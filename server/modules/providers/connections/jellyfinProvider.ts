@@ -7,7 +7,7 @@ import {
   type ProviderTypeEntry,
   requireParameter,
 } from '../roles';
-import { actOnAll, actOnEach, type TaskReport } from '../taskReport';
+import { actOnBatches, actOnEach, type TaskReport } from '../taskReport';
 import type { JellyfinItem, JellyfinItemsAnswer } from './answers/jellyfin';
 import { BaseProviderConnection } from './baseProviderConnection';
 import { defined, playHistoryFacts } from './factMapping';
@@ -15,6 +15,12 @@ import { readPaged } from './pagedRead';
 
 /** How many items Jellyfin returns per page. */
 export const JELLYFIN_PAGE_SIZE = 500;
+
+/**
+ * Most titles in one collection request. Jellyfin takes their ids in the address, and its web
+ * server refuses a request line over 8,192 characters: 100 ids take about 3,500.
+ */
+const COLLECTION_BATCH_SIZE = 100;
 
 /** Per-user watch/favorite state — only present when fetched via a user-scoped
  *  endpoint (`Users/{userId}/Items`), which is why `getAllItems` uses that route
@@ -146,7 +152,9 @@ export class JellyfinProvider
         parameter: { type: 'select', label: 'Collection', optionsRoute: 'collections' },
         run: async (ids, parameterValue) => {
           const collection = requireParameter('addToCollection', parameterValue);
-          return actOnAll(ids, () => this.addToCollection(ids.map(String), collection));
+          return actOnBatches(ids, COLLECTION_BATCH_SIZE, (batch) =>
+            this.addToCollection(batch.map(String), collection)
+          );
         },
       },
       {
@@ -157,7 +165,9 @@ export class JellyfinProvider
         parameter: { type: 'select', label: 'Collection', optionsRoute: 'collections' },
         run: async (ids, parameterValue) => {
           const collection = requireParameter('removeFromCollection', parameterValue);
-          return actOnAll(ids, () => this.removeFromCollection(ids.map(String), collection));
+          return actOnBatches(ids, COLLECTION_BATCH_SIZE, (batch) =>
+            this.removeFromCollection(batch.map(String), collection)
+          );
         },
       },
     ];

@@ -43,6 +43,34 @@ export async function actOnEach<Id extends ActuatorTargetId>(
   return new Map(ids.map((id, index) => [id, results[index]]));
 }
 
+/** Runs one call and says how it went for every title it covered. */
+async function outcomeOf(act: () => Promise<unknown>): Promise<TargetResult> {
+  try {
+    await act();
+    return { outcome: 'done' };
+  } catch (error) {
+    return resultOf(error);
+  }
+}
+
+/**
+ * The titles in order, `size` to a request, each request waited for before the next is sent. A
+ * refused request marks only its own titles; the rest are still sent. No titles means no request.
+ */
+export async function actOnBatches<Id extends ActuatorTargetId>(
+  ids: readonly Id[],
+  size: number,
+  act: (batch: Id[]) => Promise<unknown>
+): Promise<TaskReport> {
+  const report = new Map<ActuatorTargetId, TargetResult>();
+  for (let start = 0; start < ids.length; start += size) {
+    const batch = ids.slice(start, start + size);
+    const result = await outcomeOf(() => act(batch));
+    for (const id of batch) report.set(id, result);
+  }
+  return report;
+}
+
 /**
  * One request for all titles: its one answer is every title's answer. With no titles there is no
  * title to report on, so a failed call rejects the task instead.
@@ -55,11 +83,6 @@ export async function actOnAll(
     await act();
     return new Map();
   }
-  let result: TargetResult = { outcome: 'done' };
-  try {
-    await act();
-  } catch (error) {
-    result = resultOf(error);
-  }
+  const result = await outcomeOf(act);
   return new Map<ActuatorTargetId, TargetResult>(ids.map((id) => [id, result]));
 }
