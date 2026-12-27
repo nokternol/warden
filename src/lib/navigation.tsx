@@ -1,6 +1,14 @@
 import type { SidebarItem } from '@app/types/navigation';
 import { isOfferedPage, type Scope, scope } from '@contract/scope';
-import { Clapperboard, History, LayoutDashboard, Monitor, Settings, Zap } from 'lucide-react';
+import {
+  Clapperboard,
+  History,
+  LayoutDashboard,
+  ListPlus,
+  Monitor,
+  Settings,
+  Zap,
+} from 'lucide-react';
 
 const NAV_ITEMS: Omit<SidebarItem, 'active'>[] = [
   {
@@ -14,6 +22,12 @@ const NAV_ITEMS: Omit<SidebarItem, 'active'>[] = [
     label: 'Media',
     icon: <Clapperboard size={20} strokeWidth={1.75} />,
     href: '/media',
+  },
+  {
+    id: 'additions',
+    label: 'Additions',
+    icon: <ListPlus size={20} strokeWidth={1.75} />,
+    href: '/additions',
   },
   {
     id: 'automations',
