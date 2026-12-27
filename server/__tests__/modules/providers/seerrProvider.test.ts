@@ -259,6 +259,21 @@ describe('SeerrProvider — finding titles by theme', () => {
   const MOVIES = 'http://localhost:5055/api/v1/discover/movies';
   const SERIES = 'http://localhost:5055/api/v1/discover/tv';
 
+  it('reads a theme search as Overseerr and Seerr answer it, in the words of the TMDB page they pass on', async () => {
+    server.use(
+      http.get(SEARCH, () =>
+        HttpResponse.json({
+          page: 1,
+          results: [{ id: 10051, name: 'heist' }],
+          total_pages: 1,
+          total_results: 1,
+        })
+      )
+    );
+
+    expect(await finder.findTheme('heist')).toBe(10051);
+  });
+
   it('finds a theme only by its exact name, whatever its case', async () => {
     server.use(
       http.get(SEARCH, () =>
@@ -395,7 +410,7 @@ describe('SeerrProvider — finding titles by theme', () => {
   });
 
   it('fails on an answer it cannot read, rather than reading it as empty', async () => {
-    server.use(http.get(SEARCH, () => HttpResponse.json({ page: 1, totalPages: 1 })));
+    server.use(http.get(SEARCH, () => HttpResponse.json({ page: 1, total_pages: 1 })));
 
     await expect(finder.findTheme('heist')).rejects.toThrow();
   });
