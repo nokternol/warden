@@ -56,7 +56,8 @@ import type { AutomationQueryDto, AutomationService } from './automationService'
 const log = getChildLogger('AutomationExecutor');
 
 export interface SystemTaskRunnerLike {
-  run(taskId: string): Promise<number>;
+  /** `copyChanged` is told each time the library copy changed while the task still runs. */
+  run(taskId: string, copyChanged: () => void): Promise<number>;
 }
 
 interface ExecutorDeps {
@@ -336,11 +337,12 @@ export class AutomationExecutor {
       });
 
       if (automation.kind === 'system') {
+        const copyChanged = () => this.eventBus.emit('media:changed', {});
         try {
-          itemCount = await this.systemTaskRunner.run(automation.taskId);
+          itemCount = await this.systemTaskRunner.run(automation.taskId, copyChanged);
         } finally {
           // A refresh job rewrites the library copy whether it succeeds or fails partway.
-          this.eventBus.emit('media:changed', {});
+          copyChanged();
         }
         await this.recordResult(automationId, taskId, { itemCount, status: 'success', kind });
 

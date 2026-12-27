@@ -224,7 +224,7 @@ and clears links to titles the server's answer no longer names.
 - [`server/modules/providers/roles.ts`](ref:path:server/modules/providers/roles.ts) — `MediaActuator` / `ActuatorTask` / `ActuatorTaskDescriptor` contracts,
   `ActuatorTargetId`, `requireParameter`, `isMediaActuator`.
 - [`server/modules/providers/taskReport.ts`](ref:path:server/modules/providers/taskReport.ts) — `TaskReport` and `TargetResult`; `actOnEach` sends one request per
-  title and answers each by its own result, at most four open at once; `actOnAll` sends one request for all titles and
+  title and answers each by its own result, at most four open at once; `actOnBatches` sends the titles in groups, one request after another, and each request answers for its own group (Jellyfin collections, 100 titles each, because the ids travel in the address); `actOnAll` sends one request for all titles and
   gives its answer to each.
 - `RadarrProvider`, `SonarrProvider` — `tasks()` bound to real API calls (bulk editor endpoints for the
   parameterized three); the delete tasks send one request per title.

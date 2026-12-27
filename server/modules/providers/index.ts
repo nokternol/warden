@@ -82,6 +82,8 @@ export type { ProvidersCradle } from './providers.registrations';
 // and calls the registration; classes registered here stay module-private
 // unless consumers construct them directly.
 export { registerProvidersDependencies } from './providers.registrations';
+// Which reads of a refresh are still to be made, over its attempts.
+export { RefreshAttempts } from './refreshAttempts';
 // Provider roles — the capability vocabulary connections implement.
 export type {
   ActuatorTargetId,

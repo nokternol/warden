@@ -20,11 +20,18 @@ function makeCatalogRefreshJob(counts?: {
     runForJellyfin: vi.fn(async () => counts?.jellyfin ?? 0),
     runForLists: vi.fn(async () => 0),
     failedProviders: vi.fn(() => []),
+    mayRecover: () => false,
+    beginNextAttempt: () => {},
   };
 }
 
 function makeEnrichmentJob(count = 0): EnrichmentJobLike {
-  return { run: vi.fn(async () => count), failedProviders: vi.fn(() => []) };
+  return {
+    run: vi.fn(async () => count),
+    failedProviders: vi.fn(() => []),
+    mayRecover: () => false,
+    beginNextAttempt: () => {},
+  };
 }
 
 function factoryReturning<T>(job: T): { create: ReturnType<typeof vi.fn> } {

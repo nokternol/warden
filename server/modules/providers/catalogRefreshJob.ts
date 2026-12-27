@@ -3,10 +3,17 @@ import { mediaIdentity, mediaItemPayload, mediaItems } from '@server/database/sc
 import type { DrizzleDb } from '@server/kernel/db';
 import { and, eq, isNull, notInArray } from 'drizzle-orm';
 import { yieldToEventLoop } from '../../kernel/yieldToEventLoop';
+import { ProviderCallFailure } from './connections/providerCallFailure';
 import { PRIMARY_ID, resolveGroup } from './groupResolver';
 import { type ProviderListsData, storeProviderLists } from './providerLists';
-import { failureMessage, recordRefreshed, recordRefreshFailed } from './providerRefresh';
+import {
+  failureMessage,
+  type RefreshKind,
+  recordRefreshed,
+  recordRefreshFailed,
+} from './providerRefresh';
 import type { SameServer } from './providerSettingsService';
+import { RefreshAttempts, type RefreshedProvider } from './refreshAttempts';
 import type {
   AddressColumn,
   JellyfinLinks,
@@ -117,7 +124,7 @@ function isListOf(answer: unknown, key: { field: string; type: 'number' | 'strin
 }
 
 export class CatalogRefreshJob {
-  private readonly failed: string[] = [];
+  private readonly attempts = new RefreshAttempts();
 
   private readonly deps: Deps;
 
@@ -133,7 +140,37 @@ export class CatalogRefreshJob {
 
   /** The providers this run could not refresh, each named once, in the order they first failed. */
   failedProviders(): string[] {
-    return [...new Set(this.failed)];
+    return this.attempts.failedProviders();
+  }
+
+  /** Whether a failed read may succeed in another attempt. */
+  mayRecover(): boolean {
+    return this.attempts.mayRecover();
+  }
+
+  /** From now on, reads only what the last attempt left to recover. */
+  beginNextAttempt(): void {
+    this.attempts.beginNext();
+  }
+
+  /** Whether the provider still is the server this run began with; forgets its failures if not. */
+  private isSameServer(providerId: number): boolean {
+    const same = this.deps.isSameServer(providerId);
+    if (!same) this.attempts.forget(providerId);
+    return same;
+  }
+
+  /** The sources this attempt reads for one kind of data. */
+  private dueOf<S extends RefreshedProvider>(sources: readonly S[], kind: RefreshKind): S[] {
+    return sources.filter(
+      ({ providerId }) => this.attempts.isDue(providerId, kind) && this.isSameServer(providerId)
+    );
+  }
+
+  /** Records that one kind of a provider's data was read and stored. */
+  private async refreshed(providerId: number, kind: RefreshKind): Promise<void> {
+    await recordRefreshed(this.deps.db, providerId, kind);
+    this.attempts.succeeded(providerId, kind);
   }
 
   /**
@@ -149,7 +186,7 @@ export class CatalogRefreshJob {
   ): Promise<T[] | undefined> {
     try {
       const answer: unknown = await read();
-      if (!this.deps.isSameServer(source.providerId)) return undefined;
+      if (!this.isSameServer(source.providerId)) return undefined;
       if (!isListOf(answer, key)) {
         throw new Error(
           `Malformed answer: expected a list of records with a ${key.type} ${key.field}`
@@ -157,15 +194,15 @@ export class CatalogRefreshJob {
       }
       return answer as T[];
     } catch (err) {
-      if (!this.deps.isSameServer(source.providerId)) return undefined;
-      this.failed.push(source.name);
+      if (!this.isSameServer(source.providerId)) return undefined;
+      this.attempts.failed(source, kind, err);
       await recordRefreshFailed(this.deps.db, source.providerId, kind, failureMessage(err));
       return undefined;
     }
   }
 
   async runForPlex(): Promise<number> {
-    const source = this.deps.plexSource;
+    const [source] = this.dueOf(this.deps.plexSource ? [this.deps.plexSource] : [], 'links');
     if (!source) return 0;
     const items = await this.readProvider(
       source,
@@ -193,8 +230,8 @@ export class CatalogRefreshJob {
       });
     }
     const changed = await this.stampIdentity(source.providerId, 'plexRatingKey', listed);
-    if (!this.deps.isSameServer(source.providerId)) return 0;
-    await recordRefreshed(this.deps.db, source.providerId, 'links');
+    if (!this.isSameServer(source.providerId)) return 0;
+    await this.refreshed(source.providerId, 'links');
     return changed;
   }
 
@@ -264,13 +301,16 @@ export class CatalogRefreshJob {
       );
     }
     const [first, ...rest] = statements;
-    if (!this.deps.isSameServer(providerId)) return 0;
+    if (!this.isSameServer(providerId)) return 0;
     if (first) await this.deps.db.batch([first, ...rest]);
     return gained;
   }
 
   async runForJellyfin(): Promise<number> {
-    const source = this.deps.jellyfinSource;
+    const [source] = this.dueOf(
+      this.deps.jellyfinSource ? [this.deps.jellyfinSource] : [],
+      'links'
+    );
     if (!source) return 0;
     const items = await this.readProvider(source, 'links', { field: 'Id', type: 'string' }, () =>
       source.provider.getAllItems()
@@ -292,8 +332,8 @@ export class CatalogRefreshJob {
       });
     }
     const changed = await this.stampIdentity(source.providerId, 'jellyfinItemId', listed);
-    if (!this.deps.isSameServer(source.providerId)) return 0;
-    await recordRefreshed(this.deps.db, source.providerId, 'links');
+    if (!this.isSameServer(source.providerId)) return 0;
+    await this.refreshed(source.providerId, 'links');
     return changed;
   }
 
@@ -302,7 +342,7 @@ export class CatalogRefreshJob {
    * last successful value and fails the instance's `lists` record, and the other parts update.
    */
   async runForLists(): Promise<number> {
-    const sources = this.deps.listSources;
+    const sources = this.dueOf(this.deps.listSources, 'lists');
     for (const { providerId, name, provider } of sources) {
       const named = (rows: Array<{ id: number | string; name: string }>) =>
         rows.map(({ id, name }) => ({ id, name }));
@@ -321,36 +361,36 @@ export class CatalogRefreshJob {
         ['collections', () => provider.getCollections?.().then(named)],
       ];
       const parts: Record<string, unknown> = {};
-      const errors: string[] = [];
+      const errors: unknown[] = [];
       for (const [part, read] of reads) {
         try {
           const pending = read();
           if (!pending) continue;
           parts[part] = await pending;
         } catch (err) {
-          errors.push(failureMessage(err));
+          errors.push(err);
         }
       }
       await storeProviderLists(this.deps.db, providerId, parts as ProviderListsData, () =>
-        this.deps.isSameServer(providerId)
+        this.isSameServer(providerId)
       );
-      if (!this.deps.isSameServer(providerId)) continue;
+      if (!this.isSameServer(providerId)) continue;
       if (errors.length > 0) {
-        this.failed.push(name);
-        await recordRefreshFailed(this.deps.db, providerId, 'lists', errors.join('; '));
+        const passing = errors.find((err) => err instanceof ProviderCallFailure && err.mayPass);
+        this.attempts.failed({ providerId, name }, 'lists', passing ?? errors[0]);
+        const reasons = errors.map(failureMessage).join('; ');
+        await recordRefreshFailed(this.deps.db, providerId, 'lists', reasons);
       } else {
-        await recordRefreshed(this.deps.db, providerId, 'lists');
+        await this.refreshed(providerId, 'lists');
       }
     }
     return sources.length;
   }
 
   async runForSeries(): Promise<number> {
-    const sources = this.deps.seriesSources;
+    const sources = this.dueOf(this.deps.seriesSources, 'catalog');
     if (sources.length === 0) return 0;
 
-    this.tvMazeReachable = true;
-    this.tvMazeCalls = 0;
     let total = 0;
     for (const source of sources) {
       const { providerId, provider } = source;
@@ -365,7 +405,7 @@ export class CatalogRefreshJob {
       const fetchedExternalIds: number[] = [];
       for (const s of series) {
         await yieldToEventLoop();
-        if (!this.deps.isSameServer(providerId)) break;
+        if (!this.isSameServer(providerId)) break;
         const identityId = await resolveGroup(this.deps.db, 'series', {
           tvdbId: s.tvdbId,
           tmdbId: s.tmdbId,
@@ -374,16 +414,16 @@ export class CatalogRefreshJob {
           title: s.title,
           year: s.year,
         });
-        if (!this.deps.isSameServer(providerId)) break;
+        if (!this.isSameServer(providerId)) break;
         await this.upsertMediaItem(providerId, s.id, identityId, now, s);
         fetchedExternalIds.push(s.id);
 
         if (!s.tvMazeId && s.tvdbId) await this.matchTvMaze(identityId, s.tvdbId);
       }
-      if (!this.deps.isSameServer(providerId)) continue;
+      if (!this.isSameServer(providerId)) continue;
       await this.markItemsLeftSource(providerId, fetchedExternalIds);
-      if (!this.deps.isSameServer(providerId)) continue;
-      await recordRefreshed(this.deps.db, providerId, 'catalog');
+      if (!this.isSameServer(providerId)) continue;
+      await this.refreshed(providerId, 'catalog');
       total += series.length;
     }
 
@@ -392,7 +432,7 @@ export class CatalogRefreshJob {
   }
 
   async runForMovies(): Promise<number> {
-    const sources = this.deps.movieSources;
+    const sources = this.dueOf(this.deps.movieSources, 'catalog');
     if (sources.length === 0) return 0;
 
     let total = 0;
@@ -409,21 +449,21 @@ export class CatalogRefreshJob {
       const fetchedExternalIds: number[] = [];
       for (const movie of movies) {
         await yieldToEventLoop();
-        if (!this.deps.isSameServer(providerId)) break;
+        if (!this.isSameServer(providerId)) break;
         const identityId = await resolveGroup(this.deps.db, 'movie', {
           tmdbId: movie.tmdbId,
           imdbId: movie.imdbId,
           title: movie.title,
           year: movie.year,
         });
-        if (!this.deps.isSameServer(providerId)) break;
+        if (!this.isSameServer(providerId)) break;
         await this.upsertMediaItem(providerId, movie.id, identityId, now, movie);
         fetchedExternalIds.push(movie.id);
       }
-      if (!this.deps.isSameServer(providerId)) continue;
+      if (!this.isSameServer(providerId)) continue;
       await this.markItemsLeftSource(providerId, fetchedExternalIds);
-      if (!this.deps.isSameServer(providerId)) continue;
-      await recordRefreshed(this.deps.db, providerId, 'catalog');
+      if (!this.isSameServer(providerId)) continue;
+      await this.refreshed(providerId, 'catalog');
       total += movies.length;
     }
 
