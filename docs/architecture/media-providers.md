@@ -28,7 +28,9 @@ recorded. The deletes in Plex, Jellyfin, Radarr and Sonarr use it, so deleting s
 counts as done (a run plans against the library copy). Three jobs stay apart:
 
 1. **Making the call.** The client builds the request, sends it and reads the answer through the HTTP
-   library, whose timeout (`CALL_TIMEOUT_MS`) and retries apply as they are. The library's timeout
+   library, whose timeout (`CALL_TIMEOUT_MS`) applies as it is. So do its retries, with one limit: a
+   429, 503 or 413 that asks Warden to wait more than 30 seconds before the next try is not retried,
+   and the call fails at once with that answer. The library's timeout
    ends when the answer starts, so reading the answer has its own `CALL_TIMEOUT_MS`, restarted with
    every piece of the answer that arrives: a long answer that keeps arriving is never a failure.
    The one reader of an answer's pieces (`piecesOf`) owns that limit; on silence it aborts the request.

@@ -76,6 +76,42 @@ async function* piecesOf(
   }
 }
 
+/** The longest wait a provider can ask for before Warden asks again; a longer wait fails the call at once. */
+const LONGEST_WAIT_MS = 30_000;
+
+/** The headers a provider uses to say how long to wait, in the order the HTTP library reads them. */
+const WAIT_HEADERS = [
+  'Retry-After',
+  'RateLimit-Reset',
+  'X-RateLimit-Retry-After',
+  'X-RateLimit-Reset',
+  'X-Rate-Limit-Reset',
+];
+
+/** The wait an answer asks for, in milliseconds, read as the HTTP library reads it; undefined when it asks for none. */
+function askedWaitMs(answer: Response): number | undefined {
+  const asked = WAIT_HEADERS.map((name) => answer.headers.get(name)).find((value) => value);
+  if (!asked) return undefined;
+  const ms = Number(asked) * 1000;
+  if (Number.isNaN(ms)) return Date.parse(asked) - Date.now();
+  return ms >= Date.parse('2024-01-01') ? ms - Date.now() : ms;
+}
+
+/** The statuses whose answer the HTTP library waits for as the answer asks, rather than on its own schedule. */
+const WAIT_STATUSES: readonly number[] = [413, 429, 503];
+
+/**
+ * Refuses the library's retry when a status that asks for a wait asks for longer than `LONGEST_WAIT_MS`;
+ * otherwise the library's own retry applies.
+ */
+function refuseLongWait({ error }: { error: Error }): false | undefined {
+  const longWait =
+    error instanceof HTTPError &&
+    WAIT_STATUSES.includes(error.response.status) &&
+    (askedWaitMs(error.response) ?? 0) > LONGEST_WAIT_MS;
+  return longWait ? false : undefined;
+}
+
 type Method = 'get' | 'post' | 'put' | 'delete';
 
 function pathOf(input: string, prefixUrl: string): string | undefined {
@@ -103,6 +139,7 @@ export class ProviderClient {
     this.http = ky.create({
       prefixUrl,
       timeout: CALL_TIMEOUT_MS,
+      retry: { shouldRetry: refuseLongWait },
       headers: { Accept: 'application/json' },
       hooks: {
         // Runs for every error answer, including each attempt the library goes on to retry.
