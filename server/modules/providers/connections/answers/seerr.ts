@@ -41,12 +41,15 @@ export const SeerrMovieResultSchema = z.object({
   id: z.number(),
   title: z.string(),
   releaseDate: z.string().optional(),
+  /** The poster's path under the image service's base address; null or absent when there is none. */
+  posterPath: z.string().nullish(),
 });
 /** A series in a discover answer. A first air date is 'YYYY-MM-DD', or '' when there is none. */
 export const SeerrSeriesResultSchema = z.object({
   id: z.number(),
   name: z.string(),
   firstAirDate: z.string().optional(),
+  posterPath: z.string().nullish(),
 });
 
 /** Seerr's answer to a discover call: one page of titles, of the item schema given. */

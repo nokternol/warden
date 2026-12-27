@@ -70,8 +70,12 @@ export interface VirtualMediaGridProps<T> {
   /** Tells the list's sight window the positions on screen, or `null` when none are. */
   report: (range: PositionRange | null) => void;
   renderItem: (item: T) => React.ReactNode;
+  /** Asks again for the positions that could not load, from any of them. */
+  onRetry: () => void;
   className?: string;
   density?: CardDensity;
+  /** The height of a card's text under its poster, in rem, when it says more than title and year. */
+  contentBlockRem?: number;
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -88,8 +92,10 @@ export function VirtualMediaGrid<T>({
   requestKey,
   report,
   renderItem,
+  onRetry,
   className,
   density = 'normal',
+  contentBlockRem = CARD_ROW.contentBlockRem,
 }: VirtualMediaGridProps<T>) {
   // measureRef stays mounted across loading transitions, so the column count never resets.
   const measureRef = useRef<HTMLDivElement>(null);
@@ -114,7 +120,7 @@ export function VirtualMediaGrid<T>({
     gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))`,
     gap: `${columnGapRem(columnCount)}rem`,
     width: '100%',
-    ['--card-content-block' as string]: `${CARD_ROW.contentBlockRem}rem`,
+    ['--card-content-block' as string]: `${contentBlockRem}rem`,
   };
 
   useEffect(() => {
@@ -147,7 +153,11 @@ export function VirtualMediaGrid<T>({
   if (total === null) {
     return (
       <div ref={measureRef} className={className}>
-        <div style={gridStyle}>
+        {/* Unseen until the width is known, so the placeholders never show in the wrong columns. */}
+        <div
+          style={{ ...gridStyle, rowGap: `${CARD_ROW.rowGapRem}rem` }}
+          className={containerWidth === 0 ? 'invisible' : undefined}
+        >
           {FIRST_PAGE_POSITIONS.map((position) => (
             <MediaCard.Skeleton key={position} />
           ))}
@@ -165,8 +175,9 @@ export function VirtualMediaGrid<T>({
           total={total}
           at={at}
           renderItem={renderItem}
+          onRetry={onRetry}
           columnCount={columnCount}
-          rowHeight={rowHeightPx(columnWidth, rem)}
+          rowHeight={rowHeightPx(columnWidth, rem, contentBlockRem)}
           gridStyle={gridStyle}
           report={report}
           gridRef={measureRef}
@@ -182,6 +193,7 @@ interface VirtualRowsProps<T> {
   total: number;
   at: (position: number) => PositionState<T>;
   renderItem: (item: T) => React.ReactNode;
+  onRetry: () => void;
   columnCount: number;
   rowHeight: number;
   gridStyle: React.CSSProperties;
@@ -193,6 +205,7 @@ function VirtualRows<T>({
   total,
   at,
   renderItem,
+  onRetry,
   columnCount,
   rowHeight,
   gridStyle,
@@ -284,7 +297,8 @@ function VirtualRows<T>({
               {positions.map((position) => {
                 const state = at(position);
                 if ('item' in state) return renderItem(state.item);
-                if ('failed' in state) return <MediaCard.Unloaded key={position} />;
+                if ('failed' in state)
+                  return <MediaCard.Unloaded key={position} onRetry={onRetry} />;
                 return <MediaCard.Skeleton key={position} />;
               })}
             </div>

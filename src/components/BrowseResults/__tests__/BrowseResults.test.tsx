@@ -1,6 +1,6 @@
 import type { PositionState } from '@app/lib/pagedResult';
-import { render, screen } from '@tests/helpers/component';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen } from '@tests/helpers/component';
+import { describe, expect, it, vi } from 'vitest';
 import { BrowseResults, type MediaSlice } from '../index';
 
 function slice(overrides: Partial<MediaSlice<string>>): MediaSlice<string> {
@@ -42,6 +42,17 @@ describe('BrowseResults', () => {
       screen.getAllByText("Couldn't load").length > 0,
       screen.getByText('Title 0') !== null,
     ]).toEqual([true, true, true]);
+  });
+
+  it('a title that could not load offers to try again where it stands', async () => {
+    const retry = vi.fn();
+    const at = (position: number): PositionState<string> =>
+      position < 2 ? { item: `Title ${position}` } : { failed: true };
+    render(<Results results={slice({ total: 10, at, error: new Error('server down'), retry })} />);
+
+    fireEvent.click(screen.getAllByRole('button', { name: /couldn't load.*try again/i })[0]);
+
+    expect(retry).toHaveBeenCalledTimes(1);
   });
 
   it('a failed first page shows the error alone', () => {

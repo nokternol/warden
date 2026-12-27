@@ -68,6 +68,8 @@ export const scope: Scope = {
     pages: [
       // Automations plus first-run guidance is the landing page.
       '/dashboard',
+      // Shown once the MVP is accepted: its list, page and job are offered together.
+      '/additions',
     ],
     sections: [
       // No MVP job reads per-title ratings; the browse-library view and a

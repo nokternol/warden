@@ -36,8 +36,9 @@
 }
 
 .contentWrapper {
-  @apply flex flex-col flex-1;
-  /* The results grid sets the block's height (cardRow.ts) so every row is the same height. */
+  /* The results grid sets the block's height (cardRow.ts) so every row is the same height, a
+     placeholder's included: the block neither grows nor shrinks from it. */
+  @apply flex flex-col flex-none;
   height: var(--card-content-block, auto);
   overflow: hidden;
 }

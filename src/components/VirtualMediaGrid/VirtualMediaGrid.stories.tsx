@@ -51,7 +51,13 @@ const Page = ({ children }: { children: ReactNode }) => (
   </AppLayout>
 );
 
-const grid = { requestKey: 'movie|[]|', report: () => {}, renderItem, shown: true };
+const grid = {
+  requestKey: 'movie|[]|',
+  report: () => {},
+  onRetry: () => {},
+  renderItem,
+  shown: true,
+};
 
 // ─── Stories ──────────────────────────────────────────────────────────────────
 

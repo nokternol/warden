@@ -5,12 +5,23 @@ import { mockProcedure } from '../contract';
 export const additionsHandlers = [
   mockProcedure(contract.additions.list, () => ({
     data: [
-      addition({ tmdbId: 900, title: 'Found A', themes: [additionTheme({ name: 'musical' })] }),
-      addition({ tmdbId: 901, title: 'Found B', themes: [additionTheme({ name: 'musical' })] }),
+      addition({
+        tmdbId: 900,
+        title: 'Found A',
+        link: 'https://finder.invalid/movie/900',
+        themes: [additionTheme({ name: 'musical' }), additionTheme({ name: 'drama' })],
+      }),
+      addition({
+        tmdbId: 901,
+        title: 'Found B',
+        link: 'https://finder.invalid/movie/901',
+        themes: [additionTheme({ name: 'drama' })],
+      }),
     ],
     total: 2,
     records: [],
     waitingFor: null,
+    libraryVersion: 1,
   })),
   mockProcedure(contract.additions.theme, ({ request }) =>
     themeEvidence({

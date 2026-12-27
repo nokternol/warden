@@ -118,12 +118,17 @@ const SkeletonCard = () => (
   </div>
 );
 
-/** A card whose title could not load: the placeholder's shape, still, saying so. */
-const UnloadedCard = () => (
+/** A card whose title could not load: the placeholder's shape, still, saying so and asking again. */
+const UnloadedCard = ({ onRetry }: { onRetry: () => void }) => (
   <div className={styles.card} data-testid="media-card-unloaded">
-    <div className="w-full aspect-[2/3] rounded-md bg-surface-elevated flex items-center justify-center p-2 text-center text-xs text-text-muted">
-      Couldn't load
-    </div>
+    <button
+      type="button"
+      onClick={onRetry}
+      className="w-full aspect-[2/3] rounded-md bg-surface-elevated flex flex-col items-center justify-center gap-1 p-2 text-center text-xs text-text-muted transition-colors hover:bg-surface-hover"
+    >
+      <span>Couldn't load</span>
+      <span className="font-medium text-primary-text">Try again</span>
+    </button>
   </div>
 );
 

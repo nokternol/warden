@@ -53,9 +53,23 @@ function yearOf(date: string | undefined): number | undefined {
 }
 
 /** A title as the finder returns it: its year only when Seerr gives a date. */
-function foundTitle(tmdbId: number, title: string, date: string | undefined): FoundByTheme {
+/** The address the image service serves a poster at, at the size the additions page shows. */
+const POSTER_BASE = 'https://image.tmdb.org/t/p/w500';
+
+function foundTitle(
+  tmdbId: number,
+  title: string,
+  date: string | undefined,
+  posterPath: string | null | undefined
+): FoundByTheme {
   const year = yearOf(date);
-  return year === undefined ? { tmdbId, title } : { tmdbId, title, year };
+  const poster = posterPath ? `${POSTER_BASE}${posterPath}` : undefined;
+  return {
+    tmdbId,
+    title,
+    ...(year === undefined ? {} : { year }),
+    ...(poster === undefined ? {} : { poster }),
+  };
 }
 
 export class SeerrProvider extends BaseProviderConnection implements FactReporter, TitleFinder {
@@ -147,10 +161,14 @@ export class SeerrProvider extends BaseProviderConnection implements FactReporte
       .json();
     if (query.contentType === 'movie') {
       const page = seerrDiscoverPageSchema(SeerrMovieResultSchema).parse(body);
-      return page.results.map((movie) => foundTitle(movie.id, movie.title, movie.releaseDate));
+      return page.results.map((movie) =>
+        foundTitle(movie.id, movie.title, movie.releaseDate, movie.posterPath)
+      );
     }
     const page = seerrDiscoverPageSchema(SeerrSeriesResultSchema).parse(body);
-    return page.results.map((series) => foundTitle(series.id, series.name, series.firstAirDate));
+    return page.results.map((series) =>
+      foundTitle(series.id, series.name, series.firstAirDate, series.posterPath)
+    );
   }
 
   /** The title's page in this Seerr server, which Seerr serves at `/movie/<id>` or `/tv/<id>`. */

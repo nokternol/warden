@@ -111,6 +111,7 @@ export function BrowseResults<T>({
             report={results.report}
             density={density}
             renderItem={renderItem}
+            onRetry={results.retry}
           />
         )}
       </div>

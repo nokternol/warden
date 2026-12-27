@@ -20,6 +20,10 @@ export const AdditionSchema = z.object({
   tmdbId: z.number(),
   title: z.string(),
   year: z.number().optional(),
+  /** The poster's full address, when the finder gave one. */
+  poster: z.string().optional(),
+  /** The name of the service that found the title, for the words of its link. */
+  finder: z.string(),
   /** The title's page in the service that found it, for the owner to open. */
   link: z.string(),
   themes: z.array(AdditionThemeSchema),
@@ -48,19 +52,20 @@ export const ThemeEvidenceSchema = z.object({
 });
 export type ThemeEvidence = z.infer<typeof ThemeEvidenceSchema>;
 
+/** Which additions to list, and which part of the list. */
+export const ListInputSchema = z.object({
+  contentType: z.literal('movie'),
+  limit: emptyToUndefined(QueryIntSchema.pipe(z.number().int().min(1).max(MAX_PAGE_SIZE))).default(
+    DEFAULT_PAGE_SIZE
+  ),
+  offset: emptyToUndefined(QueryIntSchema.pipe(z.number().int().min(0))).default(0),
+});
+
 export const additions = {
   /** The additions to list, strongest match first, one page at a time. */
   list: base
     .route({ method: 'GET', path: '/api/additions' })
-    .input(
-      z.object({
-        contentType: z.literal('movie'),
-        limit: emptyToUndefined(
-          QueryIntSchema.pipe(z.number().int().min(1).max(MAX_PAGE_SIZE))
-        ).default(DEFAULT_PAGE_SIZE),
-        offset: emptyToUndefined(QueryIntSchema.pipe(z.number().int().min(0))).default(0),
-      })
-    )
+    .input(ListInputSchema)
     .output(
       z.object({
         data: z.array(AdditionSchema),
@@ -68,6 +73,8 @@ export const additions = {
         /** The refresh records the additions come from, the finders' included. */
         records: z.array(RefreshRecordSchema),
         waitingFor: WaitingForSchema,
+        /** The library version the list was worked out from: pages sharing it show one list. */
+        libraryVersion: z.number(),
       })
     ),
 

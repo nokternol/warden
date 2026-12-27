@@ -99,6 +99,9 @@ together when the filters or sort change or the page goes.
   length from the first answer. Every row has one fixed height
   ([`cardRow.ts`](ref:path:src/components/MediaCard/cardRow.ts)), and each position not loaded yet
   draws a placeholder marked as loading. A page arriving changes neither the height nor the scroll.
+  Placeholders before the first answer stay unseen until the grid's width is known, so they never show
+  in the wrong number of columns. A page whose cards say more gives the grid their text's height, as
+  the [Additions page](ref:path:docs/architecture/library-additions.md) does.
 - The grid reports the rows on screen, plus one either side, to the sight window, measured from where
   it starts in the scrolled content: [`AppLayout`](ref:path:src/components/AppLayout/index.tsx)
   gives it the scroll area (the scrolling element and the content inside it), and the grid places
@@ -106,8 +109,9 @@ together when the filters or sort change or the page goes.
   wanted once it has stayed on screen for the dwell time (75ms), so titles scrolled past faster ask
   for nothing.
 - The paged result asks for the pages holding wanted positions, by number, cancels requests the owner
-  moved past, and lets go of pages more than two pages from the screen. A failed page shows "Couldn't
-  load" in its positions and the load error with Retry above the grid; the count stays.
+  moved past, and lets go of pages more than two pages from the screen. A failed page says "Couldn't
+  load" in each of its positions, each offering to try again, under the load error with Retry above
+  the grid; the count stays.
 - An answer from a newer library version replaces the held pages and keeps the position; answers
   from an older one are ignored. An answer whose total differs from the one held counts as newer
   too: titles matched by days since a date change while the library copy stays the same.

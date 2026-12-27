@@ -12,8 +12,6 @@ const UNCALLED_BY_CLIENT: Record<string, string> = {
   'system.health': 'server-only: the container health check probes it',
   'appSettings.get': 'deferred, no client consumer yet (plan L2)',
   'appSettings.update': 'deferred, no client consumer yet (plan L2)',
-  'additions.list': 'deferred, no client consumer yet: the additions page reads it',
-  'additions.theme': 'deferred, no client consumer yet: the additions page reads it',
 };
 
 /** Every procedure's dotted path in the contract, e.g. `automations.list`. */
@@ -21,7 +19,9 @@ function procedurePaths(node: object, prefix: string[] = []): string[] {
   return Object.entries(node).flatMap(([key, child]) =>
     isContractProcedure(child)
       ? [[...prefix, key].join('.')]
-      : procedurePaths(child as object, [...prefix, key])
+      : child !== null && typeof child === 'object'
+        ? procedurePaths(child, [...prefix, key])
+        : []
   );
 }
 

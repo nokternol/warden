@@ -67,7 +67,7 @@ let nextTmdbId = 1;
 export function found(
   title: string,
   keywords: readonly string[],
-  overrides: Partial<FoundTitle> = {}
+  overrides: Partial<FoundTitle> & { poster?: string } = {}
 ): FoundTitle {
   const tmdbId = nextTmdbId;
   nextTmdbId += 1;

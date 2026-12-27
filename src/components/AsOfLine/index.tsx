@@ -5,13 +5,14 @@ const KIND_NOUN: Record<Freshness['stale'][number]['kind'], string> = {
   links: 'links',
   lists: 'lists',
   facts: 'data',
-  additions: 'additions',
+  additions: 'film search',
 };
 
 const AS_OF = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 /** How one stale record reads: what failed, or what has never been refreshed. */
 function staleText({ provider, kind, failed }: Freshness['stale'][number]): string {
+  if (failed && kind === 'additions') return `${provider}'s ${KIND_NOUN[kind]} failed`;
   return failed
     ? `${provider}'s ${KIND_NOUN[kind]} failed to refresh`
     : `${provider}'s ${KIND_NOUN[kind]} not refreshed yet`;

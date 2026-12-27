@@ -122,6 +122,8 @@ export interface FoundByTheme {
   tmdbId: number;
   title: string;
   year?: number;
+  /** The poster's full address; absent when the service has none. */
+  poster?: string;
 }
 
 /** The title finder role: a service that takes a theme and answers titles. Each call rejects when the service fails. */

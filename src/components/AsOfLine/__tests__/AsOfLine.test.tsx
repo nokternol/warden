@@ -27,6 +27,18 @@ describe('AsOfLine', () => {
     expect(line).toContain("Tautulli's data not refreshed yet");
   });
 
+  it('says a search for films failed in the words of a search', () => {
+    render(
+      <AsOfLine
+        freshness={{
+          asOf: 1_794_000_000,
+          stale: [{ provider: 'Seerr', kind: 'additions', failed: true }],
+        }}
+      />
+    );
+    expect(screen.getByRole('status').textContent).toMatch(/· Seerr's film search failed$/);
+  });
+
   it('says not refreshed yet when nothing has refreshed', () => {
     render(
       <AsOfLine
