@@ -20,6 +20,7 @@ import type {
   ProviderTypeEntry,
   SeriesSource,
   SetupLists,
+  TitleFinder,
 } from './roles';
 
 /** The role interfaces a class must construct, given the capabilities it declares. */
@@ -30,7 +31,8 @@ type RolesDeclaredBy<C extends ProviderCapabilities> = (C extends { source: 'mov
   (C extends { mediaServer: 'plexRatingKey' } ? PlexLinks : unknown) &
   (C extends { mediaServer: 'jellyfinItemId' } ? JellyfinLinks : unknown) &
   (C extends { setupLists: true } ? SetupLists : unknown) &
-  (C extends { facts: object } ? FactReporter : unknown);
+  (C extends { facts: object } ? FactReporter : unknown) &
+  (C extends { titleFinder: true } ? TitleFinder : unknown);
 
 /**
  * Whether a type declaring `facts` can be ranked and matched: it resolves to a kind (is a media

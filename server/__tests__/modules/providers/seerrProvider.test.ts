@@ -2,7 +2,13 @@ import { getChildLogger } from '@server/kernel/logger';
 import type { SeerrIssue, SeerrRequest } from '@server/modules/providers/connections/answers/seerr';
 import type { ProviderConfig } from '@server/modules/providers/connections/baseProviderConnection';
 import { SeerrProvider } from '@server/modules/providers/connections/seerrProvider';
-import { seerrRequest } from '@tests/factories/anyProgram';
+import {
+  seerrKeywordPage,
+  seerrMovieDiscoverPage,
+  seerrRequest,
+  seerrSeriesDiscoverPage,
+  seerrTitleDetail,
+} from '@tests/factories/anyProgram';
 import { slicePage } from '@tests/mocks/handlers/slicePage';
 import { server } from '@tests/mocks/server';
 import { HttpResponse, http } from 'msw';
@@ -209,4 +215,147 @@ describe('SeerrProvider — reported facts', () => {
       expect((await provider.readReportedFacts([100])).get(100)?.requestStatus).toBe('pending');
     }
   );
+});
+
+describe('SeerrProvider — finding titles by theme', () => {
+  const config: ProviderConfig = {
+    name: 'Test Seerr',
+    url: 'http://localhost:5055',
+    apiKey: 'fake-api-key',
+    settings: {},
+  };
+  const finder = new SeerrProvider(config, logger);
+  const SEARCH = 'http://localhost:5055/api/v1/search/keyword';
+  const MOVIES = 'http://localhost:5055/api/v1/discover/movies';
+  const SERIES = 'http://localhost:5055/api/v1/discover/tv';
+
+  it('finds a theme only by its exact name, whatever its case', async () => {
+    server.use(
+      http.get(SEARCH, () =>
+        HttpResponse.json(
+          seerrKeywordPage({
+            results: [
+              { id: 1, name: 'bank heist' },
+              { id: 2, name: 'Heist' },
+            ],
+          })
+        )
+      )
+    );
+    await expect(finder.findTheme('heist')).resolves.toBe(2);
+
+    server.use(
+      http.get(SEARCH, () =>
+        HttpResponse.json(seerrKeywordPage({ results: [{ id: 1, name: 'bank heist' }] }))
+      )
+    );
+    await expect(finder.findTheme('heist')).resolves.toBeNull();
+  });
+
+  it("sends a theme's spaces and punctuation in the form Seerr accepts", async () => {
+    let rawUrl = '';
+    server.use(
+      http.get(SEARCH, ({ request }) => {
+        rawUrl = request.url;
+        return HttpResponse.json(seerrKeywordPage());
+      })
+    );
+
+    await finder.findTheme("valentine's day (2)");
+
+    expect(rawUrl).toContain('query=valentine%27s%20day%20%282%29');
+  });
+
+  it('asks for well-known titles with the theme, and sends nothing else', async () => {
+    let params = new URLSearchParams();
+    server.use(
+      http.get(MOVIES, ({ request }) => {
+        params = new URL(request.url).searchParams;
+        return HttpResponse.json(
+          seerrMovieDiscoverPage({
+            results: [
+              { id: 603, title: 'The Matrix', releaseDate: '1999-03-31' },
+              { id: 2, title: 'Undated', releaseDate: '' },
+            ],
+          })
+        );
+      })
+    );
+
+    const titles = await finder.findTitles({ contentType: 'movie', themeId: 9715 });
+
+    expect(Object.fromEntries(params)).toEqual({
+      keywords: '9715',
+      voteCountGte: '200',
+      sortBy: 'vote_count.desc',
+      page: '1',
+    });
+    expect(titles).toEqual([
+      { tmdbId: 603, title: 'The Matrix', year: 1999 },
+      { tmdbId: 2, title: 'Undated' },
+    ]);
+  });
+
+  it('reads a series by its own names and dates', async () => {
+    server.use(
+      http.get(SERIES, () =>
+        HttpResponse.json(
+          seerrSeriesDiscoverPage({
+            results: [{ id: 1396, name: 'Breaking Bad', firstAirDate: '2008-01-20' }],
+          })
+        )
+      ),
+      http.get('http://localhost:5055/api/v1/tv/1396', () =>
+        HttpResponse.json(seerrTitleDetail({ keywords: [{ id: 1, name: 'drug dealer' }] }))
+      )
+    );
+
+    await expect(finder.findTitles({ contentType: 'series', themeId: 9715 })).resolves.toEqual([
+      { tmdbId: 1396, title: 'Breaking Bad', year: 2008 },
+    ]);
+    await expect(finder.themesOf({ contentType: 'series', tmdbId: 1396 })).resolves.toEqual([
+      'drug dealer',
+    ]);
+  });
+
+  it("reads a title's themes, and none when it has no keywords", async () => {
+    server.use(
+      http.get('http://localhost:5055/api/v1/movie/1', () =>
+        HttpResponse.json(
+          seerrTitleDetail({
+            keywords: [
+              { id: 1, name: 'dinosaur' },
+              { id: 2, name: 'island' },
+            ],
+          })
+        )
+      ),
+      http.get('http://localhost:5055/api/v1/movie/2', () => HttpResponse.json(seerrTitleDetail()))
+    );
+
+    await expect(finder.themesOf({ contentType: 'movie', tmdbId: 1 })).resolves.toEqual([
+      'dinosaur',
+      'island',
+    ]);
+    await expect(finder.themesOf({ contentType: 'movie', tmdbId: 2 })).resolves.toEqual([]);
+  });
+
+  it('fails when Seerr fails', async () => {
+    const refused = () => new HttpResponse(null, { status: 403 });
+    server.use(
+      http.get(SEARCH, refused),
+      http.get(MOVIES, refused),
+      http.get('http://localhost:5055/api/v1/movie/1', refused)
+    );
+
+    await expect(finder.findTheme('heist')).rejects.toThrow();
+    await expect(finder.findTitles({ contentType: 'movie', themeId: 1 })).rejects.toThrow();
+    await expect(finder.themesOf({ contentType: 'movie', tmdbId: 1 })).rejects.toThrow();
+  });
+
+  it('fails on an answer it cannot read, rather than reading it as empty', async () => {
+    server.use(http.get(SEARCH, () => HttpResponse.json({ page: 1, totalPages: 1 })));
+
+    await expect(finder.findTheme('heist')).rejects.toThrow();
+  });
 });

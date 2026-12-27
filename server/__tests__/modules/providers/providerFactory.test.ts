@@ -105,6 +105,17 @@ describe('ProviderFactory role queries', () => {
     expect(factory.plexServerOf([row(5, MetadataProviderType.TAUTULLI)], log)).toBeUndefined();
   });
 
+  it('gives every active title finder with its connection', () => {
+    const finders = factory.titleFindersOf(
+      [row(7, MetadataProviderType.SEERR), row(8, MetadataProviderType.RADARR)],
+      log
+    );
+
+    expect(
+      finders.map(({ providerId, provider }) => [providerId, typeof provider.findTheme])
+    ).toEqual([[7, 'function']]);
+  });
+
   it('answers the fact reporters among the rows, each with its title id column and the facts it reports', () => {
     const reporters = factory.factReportersOf(
       [...rows, row(7, MetadataProviderType.SEERR), row(8, MetadataProviderType.TVMAZE)],

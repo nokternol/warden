@@ -13,6 +13,7 @@ import type {
   ProviderCapabilities,
   SeriesSource,
   SetupLists,
+  TitleFinder,
   TitleIdColumn,
   TitleLookup,
 } from './roles';
@@ -114,6 +115,11 @@ export class ProviderFactory implements IProviderFactory {
   /** Every row whose type keeps setup lists, with its connection. */
   setupListSourcesOf(rows: ProviderRow[], logger: Logger): Array<RoleInstance<SetupLists>> {
     return connectionsDeclaring(rows, 'setupLists', true, logger);
+  }
+
+  /** Every row whose type declares the title finder role, with its connection. */
+  titleFindersOf(rows: ProviderRow[], logger: Logger): Array<RoleInstance<TitleFinder>> {
+    return connectionsDeclaring(rows, 'titleFinder', true, logger);
   }
 
   /** The row whose type is the media server for `plexRatingKey` links, with its connection. */

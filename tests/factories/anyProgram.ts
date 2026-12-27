@@ -64,7 +64,13 @@ import {
 } from '@server/modules/providers/connections/answers/radarr';
 import {
   SeerrIssueSchema,
+  SeerrKeywordSearchSchema,
+  SeerrMovieResultSchema,
   SeerrRequestSchema,
+  SeerrSeriesResultSchema,
+  type SeerrTitleDetail,
+  SeerrTitleDetailSchema,
+  seerrDiscoverPageSchema,
   seerrPageSchema,
 } from '@server/modules/providers/connections/answers/seerr';
 import type { SonarrSeries } from '@server/modules/providers/connections/answers/sonarr';
@@ -461,6 +467,29 @@ export const seerrRequest = factoryOf(SeerrRequestSchema, () => {
     createdAt: SOME_TIME,
   };
 });
+export const seerrKeywordPage = factoryOf(SeerrKeywordSearchSchema, () => ({
+  page: 1,
+  totalPages: 1,
+  totalResults: 0,
+  results: [],
+}));
+export const seerrMovieDiscoverPage = factoryOf(
+  seerrDiscoverPageSchema(SeerrMovieResultSchema),
+  () => ({
+    page: 1,
+    totalPages: 1,
+    totalResults: 0,
+    results: [],
+  })
+);
+export const seerrSeriesDiscoverPage = factoryOf(
+  seerrDiscoverPageSchema(SeerrSeriesResultSchema),
+  () => ({ page: 1, totalPages: 1, totalResults: 0, results: [] })
+);
+/** A title with no keywords field, unless given one. */
+export const seerrTitleDetail = factoryOf(SeerrTitleDetailSchema, () => ({
+  ...absent<SeerrTitleDetail>('keywords'),
+}));
 export const seerrIssue = factoryOf(SeerrIssueSchema, () => ({
   id: nextId(),
   media: { tmdbId: nextId() },

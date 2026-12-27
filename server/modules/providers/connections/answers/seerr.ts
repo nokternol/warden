@@ -27,6 +27,44 @@ export const SeerrIssueSchema = z.object({
 });
 export type SeerrIssue = z.infer<typeof SeerrIssueSchema>;
 
+/** Seerr's answer to a keyword search: the themes whose names match, one page of them. */
+export const SeerrKeywordSearchSchema = z.object({
+  page: z.number(),
+  totalPages: z.number(),
+  totalResults: z.number(),
+  results: z.array(z.object({ id: z.number(), name: z.string() })),
+});
+export type SeerrKeywordSearch = z.infer<typeof SeerrKeywordSearchSchema>;
+
+/** A movie in a discover answer. A release date is 'YYYY-MM-DD', or '' when there is none. */
+export const SeerrMovieResultSchema = z.object({
+  id: z.number(),
+  title: z.string(),
+  releaseDate: z.string().optional(),
+});
+/** A series in a discover answer. A first air date is 'YYYY-MM-DD', or '' when there is none. */
+export const SeerrSeriesResultSchema = z.object({
+  id: z.number(),
+  name: z.string(),
+  firstAirDate: z.string().optional(),
+});
+
+/** Seerr's answer to a discover call: one page of titles, of the item schema given. */
+export function seerrDiscoverPageSchema<Item extends z.ZodType>(item: Item) {
+  return z.object({
+    page: z.number(),
+    totalPages: z.number(),
+    totalResults: z.number(),
+    results: z.array(item),
+  });
+}
+
+/** A movie's or series' answer, of which only its keywords are read. */
+export const SeerrTitleDetailSchema = z.object({
+  keywords: z.array(z.object({ id: z.number(), name: z.string() })).optional(),
+});
+export type SeerrTitleDetail = z.infer<typeof SeerrTitleDetailSchema>;
+
 /** Seerr's answer to a call for one page of a list (requests or issues). */
 export function seerrPageSchema<Item extends z.ZodType>(item: Item) {
   return z.object({ results: z.array(item), pageInfo: z.object({ results: z.number() }) });

@@ -1,7 +1,16 @@
-import type { RequestStatus } from '@contract/schemas';
+import type { ContentType, RequestStatus } from '@contract/schemas';
 import type { ReportedFacts } from '../facts';
-import type { FactReporter, ProviderTypeEntry } from '../roles';
-import type { SeerrIssue, SeerrPage, SeerrRequest } from './answers/seerr';
+import type { FactReporter, FoundByTheme, ProviderTypeEntry, TitleFinder } from '../roles';
+import {
+  type SeerrIssue,
+  SeerrKeywordSearchSchema,
+  SeerrMovieResultSchema,
+  type SeerrPage,
+  type SeerrRequest,
+  SeerrSeriesResultSchema,
+  SeerrTitleDetailSchema,
+  seerrDiscoverPageSchema,
+} from './answers/seerr';
 import { BaseProviderConnection } from './baseProviderConnection';
 import { readPaged } from './pagedRead';
 
@@ -27,7 +36,29 @@ function requestStatusWord(status: number): RequestStatus {
 /** How many items Seerr returns per page of a request or issue list. */
 export const SEERR_PAGE_SIZE = 100;
 
-export class SeerrProvider extends BaseProviderConnection implements FactReporter {
+/** Votes a title needs before it is asked for by theme: titles few people have voted on have thin keywords. */
+const WELL_KNOWN_VOTES = 200;
+
+/** encodeURIComponent, also encoding the characters it leaves alone (! ' ( ) *). */
+function encodeStrictly(text: string): string {
+  return encodeURIComponent(text).replace(
+    /[!'()*]/g,
+    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`
+  );
+}
+
+/** The year of a 'YYYY-MM-DD' date, or undefined when Seerr gave none (an empty date). */
+function yearOf(date: string | undefined): number | undefined {
+  return date ? Number(date.slice(0, 4)) : undefined;
+}
+
+/** A title as the finder returns it: its year only when Seerr gives a date. */
+function foundTitle(tmdbId: number, title: string, date: string | undefined): FoundByTheme {
+  const year = yearOf(date);
+  return year === undefined ? { tmdbId, title } : { tmdbId, title, year };
+}
+
+export class SeerrProvider extends BaseProviderConnection implements FactReporter, TitleFinder {
   /** How this provider type is presented, reached and what it can do. */
   static readonly catalogueEntry = {
     label: 'Seerr',
@@ -37,6 +68,7 @@ export class SeerrProvider extends BaseProviderConnection implements FactReporte
     capabilities: {
       providerKind: 'requestManager',
       facts: { reports: ['requestStatus', 'hasIssue'], matchedBy: 'tmdbId' },
+      titleFinder: true,
     },
   } as const satisfies ProviderTypeEntry;
 
@@ -72,6 +104,57 @@ export class SeerrProvider extends BaseProviderConnection implements FactReporte
     }
     for (const issue of issues) of(issue.media.tmdbId).hasIssue = true;
     return facts;
+  }
+
+  /**
+   * The id of the theme named `name`, matched on its whole name after trimming and lower-casing.
+   * The query is encoded here: Seerr rejects an unencoded reserved character, and URLSearchParams
+   * writes a space as `+`, which is reserved too.
+   */
+  async findTheme(name: string): Promise<number | null> {
+    const wanted = name.trim().toLowerCase();
+    const answer = SeerrKeywordSearchSchema.parse(
+      await this.client
+        .get('api/v1/search/keyword', {
+          headers: this.authHeader,
+          searchParams: `query=${encodeStrictly(name)}&page=1`,
+        })
+        .json()
+    );
+    const match = answer.results.find((theme) => theme.name.trim().toLowerCase() === wanted);
+    return match === undefined ? null : match.id;
+  }
+
+  /** The most-voted titles carrying the theme, in Seerr's order. */
+  async findTitles(query: { contentType: ContentType; themeId: number }): Promise<FoundByTheme[]> {
+    const path = query.contentType === 'movie' ? 'api/v1/discover/movies' : 'api/v1/discover/tv';
+    const body = await this.client
+      .get(path, {
+        headers: this.authHeader,
+        searchParams: {
+          keywords: query.themeId,
+          voteCountGte: WELL_KNOWN_VOTES,
+          sortBy: 'vote_count.desc',
+          page: 1,
+        },
+      })
+      .json();
+    if (query.contentType === 'movie') {
+      const page = seerrDiscoverPageSchema(SeerrMovieResultSchema).parse(body);
+      return page.results.map((movie) => foundTitle(movie.id, movie.title, movie.releaseDate));
+    }
+    const page = seerrDiscoverPageSchema(SeerrSeriesResultSchema).parse(body);
+    return page.results.map((series) => foundTitle(series.id, series.name, series.firstAirDate));
+  }
+
+  /** The names of the keywords Seerr gives a title; none when it gives no keywords. */
+  async themesOf(title: { contentType: ContentType; tmdbId: number }): Promise<string[]> {
+    const path =
+      title.contentType === 'movie' ? `api/v1/movie/${title.tmdbId}` : `api/v1/tv/${title.tmdbId}`;
+    const detail = SeerrTitleDetailSchema.parse(
+      await this.client.get(path, { headers: this.authHeader }).json()
+    );
+    return (detail.keywords ?? []).map((keyword) => keyword.name);
   }
 
   public async getRequests(): Promise<SeerrRequest[]> {

@@ -29,6 +29,8 @@ export interface ProviderCapabilities {
   readonly source?: ContentType;
   readonly mediaServer?: AddressColumn;
   readonly setupLists?: true;
+  /** Finds titles by theme for the additions; the class must construct a `TitleFinder`. */
+  readonly titleFinder?: true;
   readonly addressedBy?: AddressColumn;
   readonly providerKind?: ProviderKind;
   readonly facts?: {
@@ -113,6 +115,23 @@ export interface FactReporter {
   readReportedFacts(
     titleIds: readonly (string | number)[]
   ): Promise<Map<string | number, Partial<ReportedFacts>>>;
+}
+
+/** A title a finder returned for a theme. */
+export interface FoundByTheme {
+  tmdbId: number;
+  title: string;
+  year?: number;
+}
+
+/** The title finder role: a service that takes a theme and answers titles. Each call rejects when the service fails. */
+export interface TitleFinder {
+  /** The service's id for the theme named exactly `name`, whatever its letter case; null when it has none. */
+  findTheme(name: string): Promise<number | null>;
+  /** The well-known titles that carry the theme, best known first. */
+  findTitles(query: { contentType: ContentType; themeId: number }): Promise<FoundByTheme[]>;
+  /** The names of the themes a title carries. */
+  themesOf(title: { contentType: ContentType; tmdbId: number }): Promise<string[]>;
 }
 
 /** Resolves a series' TVmaze id from its TheTVDB id, for the catalog refresh. */
