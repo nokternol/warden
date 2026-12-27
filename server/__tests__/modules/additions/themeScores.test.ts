@@ -67,6 +67,13 @@ describe('theme scores', () => {
     expect(raised).toEqual(['ok']);
   });
 
+  it('counts one film once under a theme however its keywords spell it', () => {
+    const themes = themesOf(films(1, ['Musical ', 'musical', '']));
+
+    expect([...themes.keys()]).toEqual(['musical']);
+    expect(themeNamed(themes, 'musical').held).toBe(1);
+  });
+
   it('counts a play count with no viewers as one viewer', () => {
     const themes = themesOf([
       ...films(6, 'a', {}, { playCount: 4 }),

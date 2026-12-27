@@ -345,6 +345,17 @@ describe('SeerrProvider — finding titles by theme', () => {
     await expect(finder.themesOf({ contentType: 'movie', tmdbId: 2 })).resolves.toEqual([]);
   });
 
+  it('answers no themes for a film TMDB no longer has', async () => {
+    server.use(
+      http.get(
+        'http://localhost:5055/api/v1/movie/404',
+        () => new HttpResponse(null, { status: 404 })
+      )
+    );
+
+    await expect(finder.themesOf({ contentType: 'movie', tmdbId: 404 })).resolves.toEqual([]);
+  });
+
   it('fails when Seerr fails', async () => {
     const refused = () => new HttpResponse(null, { status: 403 });
     server.use(

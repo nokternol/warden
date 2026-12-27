@@ -164,10 +164,11 @@ export class SeerrProvider extends BaseProviderConnection implements FactReporte
   async themesOf(title: { contentType: ContentType; tmdbId: number }): Promise<string[]> {
     const path =
       title.contentType === 'movie' ? `api/v1/movie/${title.tmdbId}` : `api/v1/tv/${title.tmdbId}`;
-    const detail = SeerrTitleDetailSchema.parse(
-      await this.client.get(path, { headers: this.authHeader }).json()
+    // A film TMDB no longer has answers 404: it has no themes, which is not a failure of Seerr.
+    const detail = SeerrTitleDetailSchema.nullable().parse(
+      await this.client.get(path, { headers: this.authHeader, notFoundIsAnswer: true }).json()
     );
-    return (detail.keywords ?? []).map((keyword) => keyword.name);
+    return (detail?.keywords ?? []).map((keyword) => keyword.name);
   }
 
   public async getRequests(): Promise<SeerrRequest[]> {

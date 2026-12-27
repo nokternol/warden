@@ -458,6 +458,17 @@ describe('TautulliProvider — reported facts', () => {
     );
   });
 
+  it('names a renamed viewer the same on every title', async () => {
+    const onA = { ...viewOf('a', 1000), user_id: 7, user: 'Ann' };
+    const onB = { ...viewOf('b', 2000), user_id: 7, user: 'Anne' };
+
+    const facts = await reportedFor([onA, onB]);
+
+    for (const key of ['a', 'b']) {
+      expect(facts.get(key)?.viewerPlays).toEqual([{ viewerId: '7', viewer: 'Anne', plays: 1 }]);
+    }
+  });
+
   it('keeps one viewer through a rename, under the name of the latest view', async () => {
     const older = { ...viewOf('abc123', 1000), user_id: 7, user: 'Ann' };
     const newer = { ...viewOf('abc123', 2000), user_id: 7, user: 'Anne' };
