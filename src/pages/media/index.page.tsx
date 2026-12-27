@@ -252,7 +252,8 @@ function countKnown(results: MediaSlice<unknown>): boolean {
 
 export default function MediaPage() {
   const view = useMediaView();
-  const { rules = [], error: rulesError, refresh: refreshRules } = useMediaRules();
+  const { rules: heldRules, error: rulesError, refresh: refreshRules } = useMediaRules();
+  const rules = heldRules ?? [];
 
   const browseOf = (contentType: ContentType) =>
     view.ready ? { filters: view.filtersOf(contentType), sort: view.sortOf(contentType) } : null;
@@ -274,10 +275,12 @@ export default function MediaPage() {
   const tabFiltered = activeFilterCount > 0;
   const clearAll = () => view.clearFilters(activeTab);
 
+  // Only what the page has nothing of: both refresh by themselves when the owner comes back or the
+  // network does, and a refresh that fails then leaves the page as usable as it was.
   const loadFailures = [
-    { what: 'media sources', error: sourcesError, onRetry: refreshSources },
-    { what: 'filters', error: rulesError, onRetry: refreshRules },
-  ].filter((failure) => failure.error);
+    { what: 'media sources', held: sources, error: sourcesError, onRetry: refreshSources },
+    { what: 'filters', held: heldRules, error: rulesError, onRetry: refreshRules },
+  ].filter((failure) => failure.error && failure.held === undefined);
 
   return (
     <>
