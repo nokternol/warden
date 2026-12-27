@@ -6,8 +6,9 @@ import Button from '@app/components/Button';
 import EmptyState from '@app/components/EmptyState';
 import SidebarNav from '@app/components/SidebarNav';
 import TopBar from '@app/components/TopBar';
-import { type AdditionsListAnswer, useAdditions } from '@app/hooks/useAdditions';
+import { useAdditions } from '@app/hooks/useAdditions';
 import { guardPage } from '@app/lib/utils/guardPage';
+import type { WaitingFor } from '@contract/additions';
 import { ListPlus } from 'lucide-react';
 import type { GetServerSideProps } from 'next';
 
@@ -16,8 +17,6 @@ export const getServerSideProps: GetServerSideProps = async (ctx) => {
   if (refusal) return refusal;
   return { props: {} };
 };
-
-type WaitingFor = AdditionsListAnswer['waitingFor'];
 
 /** What the empty list says is missing, and the next step that fixes it. */
 function emptyStateFor(waitingFor: WaitingFor) {
@@ -52,8 +51,17 @@ function emptyStateFor(waitingFor: WaitingFor) {
 const AdditionsIcon = () => <ListPlus size={28} strokeWidth={1.25} aria-hidden="true" />;
 
 export default function AdditionsPage() {
-  const { additions, total, records, waitingFor, error, refresh, hasMore, showMore } =
-    useAdditions();
+  const {
+    additions,
+    total,
+    records,
+    waitingFor,
+    error,
+    refresh,
+    hasMore,
+    isFetchingMore,
+    loadMore,
+  } = useAdditions();
 
   return (
     <AppLayout sidebar={<SidebarNav />} topBar={<TopBar title="Additions" />}>
@@ -87,7 +95,12 @@ export default function AdditionsPage() {
               </ul>
               {hasMore && (
                 <div className="px-4 py-3 border-t border-divider">
-                  <Button variant="secondary" size="sm" onClick={showMore}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={isFetchingMore}
+                    onClick={() => void loadMore()}
+                  >
                     Show more films
                   </Button>
                 </div>

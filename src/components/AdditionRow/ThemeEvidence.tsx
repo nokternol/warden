@@ -12,11 +12,23 @@ function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
-/** The sentence that says how much of the theme the viewers watch, from the theme's counts. */
-function summaryOf(theme: AdditionTheme): string {
-  return `${theme.watched} of your ${plural(theme.held, 'film', 'films')} ${
-    theme.name
-  } watched, by ${plural(theme.viewers, 'viewer', 'viewers')}.`;
+type Film = Evidence['titles'][number];
+
+/** Whether every play of the film is known to be some named viewer's. */
+function isFullyNamed(film: Film): boolean {
+  return film.viewers.reduce((plays, viewer) => plays + viewer.plays, 0) >= film.playCount;
+}
+
+/**
+ * How much of the theme is watched, from its counts. It says by how many viewers only when every
+ * play has a name: a bare play total may be one person's or several.
+ */
+function summaryOf(theme: AdditionTheme, watched: readonly Film[]): string {
+  const films = plural(theme.held, `${theme.name} film`, `${theme.name} films`);
+  const viewers = watched.every(isFullyNamed)
+    ? `, by ${plural(theme.viewers, 'viewer', 'viewers')}`
+    : '';
+  return `${theme.watched} of your ${films} watched${viewers}.`;
 }
 
 /** The watched films of one theme, and the summary of its counts. Loads only once it is shown. */
@@ -43,7 +55,7 @@ function EvidenceBody({ theme, evidence }: { theme: AdditionTheme; evidence: Evi
 
   return (
     <div className={styles.evidence} role="region" aria-label={theme.name}>
-      <p className={styles.summary}>{summaryOf(theme)}</p>
+      <p className={styles.summary}>{summaryOf(theme, watched)}</p>
       <ul className={styles.films}>
         {shown.map((film) => (
           <li key={`${film.title}-${film.year ?? ''}`}>

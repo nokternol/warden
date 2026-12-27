@@ -48,19 +48,20 @@ export const ThemeEvidenceSchema = z.object({
 });
 export type ThemeEvidence = z.infer<typeof ThemeEvidenceSchema>;
 
+/** Which additions to list, and which part of the list. */
+export const ListInputSchema = z.object({
+  contentType: z.literal('movie'),
+  limit: emptyToUndefined(QueryIntSchema.pipe(z.number().int().min(1).max(MAX_PAGE_SIZE))).default(
+    DEFAULT_PAGE_SIZE
+  ),
+  offset: emptyToUndefined(QueryIntSchema.pipe(z.number().int().min(0))).default(0),
+});
+
 export const additions = {
   /** The additions to list, strongest match first, one page at a time. */
   list: base
     .route({ method: 'GET', path: '/api/additions' })
-    .input(
-      z.object({
-        contentType: z.literal('movie'),
-        limit: emptyToUndefined(
-          QueryIntSchema.pipe(z.number().int().min(1).max(MAX_PAGE_SIZE))
-        ).default(DEFAULT_PAGE_SIZE),
-        offset: emptyToUndefined(QueryIntSchema.pipe(z.number().int().min(0))).default(0),
-      })
-    )
+    .input(ListInputSchema)
     .output(
       z.object({
         data: z.array(AdditionSchema),

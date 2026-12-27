@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { addition, additionTheme, themeEvidence } from '@tests/factories/anyProgram';
 import { mockProcedure } from '@tests/mocks/contract';
 import { server } from '@tests/mocks/server';
+import { SWRConfig } from 'swr';
 import { describe, expect, it } from 'vitest';
 import AdditionRow from '../index';
 
@@ -16,6 +17,9 @@ function renderRow(item: Addition) {
     </ul>
   );
 }
+
+const ANN = { viewer: 'Ann', plays: 1 };
+const BEN = { viewer: 'Ben', plays: 1 };
 
 const THEMES = ['musical', 'drama', 'family', 'war', 'comedy', 'romance', 'thriller'].map((name) =>
   additionTheme({ name })
@@ -68,4 +72,39 @@ describe('AdditionRow', () => {
     const evidence = await screen.findByRole('region', { name: 'silent' });
     expect(within(evidence).getByText('Watched once')).toBeInTheDocument();
   });
+
+  it.each([
+    ['one viewer', 1, 1, [ANN], 1, '1 of your 1 musical film watched, by 1 viewer.'],
+    [
+      'several viewers',
+      98,
+      64,
+      [ANN, BEN],
+      2,
+      '64 of your 98 musical films watched, by 2 viewers.',
+    ],
+    ['plays nobody is named for', 98, 64, [], 1, '64 of your 98 musical films watched.'],
+  ])(
+    'says how much of a theme is watched, by %s',
+    async (_name, held, watched, viewers, count, sentence) => {
+      const counts = { name: 'musical', held, watched, viewers: count };
+      server.use(
+        mockProcedure(contract.additions.theme, () =>
+          themeEvidence({
+            ...counts,
+            titles: [{ title: 'Encanto', playCount: viewers.length || 2, viewers }],
+          })
+        )
+      );
+      render(
+        <SWRConfig value={{ provider: () => new Map() }}>
+          <AdditionRow addition={addition({ themes: [additionTheme(counts)] })} />
+        </SWRConfig>
+      );
+
+      await userEvent.click(screen.getByRole('button', { name: 'musical' }));
+
+      expect(await screen.findByText(sentence)).toBeInTheDocument();
+    }
+  );
 });

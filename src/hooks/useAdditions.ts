@@ -1,32 +1,18 @@
 import { api } from '@app/lib/api/client';
-import { useApi } from '@app/lib/api/useApi';
-import { useState } from 'react';
+import { usePages } from '@app/lib/api/usePages';
 
-/** How many films one page of the additions asks for. */
-export const ADDITIONS_PAGE_SIZE = 50;
-
-export type AdditionsListAnswer = Awaited<ReturnType<typeof api.additions.list>>;
-
-/**
- * The additions, grown a page at a time. Each page re-asks for every film so far from the first,
- * so the list the owner sees is one answer, never a join of answers from different moments.
- */
+/** The films the library does not hold, a page at a time, with how current they are. */
 export function useAdditions() {
-  const [pages, setPages] = useState(1);
-  const { data, error, mutate } = useApi(api.additions.list, {
-    contentType: 'movie',
-    limit: pages * ADDITIONS_PAGE_SIZE,
-    offset: 0,
-  });
-
+  const { pages, entries, total, ...rest } = usePages(api.additions.list, (window) => ({
+    contentType: 'movie' as const,
+    ...window,
+  }));
   return {
-    additions: data?.data,
-    total: data?.total ?? 0,
-    records: data?.records,
-    waitingFor: data?.waitingFor ?? null,
-    error,
-    refresh: mutate,
-    hasMore: data !== undefined && data.data.length < data.total,
-    showMore: () => setPages((p) => p + 1),
+    additions: entries,
+    total,
+    records: pages?.[0]?.records,
+    waitingFor: pages?.[0]?.waitingFor ?? null,
+    hasMore: entries !== undefined && entries.length < total,
+    ...rest,
   };
 }

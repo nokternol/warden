@@ -1,4 +1,5 @@
-import type { AdditionsListAnswer } from '@app/hooks/useAdditions';
+import type { api } from '@app/lib/api/client';
+import { ListInputSchema } from '@contract/additions';
 import { contract } from '@contract/index';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -38,7 +39,7 @@ function renderPage(): ReturnType<typeof render> {
 }
 
 /** Answers the additions list with the given answer, whatever the page asks for. */
-function answerWith(answer: Partial<AdditionsListAnswer>) {
+function answerWith(answer: Partial<Awaited<ReturnType<typeof api.additions.list>>>) {
   server.use(
     mockProcedure(contract.additions.list, () => ({
       data: [],
@@ -48,6 +49,11 @@ function answerWith(answer: Partial<AdditionsListAnswer>) {
       ...answer,
     }))
   );
+}
+
+/** The films' links, in the order shown. */
+function filmLinks() {
+  return screen.getAllByRole('link', { name: /opens in a new tab/ });
 }
 
 describe('the Additions page', () => {
@@ -124,8 +130,8 @@ describe('the Additions page', () => {
     );
   });
 
-  it('shows more films when asked', async () => {
-    const many = Array.from({ length: 60 }, (_, i) =>
+  it('shows more films when asked, until all are shown', async () => {
+    const many = Array.from({ length: 250 }, (_, i) =>
       addition({
         tmdbId: 1000 + i,
         title: `Film ${i}`,
@@ -135,18 +141,27 @@ describe('the Additions page', () => {
     );
     server.use(
       mockProcedure(contract.additions.list, ({ request }) => {
-        const limit = Number(new URL(request.url).searchParams.get('limit') ?? 50);
-        return { data: many.slice(0, limit), total: many.length, records: [], waitingFor: null };
+        // Parsed as the server parses it, so a page larger than the route allows is refused.
+        const query = Object.fromEntries(new URL(request.url).searchParams);
+        const { limit, offset } = ListInputSchema.parse(query);
+        return {
+          data: many.slice(offset, offset + limit),
+          total: many.length,
+          records: [],
+          waitingFor: null,
+        };
       })
     );
     renderPage();
-    expect(await screen.findByText('60 films')).toBeInTheDocument();
-    expect(screen.getAllByRole('link', { name: /opens in a new tab/ })).toHaveLength(50);
+    expect(await screen.findByText('250 films')).toBeInTheDocument();
+    expect(filmLinks()).toHaveLength(100);
 
     await userEvent.click(screen.getByRole('button', { name: 'Show more films' }));
+    await waitFor(() => expect(filmLinks()).toHaveLength(200));
+    await userEvent.click(screen.getByRole('button', { name: 'Show more films' }));
+    await waitFor(() => expect(filmLinks()).toHaveLength(250));
 
-    await waitFor(() =>
-      expect(screen.getAllByRole('link', { name: /opens in a new tab/ })).toHaveLength(60)
-    );
+    expect(new Set(filmLinks().map((link) => link.getAttribute('href'))).size).toBe(250);
+    expect(screen.queryByRole('button', { name: 'Show more films' })).not.toBeInTheDocument();
   });
 });
