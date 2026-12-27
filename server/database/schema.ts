@@ -443,6 +443,43 @@ export const providerRefresh = sqliteTable(
 export type ProviderRefreshRow = typeof providerRefresh.$inferSelect;
 
 // ---------------------------------------------------------------------------
+// foundTheme and foundTitle — what a title finder answered for the additions. Part of what can be
+// rebuilt from the services: found titles are never library titles, so no rule, automation or run
+// reads them.
+// ---------------------------------------------------------------------------
+/** A theme a title finder was asked for, by the finder's own id for it (null: it has none by that name). */
+export const foundTheme = sqliteTable(
+  'found_theme',
+  {
+    providerId: integer('providerId')
+      .notNull()
+      .references(() => metadataProviders.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    themeId: integer('themeId'),
+  },
+  (table) => [primaryKey({ columns: [table.providerId, table.name] })]
+);
+
+/** A title a title finder returned for a theme, with its keywords (JSON) and when they were read. */
+export const foundTitle = sqliteTable(
+  'found_title',
+  {
+    providerId: integer('providerId')
+      .notNull()
+      .references(() => metadataProviders.id, { onDelete: 'cascade' }),
+    contentType: text('contentType').$type<ContentType>().notNull(),
+    tmdbId: integer('tmdbId').notNull(),
+    title: text('title').notNull(),
+    year: integer('year'),
+    /** The title's TMDB keyword names, as JSON text. */
+    keywords: text('keywords').notNull(),
+    /** Unix seconds when the keywords were read. */
+    readAt: integer('readAt').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.providerId, table.contentType, table.tmdbId] })]
+);
+
+// ---------------------------------------------------------------------------
 // providerLists — one provider's setup lists (tags, quality profiles, root
 // folders, language profiles, collections), part of the disposable copy rather than the
 // owner's configuration in `metadata_provider`.

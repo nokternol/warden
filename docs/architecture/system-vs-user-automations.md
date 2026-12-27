@@ -46,6 +46,9 @@ Current system automations (added in Phase 2):
   library data: stores each Radarr/Sonarr copy, groups copies into titles, links titles to Plex and
   Jellyfin items, and stores each instance's setup lists
 - **Enrichment** — stores each fact reporter's declared facts per provider
+- **Library additions** (task id `system:additions`, daily at 04:30) — asks each title finder for the
+  titles carrying the library's raised themes and stores them apart from the library. Not scheduled
+  until the MVP is accepted: its entry is in the scope declaration's `systemJobs`
 
 Together they write the library copy every feature reads. Each records, per provider and kind, when
 it last refreshed and whether it failed, and both send `media:changed` when they finish, success or

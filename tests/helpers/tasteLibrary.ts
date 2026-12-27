@@ -4,7 +4,7 @@ import {
   type TasteTitle,
   type Theme,
 } from '../../server/modules/additions/themeScores';
-import type { ViewerPlays } from '../../server/modules/providers';
+import type { FoundByTheme, TitleFinder, ViewerPlays } from '../../server/modules/providers';
 
 let nextId = 1;
 
@@ -77,4 +77,69 @@ export function found(
 /** The titles of the additions, in the order given. */
 export function order(additions: readonly Addition[]): string[] {
   return additions.map((addition) => addition.title);
+}
+
+type CallKind = 'findTheme' | 'findTitles' | 'themesOf';
+
+/** One call a fake finder was made, with what it was asked. */
+export interface FinderCall {
+  kind: CallKind;
+  argument: string | number;
+}
+
+export interface FakeFinder extends TitleFinder {
+  /** Every call so far, in order. */
+  readonly calls: FinderCall[];
+  /** The most calls open at once. */
+  readonly maxOpen: number;
+  /** Makes the nth call of `kind` (counted from 1 over the finder's life) reject with `error`. */
+  failOn(kind: CallKind, nth: number, error?: Error): void;
+}
+
+/** What a fake finder answers: theme ids by name, titles by theme id, keyword names by tmdb id. */
+interface FinderAnswers {
+  themes?: Record<string, number>;
+  titles?: Record<number, FoundByTheme[]>;
+  keywords?: Record<number, string[]>;
+}
+
+/**
+ * A title finder that answers from the given tables (an unknown theme has no id, a theme with no
+ * titles finds none) and records its calls. Each call yields once, so calls can overlap.
+ */
+export function fakeFinder(answers: FinderAnswers = {}): FakeFinder {
+  const calls: FinderCall[] = [];
+  const failures: Array<{ kind: CallKind; nth: number; error: Error }> = [];
+  let open = 0;
+  let maxOpen = 0;
+
+  async function call<T>(kind: CallKind, argument: string | number, answer: () => T): Promise<T> {
+    calls.push({ kind, argument });
+    const nth = calls.filter((c) => c.kind === kind).length;
+    const failure = failures.find((f) => f.kind === kind && f.nth === nth);
+    open += 1;
+    maxOpen = Math.max(maxOpen, open);
+    try {
+      await Promise.resolve();
+      if (failure) throw failure.error;
+      return answer();
+    } finally {
+      open -= 1;
+    }
+  }
+
+  return {
+    get calls() {
+      return [...calls];
+    },
+    get maxOpen() {
+      return maxOpen;
+    },
+    failOn(kind, nth, error = new Error(`${kind} failed`)) {
+      failures.push({ kind, nth, error });
+    },
+    findTheme: (name) => call('findTheme', name, () => answers.themes?.[name] ?? null),
+    findTitles: ({ themeId }) => call('findTitles', themeId, () => answers.titles?.[themeId] ?? []),
+    themesOf: ({ tmdbId }) => call('themesOf', tmdbId, () => answers.keywords?.[tmdbId] ?? []),
+  };
 }

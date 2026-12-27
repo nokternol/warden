@@ -65,8 +65,8 @@ design errors. This graph is mechanically enforced — see "Enforcement" below �
 drift from what's written here.
 
 One narrow, sanctioned exception to the direction graph: `providers/catalogRefreshJobFactory.ts` and
-`media/enrichmentJobFactory.ts` each `import type` an interface (`CatalogRefreshJobFactoryLike`,
-`EnrichmentJobFactoryLike`) from [`system/systemTaskRunner.ts`](ref:path:server/modules/system/systemTaskRunner.ts)
+`media/enrichmentJobFactory.ts` and `additions/additionsJobFactory.ts` each `import type` an interface
+(`CatalogRefreshJobFactoryLike`, `EnrichmentJobFactoryLike`, `AdditionsJobFactoryLike`) from [`system/systemTaskRunner.ts`](ref:path:server/modules/system/systemTaskRunner.ts)
 — dependency inversion: `system`'s dispatcher declares the minimal interface it needs to run a job as a
 system task, and the module that owns the concrete job factory implements it, importing only the type.
 No value ever crosses from `system` into `providers` or `media`; the enforcement config treats

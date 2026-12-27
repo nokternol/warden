@@ -10,6 +10,7 @@ export const SYSTEM_JOBS = [
     schedule: '0 * * * *',
   },
   { name: 'Enrichment', taskId: 'system:enrichment', schedule: '0 */6 * * *' },
+  { name: 'Library additions', taskId: 'system:additions', schedule: '30 4 * * *' },
 ] as const;
 
 export type SystemJobId = (typeof SYSTEM_JOBS)[number]['taskId'];

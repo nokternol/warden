@@ -28,4 +28,8 @@ export { systemHealthCheck } from './systemHealthCheck';
 // providers implement these to be runnable as system tasks — the dependent
 // (system) defines the abstraction, per dependency inversion, rather than
 // depending on the concrete factory classes.
-export type { CatalogRefreshJobFactoryLike, EnrichmentJobFactoryLike } from './systemTaskRunner';
+export type {
+  AdditionsJobFactoryLike,
+  CatalogRefreshJobFactoryLike,
+  EnrichmentJobFactoryLike,
+} from './systemTaskRunner';

@@ -1,4 +1,5 @@
 import type {
+  AdditionsJobLike,
   CatalogRefreshJobFactoryLike,
   CatalogRefreshJobLike,
   EnrichmentJobFactoryLike,
@@ -34,6 +35,15 @@ function makeEnrichmentJob(count = 0): EnrichmentJobLike {
   };
 }
 
+function makeAdditionsJob(count = 0): AdditionsJobLike {
+  return {
+    run: vi.fn(async () => count),
+    failedProviders: vi.fn(() => []),
+    mayRecover: () => false,
+    beginNextAttempt: () => {},
+  };
+}
+
 function factoryReturning<T>(job: T): { create: ReturnType<typeof vi.fn> } {
   return { create: vi.fn(async () => job) };
 }
@@ -52,7 +62,12 @@ function makeRunner(overrides?: {
   const enrichmentJob = overrides?.enrichmentJob ?? makeEnrichmentJob();
   const catalogRefreshJobFactory = factoryReturning(catalogRefreshJob);
   const enrichmentJobFactory = factoryReturning(enrichmentJob);
-  const runner = new SystemTaskRunner({ catalogRefreshJobFactory, enrichmentJobFactory });
+  const additionsJobFactory = factoryReturning(makeAdditionsJob());
+  const runner = new SystemTaskRunner({
+    catalogRefreshJobFactory,
+    enrichmentJobFactory,
+    additionsJobFactory,
+  });
   return {
     runner,
     catalogRefreshJob,
@@ -63,6 +78,20 @@ function makeRunner(overrides?: {
 }
 
 describe('SystemTaskRunner', () => {
+  it('runs the additions job through its job factory, answering its count', async () => {
+    const additionsJob = makeAdditionsJob(4);
+    const additionsJobFactory = factoryReturning(additionsJob);
+    const runner = new SystemTaskRunner({
+      catalogRefreshJobFactory: factoryReturning(makeCatalogRefreshJob()),
+      enrichmentJobFactory: factoryReturning(makeEnrichmentJob()),
+      additionsJobFactory,
+    });
+
+    await expect(runner.run('system:additions')).resolves.toBe(4);
+    expect(additionsJobFactory.create).toHaveBeenCalledTimes(1);
+    expect(additionsJob.run).toHaveBeenCalledTimes(1);
+  });
+
   it('dispatches system:identity-resolution through the identity job factory', async () => {
     const { runner, catalogRefreshJob, catalogRefreshJobFactory } = makeRunner();
 

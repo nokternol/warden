@@ -34,6 +34,8 @@ export interface Scope {
     pages: readonly string[];
     /** Sections inside an offered page that do not render, each named by its guard's id. */
     sections: readonly string[];
+    /** System jobs that are not scheduled, by task id. */
+    systemJobs: readonly string[];
   };
 }
 
@@ -69,6 +71,10 @@ export const scope: Scope = {
       // normalized rating are post-MVP.
       'mediaRatingsPanel',
     ],
+    systemJobs: [
+      // Shown once the MVP is accepted: its list, page and job are offered together.
+      'system:additions',
+    ],
   },
 };
 
@@ -91,6 +97,11 @@ export function isOfferedTask(
   return !declared.deferred.tasks.some(
     (task) => task.providerType === providerType && task.taskId === taskId
   );
+}
+
+/** Whether the system job with `taskId` is scheduled: `declared` does not defer it. */
+export function isOfferedSystemJob(declared: Scope, taskId: string): boolean {
+  return !declared.deferred.systemJobs.includes(taskId);
 }
 
 /** Whether the procedure at contract route `path` answers: `declared` does not defer it. */
