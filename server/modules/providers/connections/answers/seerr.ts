@@ -27,11 +27,12 @@ export const SeerrIssueSchema = z.object({
 });
 export type SeerrIssue = z.infer<typeof SeerrIssueSchema>;
 
-/** Seerr's answer to a keyword search: the themes whose names match, one page of them. */
+/**
+ * Seerr's answer to a keyword search: the themes whose names match, one page of them. Seerr passes
+ * TMDB's own page on, so its counts are `total_pages` and `total_results`, unlike its other pages;
+ * neither is read.
+ */
 export const SeerrKeywordSearchSchema = z.object({
-  page: z.number(),
-  totalPages: z.number(),
-  totalResults: z.number(),
   results: z.array(z.object({ id: z.number(), name: z.string() })),
 });
 export type SeerrKeywordSearch = z.infer<typeof SeerrKeywordSearchSchema>;
@@ -52,14 +53,9 @@ export const SeerrSeriesResultSchema = z.object({
   posterPath: z.string().nullish(),
 });
 
-/** Seerr's answer to a discover call: one page of titles, of the item schema given. */
+/** Seerr's answer to a discover call: one page of titles, of the item schema given; its counts are not read. */
 export function seerrDiscoverPageSchema<Item extends z.ZodType>(item: Item) {
-  return z.object({
-    page: z.number(),
-    totalPages: z.number(),
-    totalResults: z.number(),
-    results: z.array(item),
-  });
+  return z.object({ results: z.array(item) });
 }
 
 /** A movie's or series' answer, of which only its keywords are read. */

@@ -468,24 +468,14 @@ export const seerrRequest = factoryOf(SeerrRequestSchema, () => {
     createdAt: SOME_TIME,
   };
 });
-export const seerrKeywordPage = factoryOf(SeerrKeywordSearchSchema, () => ({
-  page: 1,
-  totalPages: 1,
-  totalResults: 0,
-  results: [],
-}));
+export const seerrKeywordPage = factoryOf(SeerrKeywordSearchSchema, () => ({ results: [] }));
 export const seerrMovieDiscoverPage = factoryOf(
   seerrDiscoverPageSchema(SeerrMovieResultSchema),
-  () => ({
-    page: 1,
-    totalPages: 1,
-    totalResults: 0,
-    results: [],
-  })
+  () => ({ results: [] })
 );
 export const seerrSeriesDiscoverPage = factoryOf(
   seerrDiscoverPageSchema(SeerrSeriesResultSchema),
-  () => ({ page: 1, totalPages: 1, totalResults: 0, results: [] })
+  () => ({ results: [] })
 );
 /** A title with no keywords field, unless given one. */
 export const seerrTitleDetail = factoryOf(SeerrTitleDetailSchema, () => ({
