@@ -59,7 +59,7 @@ owns it. A module is a vertical slice of the product, not an HTTP surface.
 
 **Dependency direction follows the product loop** (providers unlock metadata → predicates → queries →
 automations): `automations → media, mediaQueries, providers`; `mediaQueries → media, providers`;
-`media → providers`; `auth → providers`; everyone → `kernel`; `system`, `appSettings` and
+`media → providers`; `additions → media, providers`; `auth → providers`; everyone → `kernel`; `system`, `appSettings` and
 `providers` import no other module; `kernel` imports no module. Cycles between module interfaces are
 design errors. This graph is mechanically enforced — see "Enforcement" below — so it cannot silently
 drift from what's written here.
