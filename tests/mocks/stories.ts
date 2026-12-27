@@ -16,7 +16,7 @@ import {
 } from '@tests/factories/anyProgram';
 import { delay, type RequestHandler } from 'msw';
 import { worker } from './browser';
-import { mockProcedure } from './contract';
+import { mockProcedure, mockProcedureFailure } from './contract';
 import { browseMovies, browseSeries } from './handlers/media';
 
 /** `count` titles with no artwork, so only page requests reach the network. */
@@ -106,6 +106,8 @@ function builderSet(
  * its mocks rather than importing them.
  */
 const storyMocks: Record<string, RequestHandler[]> = {
+  /** A theme whose evidence cannot be loaded: the row says so and offers a retry. */
+  additionEvidenceFailed: [mockProcedureFailure(contract.additions.theme, 503)],
   /** Movie rules offering both collections, so a query holding them can open in Media. */
   collectionRules: [collectionRules],
   /** 2,000 movies and 1,500 series, each page answering after a short wait. */
