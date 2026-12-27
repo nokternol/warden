@@ -14,6 +14,7 @@
 // Every directory under server/modules/ is listed here, so each one gets a
 // direction rule; server/__tests__/boundaries.test.ts fails on one that isn't.
 const MODULES = [
+  'additions',
   'appSettings',
   'auth',
   'automations',
@@ -31,6 +32,7 @@ const ALLOWED_TARGETS = {
   media: ['providers'],
   mediaQueries: ['media', 'providers'],
   automations: ['media', 'mediaQueries', 'providers'],
+  additions: ['media', 'providers'],
   auth: ['providers'],
   system: [],
   appSettings: [],
