@@ -262,7 +262,7 @@ describe('Providers API Integration', () => {
       server.use(
         http.get(
           'http://localhost:8096/Users/:userId/Items',
-          () => new HttpResponse(null, { status: 500 })
+          () => new HttpResponse(null, { status: 400 })
         )
       );
       await expect(refreshCatalog(cradle)).rejects.toThrow('Failing Jellyfin');
@@ -274,7 +274,7 @@ describe('Providers API Integration', () => {
       expect(entry?.options).toEqual([{ id: 'c1', label: 'Marvel' }]);
       expect(entry?.record.refreshedAt).toEqual(expect.any(Number));
       expect(entry?.record.failedAt).toEqual(expect.any(Number));
-      expect(entry?.record.error).toMatch(/500/);
+      expect(entry?.record.error).toMatch(/400/);
     });
 
     it('offers no collections once Jellyfin has none', async () => {

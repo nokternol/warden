@@ -255,7 +255,7 @@ describe('AutomationExecutor', () => {
 
       await systemExecutor.execute(id);
 
-      expect(run).toHaveBeenCalledWith('system:identity-resolution');
+      expect(run).toHaveBeenCalledWith('system:identity-resolution', expect.any(Function));
       const runs = await db.select().from(automationRuns);
       expect(runs).toHaveLength(1);
       expect(runs[0].status).toBe('success');
@@ -1785,7 +1785,10 @@ describe('AutomationExecutor', () => {
   // ─── Domain events: media:changed senders ────────────────────────────────
 
   describe('domain events — media:changed senders', () => {
-    function systemExecutor(bus: DomainEventBus, run: () => Promise<number>) {
+    function systemExecutor(
+      bus: DomainEventBus,
+      run: (taskId: string, copyChanged: () => void) => Promise<number>
+    ) {
       return new AutomationExecutor({
         ...executorCollaborators(),
         automationService,
@@ -1798,6 +1801,21 @@ describe('AutomationExecutor', () => {
         eventBus: bus,
       });
     }
+
+    it('sends media:changed while a system run still waits, and again when it ends', async () => {
+      const bus = new DomainEventBus();
+      const heard: string[] = [];
+      bus.on('media:changed', () => heard.push('changed'));
+      const id = await seedSystemTask('system:enrichment');
+
+      await systemExecutor(bus, async (_taskId, copyChanged) => {
+        copyChanged();
+        heard.push('still running');
+        return 0;
+      }).execute(id);
+
+      expect(heard).toEqual(['changed', 'still running', 'changed']);
+    });
 
     it('does not send media:changed after a user run acts on titles', async () => {
       const bus = new DomainEventBus();

@@ -7,7 +7,12 @@ import type {
   ReportedFacts,
   SameServer,
 } from '../providers';
-import { failureMessage, recordRefreshed, recordRefreshFailed } from '../providers';
+import {
+  failureMessage,
+  RefreshAttempts,
+  recordRefreshed,
+  recordRefreshFailed,
+} from '../providers';
 import type { EnrichmentQueries } from './enrichment/enrichment.queries';
 
 interface Deps {
@@ -55,19 +60,37 @@ function titlesByIdIn(
  * between reporters is applied when the library cache loads, not here.
  */
 export class EnrichmentJob {
-  private readonly failed: string[] = [];
+  private readonly attempts = new RefreshAttempts();
 
   constructor(private deps: Deps) {}
 
   /** The reporters this run could not read, by name. */
   failedProviders(): string[] {
-    return [...this.failed];
+    return this.attempts.failedProviders();
+  }
+
+  /** Whether a failed read may succeed in another attempt. */
+  mayRecover(): boolean {
+    return this.attempts.mayRecover();
+  }
+
+  /** From now on, asks only the reporters the last attempt left to recover. */
+  beginNextAttempt(): void {
+    this.attempts.beginNext();
+  }
+
+  /** Whether the reporter still is the server this run began with; forgets its failure if not. */
+  private isSameServer(providerId: number): boolean {
+    const same = this.deps.isSameServer(providerId);
+    if (!same) this.attempts.forget(providerId);
+    return same;
   }
 
   async run(): Promise<number> {
     const identities = await this.deps.db.select().from(mediaIdentity);
 
     for (const { providerId, name, provider, titleIdColumn, reports } of this.deps.reporters) {
+      if (!this.attempts.isDue(providerId, 'facts') || !this.isSameServer(providerId)) continue;
       const titlesById = titlesByIdIn(identities, titleIdColumn);
       try {
         const answers = await provider.readReportedFacts([...titlesById.keys()]);
@@ -78,13 +101,14 @@ export class EnrichmentJob {
           for (const titleId of titlesById.get(id) ?? []) factsByTitle.set(titleId, declared);
         }
         await this.deps.enrichmentQueries.replaceProviderFacts(providerId, factsByTitle, () =>
-          this.deps.isSameServer(providerId)
+          this.isSameServer(providerId)
         );
-        if (!this.deps.isSameServer(providerId)) continue;
+        if (!this.isSameServer(providerId)) continue;
         await recordRefreshed(this.deps.db, providerId, 'facts');
+        this.attempts.succeeded(providerId, 'facts');
       } catch (err) {
-        if (!this.deps.isSameServer(providerId)) continue;
-        this.failed.push(name);
+        if (!this.isSameServer(providerId)) continue;
+        this.attempts.failed({ providerId, name }, 'facts', err);
         await recordRefreshFailed(this.deps.db, providerId, 'facts', failureMessage(err));
       }
     }

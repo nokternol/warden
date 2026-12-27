@@ -225,7 +225,7 @@ they are not used until the next refresh reads them again.
 `PlexService`, not this connection class.
 
 **What the app can pull today** ([`connections/plexProvider.ts`](ref:path:server/modules/providers/connections/plexProvider.ts)):
-`getLibraries()` (one answer: it lists sections, not titles), `getLibraryContents(libraryKey)` (a section's items, oldest first, through the [paged read](ref:label:readPaged())), `getAllItems()` (flattens every library). Actuator
+`getLibraries()` (one answer: it lists sections, not titles), `getLibraryContents(libraryKey)` (a section's items, oldest first, through the [paged read](ref:label:readPaged())), `getAllItems()` (every library's items, reading one library at a time). Actuator
 tasks (`deleteFromLibrary`, `refreshMetadata`, `markPlayed`, `markUnplayed`) each call Plex's API.
 
 **Wired into the media-item pipeline?** Yes. Its `facts` declaration lists play count, last watched,
@@ -315,7 +315,8 @@ collection, spoken languages, origin country), and `getMovieWatchProviders`/`get
 
 **Wired into the media-item pipeline?** Partially. It declares `facts: { reports: ['productionStatus'],
 matchedBy: 'tmdbId' }`; `readReportedFacts` calls `getStatus(tmdbId)` once for each TMDB id it is asked
-about. The `productionStatus` rule reads it and is deferred with the type. The larger enriched-details
+about. `getStatus` answers a failed call as no status, so an outage would read as titles without one;
+that must change before the type is offered. The `productionStatus` rule reads it and is deferred with the type. The larger enriched-details
 and watch-providers surface is implemented but has no consumer, and nothing reads TMDB's
 `vote_average` as a rating. `TmdbService`'s trending-backdrops feature
 ([`server/modules/providers/tmdbService.ts`](ref:path:server/modules/providers/tmdbService.ts),
@@ -352,7 +353,9 @@ public `https://api.tvmaze.com` base, with `apiKey: null` — no `metadata_provi
 use it. Its connection test resolves without a call.
 
 **What the app can pull today** ([`connections/tvmazeProvider.ts`](ref:path:server/modules/providers/connections/tvmazeProvider.ts)):
-`lookupByTvdbId(tvdbId)`, which resolves a TVmaze show id from a TheTVDB id.
+`lookupByTvdbId(tvdbId)`, which resolves a TVmaze show id from a TheTVDB id, or no
+match when TVmaze answers 404. Any other failure stops the lookups for the rest of that catalog refresh,
+which goes on without them.
 
 **Wired into the media-item pipeline?** No. It declares no facts; the `network` rule reads Sonarr's
 catalog record. TVmaze's show endpoint returns per-show `network` data, but `network` is a catalog fact,

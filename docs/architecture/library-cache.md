@@ -34,6 +34,16 @@ The refreshes write these tables (schema in
 The refreshes and their rules (believing a successful answer, keeping data on failure) are described
 in the provider roles and identity doc.
 
+One run of either refresh attempts a failed read up to three times, waiting 1 minute and then 2
+([`SystemTaskRunner`](ref:path:server/modules/system/systemTaskRunner.ts)). Each failure is recorded
+as it happens, before the wait, so a destructive run that depends on that provider is skipped
+meanwhile. A later attempt reads only what failed and may pass by itself (`mayPass`: no answer,
+unreachable, cut off, 408, 429 or a 5xx); a refused key or an answer that can't be read waits for the
+owner. When a catalog recovers, the media servers' links are read again too, so its new titles are
+linked in the same run
+([`RefreshAttempts`](ref:path:server/modules/providers/refreshAttempts.ts)). A run that still could
+not refresh a provider fails and names it.
+
 ## What a load holds
 
 A load reads, for active providers only:
@@ -103,7 +113,7 @@ query list, an automation's matches and its Run Now confirmation, the System pag
 
 There is no time-based expiry: the copy changes only when a refresh writes it, or when the provider settings service forgets what it read from a provider whose server changed. The cache clears on
 `media:changed`, which the catalog refresh and the enrichment job send whenever they finish (success
-or failure) and a media reset sends after deleting the copy. It also clears on `provider:changed`,
+or failure), and before each wait for a failed provider, and a media reset sends after deleting the copy. It also clears on `provider:changed`,
 since a provider joining, changing or leaving changes which copies are active. A change of server clears it too, in the same save and before the saved key is given to the logger, so no read pairs the new address with what was read from the old one. The next read loads
 again. A load in flight when the cache clears is not kept for later reads: `read` stores the promise of the
 load it starts, and a clear drops it, so the next read starts a new load. A reader already awaiting

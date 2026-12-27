@@ -101,7 +101,7 @@ describe('the library copy', () => {
     );
     await refreshCatalog(ctx.cradle);
     server.use(
-      http.get(`${RADARR_B_URL}/api/v3/movie`, () => new HttpResponse(null, { status: 500 }))
+      http.get(`${RADARR_B_URL}/api/v3/movie`, () => new HttpResponse(null, { status: 400 }))
     );
 
     await expect(ctx.cradle.systemTaskRunner.run('system:identity-resolution')).rejects.toThrow(
@@ -115,7 +115,7 @@ describe('the library copy', () => {
     expect(catalogOf(ctx.radarrId)).toMatchObject({ failedAt: null, error: null });
     expect(catalogOf(ctx.radarrId)?.refreshedAt).toEqual(expect.any(Number));
     expect(catalogOf(radarrB.id)?.failedAt).toEqual(expect.any(Number));
-    expect(catalogOf(radarrB.id)?.error).toMatch(/500/);
+    expect(catalogOf(radarrB.id)?.error).toMatch(/400/);
     const page = expectSuccessResponse(await ctx.client.get(browsePath('movie', []))) as {
       items: { title: string }[];
       records: Array<{ provider: string; kind: string; error: string | null }>;
@@ -125,7 +125,7 @@ describe('the library copy', () => {
       expect.objectContaining({
         provider: 'Radarr B',
         kind: 'catalog',
-        error: expect.stringMatching(/500/),
+        error: expect.stringMatching(/400/),
       })
     );
   });

@@ -29,6 +29,9 @@ export abstract class ProviderCallFailure extends Error {
   /** Whether the failure shows the provider did not do what the call asked. */
   abstract readonly provesNotDone: boolean;
 
+  /** Whether the same call may succeed later with nothing changed by the owner. */
+  abstract readonly mayPass: boolean;
+
   /** The kind and what it knows, for the connection's log line. */
   abstract details(): FailureDetails;
 }
@@ -36,6 +39,7 @@ export abstract class ProviderCallFailure extends Error {
 /** The provider answered, refusing the key (401 or 403): the address worked. */
 export class KeyRefused extends ProviderCallFailure {
   readonly provesNotDone = true;
+  readonly mayPass = false;
 
   constructor(
     provider: string,
@@ -53,6 +57,8 @@ export class KeyRefused extends ProviderCallFailure {
 export class ErrorAnswer extends ProviderCallFailure {
   /** A 4xx refuses the call; after a 5xx the provider may still have done it. */
   readonly provesNotDone: boolean;
+  /** A fault, a slow request (408) or too many requests (429) passes; any other 4xx stays. */
+  readonly mayPass: boolean;
 
   constructor(
     provider: string,
@@ -60,6 +66,7 @@ export class ErrorAnswer extends ProviderCallFailure {
   ) {
     super(`${provider} answered with an error (${status})`);
     this.provesNotDone = status < 500;
+    this.mayPass = status >= 500 || status === 408 || status === 429;
   }
 
   details(): FailureDetails {
@@ -70,6 +77,7 @@ export class ErrorAnswer extends ProviderCallFailure {
 /** No answer came within the connection's timeout. */
 export class NoAnswerInTime extends ProviderCallFailure {
   readonly provesNotDone = false;
+  readonly mayPass = true;
 
   constructor(provider: string) {
     super(`${provider} took too long to answer`);
@@ -84,6 +92,7 @@ export class NoAnswerInTime extends ProviderCallFailure {
 export class Unreachable extends ProviderCallFailure {
   /** A refused connection can be the retry of an attempt that did reach the provider. */
   readonly provesNotDone = false;
+  readonly mayPass = true;
 
   constructor(
     provider: string,
@@ -103,6 +112,7 @@ export class Unreachable extends ProviderCallFailure {
  */
 export class AnswerCutOff extends ProviderCallFailure {
   readonly provesNotDone = false;
+  readonly mayPass = true;
 
   constructor(
     provider: string,
@@ -122,6 +132,7 @@ export class AnswerCutOff extends ProviderCallFailure {
  */
 export class Unexpected extends ProviderCallFailure {
   readonly provesNotDone = false;
+  readonly mayPass = false;
 
   constructor(
     provider: string,
@@ -138,6 +149,7 @@ export class Unexpected extends ProviderCallFailure {
 /** The provider answered with something that isn't JSON, such as a proxy's sign-in page. */
 export class UnreadableAnswer extends ProviderCallFailure {
   readonly provesNotDone = false;
+  readonly mayPass = false;
 
   constructor(
     provider: string,
