@@ -2,6 +2,7 @@ import { Router } from 'express';
 import type { Cradle } from '../container';
 import { api, serveApi } from '../kernel/api';
 import { checkUser } from '../kernel/middleware/auth';
+import { createAdditionsProcedures } from './additions';
 import { createAppSettingsProcedures } from './appSettings';
 import { createAuthProcedures } from './auth';
 import { createAutomationProcedures } from './automations';
@@ -27,6 +28,7 @@ export function createApiRouter(cradle: Cradle) {
   router.use(
     serveApi(
       api.router({
+        additions: createAdditionsProcedures(cradle),
         appSettings: createAppSettingsProcedures(cradle),
         auth: createAuthProcedures(cradle),
         automations: createAutomationProcedures(cradle),

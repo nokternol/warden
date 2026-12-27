@@ -34,20 +34,27 @@ export function tasteTitlesOf(library: Library): TasteTitle[] | undefined {
 
   const titles = new Map<
     number,
-    { title: string; item: LibraryCopy<'movie'>['item']; copies: LibraryCopy<'movie'>[] }
+    {
+      title: string;
+      year?: number;
+      item: LibraryCopy<'movie'>['item'];
+      copies: LibraryCopy<'movie'>[];
+    }
   >();
   for (const copy of library.copies.movie) {
     const title = titles.get(copy.mediaIdentityId) ?? {
       title: copy.record.title,
+      year: copy.record.year,
       item: copy.item,
       copies: [],
     };
     title.copies.push(copy);
     titles.set(copy.mediaIdentityId, title);
   }
-  return [...titles].map(([id, { title, item, copies }]) => ({
+  return [...titles].map(([id, { title, year, item, copies }]) => ({
     id,
     title,
+    year,
     keywords: copies.flatMap((copy) => copy.record.keywords ?? []),
     hasFile: copies.some((copy) => copy.record.hasFile === true),
     linked: copies.some((copy) => linkColumns.some((column) => copy.links[column] !== null)),

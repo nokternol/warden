@@ -61,6 +61,9 @@ export const scope: Scope = {
     procedures: [
       // No UI and no consumer yet: the input to the post-MVP precedence work.
       '/api/app-settings',
+      // Shown once the MVP is accepted: its list, page and job are offered together.
+      '/api/additions',
+      '/api/additions/theme',
     ],
     pages: [
       // Automations plus first-run guidance is the landing page.

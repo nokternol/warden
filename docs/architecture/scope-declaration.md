@@ -17,7 +17,7 @@ kinds of deferred things:
   reader, so it has no control) and `productionStatus` (reported only by TMDB, whose type is deferred).
 - **`tasks`** — provider tasks not offered for enablement or automation, each named by provider type
   and task id, because task ids are unique only within a type. None are deferred today.
-- **`procedures`** — contract route paths that answer 404: `/api/app-settings`. An entry is a path
+- **`procedures`** — contract route paths that answer 404: `/api/app-settings`, `/api/additions`, `/api/additions/theme`. An entry is a path
   rather than a procedure name, so it covers every HTTP method there and one entry defers a whole resource.
 - **`pages`** — page URLs that answer 404 and leave the navigation: `/dashboard`.
 - **`sections`** — parts of an offered page that do not render, each named by the id its guard asks

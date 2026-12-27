@@ -17,6 +17,8 @@ type Method = 'get' | 'patch';
 const DEFERRED_CALLS: [Method, string][] = [
   ['get', '/api/app-settings'],
   ['patch', '/api/app-settings'],
+  ['get', '/api/additions?contentType=movie'],
+  ['get', '/api/additions/theme?contentType=movie&theme=musical'],
 ];
 
 /** True when the response is the contract implementer's refusal, not an unmatched route. */

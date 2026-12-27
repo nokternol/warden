@@ -1,3 +1,4 @@
+export { createAdditionsProcedures } from './additions.procedures';
 export type { AdditionsCradle } from './additions.registrations';
 export { registerAdditionsDependencies } from './additions.registrations';
 export { AdditionsJob, RUN_LIMITS, type RunLimits } from './additionsJob';

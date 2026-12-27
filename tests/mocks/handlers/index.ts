@@ -1,3 +1,4 @@
+import { additionsHandlers } from './additions';
 import { arrListFallbacks } from './arrLists';
 import { authHandlers } from './auth';
 import { automationRunHandlers } from './automationRuns';
@@ -15,6 +16,7 @@ import { tautulliHandlers } from './tautulli';
 import { tvMazeHandlers } from './tvmaze';
 
 export const handlers = [
+  ...additionsHandlers,
   ...authHandlers,
   ...automationsHandlers,
   ...mediaQueriesHandlers,
