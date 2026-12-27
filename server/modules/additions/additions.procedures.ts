@@ -9,8 +9,6 @@ export function createAdditionsProcedures(cradle: Pick<AdditionsCradle, 'additio
     list: api.additions.list.handler(({ input }) =>
       additionsReader.list(input.contentType, { limit: input.limit, offset: input.offset })
     ),
-    theme: api.additions.theme.handler(({ input }) =>
-      additionsReader.theme(input.contentType, input.theme)
-    ),
+    theme: api.additions.theme.handler(({ input }) => additionsReader.theme(input.theme)),
   });
 }

@@ -1,3 +1,4 @@
+import { AdditionSchema, AdditionThemeSchema, ThemeEvidenceSchema } from '@contract/additions';
 import { UserSchema } from '@contract/auth';
 import {
   AutomationMatchesSchema,
@@ -542,4 +543,30 @@ export const seerrRequestPage = factoryOf(seerrPageSchema(SeerrRequestSchema), (
 export const seerrIssuePage = factoryOf(seerrPageSchema(SeerrIssueSchema), () => ({
   results: [],
   pageInfo: { results: 0 },
+}));
+
+export const addition = factoryOf(AdditionSchema, () => {
+  const id = nextId();
+  return {
+    tmdbId: id,
+    title: `Addition ${id}`,
+    year: 2001,
+    link: `https://finder.invalid/movie/${id}`,
+    themes: [],
+  };
+});
+
+export const additionTheme = factoryOf(AdditionThemeSchema, () => ({
+  name: 'musical',
+  held: 1,
+  watched: 1,
+  viewers: 1,
+}));
+
+export const themeEvidence = factoryOf(ThemeEvidenceSchema, () => ({
+  name: 'musical',
+  held: 1,
+  watched: 1,
+  viewers: 1,
+  titles: [],
 }));
