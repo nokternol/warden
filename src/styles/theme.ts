@@ -222,6 +222,8 @@ export const semanticTokens = {
 
   // ── Layout ───────────────────────────────────────────────────────────────
   layoutSidebarWidth: '220px',
+  /** The sidebar's logo area and the page's top bar, so their bottom borders meet. */
+  layoutHeaderHeight: '3.5rem',
   layoutContentGutter: '24px',
 
   // ── Transition ───────────────────────────────────────────────────────────
@@ -301,6 +303,7 @@ export const cssVarMap = {
 
   // ── Layout ───────────────────────────────────────────────────────────────
   '--layout-sidebar-width': semanticTokens.layoutSidebarWidth,
+  '--layout-header-height': semanticTokens.layoutHeaderHeight,
   '--layout-content-gutter': semanticTokens.layoutContentGutter,
 
   // ── Transition ───────────────────────────────────────────────────────────
