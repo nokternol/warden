@@ -1,3 +1,4 @@
+import type { Addition, FoundTitle } from '../../server/modules/additions/rankAdditions';
 import {
   scoreThemes,
   type TasteTitle,
@@ -58,4 +59,22 @@ export function scoresOf(themes: ReadonlyMap<string, Theme>): Record<string, num
 /** The same items, starting `by` places further on, wrapping round the end. */
 export function rotated<T>(items: readonly T[], by: number): T[] {
   return [...items.slice(by), ...items.slice(0, by)];
+}
+
+let nextTmdbId = 1;
+
+/** A title the finder returned. Its tmdb id is set by `overrides` where a test needs it. */
+export function found(
+  title: string,
+  keywords: readonly string[],
+  overrides: Partial<FoundTitle> = {}
+): FoundTitle {
+  const tmdbId = nextTmdbId;
+  nextTmdbId += 1;
+  return { tmdbId, title, keywords, ...overrides };
+}
+
+/** The titles of the additions, in the order given. */
+export function order(additions: readonly Addition[]): string[] {
+  return additions.map((addition) => addition.title);
 }
