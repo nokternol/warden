@@ -135,6 +135,17 @@ check_healthy_and_serves_login() {
   pass "login page served"
 }
 
+# What the server logs is the container's output, so `docker logs` and log collectors see it.
+check_logs_reach_container_output() {
+  local line
+  line="$(docker logs "$CID" 2>/dev/null | grep '"message":"Server started"')" \
+    || fail "the server's start is not in the container's output"
+  line="${line%%$'\n'*}"
+  [[ "$line" == {*'"level":"info"'*'"timestamp":"'*'Z"'*} ]] \
+    || fail "the container's output is not JSON with a dated entry: $line"
+  pass "logs reach the container's output as JSON"
+}
+
 # The image optimiser reads images.remotePatterns from next.config.js at runtime. Without that file
 # every remote poster is refused with 400 "url" parameter is not allowed. Reachability of the remote
 # host does not matter here, only that the URL is permitted.
@@ -322,6 +333,7 @@ fi
 
 start_container
 check_healthy_and_serves_login
+check_logs_reach_container_output
 check_image_optimiser_allows_poster_hosts
 check_runs_as_configured_identity
 check_honours_tz
