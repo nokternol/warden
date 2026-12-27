@@ -72,6 +72,8 @@ export interface VirtualMediaGridProps<T> {
   renderItem: (item: T) => React.ReactNode;
   className?: string;
   density?: CardDensity;
+  /** The height of a card's text under its poster, in rem, when it says more than title and year. */
+  contentBlockRem?: number;
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -90,6 +92,7 @@ export function VirtualMediaGrid<T>({
   renderItem,
   className,
   density = 'normal',
+  contentBlockRem = CARD_ROW.contentBlockRem,
 }: VirtualMediaGridProps<T>) {
   // measureRef stays mounted across loading transitions, so the column count never resets.
   const measureRef = useRef<HTMLDivElement>(null);
@@ -114,7 +117,7 @@ export function VirtualMediaGrid<T>({
     gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))`,
     gap: `${columnGapRem(columnCount)}rem`,
     width: '100%',
-    ['--card-content-block' as string]: `${CARD_ROW.contentBlockRem}rem`,
+    ['--card-content-block' as string]: `${contentBlockRem}rem`,
   };
 
   useEffect(() => {
@@ -166,7 +169,7 @@ export function VirtualMediaGrid<T>({
           at={at}
           renderItem={renderItem}
           columnCount={columnCount}
-          rowHeight={rowHeightPx(columnWidth, rem)}
+          rowHeight={rowHeightPx(columnWidth, rem, contentBlockRem)}
           gridStyle={gridStyle}
           report={report}
           gridRef={measureRef}

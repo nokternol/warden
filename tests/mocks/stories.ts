@@ -2,6 +2,8 @@ import type { AutomationReadiness } from '@contract/automations';
 import { contract } from '@contract/index';
 import type { ManagedMovie, ManagedSeries } from '@contract/media';
 import {
+  addition,
+  additionTheme,
   automationReadiness,
   managedMovie,
   managedSeries,
@@ -13,6 +15,7 @@ import {
   refreshRecord,
   ruleDescriptor,
   runItem,
+  themeEvidence,
 } from '@tests/factories/anyProgram';
 import { delay, type RequestHandler } from 'msw';
 import { worker } from './browser';
@@ -99,6 +102,39 @@ function builderSet(
   ];
 }
 
+/** 130 additions, the first with seven themes, whose last search failed. */
+const listedAdditions = Array.from({ length: 130 }, (_, i) =>
+  addition({
+    tmdbId: 1000 + i,
+    title: i === 0 ? 'Disenchanted' : `Found film ${i}`,
+    year: 2022 - (i % 40),
+    link: 'https://finder.invalid/movie/1000',
+    themes: ['musical', 'princess', 'magic', 'wish', 'fairy tale', 'sequel', 'new york city']
+      .slice(0, i === 0 ? 7 : 2 + (i % 3))
+      .map((name) => additionTheme({ name, held: 98, watched: 64, viewers: 8 })),
+  })
+);
+
+/** The theme's evidence: a film several viewers watched, and enough others to need asking for. */
+const musicalEvidence = themeEvidence({
+  held: 98,
+  watched: 64,
+  viewers: 8,
+  titles: Array.from({ length: 14 }, (_, i) => ({
+    title: i === 0 ? 'Encanto' : `Musical ${i}`,
+    year: 2021 - i,
+    playCount: i === 0 ? 13 : 1,
+    viewers:
+      i === 0
+        ? [
+            { viewer: 'Ann', plays: 10 },
+            { viewer: 'Ben', plays: 2 },
+            { viewer: 'Cat', plays: 1 },
+          ]
+        : [{ viewer: 'Ann', plays: 1 }],
+  })),
+});
+
 /**
  * API answers a Ladle story needs beyond the shared handlers, by name. A story asks for a set by
  * setting `meta = { mocks: '<name>' }`; Ladle's global provider (`.ladle/components.tsx`) applies it
@@ -106,6 +142,40 @@ function builderSet(
  * its mocks rather than importing them.
  */
 const storyMocks: Record<string, RequestHandler[]> = {
+  /** A long list of additions kept after a failed search. */
+  additionsListed: [
+    mockProcedure(contract.additions.list, ({ request }) => {
+      const query = new URL(request.url).searchParams;
+      const offset = Number(query.get('offset'));
+      return {
+        data: listedAdditions.slice(offset, offset + Number(query.get('limit'))),
+        total: listedAdditions.length,
+        records: [
+          {
+            providerId: 3,
+            provider: 'Seerr',
+            kind: 'additions',
+            refreshedAt: 1_780_531_200,
+            failedAt: 1_780_617_600,
+            error: 'Seerr answered 503',
+          },
+        ],
+        waitingFor: null,
+        libraryVersion: 1,
+      };
+    }),
+    mockProcedure(contract.additions.theme, () => musicalEvidence),
+  ],
+  /** No search has run yet. */
+  additionsNotSearched: [
+    mockProcedure(contract.additions.list, () => ({
+      data: [],
+      total: 0,
+      records: [],
+      waitingFor: 'firstRun' as const,
+      libraryVersion: 1,
+    })),
+  ],
   /** A theme whose evidence cannot be loaded: the row says so and offers a retry. */
   additionEvidenceFailed: [mockProcedureFailure(contract.additions.theme, 503)],
   /** Movie rules offering both collections, so a query holding them can open in Media. */

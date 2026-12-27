@@ -3,7 +3,7 @@ import { useThemeEvidence } from '@app/hooks/useThemeEvidence';
 import { viewerPlaysOf } from '@app/lib/viewerPlays';
 import type { AdditionTheme, ThemeEvidence as Evidence } from '@contract/additions';
 import { useState } from 'react';
-import styles from './AdditionRow.module.css';
+import styles from './AdditionPanel.module.css';
 
 /** How many watched films are listed before the rest are asked for. */
 const FILMS_SHOWN = 10;
@@ -58,7 +58,7 @@ function EvidenceBody({ theme, evidence }: { theme: AdditionTheme; evidence: Evi
       <p className={styles.summary}>{summaryOf(theme, watched)}</p>
       <ul className={styles.films}>
         {shown.map((film) => (
-          <li key={`${film.title}-${film.year ?? ''}`}>
+          <li key={`${film.title}-${film.year ?? ''}`} className={styles.film}>
             <span className={styles.filmTitle}>
               {film.title}
               {film.year !== undefined && ` (${film.year})`}

@@ -18,8 +18,15 @@ export function columnGapRem(columns: number): number {
   return columns <= 2 ? 0.75 : 1;
 }
 
-/** One row's height in px, for columns of `columnWidth` px at a root font size of `remPx`. */
-export function rowHeightPx(columnWidth: number, remPx: number): number {
-  const { posterGapRem, contentBlockRem, rowGapRem } = CARD_ROW;
+/**
+ * One row's height in px, for columns of `columnWidth` px at a root font size of `remPx`. Cards that
+ * say more than a title and year give the height of their own content block.
+ */
+export function rowHeightPx(
+  columnWidth: number,
+  remPx: number,
+  contentBlockRem: number = CARD_ROW.contentBlockRem
+): number {
+  const { posterGapRem, rowGapRem } = CARD_ROW;
   return columnWidth * 1.5 + (posterGapRem + contentBlockRem + rowGapRem) * remPx;
 }

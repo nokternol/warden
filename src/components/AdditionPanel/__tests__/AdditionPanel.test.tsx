@@ -7,14 +7,14 @@ import { mockProcedure } from '@tests/mocks/contract';
 import { server } from '@tests/mocks/server';
 import { SWRConfig } from 'swr';
 import { describe, expect, it } from 'vitest';
-import AdditionRow from '../index';
+import AdditionPanel from '../index';
 
-/** A row in a list, as the page renders it. */
-function renderRow(item: Addition) {
+/** The panel open on a film, with a fresh cache so one case's evidence never reaches the next. */
+function renderPanel(item: Addition) {
   return render(
-    <ul>
-      <AdditionRow addition={item} />
-    </ul>
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <AdditionPanel addition={item} onClose={() => {}} />
+    </SWRConfig>
   );
 }
 
@@ -25,36 +25,30 @@ const THEMES = ['musical', 'drama', 'family', 'war', 'comedy', 'romance', 'thril
   additionTheme({ name })
 );
 
-describe('AdditionRow', () => {
-  it('shows four themes until asked for the rest', async () => {
-    renderRow(addition({ title: 'Found A', themes: THEMES }));
+describe('AdditionPanel', () => {
+  it('opens on the strongest theme, and one theme at a time', async () => {
+    renderPanel(addition({ title: 'Found A', themes: THEMES }));
+    const theme = (name: string) => screen.getByRole('button', { name });
 
-    const themeButtons = screen.getAllByRole('button', { expanded: false });
-    expect(themeButtons.map((b) => b.textContent)).toEqual(['musical', 'drama', 'family', 'war']);
-    expect(screen.getByRole('button', { name: 'Show 3 more' })).toBeInTheDocument();
+    expect(theme('musical')).toHaveAttribute('aria-expanded', 'true');
+    expect(await screen.findByRole('region', { name: 'musical' })).toBeInTheDocument();
+    expect(theme('thriller')).toHaveAttribute('aria-expanded', 'false');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Show 3 more' }));
-    expect(screen.getByRole('button', { name: 'thriller' })).toBeInTheDocument();
+    await userEvent.click(theme('drama'));
+    expect(theme('musical')).toHaveAttribute('aria-expanded', 'false');
+    expect(await screen.findByRole('region', { name: 'drama' })).toBeInTheDocument();
+
+    await userEvent.click(theme('drama'));
+    expect(screen.queryByRole('region')).not.toBeInTheDocument();
   });
 
-  it('opens one theme at a time', async () => {
-    renderRow(addition({ title: 'Found A', themes: THEMES.slice(0, 2) }));
+  it('links to the film in the service that found it', () => {
+    renderPanel(addition({ finder: 'Seerr', link: 'https://finder.invalid/movie/9' }));
 
-    await userEvent.click(screen.getByRole('button', { name: 'musical' }));
-    expect(screen.getByRole('button', { name: 'musical' })).toHaveAttribute(
-      'aria-expanded',
-      'true'
+    expect(screen.getByRole('link', { name: /Open in Seerr/ })).toHaveAttribute(
+      'href',
+      'https://finder.invalid/movie/9'
     );
-
-    await userEvent.click(screen.getByRole('button', { name: 'drama' }));
-    expect(screen.getByRole('button', { name: 'musical' })).toHaveAttribute(
-      'aria-expanded',
-      'false'
-    );
-    expect(screen.getByRole('button', { name: 'drama' })).toHaveAttribute('aria-expanded', 'true');
-
-    await userEvent.click(screen.getByRole('button', { name: 'drama' }));
-    expect(screen.getByRole('button', { name: 'drama' })).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('says a film was watched when no viewer is named', async () => {
@@ -66,8 +60,7 @@ describe('AdditionRow', () => {
         })
       )
     );
-    renderRow(addition({ title: 'Found A', themes: [additionTheme({ name: 'silent' })] }));
-    await userEvent.click(screen.getByRole('button', { name: 'silent' }));
+    renderPanel(addition({ title: 'Found A', themes: [additionTheme({ name: 'silent' })] }));
 
     const evidence = await screen.findByRole('region', { name: 'silent' });
     expect(within(evidence).getByText('Watched once')).toBeInTheDocument();
@@ -96,13 +89,7 @@ describe('AdditionRow', () => {
           })
         )
       );
-      render(
-        <SWRConfig value={{ provider: () => new Map() }}>
-          <AdditionRow addition={addition({ themes: [additionTheme(counts)] })} />
-        </SWRConfig>
-      );
-
-      await userEvent.click(screen.getByRole('button', { name: 'musical' }));
+      renderPanel(addition({ themes: [additionTheme(counts)] }));
 
       expect(await screen.findByText(sentence)).toBeInTheDocument();
     }

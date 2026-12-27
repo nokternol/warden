@@ -1,10 +1,10 @@
 import type { api } from '@app/lib/api/client';
 import { ListInputSchema } from '@contract/additions';
 import { contract } from '@contract/index';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { addition, additionTheme } from '@tests/factories/anyProgram';
-import { mockProcedure } from '@tests/mocks/contract';
+import { mockProcedure, mockProcedureFailure } from '@tests/mocks/contract';
 import { server } from '@tests/mocks/server';
 import type { ReactElement } from 'react';
 import { SWRConfig } from 'swr';
@@ -52,33 +52,45 @@ function answerWith(answer: Partial<Awaited<ReturnType<typeof api.additions.list
   );
 }
 
-/** The films' links, in the order shown. */
-function filmLinks() {
-  return screen.getAllByRole('link', { name: /opens in a new tab/ });
+/** The films' cards, in the order shown. */
+function filmCards() {
+  return screen.getAllByTestId(/^addition-card-/);
 }
 
 describe('the Additions page', () => {
-  it('shows each film with its themes and a link to it, in order', async () => {
+  it('shows each film with its themes, in order', async () => {
     renderPage();
 
-    const titles = await screen.findAllByRole('link', { name: /opens in a new tab/ });
-    expect(titles.map((a) => a.getAttribute('href'))).toEqual([
-      'https://finder.invalid/movie/900',
-      'https://finder.invalid/movie/901',
+    await screen.findByRole('button', { name: /^Found A/ });
+    expect(filmCards().map((card) => card.getAttribute('aria-label'))).toEqual([
+      expect.stringMatching(/^Found A, \d{4}\. Matches musical and drama$/),
+      expect.stringMatching(/^Found B, \d{4}\. Matches drama$/),
     ]);
-    const first = screen.getAllByRole('listitem')[0];
-    expect(within(first).getByRole('button', { name: 'musical' })).toBeInTheDocument();
   });
 
-  it('opens a theme to its films and who watched them', async () => {
+  it('opens a film to its themes, films and who watched them', async () => {
     renderPage();
-    const first = (await screen.findAllByRole('listitem'))[0];
+    await userEvent.click(await screen.findByRole('button', { name: /^Found A/ }));
 
-    await userEvent.click(within(first).getByRole('button', { name: 'musical' }));
-
-    const evidence = await screen.findByRole('region', { name: 'musical' });
+    const panel = screen.getByRole('dialog', { name: 'Found A' });
+    const evidence = await within(panel).findByRole('region', { name: 'musical' });
     expect(within(evidence).getByText(/Musical 0/)).toBeInTheDocument();
     expect(within(evidence).getByText('Ann once')).toBeInTheDocument();
+    expect(within(panel).getByRole('link', { name: /Open in Seerr/ })).toHaveAttribute(
+      'href',
+      'https://finder.invalid/movie/900'
+    );
+  });
+
+  it('closes the panel and returns to the film', async () => {
+    renderPage();
+    const card = await screen.findByRole('button', { name: /^Found A/ });
+    await userEvent.click(card);
+
+    fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(card).toHaveFocus();
   });
 
   it.each([
@@ -110,7 +122,7 @@ describe('the Additions page', () => {
     });
     renderPage();
 
-    expect(await screen.findByText('Found A')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^Found A/ })).toBeInTheDocument();
     expect(screen.getByText(/failed to refresh/)).toBeInTheDocument();
   });
 
@@ -131,20 +143,17 @@ describe('the Additions page', () => {
     );
   });
 
-  it('shows more films when asked, until all are shown', async () => {
-    const many = Array.from({ length: 250 }, (_, i) =>
-      addition({
-        tmdbId: 1000 + i,
-        title: `Film ${i}`,
-        link: `https://finder.invalid/${i}`,
-        themes: [],
-      })
+  it('asks for the films about to be seen, 48 at a time', async () => {
+    const many = Array.from({ length: 1000 }, (_, i) =>
+      addition({ tmdbId: 1000 + i, title: `Film ${i}` })
     );
+    const asked: number[] = [];
     server.use(
       mockProcedure(contract.additions.list, ({ request }) => {
         // Parsed as the server parses it, so a page larger than the route allows is refused.
         const query = Object.fromEntries(new URL(request.url).searchParams);
         const { limit, offset } = ListInputSchema.parse(query);
+        asked.push(offset);
         return {
           data: many.slice(offset, offset + limit),
           total: many.length,
@@ -155,15 +164,23 @@ describe('the Additions page', () => {
       })
     );
     renderPage();
-    expect(await screen.findByText('250 films')).toBeInTheDocument();
-    expect(filmLinks()).toHaveLength(100);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Show more films' }));
-    await waitFor(() => expect(filmLinks()).toHaveLength(200));
-    await userEvent.click(screen.getByRole('button', { name: 'Show more films' }));
-    await waitFor(() => expect(filmLinks()).toHaveLength(250));
+    expect(await screen.findByRole('button', { name: /^Film 0,/ })).toBeInTheDocument();
+    expect(screen.getByText('1,000')).toBeInTheDocument();
+    expect(asked[0]).toBe(0);
+    expect(asked.every((offset) => offset % 48 === 0)).toBe(true);
+    expect(new Set(asked).size).toBe(asked.length);
+    expect(asked.length).toBeLessThan(many.length / 48);
+  });
 
-    expect(new Set(filmLinks().map((link) => link.getAttribute('href'))).size).toBe(250);
-    expect(screen.queryByRole('button', { name: 'Show more films' })).not.toBeInTheDocument();
+  it('says the list could not load, and loads it when asked again', async () => {
+    server.use(mockProcedureFailure(contract.additions.list, 503));
+    renderPage();
+    const retry = await screen.findByRole('button', { name: /retry/i });
+
+    answerWith({ data: FOUND, total: 2 });
+    await userEvent.click(retry);
+
+    expect(await screen.findByRole('button', { name: /^Found A/ })).toBeInTheDocument();
   });
 });
