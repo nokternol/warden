@@ -1,5 +1,6 @@
 .container {
-  @apply bg-surface-panel border-b border-border px-4 sm:px-6 py-2 min-h-14 flex items-center flex-shrink-0;
+  @apply bg-surface-panel border-b border-border px-4 sm:px-6 py-2 flex items-center flex-shrink-0;
+  min-height: var(--layout-header-height);
 }
 
 .isSticky {

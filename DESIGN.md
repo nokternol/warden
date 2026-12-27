@@ -258,6 +258,7 @@ Confident and minimal. Clear affordances, stripped-back surfaces, full state voc
 - **Active:** Operative Teal fill, On Primary text. The only sidebar surface where teal appears at full fill opacity.
 - **Inactive hover:** Surface-bg background, primary text color. Subtle shift without color introduction.
 - **Width:** 220px (`--layout-sidebar-width`), fixed.
+- **Logo area:** 56px (`--layout-header-height`), the same as the top bar, so their bottom borders meet.
 
 ### Navigation (Phone)
 - `AppLayout` mounts one bottom bar on every screen below `md`, from the same scope-filtered items as the sidebar: the main pages as tabs, the configuration pages and Sign out under More.
