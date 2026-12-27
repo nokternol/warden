@@ -5,5 +5,4 @@ export {
   type Theme,
   type ThemeTitle,
   themeKey,
-  type ViewerPlays,
 } from './themeScores';

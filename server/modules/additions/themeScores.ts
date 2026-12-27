@@ -1,9 +1,4 @@
-/** How often one viewer finished a title. */
-export interface ViewerPlays {
-  viewerId: string;
-  viewer: string;
-  plays: number;
-}
+import type { ViewerPlays } from '../providers';
 
 /** A library title as scoring reads it; `linked` is whether a media server holds it. */
 export interface TasteTitle {

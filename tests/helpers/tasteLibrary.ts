@@ -3,8 +3,8 @@ import {
   scoreThemes,
   type TasteTitle,
   type Theme,
-  type ViewerPlays,
 } from '../../server/modules/additions/themeScores';
+import type { ViewerPlays } from '../../server/modules/providers';
 
 let nextId = 1;
 

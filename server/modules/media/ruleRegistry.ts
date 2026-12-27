@@ -892,5 +892,8 @@ export function getRule<K extends RuleKey, C extends ContentType>(
 // it fails to compile here, naming it.
 type _CaseOf<E> = E extends unknown ? E[keyof E] : never;
 type _ReadFact = _CaseOf<(typeof MEDIA_RULES)[RuleKey]>['reads'];
-type _ReportedFactWithNoRule = Exclude<ReportedFactKey, _ReadFact>;
+// Theme scoring reads `viewerPlays` and conditions on watching read the play count, so that fact
+// has no rule of its own.
+type _FactReadWithoutRule = 'viewerPlays';
+type _ReportedFactWithNoRule = Exclude<ReportedFactKey, _ReadFact | _FactReadWithoutRule>;
 const _everyReportedFactHasARule: Record<_ReportedFactWithNoRule, never> = {};
