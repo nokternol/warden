@@ -1,9 +1,9 @@
 import { DataTypes, type Filter, RuleKeys } from '@contract/schemas';
 import { buildContainer } from '@server/container';
-import { MetadataProviderType } from '@server/database/schema';
+import { MetadataProviderType, mediaItems, metadataProviders } from '@server/database/schema';
 import { serveApi } from '@server/kernel/api';
 import { loadConfig } from '@server/kernel/config';
-import { closeDatabase, initializeDatabase } from '@server/kernel/db';
+import { closeDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
 import { createMediaProcedures } from '@server/modules/media';
@@ -18,12 +18,14 @@ import {
   expectSuccessResponse,
 } from '@tests/helpers/api';
 import { filterReadinessOver } from '@tests/helpers/filterReadiness';
-import { refreshCatalog } from '@tests/helpers/library';
+import { refreshCatalog, seedFacts } from '@tests/helpers/library';
 import { serviceAt } from '@tests/helpers/providerAddress';
 import { server } from '@tests/mocks/server';
+import { and, eq } from 'drizzle-orm';
 import express, { type Express } from 'express';
 import { HttpResponse, http } from 'msw';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 const RADARR_URL = 'http://localhost:7878';
 const SONARR_URL = 'http://localhost:8989';
@@ -135,13 +137,15 @@ describe('Browse speaks the save encoding', () => {
 
   async function browse(contentType: 'movie' | 'series', filters: Filter[]) {
     const res = await client.get(browsePath(contentType, filters, { pageSize: 100 }));
-    return expectSuccessResponse(res) as { totalCount: number; items: { title: string }[] };
+    return z
+      .object({ totalCount: z.number(), items: z.array(z.object({ title: z.string() })) })
+      .parse(expectSuccessResponse(res));
   }
 
   async function preview(contentType: 'movie' | 'series', filters: Filter[]) {
     const saved = await mediaQueryService.create({ name: 'Saved', contentType, filters });
     const res = await client.get(`/api/media-queries/${saved.id}/preview`);
-    return expectSuccessResponse(res) as { count: number };
+    return z.object({ count: z.number() }).parse(expectSuccessResponse(res));
   }
 
   /** Browses with `filters` and previews a query saved with them, for comparing the two. */
@@ -209,6 +213,37 @@ describe('Browse speaks the save encoding', () => {
 
     expectErrorResponse(notJson, 400);
     expectErrorResponse(legacyShape, 400);
+  });
+
+  it("leaves viewers and keywords out of the media page's answer", async () => {
+    const db = getDb();
+    const [radarr] = await db
+      .select({ id: metadataProviders.id })
+      .from(metadataProviders)
+      .where(eq(metadataProviders.type, MetadataProviderType.RADARR));
+    const [copy] = await db
+      .select({ mediaIdentityId: mediaItems.mediaIdentityId })
+      .from(mediaItems)
+      .where(and(eq(mediaItems.providerId, radarr.id), eq(mediaItems.externalId, 1)));
+    server.use(
+      http.get(`${RADARR_URL}/api/v3/movie`, () =>
+        HttpResponse.json(MOVIES.map((m) => (m.id === 1 ? { ...m, keywords: ['dinosaur'] } : m)))
+      )
+    );
+    await refreshCatalog(libraryCradle);
+    await seedFacts(db, copy.mediaIdentityId, {
+      viewerPlays: [{ viewerId: '7', viewer: 'Ann', plays: 2 }],
+    });
+
+    const res = await client.get(browsePath('movie', [], { pageSize: 100 }));
+    const { items } = z
+      .object({ items: z.array(z.record(z.string(), z.unknown())) })
+      .parse(expectSuccessResponse(res));
+    const row = items.find((item) => item.title === 'Batman Begins');
+
+    expect(row).toBeDefined();
+    expect(row).not.toHaveProperty('keywords');
+    expect(row).not.toHaveProperty('viewerPlays');
   });
 
   it('rejects a filter sent as its own query param instead of browsing unfiltered', async () => {

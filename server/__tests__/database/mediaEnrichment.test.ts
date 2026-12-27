@@ -27,6 +27,7 @@ const EVERY_REPORTED_FACT: Record<ReportedFactKey, true> = {
   fileResolution: true,
   labels: true,
   isFavorite: true,
+  viewerPlays: true,
 };
 
 import { eq } from 'drizzle-orm';

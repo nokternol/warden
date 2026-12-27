@@ -1,6 +1,14 @@
 import { RequestStatusSchema } from '@contract/schemas';
 import { z } from 'zod';
 
+/** One viewer's completed views of a title: who, and how many. */
+export const ViewerPlaysSchema = z.object({
+  viewerId: z.string(),
+  viewer: z.string(),
+  plays: z.number(),
+});
+export type ViewerPlays = z.infer<typeof ViewerPlaysSchema>;
+
 /**
  * The value type, by key, of every fact a non-source provider can report about a title. Owns no
  * data: each reporting connection declares which of these it reports (`capabilities.facts`), and
@@ -23,6 +31,7 @@ export const ReportedFactsSchema = z.object({
   fileResolution: z.string(),
   labels: z.array(z.string()),
   isFavorite: z.boolean(),
+  viewerPlays: z.array(ViewerPlaysSchema),
 });
 export type ReportedFacts = z.infer<typeof ReportedFactsSchema>;
 

@@ -30,6 +30,8 @@ export const RadarrMovieSchema = z.object({
   path: z.string(),
   images: z.array(RadarrImageSchema).optional(),
   genres: z.array(z.string()).optional(),
+  /** TMDB's keywords for the film, which Radarr passes on. */
+  keywords: z.array(z.string()).optional(),
   added: z.string().optional(),
   certification: z.string().optional(),
   ratings: z

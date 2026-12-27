@@ -7,6 +7,8 @@ export const TautulliHistoryRowSchema = z.object({
   row_id: z.number(),
   rating_key: z.union([z.number(), z.string()]),
   title: z.string(),
+  /** Tautulli's id for the viewer, which stays the same when the viewer is renamed. */
+  user_id: z.number(),
   user: z.string(),
   watched_status: z.number(),
   duration: z.number(),

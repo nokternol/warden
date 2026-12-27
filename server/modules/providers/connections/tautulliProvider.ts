@@ -1,5 +1,5 @@
 import { MetadataProviderType } from '@server/database/schema';
-import type { ReportedFacts } from '../facts';
+import type { ReportedFacts, ViewerPlays } from '../facts';
 import type { ActuatorTask, FactReporter, MediaActuator, ProviderTypeEntry } from '../roles';
 import { actOnAll } from '../taskReport';
 import type { TautulliHistoryPage, TautulliHistoryRow, TautulliResponse } from './answers/tautulli';
@@ -42,6 +42,45 @@ function isCompletedView(item: TautulliHistoryItem): boolean {
   return item.watched_status === FULLY_WATCHED;
 }
 
+interface ViewerTally {
+  viewer: string;
+  plays: number;
+  stopped?: number;
+}
+
+interface TitleTally {
+  playCount: number;
+  lastPlayedUnix?: number;
+  viewers: Map<string, ViewerTally>;
+}
+
+/**
+ * Counts one completed view for its viewer, keyed by Tautulli's user id. The name is the one on
+ * the viewer's latest view by when it stopped; a view with no stop time takes the place of an
+ * earlier one that has none, so the later row wins.
+ */
+function addView(
+  viewers: Map<string, ViewerTally>,
+  item: TautulliHistoryItem
+): Map<string, ViewerTally> {
+  const id = String(item.user_id);
+  const seen = viewers.get(id);
+  const latest = seen === undefined || (item.stopped ?? -Infinity) >= (seen.stopped ?? -Infinity);
+  const plays = (seen?.plays ?? 0) + 1;
+  viewers.set(
+    id,
+    latest ? { viewer: item.user, plays, stopped: item.stopped } : { ...seen, plays }
+  );
+  return viewers;
+}
+
+/** The viewers' plays in order of their Tautulli ids, so the stored value is stable. */
+function viewerPlaysOf(viewers: Map<string, ViewerTally>): ViewerPlays[] {
+  return [...viewers]
+    .map(([viewerId, { viewer, plays }]) => ({ viewerId, viewer, plays }))
+    .sort((a, b) => Number(a.viewerId) - Number(b.viewerId));
+}
+
 export class TautulliProvider
   extends BaseProviderConnection
   implements MediaActuator, FactReporter
@@ -55,7 +94,7 @@ export class TautulliProvider
     capabilities: {
       addressedBy: 'plexRatingKey',
       providerKind: 'watchHistory',
-      facts: { reports: ['playCount', 'lastWatchedAt'] },
+      facts: { reports: ['playCount', 'lastWatchedAt', 'viewerPlays'] },
     },
   } as const satisfies ProviderTypeEntry;
 
@@ -92,30 +131,32 @@ export class TautulliProvider
   }
 
   /**
-   * The play count and last play Tautulli reports for each title, by rating key, from its
-   * completed views. A view of an episode is a view of its show, which a series is matched by.
+   * The play count, last play and each viewer's completed views Tautulli reports for each title,
+   * by rating key. A view of an episode is a view of its show, which a series is matched by. The
+   * play count is the sum of the viewers' plays, so the two cannot disagree.
    */
   async readReportedFacts(): Promise<Map<string, Partial<ReportedFacts>>> {
-    const plays = new Map<string, { playCount: number; lastPlayedUnix?: number }>();
+    const titles = new Map<string, TitleTally>();
     for (const item of await this.getHistory()) {
       if (!isCompletedView(item)) continue;
       const key =
         item.media_type === 'episode' && item.grandparent_rating_key
           ? item.grandparent_rating_key
           : item.rating_key;
-      const seen = plays.get(key);
+      const tally = titles.get(key) ?? { playCount: 0, viewers: new Map<string, ViewerTally>() };
       const later =
         item.stopped !== undefined &&
-        (seen?.lastPlayedUnix === undefined || item.stopped > seen.lastPlayedUnix);
-      plays.set(key, {
-        playCount: (seen?.playCount ?? 0) + 1,
-        lastPlayedUnix: later ? item.stopped : seen?.lastPlayedUnix,
+        (tally.lastPlayedUnix === undefined || item.stopped > tally.lastPlayedUnix);
+      titles.set(key, {
+        playCount: tally.playCount + 1,
+        lastPlayedUnix: later ? item.stopped : tally.lastPlayedUnix,
+        viewers: addView(tally.viewers, item),
       });
     }
     return new Map(
-      [...plays].map(([key, { playCount, lastPlayedUnix }]) => [
+      [...titles].map(([key, { playCount, lastPlayedUnix, viewers }]) => [
         key,
-        playHistoryFacts(playCount, lastPlayedUnix),
+        { ...playHistoryFacts(playCount, lastPlayedUnix), viewerPlays: viewerPlaysOf(viewers) },
       ])
     );
   }

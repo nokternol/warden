@@ -45,6 +45,15 @@ describe('normalizeRadarrMovie', () => {
     expect(item.tags).toEqual([10, 20]);
   });
 
+  it("carries a film's keywords from Radarr", () => {
+    const item = normalizeRadarrMovie({ ...baseMovie, keywords: ['dinosaur', 'island'] }, 7);
+    expect(item.keywords).toEqual(['dinosaur', 'island']);
+  });
+
+  it('leaves keywords out when Radarr gives none', () => {
+    expect(normalizeRadarrMovie(baseMovie, 7).keywords).toBeUndefined();
+  });
+
   it('carries display-only fields through unchanged, for detail views not filters', () => {
     const item = normalizeRadarrMovie(
       {

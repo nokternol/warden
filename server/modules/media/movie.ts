@@ -23,6 +23,8 @@ export const MovieCatalogRecordSchema = z.object({
   qualityProfileId: z.number().optional(),
   tags: z.array(z.number()).optional(),
   genres: z.array(z.string()).optional(),
+  /** TMDB's keywords for the film, passed on by Radarr. */
+  keywords: z.array(z.string()).optional(),
   addedDate: z.string().optional(),
   sizeOnDiskBytes: z.number().optional(),
   certification: z.string().optional(),

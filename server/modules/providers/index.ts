@@ -32,9 +32,9 @@ export { RadarrProvider } from './connections/radarrProvider';
 export { SonarrProvider } from './connections/sonarrProvider';
 export type { TautulliHistoryItem } from './connections/tautulliProvider';
 export { TautulliProvider } from './connections/tautulliProvider';
-export type { ProviderKind, ReportedFactKey, ReportedFacts } from './facts';
+export type { ProviderKind, ReportedFactKey, ReportedFacts, ViewerPlays } from './facts';
 // The facts non-source providers report about titles, by key.
-export { REPORTED_FACT_PRECEDENCE, ReportedFactsSchema } from './facts';
+export { REPORTED_FACT_PRECEDENCE, ReportedFactsSchema, ViewerPlaysSchema } from './facts';
 // Standalone provider-backed services, resolved via the cradle.
 export type { PlexService } from './plexService';
 // What each provider type declares, read from its connection class: how it is named in anything

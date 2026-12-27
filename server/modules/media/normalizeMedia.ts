@@ -1,7 +1,8 @@
 import { ratingsOf, type TitleRating } from '@contract/ratings';
+import type { z } from 'zod';
 import type { RadarrMovie, SonarrSeries } from '../providers';
 import type { NormalizedMovie } from './movie';
-import type { NormalizedSeries } from './series';
+import { type NormalizedSeries, NormalizedSeriesSchema } from './series';
 
 /** The value `source` gives the title, or undefined when the record has no rating from it. */
 function ratingFrom(ratings: TitleRating[], source: TitleRating['source']): number | undefined {
@@ -25,6 +26,7 @@ export function normalizeRadarrMovie(m: RadarrMovie, providerId: number): Normal
     qualityProfileId: m.qualityProfileId,
     tags: m.tags,
     genres: m.genres,
+    keywords: m.keywords,
     addedDate: m.added,
     sizeOnDiskBytes: m.statistics?.sizeOnDisk,
     certification: m.certification,
@@ -76,9 +78,9 @@ export function normalizeSonarrSeries(s: SonarrSeries, providerId: number): Norm
     addedDate: s.added,
     sizeOnDiskBytes: s.statistics?.sizeOnDisk,
     certification: s.certification,
-    seriesType: s.seriesType as NormalizedSeries['seriesType'],
+    seriesType: knownOrUndefined(NormalizedSeriesSchema.shape.seriesType, s.seriesType),
     network: s.network,
-    seriesStatus: s.status as NormalizedSeries['seriesStatus'],
+    seriesStatus: knownOrUndefined(NormalizedSeriesSchema.shape.seriesStatus, s.status),
     ended: s.ended,
     episodePercentage: s.statistics?.percentOfEpisodes,
     lastAiredAt: s.previousAiring,
@@ -92,4 +94,10 @@ export function normalizeSonarrSeries(s: SonarrSeries, providerId: number): Norm
     totalEpisodeCount: s.statistics?.totalEpisodeCount,
     languageProfileId: s.languageProfileId,
   };
+}
+
+/** The value when the schema accepts it, else undefined: a provider's text is not trusted as a member. */
+function knownOrUndefined<S extends z.ZodType>(schema: S, value: unknown): z.infer<S> | undefined {
+  const result = schema.safeParse(value);
+  return result.success ? result.data : undefined;
 }

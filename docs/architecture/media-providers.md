@@ -198,9 +198,12 @@ would leave the other sessions behind. The lookups read through the paged read a
 they return is stored, so each has a `row_id`.
 
 **Wired into the media-item pipeline?** Yes. It declares `facts: { reports: ['playCount',
-'lastWatchedAt'] }`, and its `readReportedFacts` translates the history into play count and last
-watched by rating key. As a watch-history tracker it ranks before a media server for both facts
-(`REPORTED_FACT_PRECEDENCE`). Read by the `watched` and `lastWatchedDaysAgo` rules.
+'lastWatchedAt', 'viewerPlays'] }`, and its `readReportedFacts` translates the history into play
+count and last watched by rating key. `viewerPlays` is each viewer's completed views, keyed by
+Tautulli's user id so a rename keeps one viewer; it is read by theme scoring in
+[`themeScores.ts`](ref:path:server/modules/additions/themeScores.ts). As a watch-history tracker
+it ranks before a media server for play count and last watched (`REPORTED_FACT_PRECEDENCE`), which are
+read by the `watched` and `lastWatchedDaysAgo` rules.
 
 **What counts as a view.** History is read grouped (Tautulli's default), so one row is one viewing
 however many sessions it took. Only rows with `watched_status === 1` count — the viewing passed

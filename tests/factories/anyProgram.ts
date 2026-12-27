@@ -328,6 +328,7 @@ export const radarrMovie = factoryOf(RadarrMovieSchema, () => ({
   images: [],
   ...absent<RadarrMovie>(
     'genres',
+    'keywords',
     'added',
     'certification',
     'ratings',

@@ -30,7 +30,7 @@ describe('the provider class map', () => {
       [MetadataProviderType.TAUTULLI]: {
         addressedBy: 'plexRatingKey',
         providerKind: 'watchHistory',
-        facts: { reports: ['playCount', 'lastWatchedAt'] },
+        facts: { reports: ['playCount', 'lastWatchedAt', 'viewerPlays'] },
       },
       [MetadataProviderType.SEERR]: {
         providerKind: 'requestManager',

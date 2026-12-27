@@ -301,9 +301,15 @@ describe('TautulliProvider — reported facts', () => {
       watched_status: 1,
       duration: 3600,
       play_duration: 3600,
+      user_id: 1,
       user: 'u',
       ...(stopped !== undefined ? { stopped } : {}),
     });
+  }
+
+  /** One completed, stored view of `rating_key`, stopped at `stopped` (Unix seconds). */
+  function viewOf(rating_key: string, stopped?: number): TautulliHistoryItem {
+    return view(rating_key, stopped);
   }
 
   /** The facts Tautulli reports when its history holds exactly `history`. */
@@ -322,8 +328,15 @@ describe('TautulliProvider — reported facts', () => {
 
     expect(facts).toEqual(
       new Map([
-        ['abc123', { playCount: 2, lastWatchedAt: new Date(1700000000 * 1000).toISOString() }],
-        ['other', { playCount: 1 }],
+        [
+          'abc123',
+          {
+            playCount: 2,
+            lastWatchedAt: new Date(1700000000 * 1000).toISOString(),
+            viewerPlays: [{ viewerId: '1', viewer: 'u', plays: 2 }],
+          },
+        ],
+        ['other', { playCount: 1, viewerPlays: [{ viewerId: '1', viewer: 'u', plays: 1 }] }],
       ])
     );
   });
@@ -340,6 +353,7 @@ describe('TautulliProvider — reported facts', () => {
       row_id,
       rating_key,
       title: 'T',
+      user_id: 1,
       user: 'u',
       watched_status,
       duration: 3600,
@@ -369,7 +383,16 @@ describe('TautulliProvider — reported facts', () => {
     const facts = await new TautulliProvider(mockConfig, logger).readReportedFacts();
 
     expect(facts).toEqual(
-      new Map([['abc123', { playCount: 1, lastWatchedAt: new Date(1000 * 1000).toISOString() }]])
+      new Map([
+        [
+          'abc123',
+          {
+            playCount: 1,
+            lastWatchedAt: new Date(1000 * 1000).toISOString(),
+            viewerPlays: [{ viewerId: '1', viewer: 'u', plays: 1 }],
+          },
+        ],
+      ])
     );
   });
 
@@ -396,7 +419,56 @@ describe('TautulliProvider — reported facts', () => {
     const facts = await reportedFor([episode('ep1', 5), episode('ep2', 9)]);
 
     expect(facts).toEqual(
-      new Map([['show', { playCount: 2, lastWatchedAt: new Date(9 * 1000).toISOString() }]])
+      new Map([
+        [
+          'show',
+          {
+            playCount: 2,
+            lastWatchedAt: new Date(9 * 1000).toISOString(),
+            viewerPlays: [{ viewerId: '1', viewer: 'u', plays: 2 }],
+          },
+        ],
+      ])
     );
+  });
+
+  it("reports each viewer's completed views of a title", async () => {
+    const view = (user_id: number, user: string, watched_status = 1) => ({
+      ...viewOf('abc123'),
+      user_id,
+      user,
+      watched_status,
+    });
+
+    const facts = await reportedFor([
+      view(7, 'Ann'),
+      view(7, 'Ann'),
+      view(8, 'Ben'),
+      view(8, 'Ben', 0.5),
+    ]);
+
+    expect(facts.get('abc123')).toEqual(
+      expect.objectContaining({
+        playCount: 3,
+        viewerPlays: [
+          { viewerId: '7', viewer: 'Ann', plays: 2 },
+          { viewerId: '8', viewer: 'Ben', plays: 1 },
+        ],
+      })
+    );
+  });
+
+  it('keeps one viewer through a rename, under the name of the latest view', async () => {
+    const older = { ...viewOf('abc123', 1000), user_id: 7, user: 'Ann' };
+    const newer = { ...viewOf('abc123', 2000), user_id: 7, user: 'Anne' };
+
+    const inOrder = await reportedFor([older, newer]);
+    const reversed = await reportedFor([newer, older]);
+
+    for (const facts of [inOrder, reversed]) {
+      expect(facts.get('abc123')?.viewerPlays).toEqual([
+        { viewerId: '7', viewer: 'Anne', plays: 2 },
+      ]);
+    }
   });
 });
