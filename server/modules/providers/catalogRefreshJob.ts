@@ -121,6 +121,12 @@ export class CatalogRefreshJob {
 
   private readonly deps: Deps;
 
+  /** False once TVmaze fails in this run: no further lookups are made until the next run. */
+  private tvMazeReachable = true;
+
+  /** How many TVmaze lookups this run has made, so the pause falls between them only. */
+  private tvMazeCalls = 0;
+
   constructor({ delay = defaultDelay, ...deps }: CatalogRefreshJobDeps) {
     this.deps = { ...deps, delay };
   }
@@ -343,8 +349,9 @@ export class CatalogRefreshJob {
     const sources = this.deps.seriesSources;
     if (sources.length === 0) return 0;
 
+    this.tvMazeReachable = true;
+    this.tvMazeCalls = 0;
     let total = 0;
-    let firstTVMazeCall = true;
     for (const source of sources) {
       const { providerId, provider } = source;
       const series = await this.readProvider(
@@ -371,19 +378,7 @@ export class CatalogRefreshJob {
         await this.upsertMediaItem(providerId, s.id, identityId, now, s);
         fetchedExternalIds.push(s.id);
 
-        if (!s.tvMazeId && s.tvdbId) {
-          if (!firstTVMazeCall) {
-            await this.deps.delay(500);
-          }
-          firstTVMazeCall = false;
-          const result = await this.deps.tvMazeLookup.lookupByTvdbId(s.tvdbId);
-          if (result) {
-            await this.deps.db
-              .update(mediaIdentity)
-              .set({ tvMazeId: result.id })
-              .where(and(eq(mediaIdentity.id, identityId), isNull(mediaIdentity.tvMazeId)));
-          }
-        }
+        if (!s.tvMazeId && s.tvdbId) await this.matchTvMaze(identityId, s.tvdbId);
       }
       if (!this.deps.isSameServer(providerId)) continue;
       await this.markItemsLeftSource(providerId, fetchedExternalIds);
@@ -434,6 +429,28 @@ export class CatalogRefreshJob {
 
     await this.sweepOrphanGroups();
     return total;
+  }
+
+  /**
+   * Links a title to its TVmaze show by TVDB id. A TVmaze failure is not a provider failure: the
+   * title stays unlinked, and this run asks TVmaze nothing more.
+   */
+  private async matchTvMaze(identityId: number, tvdbId: number): Promise<void> {
+    if (!this.tvMazeReachable) return;
+    if (this.tvMazeCalls > 0) await this.deps.delay(500);
+    this.tvMazeCalls++;
+    let result: { id: number } | null;
+    try {
+      result = await this.deps.tvMazeLookup.lookupByTvdbId(tvdbId);
+    } catch {
+      this.tvMazeReachable = false;
+      return;
+    }
+    if (!result) return;
+    await this.deps.db
+      .update(mediaIdentity)
+      .set({ tvMazeId: result.id })
+      .where(and(eq(mediaIdentity.id, identityId), isNull(mediaIdentity.tvMazeId)));
   }
 
   /**
