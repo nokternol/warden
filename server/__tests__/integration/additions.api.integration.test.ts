@@ -6,7 +6,7 @@ import { loadConfig } from '@server/kernel/config';
 import { closeDatabase, initializeDatabase } from '@server/kernel/db';
 import { errorHandlerMiddleware } from '@server/kernel/middleware/errorHandler';
 import { requestIdMiddleware } from '@server/kernel/middleware/requestId';
-import { createAdditionsProcedures } from '@server/modules/additions';
+import { AdditionsStore, createAdditionsProcedures } from '@server/modules/additions';
 import { recordRefreshed } from '@server/modules/providers';
 import {
   radarrMovie,
@@ -23,7 +23,7 @@ import { server } from '@tests/mocks/server';
 import { eq } from 'drizzle-orm';
 import express, { type Express } from 'express';
 import { HttpResponse, http } from 'msw';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 
 const RADARR_URL = 'http://localhost:7878';
 const SEERR_URL = 'http://localhost:5055';
@@ -121,7 +121,7 @@ async function setUp({
             discover === 'found'
               ? [
                   { id: 900, title: 'Found B', releaseDate: '' },
-                  { id: 901, title: 'Found A', releaseDate: '2001-01-01' },
+                  { id: 901, title: 'Found A', releaseDate: '2001-01-01', posterPath: '/a.jpg' },
                 ]
               : [],
         })
@@ -210,6 +210,44 @@ describe('Additions API', () => {
         ['Found A', `${SEERR_URL}/movie/901`],
         ['Found B', `${SEERR_URL}/movie/900`],
       ]);
+    });
+
+    it('gives each addition its poster and the finder that found it', async () => {
+      ({ client } = await setUp());
+      const page = await listAdditions(client);
+
+      expect(page.data[0]).toEqual(
+        expect.objectContaining({
+          poster: 'https://image.tmdb.org/t/p/w500/a.jpg',
+          finder: 'Seerr',
+        })
+      );
+    });
+
+    it('gives the same library version on every page of one list, higher after a new run', async () => {
+      const { client: paged, container } = await setUp();
+      const first = await listAdditions(paged, '&limit=1&offset=0');
+      const second = await listAdditions(paged, '&limit=1&offset=1');
+      expect(second.libraryVersion).toBe(first.libraryVersion);
+
+      await container.cradle.systemTaskRunner.run('system:additions').catch(() => undefined);
+      container.cradle.eventBus.emit('media:changed', {});
+      const later = await listAdditions(paged, '&limit=1&offset=0');
+      expect(later.libraryVersion).toBeGreaterThan(first.libraryVersion);
+    });
+
+    it('reads the found titles once for all the pages of one list', async () => {
+      const { client: paged, container } = await setUp();
+      const read = vi.spyOn(AdditionsStore.prototype, 'read');
+
+      await listAdditions(paged, '&limit=1&offset=0');
+      await listAdditions(paged, '&limit=1&offset=1');
+      expect(read).toHaveBeenCalledTimes(1);
+
+      container.cradle.eventBus.emit('media:changed', {});
+      await listAdditions(paged, '&limit=1&offset=0');
+      expect(read).toHaveBeenCalledTimes(2);
+      read.mockRestore();
     });
 
     it('answers additions in order with their themes and how current they are', async () => {

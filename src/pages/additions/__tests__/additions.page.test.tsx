@@ -46,6 +46,7 @@ function answerWith(answer: Partial<Awaited<ReturnType<typeof api.additions.list
       total: 0,
       records: [],
       waitingFor: null,
+      libraryVersion: 1,
       ...answer,
     }))
   );
@@ -149,6 +150,7 @@ describe('the Additions page', () => {
           total: many.length,
           records: [],
           waitingFor: null,
+          libraryVersion: 1,
         };
       })
     );

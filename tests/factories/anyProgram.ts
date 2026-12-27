@@ -551,6 +551,7 @@ export const addition = factoryOf(AdditionSchema, () => {
     tmdbId: id,
     title: `Addition ${id}`,
     year: 2001,
+    finder: 'Seerr',
     link: `https://finder.invalid/movie/${id}`,
     themes: [],
   };

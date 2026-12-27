@@ -166,6 +166,18 @@ describe('AdditionsJob', () => {
     expect(stored).toBe(1);
   });
 
+  it("keeps a found title's poster", async () => {
+    const finder = fakeFinder({
+      themes: { musical: 1 },
+      titles: { 1: [found('Enchanted', [], { tmdbId: 10, poster: 'https://img.invalid/10.jpg' })] },
+    });
+
+    await jobWith(finder, await libraryOf(DEFAULT_GROUPS)).run();
+
+    const stored = await new AdditionsStore({ db: getDb() }).read(seerrId, 'movie');
+    expect(stored.titles.map((t) => t.poster)).toEqual(['https://img.invalid/10.jpg']);
+  });
+
   it('skips a theme the finder has no exact match for', async () => {
     const finder = fakeFinder({
       themes: { action: 2 },

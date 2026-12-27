@@ -223,6 +223,31 @@ describe('SeerrProvider — reported facts', () => {
 });
 
 describe('SeerrProvider — finding titles by theme', () => {
+  it("gives a title's poster address, and none when there is none", async () => {
+    server.use(
+      http.get(MOVIES, () =>
+        HttpResponse.json({
+          page: 1,
+          totalPages: 1,
+          totalResults: 3,
+          results: [
+            { id: 1, title: 'With', posterPath: '/a.jpg' },
+            { id: 2, title: 'Null', posterPath: null },
+            { id: 3, title: 'Absent' },
+          ],
+        })
+      )
+    );
+
+    const found = await finder.findTitles({ contentType: 'movie', themeId: 9 });
+
+    expect(found.map((t) => t.poster)).toEqual([
+      'https://image.tmdb.org/t/p/w500/a.jpg',
+      undefined,
+      undefined,
+    ]);
+  });
+
   const config: ProviderConfig = {
     name: 'Test Seerr',
     url: 'http://localhost:5055',

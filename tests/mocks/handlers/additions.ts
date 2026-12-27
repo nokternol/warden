@@ -21,6 +21,7 @@ export const additionsHandlers = [
     total: 2,
     records: [],
     waitingFor: null,
+    libraryVersion: 1,
   })),
   mockProcedure(contract.additions.theme, ({ request }) =>
     themeEvidence({

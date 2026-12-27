@@ -471,6 +471,8 @@ export const foundTitle = sqliteTable(
     tmdbId: integer('tmdbId').notNull(),
     title: text('title').notNull(),
     year: integer('year'),
+    /** The poster's full address, when the finder gave one. */
+    poster: text('poster'),
     /** The title's TMDB keyword names, as JSON text. */
     keywords: text('keywords').notNull(),
     /** Unix seconds when the keywords were read. */

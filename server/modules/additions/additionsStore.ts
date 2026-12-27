@@ -16,6 +16,8 @@ const KeywordsCodec = z.codec(z.string(), z.array(z.string()), {
 /** A found title with the time its keywords were read, in seconds. */
 export interface StoredFoundTitle extends FoundTitle {
   readAt: number;
+  /** The poster's full address, when the finder gave one. */
+  poster?: string;
 }
 
 /** What one finder answered for one content type: its theme ids and the titles it found. */
@@ -45,6 +47,7 @@ export class AdditionsStore {
         tmdbId: title.tmdbId,
         title: title.title,
         year: title.year ?? undefined,
+        poster: title.poster ?? undefined,
         keywords: KeywordsCodec.decode(title.keywords),
         readAt: title.readAt,
       })),
@@ -81,6 +84,7 @@ export class AdditionsStore {
       tmdbId: title.tmdbId,
       title: title.title,
       year: title.year,
+      poster: title.poster,
       keywords: KeywordsCodec.encode([...title.keywords]),
       readAt: title.readAt,
     }));
