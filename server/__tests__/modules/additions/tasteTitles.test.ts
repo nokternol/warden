@@ -71,6 +71,29 @@ describe('tasteTitlesOf and heldTmdbIds', () => {
     expect(titles?.[0]?.hasFile).toBe(true);
   });
 
+  it('takes the keywords of every copy and the file of any copy', async () => {
+    const otherRadarrId = await insertProvider(MetadataProviderType.RADARR, 'Radarr two');
+    const library = await libraryOf([
+      {
+        providerId: radarrId,
+        rows: [radarrMovie({ id: 1, tmdbId: 603, hasFile: true, keywords: [] })],
+      },
+      {
+        providerId: otherRadarrId,
+        rows: [radarrMovie({ id: 1, tmdbId: 603, hasFile: false, keywords: ['musical'] })],
+      },
+    ]);
+    const [identity] = library.copies.movie.map((c) => c.mediaIdentityId);
+    await seedFacts(getDb(), identity, {
+      playCount: 1,
+      viewerPlays: [{ viewerId: '7', viewer: 'Ann', plays: 1 }],
+    });
+
+    const titles = tasteTitlesOf(await readLibrary());
+
+    expect(titles?.[0]).toEqual(expect.objectContaining({ keywords: ['musical'], hasFile: true }));
+  });
+
   it('counts a film only when a service whose plays can be relied on holds it', async () => {
     const library = await libraryOf([
       {

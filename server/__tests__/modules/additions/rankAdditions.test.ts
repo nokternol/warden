@@ -22,6 +22,15 @@ describe('addition order', () => {
     expect(order(rankAdditions([x, y], themes, noneHeld))).toEqual(['Y', 'X']);
   });
 
+  it('weighs the overlap against the square root of the keywords a title has', () => {
+    const themes = threeThemes();
+    // Q overlaps three themes of four keywords, P two of two: the root of the keyword count ranks Q
+    // first, the bare count would rank P first.
+    const p = found('P', ['a', 'b'], { tmdbId: 1 });
+    const q = found('Q', ['a', 'b', 'c', 'zz'], { tmdbId: 2 });
+    expect(order(rankAdditions([p, q], themes, noneHeld))).toEqual(['Q', 'P']);
+  });
+
   it('does not show a title that matches one raised theme', () => {
     const themes = threeThemes();
     const x = found('X', ['a'], { tmdbId: 1 });

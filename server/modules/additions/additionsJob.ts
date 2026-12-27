@@ -54,6 +54,8 @@ interface Deps {
 /** What one finder has answered in this job's life, so a later attempt does not ask again. */
 interface Answered {
   themeIds: Map<string, number | null>;
+  /** The titles each theme id found, so a retry does not search the same theme again. */
+  titles: Map<number, FoundByTheme[]>;
   keywords: Map<number, string[]>;
 }
 
@@ -144,7 +146,9 @@ export class AdditionsJob {
 
     const resolved = await mapAtMost(names, this.limits.requestsAtOnce, async (name) => {
       if (answered.themeIds.has(name)) return { name, id: answered.themeIds.get(name) ?? null };
-      if (stored.themeIds.has(name)) return { name, id: stored.themeIds.get(name) ?? null };
+      // A theme stored with no id had no match before, so it is looked up again; a stored id is reused.
+      const storedId = stored.themeIds.get(name);
+      if (storedId !== undefined && storedId !== null) return { name, id: storedId };
       const id = await finder.provider.findTheme(name);
       answered.themeIds.set(name, id);
       return { name, id };
@@ -152,9 +156,13 @@ export class AdditionsJob {
     const themeIds = new Map(resolved.map(({ name, id }) => [name, id]));
     const searched = resolved.flatMap(({ id }) => (id === null ? [] : [id]));
 
-    const found = await mapAtMost(searched, this.limits.requestsAtOnce, (themeId) =>
-      finder.provider.findTitles({ contentType: 'movie', themeId })
-    );
+    const found = await mapAtMost(searched, this.limits.requestsAtOnce, async (themeId) => {
+      const known = answered.titles.get(themeId);
+      if (known) return known;
+      const titles = await finder.provider.findTitles({ contentType: 'movie', themeId });
+      answered.titles.set(themeId, titles);
+      return titles;
+    });
     const merged = this.mergeOnce(found.flat(), held);
 
     const now = this.deps.now();
@@ -196,7 +204,7 @@ export class AdditionsJob {
   private answeredBy(providerId: number): Answered {
     const existing = this.answered.get(providerId);
     if (existing) return existing;
-    const created: Answered = { themeIds: new Map(), keywords: new Map() };
+    const created: Answered = { themeIds: new Map(), titles: new Map(), keywords: new Map() };
     this.answered.set(providerId, created);
     return created;
   }

@@ -137,6 +137,35 @@ describe('AdditionsJob', () => {
     expect(searched.sort()).toEqual(['action', 'musical']);
   });
 
+  it('stores the rest when one film has no themes', async () => {
+    const finder = fakeFinder({
+      themes: { musical: 1 },
+      titles: { 1: [found('A', [], { tmdbId: 10 }), found('B', [], { tmdbId: 11 })] },
+      keywords: { 11: [] },
+    });
+
+    const stored = await jobWith(finder, await libraryOf(DEFAULT_GROUPS)).run();
+
+    expect(stored).toBe(2);
+    expect(await storedIds()).toEqual([10, 11]);
+  });
+
+  it('looks up again a theme that had no match', async () => {
+    const before = fakeFinder({ themes: {}, titles: {} });
+    await jobWith(before, await libraryOf(DEFAULT_GROUPS)).run();
+
+    const after = fakeFinder({
+      themes: { musical: 1 },
+      titles: { 1: [found('Enchanted', [], { tmdbId: 10 })] },
+    });
+    const stored = await jobWith(after, await libraryOf(DEFAULT_GROUPS)).run();
+
+    expect(after.calls.filter((c) => c.kind === 'findTheme').map((c) => c.argument)).toContain(
+      'musical'
+    );
+    expect(stored).toBe(1);
+  });
+
   it('skips a theme the finder has no exact match for', async () => {
     const finder = fakeFinder({
       themes: { action: 2 },
@@ -165,6 +194,22 @@ describe('AdditionsJob', () => {
     expect(finder.calls.filter((c) => c.kind === 'themesOf')).toHaveLength(readsBefore + 1);
   });
 
+  it('keeps the read time of a title it reuses', async () => {
+    const finder = fakeFinder({
+      themes: { musical: 1 },
+      titles: { 1: [found('A', [], { tmdbId: 10 })] },
+    });
+    const library = await libraryOf(DEFAULT_GROUPS);
+    const readAt = clock;
+    await jobWith(finder, library).run();
+
+    clock += 60;
+    await jobWith(finder, library).run();
+
+    const stored = await new AdditionsStore({ db: getDb() }).read(seerrId, 'movie');
+    expect(stored.titles.map((t) => t.readAt)).toEqual([readAt]);
+  });
+
   it('reads a title again when it is too old', async () => {
     const finder = fakeFinder({
       themes: { musical: 1 },
@@ -186,22 +231,31 @@ describe('AdditionsJob', () => {
       titles: {
         1: [found('A1', [], { tmdbId: 1 }), found('A2', [], { tmdbId: 2 })],
         2: [found('C1', [], { tmdbId: 3 }), found('C2', [], { tmdbId: 4 })],
-        3: [found('D1', [], { tmdbId: 5 }), found('D2', [], { tmdbId: 6 })],
+        3: [
+          found('D1', [], { tmdbId: 5 }),
+          found('D2', [], { tmdbId: 6 }),
+          found('D3', [], { tmdbId: 7 }),
+        ],
       },
     });
     const groups: Group[] = [
-      { keyword: 'action', count: 6, watched: true },
-      { keyword: 'comedy', count: 6, watched: true },
-      { keyword: 'drama', count: 6, watched: true },
-      { keyword: 'musical', count: 6, watched: true },
+      { keyword: 'action', count: 3, watched: true },
+      { keyword: 'comedy', count: 5, watched: true },
+      { keyword: 'drama', count: 7, watched: true },
+      { keyword: 'musical', count: 9, watched: true },
       { keyword: 'war', count: 14 },
     ];
 
     await jobWith(finder, await libraryOf(groups), { limits: TEST_LIMITS }).run();
 
     const lookups = finder.calls.filter((c) => c.kind === 'findTheme').map((c) => c.argument);
-    expect(lookups.sort()).toEqual(['action', 'comedy', 'drama']);
-    expect(finder.calls.filter((c) => c.kind === 'themesOf')).toHaveLength(4);
+    expect(lookups).toEqual(['musical', 'drama', 'comedy']);
+    // The four films read are the first four of the strongest themes' films.
+    const read = finder.calls
+      .filter((c) => c.kind === 'themesOf')
+      .map((c) => Number(c.argument))
+      .sort((x, y) => x - y);
+    expect(read).toEqual([3, 5, 6, 7]);
     expect(finder.maxOpen).toBeLessThanOrEqual(2);
   });
 
@@ -331,12 +385,14 @@ describe('AdditionsJob', () => {
     const job = jobWith(finder, await libraryOf(DEFAULT_GROUPS));
     await job.run();
     const lookupsBefore = finder.calls.filter((c) => c.kind === 'findTheme').length;
+    const titleSearchesBefore = finder.calls.filter((c) => c.kind === 'findTitles').length;
     job.beginNextAttempt();
 
     const stored = await job.run();
 
     expect(stored).toBe(2);
     expect(finder.calls.filter((c) => c.kind === 'findTheme')).toHaveLength(lookupsBefore);
+    expect(finder.calls.filter((c) => c.kind === 'findTitles')).toHaveLength(titleSearchesBefore);
     expect(finder.calls.filter((c) => c.kind === 'themesOf').map((c) => c.argument)).toEqual([
       10, 11, 11,
     ]);

@@ -120,20 +120,29 @@ async function setUp({
           results:
             discover === 'found'
               ? [
-                  { id: 900, title: 'Found A', releaseDate: '2001-01-01' },
-                  { id: 901, title: 'Found B', releaseDate: '' },
+                  { id: 900, title: 'Found B', releaseDate: '' },
+                  { id: 901, title: 'Found A', releaseDate: '2001-01-01' },
                 ]
               : [],
         })
       )
     ),
-    http.get(`${SEERR_URL}/api/v1/movie/:id`, () =>
+    // Found A matches the library's two raised themes; Found B adds a keyword the library does not
+    // raise, so it matches less strongly and is listed after Found A.
+    http.get(`${SEERR_URL}/api/v1/movie/:id`, ({ params }) =>
       HttpResponse.json(
         seerrTitleDetail({
-          keywords: [
-            { id: 9, name: 'musical' },
-            { id: 10, name: 'family' },
-          ],
+          keywords:
+            params.id === '901'
+              ? [
+                  { id: 9, name: 'musical' },
+                  { id: 10, name: 'family' },
+                ]
+              : [
+                  { id: 9, name: 'musical' },
+                  { id: 10, name: 'family' },
+                  { id: 11, name: 'noir' },
+                ],
         })
       )
     )
@@ -192,6 +201,16 @@ describe('Additions API', () => {
 
   describe('with a finder that has run', () => {
     let client: Client;
+
+    it('links each addition to its page in the finder, in order of match', async () => {
+      ({ client } = await setUp());
+      const page = await listAdditions(client);
+
+      expect(page.data.map((a: Addition) => [a.title, a.link])).toEqual([
+        ['Found A', `${SEERR_URL}/movie/901`],
+        ['Found B', `${SEERR_URL}/movie/900`],
+      ]);
+    });
 
     it('answers additions in order with their themes and how current they are', async () => {
       ({ client } = await setUp());

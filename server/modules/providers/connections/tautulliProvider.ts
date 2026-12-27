@@ -74,10 +74,20 @@ function addView(
   return viewers;
 }
 
-/** The viewers' plays in order of their Tautulli ids, so the stored value is stable. */
-function viewerPlaysOf(viewers: Map<string, ViewerTally>): ViewerPlays[] {
+/**
+ * The viewers' plays in order of their Tautulli ids, so the stored value is stable. Each viewer is
+ * named as `latest` names them, across every title, so a rename reads the same on each.
+ */
+function viewerPlaysOf(
+  viewers: Map<string, ViewerTally>,
+  latest: Map<string, ViewerTally>
+): ViewerPlays[] {
   return [...viewers]
-    .map(([viewerId, { viewer, plays }]) => ({ viewerId, viewer, plays }))
+    .map(([viewerId, { plays }]) => ({
+      viewerId,
+      viewer: latest.get(viewerId)?.viewer ?? '',
+      plays,
+    }))
     .sort((a, b) => Number(a.viewerId) - Number(b.viewerId));
 }
 
@@ -137,8 +147,10 @@ export class TautulliProvider
    */
   async readReportedFacts(): Promise<Map<string, Partial<ReportedFacts>>> {
     const titles = new Map<string, TitleTally>();
+    const latestByViewer = new Map<string, ViewerTally>();
     for (const item of await this.getHistory()) {
       if (!isCompletedView(item)) continue;
+      addView(latestByViewer, item);
       const key =
         item.media_type === 'episode' && item.grandparent_rating_key
           ? item.grandparent_rating_key
@@ -156,7 +168,10 @@ export class TautulliProvider
     return new Map(
       [...titles].map(([key, { playCount, lastPlayedUnix, viewers }]) => [
         key,
-        { ...playHistoryFacts(playCount, lastPlayedUnix), viewerPlays: viewerPlaysOf(viewers) },
+        {
+          ...playHistoryFacts(playCount, lastPlayedUnix),
+          viewerPlays: viewerPlaysOf(viewers, latestByViewer),
+        },
       ])
     );
   }
