@@ -1,3 +1,4 @@
+import { additions } from './additions';
 import { appSettings } from './appSettings';
 import { auth } from './auth';
 import { automations } from './automations';
@@ -8,6 +9,7 @@ import { system } from './system';
 
 /** Warden's HTTP API: every procedure the client may call and the server must implement. */
 export const contract = {
+  additions,
   appSettings,
   auth,
   automations,

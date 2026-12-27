@@ -91,7 +91,13 @@ export class SeerrProvider extends BaseProviderConnection implements FactReporte
   ): Promise<Map<number, Partial<ReportedFacts>>> {
     const [requests, issues] = await Promise.all([this.getRequests(), this.getIssues()]);
     const facts = new Map<number, Partial<ReportedFacts>>();
-    const of = (tmdbId: number) => facts.get(tmdbId) ?? facts.set(tmdbId, {}).get(tmdbId)!;
+    const of = (tmdbId: number) => {
+      const existing = facts.get(tmdbId);
+      if (existing) return existing;
+      const created: Partial<ReportedFacts> = {};
+      facts.set(tmdbId, created);
+      return created;
+    };
     for (const tmdbId of titleIds) of(tmdbId).hasIssue = false;
     // Read order is Seerr's to choose, so the newest request by creation time sets a title's status.
     const oldestFirst = [...requests].sort(
@@ -145,6 +151,13 @@ export class SeerrProvider extends BaseProviderConnection implements FactReporte
     }
     const page = seerrDiscoverPageSchema(SeerrSeriesResultSchema).parse(body);
     return page.results.map((series) => foundTitle(series.id, series.name, series.firstAirDate));
+  }
+
+  /** The title's page in this Seerr server, which Seerr serves at `/movie/<id>` or `/tv/<id>`. */
+  linkTo(title: { contentType: ContentType; tmdbId: number }): string {
+    const base = this.provider.url.replace(/\/+$/, '');
+    const section = title.contentType === 'movie' ? 'movie' : 'tv';
+    return `${base}/${section}/${title.tmdbId}`;
   }
 
   /** The names of the keywords Seerr gives a title; none when it gives no keywords. */

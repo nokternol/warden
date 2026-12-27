@@ -31,6 +31,11 @@ describe.each([
     expect(requests[0].media.tmdbId).toBe(603);
   });
 
+  it("links to a title's own page", () => {
+    expect(provider.linkTo({ contentType: 'movie', tmdbId: 603 })).toBe(`${url}/movie/603`);
+    expect(provider.linkTo({ contentType: 'series', tmdbId: 1399 })).toBe(`${url}/tv/1399`);
+  });
+
   it('getIssues() returns all issues with id, status and media.tmdbId', async () => {
     const issues = await provider.getIssues();
     expect(issues).toHaveLength(2);

@@ -1,5 +1,6 @@
 import { type AwilixContainer, asClass, type NameAndRegistrationPair } from 'awilix';
 import { AdditionsJobFactory } from './additionsJobFactory';
+import { AdditionsReader } from './additionsReader';
 import { AdditionsStore } from './additionsStore';
 
 /**
@@ -9,16 +10,15 @@ import { AdditionsStore } from './additionsStore';
 export interface AdditionsCradle {
   additionsStore: AdditionsStore;
   additionsJobFactory: AdditionsJobFactory;
+  additionsReader: AdditionsReader;
 }
 
 /** Register the module's dependencies on the app container. */
-export function registerAdditionsDependencies<TCradle extends AdditionsCradle>(
-  container: AwilixContainer<TCradle>
-): void {
+export function registerAdditionsDependencies(container: AwilixContainer<AdditionsCradle>): void {
   const registrations: NameAndRegistrationPair<AdditionsCradle> = {
     additionsStore: asClass(AdditionsStore).singleton(),
     additionsJobFactory: asClass(AdditionsJobFactory).singleton(),
+    additionsReader: asClass(AdditionsReader).singleton(),
   };
-  // TCradle extends AdditionsCradle, so the slice's keys and resolver types are a subset of the app pair type.
-  container.register(registrations as NameAndRegistrationPair<TCradle>);
+  container.register(registrations);
 }

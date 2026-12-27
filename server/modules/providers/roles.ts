@@ -132,6 +132,8 @@ export interface TitleFinder {
   findTitles(query: { contentType: ContentType; themeId: number }): Promise<FoundByTheme[]>;
   /** The names of the themes a title carries. */
   themesOf(title: { contentType: ContentType; tmdbId: number }): Promise<string[]>;
+  /** The address of the title's page in the service, for the owner to open. Makes no request. */
+  linkTo(title: { contentType: ContentType; tmdbId: number }): string;
 }
 
 /** Resolves a series' TVmaze id from its TheTVDB id, for the catalog refresh. */
@@ -248,5 +250,5 @@ export interface MediaActuator {
 
 /** Whether a constructed provider plays the `MediaActuator` role. */
 export function isMediaActuator(provider: object): provider is MediaActuator {
-  return typeof (provider as Partial<MediaActuator>).tasks === 'function';
+  return 'tasks' in provider && typeof provider.tasks === 'function';
 }

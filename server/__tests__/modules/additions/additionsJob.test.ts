@@ -275,6 +275,7 @@ describe('AdditionsJob', () => {
     const finder: TitleFinder = {
       findTheme: (name) => base.findTheme(name),
       themesOf: (title) => base.themesOf(title),
+      linkTo: (title) => base.linkTo(title),
       findTitles: async (query) => {
         same = false;
         return base.findTitles(query);

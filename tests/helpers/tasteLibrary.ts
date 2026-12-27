@@ -141,5 +141,6 @@ export function fakeFinder(answers: FinderAnswers = {}): FakeFinder {
     findTheme: (name) => call('findTheme', name, () => answers.themes?.[name] ?? null),
     findTitles: ({ themeId }) => call('findTitles', themeId, () => answers.titles?.[themeId] ?? []),
     themesOf: ({ tmdbId }) => call('themesOf', tmdbId, () => answers.keywords?.[tmdbId] ?? []),
+    linkTo: ({ contentType, tmdbId }) => `https://finder.invalid/${contentType}/${tmdbId}`,
   };
 }

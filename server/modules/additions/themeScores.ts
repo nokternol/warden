@@ -4,6 +4,7 @@ import type { ViewerPlays } from '../providers';
 export interface TasteTitle {
   id: number;
   title: string;
+  year?: number;
   keywords: readonly string[];
   hasFile: boolean;
   linked: boolean;
@@ -15,6 +16,7 @@ export interface TasteTitle {
 export interface ThemeTitle {
   id: number;
   title: string;
+  year?: number;
   viewerPlays: readonly ViewerPlays[];
   playCount: number;
 }
@@ -57,6 +59,7 @@ function weightOf(plays: number): number {
 interface CountedTitle {
   id: number;
   title: string;
+  year?: number;
   keys: readonly string[];
   named: readonly ViewerPlays[];
   unnamedPlays: number;
@@ -76,6 +79,7 @@ function countTitle(title: TasteTitle): CountedTitle {
   return {
     id: title.id,
     title: title.title,
+    year: title.year,
     keys: themeKeysOf(title.keywords),
     named,
     unnamedPlays,
@@ -102,6 +106,7 @@ function addToTheme(accumulator: Accumulator, counted: CountedTitle): void {
   accumulator.titles.push({
     id: counted.id,
     title: counted.title,
+    year: counted.year,
     viewerPlays: counted.named,
     playCount: counted.playCount,
   });
