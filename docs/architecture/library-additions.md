@@ -4,9 +4,6 @@ One list for the owner: films the library does not hold whose themes match what 
 strongest match first, each with its reasons. Warden measures and lists; the owner decides whether to
 add anything, in the service that found the film. The list covers films only.
 
-The page, its routes and its job are deferred in [`contract/scope.ts`](ref:path:contract/scope.ts), so
-none is offered yet.
-
 ## Themes
 
 A theme is a TMDB keyword that the library's films share. Radarr passes each film's keywords on in its

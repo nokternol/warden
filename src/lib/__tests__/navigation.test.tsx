@@ -11,6 +11,7 @@ describe('the navigation', () => {
   it('offers exactly the in-scope pages', () => {
     expect(offered().map(({ label }) => label)).toEqual([
       'Media',
+      'Additions',
       'Automations',
       'Runs',
       'Providers',
@@ -31,22 +32,5 @@ describe('the navigation', () => {
     };
 
     expect(offered(declared).map(({ label }) => label)).toContain('Dashboard');
-  });
-
-  it('leaves Additions out while it is deferred', () => {
-    expect(offered().map(({ href }) => href)).not.toContain('/additions');
-  });
-
-  it('offers Additions after Media once the page is offered', () => {
-    const declared = {
-      deferred: {
-        ...scope.deferred,
-        pages: scope.deferred.pages.filter((page) => page !== '/additions'),
-        procedures: scope.deferred.procedures.filter((path) => !path.startsWith('/api/additions')),
-      },
-    };
-
-    const labels = offered(declared).map(({ label }) => label);
-    expect(labels.indexOf('Additions')).toBe(labels.indexOf('Media') + 1);
   });
 });

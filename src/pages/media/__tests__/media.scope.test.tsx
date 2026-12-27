@@ -20,7 +20,7 @@ describe('MediaPage under the scope declaration', () => {
       within(mobileBar as HTMLElement)
         .getAllByRole('link')
         .map((link) => link.textContent)
-    ).toEqual(['Media', 'Automations', 'Runs']);
+    ).toEqual(['Media', 'Additions', 'Automations', 'Runs']);
   });
 
   it('renders no ratings panel, and its cards open nothing', async () => {
