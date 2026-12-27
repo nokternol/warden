@@ -14,15 +14,11 @@ export class TvMazeProvider extends BaseProviderConnection {
   /** The public API needs no key, so there is nothing to test. */
   async testConnection(): Promise<void> {}
 
-  /** Resolve a TVmaze show id from a TheTVDB id, or null when unmatched. */
+  /** Resolve a TVmaze show id from a TheTVDB id, or null when TVmaze does not know the series. */
   public async lookupByTvdbId(tvdbId: number): Promise<{ id: number } | null> {
-    try {
-      const show = await this.client
-        .get('lookup/shows', { searchParams: { thetvdb: tvdbId } })
-        .json<{ id: number }>();
-      return { id: show.id };
-    } catch {
-      return null;
-    }
+    const show = await this.client
+      .get('lookup/shows', { searchParams: { thetvdb: tvdbId }, notFoundIsAnswer: true })
+      .json<{ id: number } | null>();
+    return show === null ? null : { id: show.id };
   }
 }
