@@ -11,7 +11,7 @@ import {
   refreshRecord,
 } from '@tests/factories/anyProgram';
 import { fireEvent, render, screen, setupUser, waitFor } from '@tests/helpers/component';
-import { mockProcedure } from '@tests/mocks/contract';
+import { mockProcedure, mockProcedureFailure } from '@tests/mocks/contract';
 import { server } from '@tests/mocks/server';
 import { SWRConfig } from 'swr';
 import { describe, expect, it, vi } from 'vitest';
@@ -61,6 +61,36 @@ describe('MediaPage', () => {
     await waitFor(() => {
       expect(screen.getByText('Breaking Bad')).toBeInTheDocument();
     });
+  });
+
+  it('keeps the page as it was when a refresh on reconnecting fails', async () => {
+    render(
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+        <MediaPage />
+      </SWRConfig>
+    );
+    await screen.findByText('Movie 1');
+    await screen.findByRole('button', { name: /add filter/i });
+    const failed: string[] = [];
+    const refuse = ({ request }: { request: Request }) => {
+      failed.push(new URL(request.url).pathname);
+    };
+    server.events.on('request:start', refuse);
+    server.use(
+      mockProcedureFailure(contract.media.sources, 503),
+      mockProcedureFailure(contract.media.rules, 503)
+    );
+
+    window.dispatchEvent(new Event('online'));
+
+    await waitFor(() =>
+      expect(failed).toEqual(expect.arrayContaining(['/api/media/sources', '/api/rules']))
+    );
+    // The answers are read before the page is looked at, or a late alert would go unseen.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    server.events.removeListener('request:start', refuse);
+    expect(screen.queryByText(/couldn't load/i)).not.toBeInTheDocument();
+    expect(screen.getByText('Movie 1')).toBeInTheDocument();
   });
 
   it('opens RatingsPanel when a movie card is clicked', async () => {
