@@ -281,13 +281,19 @@ A failed read of either list answers nothing.
 Overseerr's API-compatible successor, so one provider type (`SEERR`) and one connection class serve a
 Seerr server and an Overseerr server alike; there is no separate Overseerr type.
 
-**Role:** fact reporter (`providerKind: 'requestManager'`). No `MediaActuator` implementation —
-`SeerrProvider` does not implement `MediaActuator` or declare `tasks()`.
+**Role:** fact reporter (`providerKind: 'requestManager'`) and title finder (`titleFinder: true`). No
+`MediaActuator` implementation — `SeerrProvider` does not implement `MediaActuator` or declare `tasks()`.
 
 **Auth:** API key (`X-Api-Key` header).
 
 **What the app can pull today** ([`connections/seerrProvider.ts`](ref:path:server/modules/providers/connections/seerrProvider.ts)):
 `getRequests()` and `getIssues()` (each read through the [paged read](ref:label:readPaged()) in Seerr's own order, keyed by `id`).
+
+As the title finder it makes three calls: `findTheme` (`api/v1/search/keyword`, matched on the exact
+name), `findTitles` (`api/v1/discover/movies` or `discover/tv` with the theme's id, at least 200 votes,
+most-voted first, first page) and `themesOf` (`api/v1/movie/<id>` or `tv/<id>`, its keyword names). The
+theme search is TMDB's own keyword search, passed on by Seerr. No viewer or library data is sent: the
+finder receives only a theme name, a theme id or a title's TMDB id.
 
 **Wired into the media-item pipeline?** Yes. It declares `facts: { reports: ['requestStatus',
 'hasIssue'], matchedBy: 'tmdbId' }`; `readReportedFacts` reads `getRequests()` and `getIssues()` into

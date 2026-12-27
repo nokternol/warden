@@ -87,3 +87,16 @@ class ReporterMatchedByNothing extends BaseProviderConnection {
 
 // @ts-expect-error a class declaring `facts` must resolve to a title id column
 defineProviderClasses({ [MetadataProviderType.TMDB]: ReporterMatchedByNothing });
+
+/** Declares it finds titles by theme, but cannot find them: no `findTheme`, `findTitles` or `themesOf`. */
+class TitleFinderWithoutFinding extends BaseProviderConnection {
+  static readonly catalogueEntry = {
+    ...reporterEntry,
+    capabilities: { providerKind: 'metadata', titleFinder: true },
+  } as const satisfies ProviderTypeEntry;
+
+  async testConnection(): Promise<void> {}
+}
+
+// @ts-expect-error a class declaring `titleFinder` must construct a TitleFinder
+defineProviderClasses({ [MetadataProviderType.TMDB]: TitleFinderWithoutFinding });

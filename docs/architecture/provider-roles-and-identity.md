@@ -46,6 +46,7 @@ reached (label, API path, host placeholder or default URL, key requirement) and 
 | `addressedBy: AddressColumn` | Addresses titles by a column it is not the media server for | Tautulli `plexRatingKey` |
 | `providerKind: ProviderKind` | The kind of fact reporter it is, where `mediaServer` does not already say | Tautulli `watchHistory`, Seerr `requestManager`, TMDB `metadata` |
 | `facts: { reports, matchedBy? }` | The reported facts it reports, and the title id its answers are matched by when it has no address column | Plex, Jellyfin, Tautulli; Seerr and TMDB with `matchedBy: 'tmdbId'` |
+| `titleFinder: true` | Finds titles by theme for the additions (the `TitleFinder` role) | Seerr |
 
 Running tasks is declared by implementing `MediaActuator` (see the actuator doc). The entry is
 `as const`, so the declared values stay visible to the type checker.
@@ -56,7 +57,7 @@ reads each class's declared capabilities and requires the matching role interfac
 ([`roles.ts`](ref:path:server/modules/providers/roles.ts)): `source: 'movie'` a `MovieSource`,
 `source: 'series'` a `SeriesSource`, `mediaServer: 'plexRatingKey'` a `PlexLinks`,
 `mediaServer: 'jellyfinItemId'` a `JellyfinLinks`, `setupLists: true` a `SetupLists`, `facts` a
-`FactReporter`. It also refuses a class
+`FactReporter`, `titleFinder: true` a `TitleFinder`. It also refuses a class
 declaring `facts` that resolves to no kind (neither a media server nor a declared `providerKind`) or to
 no title id column (no address column and no `matchedBy`). A class declaring a capability it cannot
 serve does not compile; a `@ts-expect-error` fixture
@@ -78,7 +79,7 @@ Everything else is read from those declarations, never re-declared:
   neither.
 - The factory ([`providerFactory.ts`](ref:path:server/modules/providers/providerFactory.ts)) constructs
   from the map, and answers one query per role (`movieSourcesOf`, `seriesSourcesOf`, `plexServerOf`,
-  `jellyfinServerOf`, `factReportersOf`): each keeps the provider rows whose type declares that role
+  `jellyfinServerOf`, `factReportersOf`, `titleFindersOf`): each keeps the provider rows whose type declares that role
   and returns `{ providerId, name, provider }` typed by the role, narrowed by a type predicate over the
   map's declarations, so neither the queries nor their callers cast. `factReportersOf` adds each
   reporter's title id column and the facts it declares.

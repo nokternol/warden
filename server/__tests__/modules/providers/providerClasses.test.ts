@@ -35,6 +35,7 @@ describe('the provider class map', () => {
       [MetadataProviderType.SEERR]: {
         providerKind: 'requestManager',
         facts: { reports: ['requestStatus', 'hasIssue'], matchedBy: 'tmdbId' },
+        titleFinder: true,
       },
       [MetadataProviderType.TMDB]: {
         providerKind: 'metadata',
