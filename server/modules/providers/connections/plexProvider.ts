@@ -146,10 +146,17 @@ export class PlexProvider extends BaseProviderConnection implements MediaActuato
     );
   }
 
+  /**
+   * Every library's items, one library at a time, so Plex answers one request at once however many
+   * libraries it has. The first library that fails fails the read, with no partial list.
+   */
   public async getAllItems(): Promise<PlexMediaItem[]> {
     const libraries = await this.getLibraries();
-    const nested = await Promise.all(libraries.map((lib) => this.getLibraryContents(lib.key)));
-    return nested.flat();
+    const sections: PlexMediaItem[][] = [];
+    for (const lib of libraries) {
+      sections.push(await this.getLibraryContents(lib.key));
+    }
+    return sections.flat();
   }
 
   /** The facts Plex reports about every item in its libraries, by rating key. */
