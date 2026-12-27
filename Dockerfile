@@ -76,7 +76,8 @@ COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/.next ./.next
 COPY --from=builder /app/public ./public
 
-# config/ is mounted as a volume at runtime for SQLite db and logs.
+# config/ is mounted as a volume at runtime for SQLite db and logs. Logs also go to the container's
+# output as JSON.
 # DB_PATH defaults to ./config/db/warden.db
 # LOG_DIR defaults to ./config/logs
 RUN mkdir -p /app/config

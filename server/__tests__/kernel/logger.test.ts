@@ -116,6 +116,57 @@ describe('log files', () => {
   });
 });
 
+describe('the process output', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  /** The lines the logger's console transport writes when the app starts in `env`. */
+  async function consoleLines(env: string, write: (log: typeof logger) => void) {
+    vi.stubEnv('NODE_ENV', env);
+    vi.resetModules();
+    const fresh = await import('../../kernel/logger.js');
+    fresh.keepOutOfLogs(['s3cret-key']);
+    const lines: string[] = [];
+    const log = fresh.getChildLogger('Radarr');
+    for (const transport of log.transports) {
+      const isConsole = (transport as { name?: string }).name === 'console';
+      transport.log = (info: Record<symbol, unknown>, next: () => void) => {
+        if (isConsole) lines.push(String(info[Symbol.for('message')]));
+        next();
+      };
+    }
+    write(log);
+    await vi.waitFor(() => expect(lines.length).toBeGreaterThan(0));
+    return lines;
+  }
+
+  it('in production holds every entry as one line of JSON, dated with its time zone', async () => {
+    const [line, ...rest] = await consoleLines('production', (log) =>
+      log.error('Refresh failed s3cret-key', { stack: 'Error: x\n    at y' })
+    );
+
+    expect(rest).toEqual([]);
+    expect(line).not.toContain('\n');
+    expect(JSON.parse(line)).toEqual({
+      level: 'error',
+      message: 'Refresh failed ***',
+      label: 'Radarr',
+      service: 'warden',
+      stack: 'Error: x\n    at y',
+      timestamp: expect.stringMatching(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/),
+    });
+  });
+
+  it('in development reads as text', async () => {
+    const [line] = await consoleLines('development', (log) => log.info('started'));
+
+    expect(line).toMatch(/started/);
+    expect(line).not.toMatch(/^\{/);
+  });
+});
+
 describe('values kept out of logs', () => {
   afterEach(() => {
     keepOutOfLogs([]);

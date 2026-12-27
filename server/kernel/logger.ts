@@ -78,9 +78,9 @@ const fileFormat = winston.format.combine(
   withoutKeptOutValues()
 );
 
-// Machine-readable JSON format for parsing and monitoring tools
+// Machine-readable JSON format for parsing and monitoring tools: one line an entry, dated in UTC
 const jsonFormat = winston.format.combine(
-  winston.format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
+  winston.format.timestamp(),
   winston.format.errors({ stack: true }),
   winston.format.splat(),
   winston.format.json(),
@@ -110,10 +110,13 @@ const logger = winston.createLogger({
   ],
 });
 
-// Console transport in non-production environments
-if (process.env.NODE_ENV !== 'production') {
-  logger.add(new winston.transports.Console({ format: humanFormat }));
-}
+// Every entry also goes to standard output, whatever its level: in production as JSON, which is what
+// `docker logs` and a log collector read; elsewhere as text for the person at the terminal.
+logger.add(
+  new winston.transports.Console({
+    format: process.env.NODE_ENV === 'production' ? jsonFormat : humanFormat,
+  })
+);
 
 /**
  * Create a child logger with a fixed label for a specific module.
