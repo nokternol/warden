@@ -106,7 +106,7 @@ describe('BaseProviderConnection', () => {
     it('fails as "<provider> took too long to answer" when no answer comes in time', async () => {
       server.use(http.get('http://h:7878/*', () => delay('infinite')));
       await expect(
-        pastTheTimeout(() => new RadarrProvider(savedBehindProxy, mockLogger).getMovies())
+        pastTheTimeout(() => new RadarrProvider(savedBehindProxy, mockLogger).getTags())
       ).rejects.toThrow(/^Test Radarr took too long to answer$/);
     });
 
@@ -414,13 +414,13 @@ describe('BaseProviderConnection', () => {
       server.use(http.get('http://h:7878/*', () => delay('infinite')));
       const { logger, lines } = recordingLogger();
       const connection = new RadarrProvider(savedBehindProxy, logger);
-      await pastTheTimeout(() => connection.getMovies()).catch(() => undefined);
+      await pastTheTimeout(() => connection.getTags()).catch(() => undefined);
       expect(lines.map((line) => JSON.parse(line))).toEqual([
         {
           level: 'error',
           provider: 'Test Radarr',
           method: 'GET',
-          path: '/radarr/api/v3/movie',
+          path: '/radarr/api/v3/tag',
           message: 'Test Radarr took too long to answer',
           kind: 'noAnswerInTime',
         },
@@ -460,7 +460,7 @@ describe('BaseProviderConnection', () => {
 
       it('holds no key after a timeout', async () => {
         server.use(http.get('http://h:7878/*', () => delay('infinite')));
-        expect(await loggedWhole((c) => pastTheTimeout(() => c.getMovies()))).not.toContain(
+        expect(await loggedWhole((c) => pastTheTimeout(() => c.getTags()))).not.toContain(
           'my-secret-key'
         );
       });

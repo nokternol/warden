@@ -132,7 +132,9 @@ export class RadarrProvider extends BaseProviderConnection implements MediaActua
   }
 
   public async getMovies(): Promise<RadarrMovie[]> {
-    return this.client.get('movie', { searchParams: this.apiParams }).json<RadarrMovie[]>();
+    return this.client
+      .get('movie', { searchParams: this.apiParams, wholeLibrary: true })
+      .json<RadarrMovie[]>();
   }
 
   public async getProfiles(): Promise<RadarrProfile[]> {
