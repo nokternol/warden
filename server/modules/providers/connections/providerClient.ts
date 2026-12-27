@@ -4,6 +4,9 @@ import { type CallStep, type ProviderCallFailure, recognise } from './providerCa
 /** How long a call waits for the provider to answer before it fails. */
 export const CALL_TIMEOUT_MS = 10_000;
 
+/** How long a read of a whole library (`wholeLibrary`) waits for the answer to start. */
+export const LIBRARY_TIMEOUT_MS = 120_000;
+
 /** What a connection sends with a call: the query, the headers and a JSON body. */
 export type CallOptions = Pick<Options, 'searchParams' | 'headers' | 'json'> & {
   /**
@@ -11,6 +14,11 @@ export type CallOptions = Pick<Options, 'searchParams' | 'headers' | 'json'> & {
    * answer: the call succeeds, `json` reads it as null, and nothing is recorded as a failure.
    */
   notFoundIsAnswer?: true;
+  /**
+   * The provider builds its whole library before it answers, so the answer has `LIBRARY_TIMEOUT_MS`
+   * to start. Once it has started, a silence of `CALL_TIMEOUT_MS` still fails the call.
+   */
+  wholeLibrary?: true;
 };
 
 /** Where a failed call went: its method and the path of its address, without the query. */
@@ -186,13 +194,14 @@ export class ProviderClient {
   private async answer(
     method: Method,
     path: string,
-    { notFoundIsAnswer, ...options }: CallOptions,
+    { notFoundIsAnswer, wholeLibrary, ...options }: CallOptions,
     call: FailedCall
   ): Promise<unknown> {
     const stalled = new AbortController();
+    const timeout = wholeLibrary ? LIBRARY_TIMEOUT_MS : CALL_TIMEOUT_MS;
     let answer: Response;
     try {
-      answer = await this.http[method](path, { ...options, signal: stalled.signal });
+      answer = await this.http[method](path, { ...options, timeout, signal: stalled.signal });
     } catch (err) {
       if (notFoundIsAnswer && err instanceof HTTPError && err.response.status === 404) return null;
       throw this.failed(err, { step: 'sending' }, call);

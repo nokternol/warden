@@ -125,7 +125,9 @@ export class SonarrProvider extends BaseProviderConnection implements MediaActua
   }
 
   public async getSeries(): Promise<SonarrSeries[]> {
-    return this.client.get('series', { searchParams: this.apiParams }).json<SonarrSeries[]>();
+    return this.client
+      .get('series', { searchParams: this.apiParams, wholeLibrary: true })
+      .json<SonarrSeries[]>();
   }
 
   public async getProfiles(): Promise<SonarrProfile[]> {
