@@ -2,7 +2,7 @@ import express from 'express';
 import session from 'express-session';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { SESSION_COOKIE, SESSION_TTL_SECONDS } from '../kernel/config';
+import { SESSION_SETTINGS, SESSION_TTL_SECONDS } from '../kernel/config';
 
 const MS_PER_DAY = 86400 * 1000;
 const DAYS_30 = 30 * MS_PER_DAY;
@@ -20,12 +20,10 @@ describe('SESSION_TTL_SECONDS', () => {
   });
 });
 
-describe('SESSION_COOKIE', () => {
+describe('SESSION_SETTINGS', () => {
   const app = express();
   app.set('trust proxy', 1);
-  app.use(
-    session({ secret: 'test', resave: false, saveUninitialized: true, cookie: SESSION_COOKIE })
-  );
+  app.use(session({ ...SESSION_SETTINGS, secret: 'test', saveUninitialized: true }));
   app.get('/', (_req, res) => {
     res.send('ok');
   });
@@ -35,6 +33,21 @@ describe('SESSION_COOKIE', () => {
     const [cookie] = res.get('Set-Cookie') ?? [];
     expect(cookie).toBeDefined();
     expect(cookie).not.toMatch(/Secure/);
+  });
+
+  it('keeps its cookie when another app on the same host, at any port, sets the default one', async () => {
+    const other = express();
+    other.use(session({ secret: 'other', resave: false, saveUninitialized: true }));
+    other.get('/', (_req, res) => {
+      res.send('ok');
+    });
+    const nameOf = (cookie?: string) => cookie?.split('=')[0];
+
+    const ours = await request(app).get('/');
+    const theirs = await request(other).get('/');
+
+    expect(nameOf(theirs.get('Set-Cookie')?.[0])).toBe('connect.sid');
+    expect(nameOf(ours.get('Set-Cookie')?.[0])).toBe('warden.sid');
   });
 
   it('is marked Secure over HTTPS behind a trusted proxy', async () => {

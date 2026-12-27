@@ -110,13 +110,19 @@ export function _resetConfig(): void {
 /** Session time-to-live: 30 days in seconds. Used by both cookie maxAge and the session store. */
 export const SESSION_TTL_SECONDS = 86400 * 30;
 
-/**
- * Secure over HTTPS, including behind a proxy when TRUST_PROXY is on. Warden is commonly reached over
- * plain HTTP on a LAN, where a browser drops a secure cookie and sign-in cannot stick.
- */
-export const SESSION_COOKIE = {
-  maxAge: SESSION_TTL_SECONDS * 1000,
-  httpOnly: true,
-  sameSite: 'lax',
-  secure: 'auto',
+/** How a sign-in is kept, apart from its secret and store. */
+export const SESSION_SETTINGS = {
+  // Its own name: a browser shares cookies between every port of a host, and Overseerr and Seerr keep
+  // theirs under express-session's default, so a shared name signs the owner out of one or the other.
+  name: 'warden.sid',
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    maxAge: SESSION_TTL_SECONDS * 1000,
+    httpOnly: true,
+    sameSite: 'lax',
+    // Secure over HTTPS, including behind a proxy when TRUST_PROXY is on. Warden is commonly reached
+    // over plain HTTP on a LAN, where a browser drops a secure cookie and sign-in cannot stick.
+    secure: 'auto',
+  },
 } as const;
