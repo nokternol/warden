@@ -85,7 +85,7 @@ several.
 |---|---|
 | C1 | `keywords: string[]` is a catalog fact of a movie, read from Radarr's record by its schema and normaliser. |
 | C2 | `viewerPlays: { viewerId, viewer, plays }[]` is a reported fact. Tautulli reports it from completed views, keyed by `user_id`, and derives `playCount` from the same rows. |
-| C3 | `scoreThemes(titles)` is pure. It takes `{ id, title, keywords, viewerPlays }[]` and gives, per theme, `{ held, watched, viewers, score, search, titles }`. |
+| C3 | `scoreThemes(titles)` is pure. It takes `{ id, title, keywords, viewerPlays }[]` and gives, per theme, `{ held, watched, viewers, score, raised, titles }`. |
 | C4 | `rankAdditions(found, themes, heldIds)` is pure. It gives additions with their match and the themes behind it, in order. |
 | C5 | `TitleFinder` has three calls: `findTheme(name)` gives an id or null; `findTitles({ contentType, themeId })` gives titles; `themesOf({ contentType, tmdbId })` gives keyword names. Each throws when the service fails. |
 | C6 | A provider type declares `titleFinder` in its `capabilities`. Nothing names Seerr outside its connection. |
@@ -281,7 +281,7 @@ Assertions read as the domain does: `expect(order(additions)).toEqual(['Enchante
 | S1-A3 | more viewers raise a theme | 6 *a* ann×1 ben×1 cat×1, 6 *b* ann×1, REST | *a* above *b* |
 | S1-A4 | four views by one viewer weigh the same as one by each of three | 6 *a* ann×4, 6 *b* ann×1 ben×1 cat×1, REST | equal |
 | S1-A5 | one title replayed often does not carry its theme | *a*: 1 film ann×64, 2 ann×1, 3 unwatched; *b*: 5 films ann×1 ben×1, 1 unwatched; REST | *b* above *a* |
-| S1-A6 | searches only a theme with 5 held, 3 watched and a score above 1 | *four*: 4 films ann×9; *two*: 2 films ann×9, 4 unwatched; *ok*: 6 films ann×1; *below*: 3 films ann×1, 9 unwatched; REST | only *ok* has `search` |
+| S1-A6 | raises only a theme with 5 held, 3 watched and a score above 1 | *four*: 4 films ann×9; *two*: 2 films ann×9, 4 unwatched; *ok*: 6 films ann×1; *below*: 3 films ann×1, 9 unwatched; REST | only *ok* is `raised` |
 | S1-A7 | a play count without viewers counts as one viewer | 6 *a* with play count 4 only, 6 *b* ann×4, REST | equal |
 | S1-A8 | leaves out titles without a file or a media server link | S1-A1 plus 10 *musical* without a file and 10 without a link | the same scores as S1-A1 |
 | S1-A9 | gives the same scores in any order | S1-A5 shuffled | equal to S1-A5 |

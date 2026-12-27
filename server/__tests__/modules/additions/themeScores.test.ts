@@ -53,7 +53,7 @@ describe('theme scores', () => {
     expect(themeNamed(themes, 'b').score).toBeGreaterThan(themeNamed(themes, 'a').score);
   });
 
-  it('searches only a theme with 5 held, 3 watched and a score above 1', () => {
+  it('raises only a theme with 5 held, 3 watched and a score above 1', () => {
     const themes = themesOf([
       ...films(4, 'four', { ann: 9 }),
       ...films(2, 'two', { ann: 9 }),
@@ -63,10 +63,8 @@ describe('theme scores', () => {
       ...films(9, 'below'),
       ...films(14, 'war'),
     ]);
-    const searched = [...themes.values()]
-      .filter((theme) => theme.search)
-      .map((theme) => theme.name);
-    expect(searched).toEqual(['ok']);
+    const raised = [...themes.values()].filter((theme) => theme.raised).map((theme) => theme.name);
+    expect(raised).toEqual(['ok']);
   });
 
   it('counts a play count with no viewers as one viewer', () => {

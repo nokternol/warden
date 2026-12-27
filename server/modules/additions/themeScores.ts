@@ -1,9 +1,11 @@
+/** How often one viewer finished a title. */
 export interface ViewerPlays {
   viewerId: string;
   viewer: string;
   plays: number;
 }
 
+/** A library title as scoring reads it; `linked` is whether a media server holds it. */
 export interface TasteTitle {
   id: number;
   title: string;
@@ -14,6 +16,7 @@ export interface TasteTitle {
   playCount?: number;
 }
 
+/** A title behind a theme, with the views that give it weight. */
 export interface ThemeTitle {
   id: number;
   title: string;
@@ -21,26 +24,34 @@ export interface ThemeTitle {
   playCount: number;
 }
 
+/** A keyword the library's titles share, and how much those titles are watched. */
 export interface Theme {
   name: string;
   held: number;
   watched: number;
   viewers: number;
+  /** The average weight of its titles against the library's; above 1 is watched more than usual. */
   score: number;
-  search: boolean;
+  /** Whether it is watched enough, on enough titles, to search for more like it. */
+  raised: boolean;
   titles: ThemeTitle[];
 }
 
 /** Titles a theme's average is pulled towards the library's average by, so few titles stay near 1. */
 const SHRINK_TITLES = 5;
-/** A theme is searched only once this many titles of the library carry it. */
-const MIN_HELD_TO_SEARCH = 5;
-/** A theme is searched only once this many of those titles have been watched. */
-const MIN_WATCHED_TO_SEARCH = 3;
+/** A theme is raised only once this many titles of the library carry it. */
+const MIN_HELD_TO_RAISE = 5;
+/** A theme is raised only once this many of those titles have been watched. */
+const MIN_WATCHED_TO_RAISE = 3;
 
 /** A theme is the same whatever its letter case or surrounding spaces. */
 export function themeKey(keyword: string): string {
   return keyword.trim().toLowerCase();
+}
+
+/** The themes a title carries, each once however often its keywords repeat it. */
+export function themeKeysOf(keywords: readonly string[]): string[] {
+  return [...new Set(keywords.map(themeKey))].filter((key) => key !== '');
 }
 
 /** Repeat views count for less each time: a view adds less than the one before it, but never none. */
@@ -67,8 +78,15 @@ function countTitle(title: TasteTitle): CountedTitle {
     named.reduce((sum, view) => sum + weightOf(view.plays), 0) +
     (unnamedPlays > 0 ? weightOf(unnamedPlays) : 0);
   const playCount = named.reduce((sum, view) => sum + view.plays, unnamedPlays);
-  const keys = [...new Set(title.keywords.map(themeKey))].filter((key) => key !== '');
-  return { id: title.id, title: title.title, keys, named, unnamedPlays, weight, playCount };
+  return {
+    id: title.id,
+    title: title.title,
+    keys: themeKeysOf(title.keywords),
+    named,
+    unnamedPlays,
+    weight,
+    playCount,
+  };
 }
 
 interface Accumulator {
@@ -108,9 +126,9 @@ function themeOf(name: string, accumulator: Accumulator, average: number): Theme
     watched: accumulator.watched,
     viewers: accumulator.viewerIds.size + (accumulator.unnamed ? 1 : 0),
     score,
-    search:
-      accumulator.held >= MIN_HELD_TO_SEARCH &&
-      accumulator.watched >= MIN_WATCHED_TO_SEARCH &&
+    raised:
+      accumulator.held >= MIN_HELD_TO_RAISE &&
+      accumulator.watched >= MIN_WATCHED_TO_RAISE &&
       score > 1,
     titles: accumulator.titles,
   };

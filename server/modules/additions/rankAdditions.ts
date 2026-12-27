@@ -1,5 +1,6 @@
-import { type Theme, themeKey } from './themeScores';
+import { type Theme, themeKeysOf } from './themeScores';
 
+/** A title an outside service returned, with its own keywords. */
 export interface FoundTitle {
   tmdbId: number;
   title: string;
@@ -7,6 +8,7 @@ export interface FoundTitle {
   keywords: readonly string[];
 }
 
+/** A found title the library does not hold, with the raised themes it matches, strongest first. */
 export interface Addition {
   tmdbId: number;
   title: string;
@@ -20,16 +22,12 @@ const MIN_HELD_TO_MATCH = 5;
 /** An addition is shown only when it matches this many raised themes, so one theme alone never does. */
 const MIN_RAISED_TO_SHOW = 2;
 
-function keysOf(keywords: readonly string[]): string[] {
-  return [...new Set(keywords.map(themeKey))].filter((key) => key !== '');
-}
-
 function byStrength(a: Theme, b: Theme): number {
   return b.score - a.score || a.name.localeCompare(b.name);
 }
 
 function additionOf(found: FoundTitle, themes: ReadonlyMap<string, Theme>): Addition | undefined {
-  const keys = keysOf(found.keywords);
+  const keys = themeKeysOf(found.keywords);
   if (keys.length === 0) return undefined;
 
   let total = 0;
@@ -38,7 +36,7 @@ function additionOf(found: FoundTitle, themes: ReadonlyMap<string, Theme>): Addi
     const theme = themes.get(key);
     if (!theme) continue;
     if (theme.held >= MIN_HELD_TO_MATCH) total += Math.log(theme.score);
-    if (theme.search) raised.push(theme);
+    if (theme.raised) raised.push(theme);
   }
   if (raised.length < MIN_RAISED_TO_SHOW) return undefined;
 
