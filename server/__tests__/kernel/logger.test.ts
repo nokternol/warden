@@ -167,6 +167,27 @@ describe('the process output', () => {
   });
 });
 
+describe('a failure given as detail', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('is written with its message and stack by every transport', async () => {
+    const lines = await linesWritten(() =>
+      getChildLogger('Test').error('Run failed', {
+        automationId: 3,
+        err: new Error('Could not refresh Radarr'),
+      })
+    );
+
+    expect(lines).toHaveLength(logger.transports.length);
+    for (const line of lines) {
+      expect(line).toContain('"message":"Could not refresh Radarr"');
+      expect(line).toContain('logger.test.ts');
+    }
+  });
+});
+
 describe('values kept out of logs', () => {
   afterEach(() => {
     keepOutOfLogs([]);

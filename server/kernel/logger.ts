@@ -59,11 +59,20 @@ const withoutKeptOutValues = winston.format((info) => {
   return info;
 });
 
+/** Writes an error given as detail, such as `{ err }`, as its message and stack: JSON shows neither. */
+const withFailureReasons = winston.format((info) => {
+  for (const [key, value] of Object.entries(info)) {
+    if (value instanceof Error) info[key] = { message: value.message, stack: value.stack };
+  }
+  return info;
+});
+
 // Human-readable format for console and text log files
 const humanFormat = winston.format.combine(
   winston.format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
   winston.format.errors({ stack: true }),
   winston.format.splat(),
+  withFailureReasons(),
   winston.format.colorize(),
   printfFmt,
   withoutKeptOutValues()
@@ -74,6 +83,7 @@ const fileFormat = winston.format.combine(
   winston.format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
   winston.format.errors({ stack: true }),
   winston.format.splat(),
+  withFailureReasons(),
   printfFmt,
   withoutKeptOutValues()
 );
@@ -83,6 +93,7 @@ const jsonFormat = winston.format.combine(
   winston.format.timestamp(),
   winston.format.errors({ stack: true }),
   winston.format.splat(),
+  withFailureReasons(),
   winston.format.json(),
   withoutKeptOutValues()
 );
