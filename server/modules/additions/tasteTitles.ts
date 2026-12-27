@@ -1,7 +1,6 @@
 import { RuleKeys } from '@contract/schemas';
-import { type Library, type LibraryCopy, reporterReliability } from '../media/libraryCache';
-import { getRule } from '../media/ruleRegistry';
-import { titleIdColumnOf } from '../providers/providerCatalogue';
+import { getRule, type Library, type LibraryCopy, reporterReliability } from '../media';
+import { titleIdColumnOf } from '../providers';
 import type { TasteTitle } from './themeScores';
 
 /** The watched rule, read for the films' reported play history. */

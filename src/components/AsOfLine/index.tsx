@@ -5,6 +5,7 @@ const KIND_NOUN: Record<Freshness['stale'][number]['kind'], string> = {
   links: 'links',
   lists: 'lists',
   facts: 'data',
+  additions: 'additions',
 };
 
 const AS_OF = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });

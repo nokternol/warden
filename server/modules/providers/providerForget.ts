@@ -1,4 +1,6 @@
 import {
+  foundTheme,
+  foundTitle,
   type MetadataProvider,
   type MetadataProviderType,
   mediaEnrichment,
@@ -55,6 +57,8 @@ export function forgetProvider(db: DrizzleDb, providerId: number) {
     db.delete(mediaEnrichment).where(eq(mediaEnrichment.providerId, providerId)),
     db.delete(providerLists).where(eq(providerLists.providerId, providerId)),
     db.delete(providerRefresh).where(eq(providerRefresh.providerId, providerId)),
+    db.delete(foundTheme).where(eq(foundTheme.providerId, providerId)),
+    db.delete(foundTitle).where(eq(foundTitle.providerId, providerId)),
   ];
 }
 

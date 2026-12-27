@@ -1,5 +1,13 @@
-import { isAnotherServer } from '@server/modules/providers/providerForget';
-import { describe, expect, it } from 'vitest';
+import {
+  foundTheme,
+  foundTitle,
+  MetadataProviderType,
+  metadataProviders,
+} from '@server/database/schema';
+import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
+import { forgetProvider, isAnotherServer } from '@server/modules/providers/providerForget';
+import { appConfig } from '@tests/factories/serverOnly';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 /**
  * Which saved providers a call would reach another server with. Any setting a call is made with
@@ -41,5 +49,36 @@ describe('isAnotherServer', () => {
     ],
   ])('is the same server: %s', (_, before, after) => {
     expect(isAnotherServer(before, after)).toBe(false);
+  });
+});
+
+describe('forgetProvider', () => {
+  beforeEach(async () => {
+    await initializeDatabase(appConfig());
+  });
+  afterEach(async () => {
+    await _resetDatabase();
+  });
+
+  it('forgets what a title finder found', async () => {
+    const db = getDb();
+    const [{ id }] = await db
+      .insert(metadataProviders)
+      .values({ type: MetadataProviderType.SEERR, name: 'Seerr', url: 'http://seerr' })
+      .returning({ id: metadataProviders.id });
+    await db.insert(foundTheme).values({ providerId: id, name: 'heist', themeId: 9 });
+    await db.insert(foundTitle).values({
+      providerId: id,
+      contentType: 'movie',
+      tmdbId: 1,
+      title: 'Heat',
+      keywords: '[]',
+      readAt: 1,
+    });
+
+    for (const query of forgetProvider(db, id)) await query;
+
+    expect(await db.select().from(foundTheme)).toEqual([]);
+    expect(await db.select().from(foundTitle)).toEqual([]);
   });
 });

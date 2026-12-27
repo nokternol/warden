@@ -1,4 +1,6 @@
 import {
+  foundTheme,
+  foundTitle,
   MetadataProviderType,
   mediaEnrichment,
   mediaIdentity,
@@ -57,5 +59,27 @@ describe('resetMediaData', () => {
     const db = getDb();
     const result = await resetMediaData(db);
     expect(result.deletedIdentities).toBe(0);
+  });
+
+  it('forgets what a title finder found', async () => {
+    const db = getDb();
+    const [{ id }] = await db
+      .insert(metadataProviders)
+      .values({ type: MetadataProviderType.SEERR, name: 'Seerr', url: 'http://seerr' })
+      .returning({ id: metadataProviders.id });
+    await db.insert(foundTheme).values({ providerId: id, name: 'heist', themeId: 9 });
+    await db.insert(foundTitle).values({
+      providerId: id,
+      contentType: 'movie',
+      tmdbId: 1,
+      title: 'Heat',
+      keywords: '[]',
+      readAt: 1,
+    });
+
+    await resetMediaData(db);
+
+    expect(await db.select().from(foundTheme)).toEqual([]);
+    expect(await db.select().from(foundTitle)).toEqual([]);
   });
 });

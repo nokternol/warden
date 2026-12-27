@@ -475,7 +475,7 @@ export const ProviderSchema = z
 export const AutomationRunStatusSchema = z.enum(['running', 'success', 'error', 'skipped']);
 
 /** The kinds of a provider's data Warden refreshes, each with its one writer. */
-export const RefreshKindSchema = z.enum(['catalog', 'links', 'lists', 'facts']);
+export const RefreshKindSchema = z.enum(['catalog', 'links', 'lists', 'facts', 'additions']);
 export type RefreshKind = z.infer<typeof RefreshKindSchema>;
 
 /**
