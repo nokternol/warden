@@ -9,7 +9,7 @@ import express from 'express';
 import session from 'express-session';
 import next from 'next';
 import { buildContainer, scopePerRequest } from './container';
-import { loadConfig, SESSION_COOKIE, SESSION_TTL_SECONDS } from './kernel/config';
+import { loadConfig, SESSION_SETTINGS, SESSION_TTL_SECONDS } from './kernel/config';
 import { closeDatabase, initializeDatabase } from './kernel/db';
 import { getChildLogger } from './kernel/logger';
 import {
@@ -75,10 +75,8 @@ async function startServer() {
     server.use(
       '/api',
       session({
+        ...SESSION_SETTINGS,
         secret: config.SESSION_SECRET,
-        resave: false,
-        saveUninitialized: false,
-        cookie: SESSION_COOKIE,
         store: new DrizzleStore({
           db,
           ttl: SESSION_TTL_SECONDS,
