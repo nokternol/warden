@@ -26,20 +26,49 @@ const THEMES = ['musical', 'drama', 'family', 'war', 'comedy', 'romance', 'thril
 );
 
 describe('AdditionPanel', () => {
-  it('opens on the strongest theme, and one theme at a time', async () => {
+  it('opens on the strongest theme, and always shows one theme', async () => {
     renderPanel(addition({ title: 'Found A', themes: THEMES }));
-    const theme = (name: string) => screen.getByRole('button', { name });
+    const theme = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}`) });
 
-    expect(theme('musical')).toHaveAttribute('aria-expanded', 'true');
+    expect(theme('musical')).toHaveAttribute('aria-pressed', 'true');
     expect(await screen.findByRole('region', { name: 'musical' })).toBeInTheDocument();
-    expect(theme('thriller')).toHaveAttribute('aria-expanded', 'false');
+    expect(theme('thriller')).toHaveAttribute('aria-pressed', 'false');
 
     await userEvent.click(theme('drama'));
-    expect(theme('musical')).toHaveAttribute('aria-expanded', 'false');
+    expect(theme('musical')).toHaveAttribute('aria-pressed', 'false');
     expect(await screen.findByRole('region', { name: 'drama' })).toBeInTheDocument();
 
     await userEvent.click(theme('drama'));
-    expect(screen.queryByRole('region')).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'drama' })).toBeInTheDocument();
+  });
+
+  it('says beside each theme how much of it is watched, before it is opened', () => {
+    renderPanel(
+      addition({
+        themes: [
+          additionTheme({ name: 'musical', held: 98, watched: 64 }),
+          additionTheme({ name: 'war', held: 9, watched: 3 }),
+        ],
+      })
+    );
+
+    expect(screen.getByRole('button', { name: 'musical 64 of 98 watched' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'war 3 of 9 watched' })).toBeInTheDocument();
+  });
+
+  it('shows the rest of a long list of films, and moves on to the first of them', async () => {
+    const titles = Array.from({ length: 12 }, (_, i) => ({
+      title: `Musical ${i}`,
+      playCount: 1,
+      viewers: [ANN],
+    }));
+    server.use(mockProcedure(contract.additions.theme, () => themeEvidence({ titles })));
+    renderPanel(addition({ themes: [additionTheme({ name: 'musical' })] }));
+
+    await userEvent.click(await screen.findByRole('button', { name: /Show all 12/ }));
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(12);
+    expect(screen.getAllByRole('listitem')[10]).toHaveFocus();
   });
 
   it('links to the film in the service that found it', () => {
@@ -67,16 +96,16 @@ describe('AdditionPanel', () => {
   });
 
   it.each([
-    ['one viewer', 1, 1, [ANN], 1, '1 of your 1 musical film watched, by 1 viewer.'],
+    ['one viewer', 1, 1, [ANN], 1, '1 of your 1 film with this theme watched, by 1 viewer.'],
     [
       'several viewers',
       98,
       64,
       [ANN, BEN],
       2,
-      '64 of your 98 musical films watched, by 2 viewers.',
+      '64 of your 98 films with this theme watched, by 2 viewers.',
     ],
-    ['plays nobody is named for', 98, 64, [], 1, '64 of your 98 musical films watched.'],
+    ['plays nobody is named for', 98, 64, [], 1, '64 of your 98 films with this theme watched.'],
   ])(
     'says how much of a theme is watched, by %s',
     async (_name, held, watched, viewers, count, sentence) => {

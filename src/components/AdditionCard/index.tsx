@@ -15,7 +15,8 @@ export const ADDITION_CONTENT_BLOCK_REM = CARD_ROW.contentBlockRem + 2.25;
 export function reasonOf(themes: Addition['themes']): string {
   const named = themes.slice(0, THEMES_NAMED).map((theme) => theme.name);
   const more = themes.length - named.length;
-  if (more > 0) return `Matches ${named.join(', ')} and ${more} more`;
+  // Joined by no-break spaces, so the count never wraps apart from its words.
+  if (more > 0) return `Matches ${named.join(', ')} and\u00a0${more}\u00a0more`;
   return `Matches ${named.join(' and ')}`;
 }
 

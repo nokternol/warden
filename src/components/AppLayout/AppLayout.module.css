@@ -9,6 +9,8 @@
 
 .mainContent {
   @apply relative flex-1 flex flex-col overflow-x-hidden overflow-y-auto min-h-0 min-w-0 pb-20 md:pb-0;
+  /* What takes focus is scrolled clear of the sticky top bar and a phone's navigation. */
+  @apply scroll-pt-16 scroll-pb-20 md:scroll-pb-4;
 }
 
 /* Holds the top bar and the page as one box, at least as tall as the area and growing with the

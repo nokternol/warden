@@ -88,6 +88,7 @@ describe('VirtualMediaGrid', () => {
         shown
         requestKey="movie|[]|title"
         report={() => {}}
+        onRetry={() => {}}
         renderItem={renderItem}
       />
     );
@@ -105,6 +106,7 @@ describe('VirtualMediaGrid', () => {
       shown: true,
       requestKey: 'movie|[]|title',
       report: () => {},
+      onRetry: () => {},
       renderItem,
     };
     const { rerender } = render(<VirtualMediaGrid {...props} at={loadedUpTo(0)} />);
@@ -124,6 +126,7 @@ describe('VirtualMediaGrid', () => {
         shown
         requestKey="movie|[]|title"
         report={(range) => reports.push(range)}
+        onRetry={() => {}}
         renderItem={renderItem}
       />
     );
@@ -138,6 +141,7 @@ describe('VirtualMediaGrid', () => {
       shown: false,
       requestKey: 'series|[]|title',
       report: (range: PositionRange | null) => reports.push(range),
+      onRetry: () => {},
       renderItem,
     };
     document.documentElement.scrollTop = 500;
@@ -162,6 +166,7 @@ describe('VirtualMediaGrid', () => {
         shown
         requestKey="movie|[]|title"
         report={(range) => reports.push(range)}
+        onRetry={() => {}}
         renderItem={renderItem}
       />
     );
@@ -190,6 +195,7 @@ describe('VirtualMediaGrid', () => {
           shown
           requestKey="movie|[]|title"
           report={(range) => reports.push(range)}
+          onRetry={() => {}}
           renderItem={renderItem}
         />
       </AppLayout>
@@ -214,7 +220,7 @@ describe('VirtualMediaGrid', () => {
   });
 
   it('a new request opens at the page top when the first row is under the pinned top bar', () => {
-    const props = { total: 2000, at: loadedUpTo(48), shown: true, report: () => {}, renderItem };
+    const props = { total: 2000, at: loadedUpTo(48), shown: true, report: () => {}, onRetry: () => {}, renderItem };
     const layout = (requestKey: string) => (
       <AppLayout topBar={<div data-testid="top-bar" />}>
         <VirtualMediaGrid {...props} requestKey={requestKey} />
@@ -240,6 +246,7 @@ describe('VirtualMediaGrid', () => {
       at: loadedUpTo(48),
       requestKey: 'series|[]|title',
       report: () => {},
+      onRetry: () => {},
       renderItem,
     };
     const { rerender } = render(<VirtualMediaGrid {...props} shown={false} />);

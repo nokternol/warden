@@ -2,7 +2,7 @@ import AsyncBoundary from '@app/components/AsyncBoundary';
 import { useThemeEvidence } from '@app/hooks/useThemeEvidence';
 import { viewerPlaysOf } from '@app/lib/viewerPlays';
 import type { AdditionTheme, ThemeEvidence as Evidence } from '@contract/additions';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import styles from './AdditionPanel.module.css';
 
 /** How many watched films are listed before the rest are asked for. */
@@ -24,11 +24,11 @@ function isFullyNamed(film: Film): boolean {
  * play has a name: a bare play total may be one person's or several.
  */
 function summaryOf(theme: AdditionTheme, watched: readonly Film[]): string {
-  const films = plural(theme.held, `${theme.name} film`, `${theme.name} films`);
+  const films = plural(theme.held, 'film', 'films');
   const viewers = watched.every(isFullyNamed)
     ? `, by ${plural(theme.viewers, 'viewer', 'viewers')}`
     : '';
-  return `${theme.watched} of your ${films} watched${viewers}.`;
+  return `${theme.watched} of your ${films} with this theme watched${viewers}.`;
 }
 
 /** The watched films of one theme, and the summary of its counts. Loads only once it is shown. */
@@ -50,6 +50,11 @@ export default function ThemeEvidence({ theme }: { theme: AdditionTheme }) {
 
 function EvidenceBody({ theme, evidence }: { theme: AdditionTheme; evidence: Evidence }) {
   const [showAll, setShowAll] = useState(false);
+  const firstOfRest = useRef<HTMLLIElement>(null);
+  // The button that asked for the rest is gone, so focus goes on to the first film it brought.
+  useEffect(() => {
+    if (showAll) firstOfRest.current?.focus();
+  }, [showAll]);
   const watched = evidence.titles.filter((t) => t.playCount > 0);
   const shown = showAll ? watched : watched.slice(0, FILMS_SHOWN);
 
@@ -57,8 +62,13 @@ function EvidenceBody({ theme, evidence }: { theme: AdditionTheme; evidence: Evi
     <div className={styles.evidence} role="region" aria-label={theme.name}>
       <p className={styles.summary}>{summaryOf(theme, watched)}</p>
       <ul className={styles.films}>
-        {shown.map((film) => (
-          <li key={`${film.title}-${film.year ?? ''}`} className={styles.film}>
+        {shown.map((film, position) => (
+          <li
+            key={`${film.title}-${film.year ?? ''}`}
+            ref={position === FILMS_SHOWN ? firstOfRest : undefined}
+            tabIndex={position === FILMS_SHOWN ? -1 : undefined}
+            className={styles.watchedFilm}
+          >
             <span className={styles.filmTitle}>
               {film.title}
               {film.year !== undefined && ` (${film.year})`}

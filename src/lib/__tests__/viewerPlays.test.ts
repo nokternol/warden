@@ -25,6 +25,10 @@ describe('viewerPlaysOf', () => {
     ).toBe('Ann 10 times, Ben twice, Cat once');
   });
 
+  it('says how many plays have no name when only some do', () => {
+    expect(viewerPlaysOf([{ viewer: 'Ann', plays: 2 }], 5)).toBe('Ann twice, others 3 times');
+  });
+
   it('says a film was watched when no viewer is named', () => {
     expect(viewerPlaysOf([], 4)).toBe('Watched 4 times');
   });

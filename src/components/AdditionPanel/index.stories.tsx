@@ -5,12 +5,13 @@ import AdditionPanel from './index';
 const themesNamed = (...names: string[]) =>
   names.map((name) => additionTheme({ name, held: 98, watched: 64, viewers: 8 }));
 
-/** Seven themes, the strongest open on the films watched and who watched them. */
+/** A film with its poster and seven themes, the strongest open on the films watched and who watched them. */
 export const SevenThemes: Story = () => (
   <AdditionPanel
     addition={addition({
       title: 'Disenchanted',
       year: 2022,
+      poster: 'https://image.tmdb.org/t/p/w600_and_h900_bestv2/arw2vcBveWOVZr6pxd9XTd1TdQa.jpg',
       themes: themesNamed('musical', 'princess', 'magic', 'wish', 'fairy tale', 'sequel', 'family'),
     })}
     onClose={() => {}}

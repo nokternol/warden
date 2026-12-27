@@ -57,6 +57,8 @@ function filmCards() {
   return screen.getAllByTestId(/^addition-card-/);
 }
 
+const SEERR_RECORD = { providerId: 3, provider: 'Seerr', kind: 'additions' } as const;
+
 describe('the Additions page', () => {
   it('shows each film with its themes, in order', async () => {
     renderPage();
@@ -103,6 +105,20 @@ describe('the Additions page', () => {
     renderPage();
 
     expect(await screen.findByText(heading)).toBeInTheDocument();
+    // A count is shown only when something was searched: none found is an answer, not searched is not.
+    expect(screen.queryAllByText('0')).toHaveLength(waitingFor === null ? 1 : 0);
+  });
+
+  it('says the first search failed, not that nothing was searched', async () => {
+    answerWith({
+      waitingFor: 'firstRun',
+      records: [{ ...SEERR_RECORD, refreshedAt: null, failedAt: 1_780_617_600, error: 'refused' }],
+    });
+    renderPage();
+
+    expect(await screen.findByText('The first search failed')).toBeInTheDocument();
+    expect(screen.queryByText('Not searched yet')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to System' })).toHaveAttribute('href', '/system');
   });
 
   it('keeps the last list and says a run failed', async () => {
@@ -111,9 +127,7 @@ describe('the Additions page', () => {
       total: 2,
       records: [
         {
-          providerId: 3,
-          provider: 'Seerr',
-          kind: 'additions',
+          ...SEERR_RECORD,
           refreshedAt: 1_780_531_200,
           failedAt: 1_780_617_600,
           error: 'refused',
@@ -123,7 +137,9 @@ describe('the Additions page', () => {
     renderPage();
 
     expect(await screen.findByRole('button', { name: /^Found A/ })).toBeInTheDocument();
-    expect(screen.getByText(/failed to refresh/)).toBeInTheDocument();
+    expect(screen.getByText(/Seerr's film search failed/)).toBeInTheDocument();
+    expect(screen.getByText(/from the last search that worked/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to System' })).toHaveAttribute('href', '/system');
   });
 
   it.each([

@@ -3,8 +3,25 @@
   @apply space-y-5;
 }
 
+.film {
+  @apply flex items-start gap-4;
+}
+
+/* A fixed size, so the poster's arrival moves nothing. */
+.poster {
+  @apply w-20 flex-shrink-0 rounded-md;
+}
+
+.act {
+  @apply min-w-0 space-y-2;
+}
+
 .link {
-  @apply inline-flex items-center gap-2 rounded-sm border border-border px-3 py-1.5 text-sm font-medium text-text-primary transition-colors hover:bg-surface-hover max-lg:min-h-11;
+  @apply inline-flex items-center gap-2 rounded-sm bg-primary px-4 py-2 text-sm font-medium text-on-primary transition-colors duration-150 hover:bg-primary-hover active:bg-primary-active max-lg:min-h-11;
+}
+
+.note {
+  @apply text-xs text-text-secondary;
 }
 
 .heading {
@@ -17,12 +34,16 @@
 
 /* Tap targets are 44px below the large breakpoint, as the rest of the app's controls. */
 .theme {
-  @apply rounded-sm border border-border px-3 py-1 text-left text-sm text-text-secondary transition-colors duration-150 hover:bg-surface-hover hover:text-text-primary max-lg:min-h-11;
+  @apply max-w-full break-words rounded-sm border border-border-input px-3 py-1 text-left text-sm text-text-secondary transition-colors duration-150 hover:bg-surface-hover hover:text-text-primary max-lg:min-h-11;
 }
 
 /* Teal marks only what is open. */
 .themeOpen {
   @apply border-primary text-primary-text;
+}
+
+.count {
+  @apply whitespace-nowrap text-xs tabular-nums text-text-secondary;
 }
 
 .evidence {
@@ -37,8 +58,8 @@
   @apply divide-y divide-divider border-y border-divider;
 }
 
-.film {
-  @apply py-2;
+.watchedFilm {
+  @apply py-2 outline-none;
 }
 
 .filmTitle {
@@ -50,5 +71,5 @@
 }
 
 .showMore {
-  @apply text-sm text-primary-text hover:underline max-lg:flex max-lg:min-h-11 max-lg:items-center;
+  @apply min-h-8 text-sm text-primary-text hover:underline max-lg:flex max-lg:min-h-11 max-lg:items-center;
 }

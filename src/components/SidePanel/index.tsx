@@ -28,6 +28,8 @@ function OpenPanel({ onClose, title, subtitle, label, children }: Omit<SidePanel
     const dialog = dialogRef.current;
     const before = document.activeElement;
     dialog?.showModal();
+    // Opens on the panel, which is read by its title, not on its first control, which is Close.
+    dialog?.focus();
     return () => {
       dialog?.close();
       if (before instanceof HTMLElement) before.focus();
@@ -41,14 +43,21 @@ function OpenPanel({ onClose, title, subtitle, label, children }: Omit<SidePanel
       event.preventDefault();
       onClose();
     };
-    // The dialog fills the screen, so a click on it and not on the panel is a click outside.
+    // The dialog fills the screen, so a click on it and not on the panel is a click outside. A drag
+    // that starts in the panel and ends outside also clicks the dialog, and is not one.
+    let pressedOutside = false;
+    const onPointerDown = (event: PointerEvent) => {
+      pressedOutside = event.target === dialog;
+    };
     const onClick = (event: MouseEvent) => {
-      if (event.target === dialog) onClose();
+      if (event.target === dialog && pressedOutside) onClose();
     };
     dialog.addEventListener('cancel', onCancel);
+    dialog.addEventListener('pointerdown', onPointerDown);
     dialog.addEventListener('click', onClick);
     return () => {
       dialog.removeEventListener('cancel', onCancel);
+      dialog.removeEventListener('pointerdown', onPointerDown);
       dialog.removeEventListener('click', onClick);
     };
   }, [onClose]);
@@ -56,6 +65,7 @@ function OpenPanel({ onClose, title, subtitle, label, children }: Omit<SidePanel
   return (
     <dialog
       ref={dialogRef}
+      tabIndex={-1}
       aria-label={label}
       aria-labelledby={label === undefined ? headingId : undefined}
       className="m-0 h-dvh max-h-none w-screen max-w-none border-none bg-transparent p-0 outline-none backdrop:bg-scrim/60"
@@ -63,7 +73,10 @@ function OpenPanel({ onClose, title, subtitle, label, children }: Omit<SidePanel
       <div className="ml-auto flex h-full w-full flex-col bg-surface-elevated shadow-card-elevated sm:max-w-md">
         <div className="flex items-start justify-between gap-3 border-b border-divider p-4">
           <div className="min-w-0">
-            <h2 id={headingId} className="break-words text-lg font-semibold text-text-primary">
+            <h2
+              id={headingId}
+              className="break-words text-lg font-semibold text-text-primary"
+            >
               {title}
             </h2>
             {subtitle !== undefined && <p className="text-sm text-text-secondary">{subtitle}</p>}
