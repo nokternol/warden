@@ -54,10 +54,8 @@ function titleRows<C extends ContentType>(
     return [
       {
         ...copy.record,
-        // The page does not show these, and a large library's keywords and viewers would weigh on
-        // every answer; they are read where they are used.
+        // The page does not show a film's keywords, and they would weigh on every answer.
         keywords: undefined,
-        viewerPlays: undefined,
         sourceCount: title.copies.length,
         sourceProviderIds: title.copies.map((c) => c.providerId),
       },
