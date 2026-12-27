@@ -84,6 +84,14 @@ describe('A system task whose service fails', () => {
               isSameServer: () => true,
             }),
         },
+        additionsJobFactory: {
+          create: async () => ({
+            run: async () => 0,
+            failedProviders: () => [],
+            mayRecover: () => false,
+            beginNextAttempt: () => {},
+          }),
+        },
       },
       async (ms) => {
         events.push('wait');

@@ -40,6 +40,24 @@ describe('ensureSystemJobs()', () => {
     expect(rows).toHaveLength(2);
   });
 
+  it('does not schedule a deferred job, and removes one scheduled before', async () => {
+    const db = getDb();
+    await db.insert(automations).values({
+      name: 'Library additions',
+      taskId: 'system:additions',
+      schedule: '30 4 * * *',
+      kind: 'system',
+    });
+
+    await ensureSystemJobs(db);
+
+    const rows = await db
+      .select()
+      .from(automations)
+      .where(eq(automations.taskId, 'system:additions'));
+    expect(rows).toEqual([]);
+  });
+
   it('inserts system:enrichment when absent', async () => {
     const db = getDb();
     await ensureSystemJobs(db);

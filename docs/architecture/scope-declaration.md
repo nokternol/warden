@@ -7,7 +7,7 @@ Un-deferring something means removing one entry from that declaration.
 ## The declaration
 
 [`contract/scope.ts`](ref:path:contract/scope.ts) exports `scope: Scope`. It lives in the contract
-because both sides of the API depend on the contract, so either side can consult it. It lists six
+because both sides of the API depend on the contract, so either side can consult it. It lists seven
 kinds of deferred things:
 
 - **`providerTypes`** — provider types that cannot be configured: `TMDB`, `OMDB`, `TVMAZE`.
@@ -22,6 +22,9 @@ kinds of deferred things:
 - **`pages`** — page URLs that answer 404 and leave the navigation: `/dashboard`.
 - **`sections`** — parts of an offered page that do not render, each named by the id its guard asks
   about: `mediaRatingsPanel`.
+- **`systemJobs`** — system jobs that are not scheduled, by task id: `system:additions`. Its list,
+  page and job are offered together. `ensureSystemJobs` creates only offered jobs and removes the row
+  of a deferred one, so it is neither listed nor scheduled.
 
 The questions are asked through one function per kind beside the declaration: `isOfferedProviderType`,
 `isOfferedRule`, `isOfferedTask`, `isOfferedProcedure`, `isOfferedPage` and `isOfferedSection`. Each

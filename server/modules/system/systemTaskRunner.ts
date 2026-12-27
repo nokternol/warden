@@ -31,9 +31,19 @@ export interface EnrichmentJobFactoryLike {
   create(): Promise<EnrichmentJobLike>;
 }
 
+export interface AdditionsJobLike extends Attempted {
+  /** Answers how many titles it stored, from the last attempt. */
+  run(): Promise<number>;
+}
+
+export interface AdditionsJobFactoryLike {
+  create(): Promise<AdditionsJobLike>;
+}
+
 export interface SystemTaskRunnerDeps {
   catalogRefreshJobFactory: CatalogRefreshJobFactoryLike;
   enrichmentJobFactory: EnrichmentJobFactoryLike;
+  additionsJobFactory: AdditionsJobFactoryLike;
 }
 
 /** How many times one run reads a provider that fails. */
@@ -53,7 +63,7 @@ export class SystemTaskRunner {
   private readonly work: Record<SystemJobId, (copyChanged: () => void) => Promise<number>>;
 
   constructor(
-    { catalogRefreshJobFactory, enrichmentJobFactory }: SystemTaskRunnerDeps,
+    { catalogRefreshJobFactory, enrichmentJobFactory, additionsJobFactory }: SystemTaskRunnerDeps,
     private readonly pause: (ms: number) => Promise<void> = realPause
   ) {
     this.work = {
@@ -74,6 +84,11 @@ export class SystemTaskRunner {
         const job = await enrichmentJobFactory.create();
         const [count] = await this.attempt(job, () => job.run(), copyChanged);
         return count;
+      },
+      'system:additions': async (copyChanged) => {
+        const job = await additionsJobFactory.create();
+        const counts = await this.attempt(job, () => job.run(), copyChanged);
+        return counts.at(-1) ?? 0;
       },
     };
   }

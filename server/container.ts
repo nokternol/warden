@@ -1,3 +1,4 @@
+import { type AdditionsCradle, registerAdditionsDependencies } from '@server/modules/additions';
 import {
   type AppSettingsCradle,
   registerAppSettingsDependencies,
@@ -32,6 +33,7 @@ const log = getChildLogger('Container');
  */
 export interface Cradle
   extends KernelCradle,
+    AdditionsCradle,
     AppSettingsCradle,
     AuthCradle,
     AutomationsCradle,
@@ -57,6 +59,7 @@ export function buildContainer(deps: {
   registerAppSettingsDependencies(container);
   registerAuthDependencies(container);
   registerAutomationsDependencies(container);
+  registerAdditionsDependencies(container);
   registerMediaDependencies(container);
   registerMediaQueriesDependencies(container);
   registerProvidersDependencies(container);
