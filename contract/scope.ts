@@ -61,25 +61,17 @@ export const scope: Scope = {
     procedures: [
       // No UI and no consumer yet: the input to the post-MVP precedence work.
       '/api/app-settings',
-      // Shown once the MVP is accepted: its list, page and job are offered together.
-      '/api/additions',
-      '/api/additions/theme',
     ],
     pages: [
       // Automations plus first-run guidance is the landing page.
       '/dashboard',
-      // Shown once the MVP is accepted: its list, page and job are offered together.
-      '/additions',
     ],
     sections: [
       // No MVP job reads per-title ratings; the browse-library view and a
       // normalized rating are post-MVP.
       'mediaRatingsPanel',
     ],
-    systemJobs: [
-      // Shown once the MVP is accepted: its list, page and job are offered together.
-      'system:additions',
-    ],
+    systemJobs: [],
   },
 };
 

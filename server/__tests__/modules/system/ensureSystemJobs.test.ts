@@ -1,3 +1,4 @@
+import { scope } from '@contract/scope';
 import { automations } from '@server/database/schema';
 import { _resetDatabase, getDb, initializeDatabase } from '@server/kernel/db';
 import { ensureSystemJobs } from '@server/modules/system/ensureSystemJobs';
@@ -30,14 +31,14 @@ describe('ensureSystemJobs()', () => {
     expect(rows[0].schedule).toBe('0 * * * *');
   });
 
-  it('is idempotent — calling twice still yields exactly 2 system rows', async () => {
+  it('is idempotent — calling twice still yields exactly 3 system rows', async () => {
     const db = getDb();
     await ensureSystemJobs(db);
     await ensureSystemJobs(db);
 
     const rows = await db.select().from(automations).where(eq(automations.kind, 'system'));
 
-    expect(rows).toHaveLength(2);
+    expect(rows).toHaveLength(3);
   });
 
   it('does not schedule a deferred job, and removes one scheduled before', async () => {
@@ -49,13 +50,27 @@ describe('ensureSystemJobs()', () => {
       kind: 'system',
     });
 
-    await ensureSystemJobs(db);
+    await ensureSystemJobs(db, {
+      deferred: { ...scope.deferred, systemJobs: ['system:additions'] },
+    });
 
     const rows = await db
       .select()
       .from(automations)
       .where(eq(automations.taskId, 'system:additions'));
     expect(rows).toEqual([]);
+  });
+
+  it('schedules the daily search for additions', async () => {
+    const db = getDb();
+    await ensureSystemJobs(db);
+
+    const rows = await db
+      .select()
+      .from(automations)
+      .where(eq(automations.taskId, 'system:additions'));
+    expect(rows).toHaveLength(1);
+    expect(rows[0].schedule).toBe('30 4 * * *');
   });
 
   it('inserts system:enrichment when absent', async () => {
@@ -78,7 +93,11 @@ describe('ensureSystemJobs()', () => {
 
     const rows = await db.select().from(automations).where(eq(automations.kind, 'system'));
 
-    expect(rows.map((row) => row.name).sort()).toEqual(['Catalog refresh', 'Enrichment']);
+    expect(rows.map((row) => row.name).sort()).toEqual([
+      'Catalog refresh',
+      'Enrichment',
+      'Library additions',
+    ]);
   });
 
   it('renames a row seeded under its task id, without adding a second', async () => {

@@ -25,6 +25,6 @@ describe('systemHealthCheck()', () => {
       .from(automations)
       .where(eq(automations.kind, 'system'));
 
-    expect(systemRows).toHaveLength(2);
+    expect(systemRows).toHaveLength(3);
   });
 });

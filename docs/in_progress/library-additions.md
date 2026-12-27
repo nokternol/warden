@@ -1,7 +1,6 @@
 # Library additions: what is left to build
 
-**Status:** IN PROGRESS. Films with reasons are built, and hidden by `contract/scope.ts` until the MVP is
-accepted. What is built is described in
+**Status:** IN PROGRESS. Films with reasons are built and offered. What is built is described in
 [`library-additions.md`](ref:path:docs/architecture/library-additions.md). This plan holds the slices
 left.
 

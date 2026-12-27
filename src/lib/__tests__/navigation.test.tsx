@@ -11,6 +11,7 @@ describe('the navigation', () => {
   it('offers exactly the in-scope pages', () => {
     expect(offered().map(({ label }) => label)).toEqual([
       'Media',
+      'Additions',
       'Automations',
       'Runs',
       'Providers',
