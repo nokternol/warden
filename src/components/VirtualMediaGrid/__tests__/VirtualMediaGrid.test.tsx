@@ -220,7 +220,14 @@ describe('VirtualMediaGrid', () => {
   });
 
   it('a new request opens at the page top when the first row is under the pinned top bar', () => {
-    const props = { total: 2000, at: loadedUpTo(48), shown: true, report: () => {}, onRetry: () => {}, renderItem };
+    const props = {
+      total: 2000,
+      at: loadedUpTo(48),
+      shown: true,
+      report: () => {},
+      onRetry: () => {},
+      renderItem,
+    };
     const layout = (requestKey: string) => (
       <AppLayout topBar={<div data-testid="top-bar" />}>
         <VirtualMediaGrid {...props} requestKey={requestKey} />

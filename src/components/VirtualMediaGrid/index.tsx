@@ -297,7 +297,8 @@ function VirtualRows<T>({
               {positions.map((position) => {
                 const state = at(position);
                 if ('item' in state) return renderItem(state.item);
-                if ('failed' in state) return <MediaCard.Unloaded key={position} onRetry={onRetry} />;
+                if ('failed' in state)
+                  return <MediaCard.Unloaded key={position} onRetry={onRetry} />;
                 return <MediaCard.Skeleton key={position} />;
               })}
             </div>

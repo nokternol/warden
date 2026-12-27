@@ -73,10 +73,7 @@ function OpenPanel({ onClose, title, subtitle, label, children }: Omit<SidePanel
       <div className="ml-auto flex h-full w-full flex-col bg-surface-elevated shadow-card-elevated sm:max-w-md">
         <div className="flex items-start justify-between gap-3 border-b border-divider p-4">
           <div className="min-w-0">
-            <h2
-              id={headingId}
-              className="break-words text-lg font-semibold text-text-primary"
-            >
+            <h2 id={headingId} className="break-words text-lg font-semibold text-text-primary">
               {title}
             </h2>
             {subtitle !== undefined && <p className="text-sm text-text-secondary">{subtitle}</p>}
